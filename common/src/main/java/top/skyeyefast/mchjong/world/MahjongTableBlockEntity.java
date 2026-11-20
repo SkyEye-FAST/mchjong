@@ -116,7 +116,8 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         }
         var stools = Component.empty();
         for (int seat = 0; seat < names.length; seat++) {
-            if (seat > 0) stools.append(", ");
+            // One stool per line avoids a locale-specific list separator.
+            stools.append("\n");
             stools.append(Component.translatable("message.mchjong.debug_stool",
                 Component.translatable("wind.mchjong." + TableGeometry.SIDES[seat].getName()), seat, names[seat]));
         }
