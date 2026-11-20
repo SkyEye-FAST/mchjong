@@ -11,6 +11,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Add operator commands for autoplay, decision and result timing, unattended play, deterministic shuffles, prepared Riichi mahjong walls, computer-only matches, and seating players and maid companions before starting a match in place.
 
+### Changed
+
+- Give each table sound effect its own subtitle written like the vanilla subtitles of each language, instead of reusing action labels and terms such as the former Chinese wording for placing called tiles.
+
 ### Fixed
 
 - Count the point sticks and scoring cards already in the stick drawers when checking whether the mahjong boxes can supply a new match, as the drawers are only topped up to the starting kit.
