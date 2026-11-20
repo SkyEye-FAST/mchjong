@@ -18,6 +18,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Fixed
 
 - Count the point sticks and scoring cards already in the stick drawers when checking whether the mahjong boxes can supply a new match, as the drawers are only topped up to the starting kit.
+- Show maid companions by their translated names in the room roster, the seat cards and replays, instead of raw translation keys.
 
 ## [0.10.0] - 2026-10-17
 

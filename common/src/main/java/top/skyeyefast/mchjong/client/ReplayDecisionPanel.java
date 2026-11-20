@@ -38,7 +38,7 @@ final class ReplayDecisionPanel extends AbstractWidget {
         if (decision == null) return;
         hits.clear();
         MahjongUi.panel(graphics, getX(), getY(), width, height);
-        var title = Component.translatable("replay.mchjong.decision_for", match.participants().get(decision.seat()).name());
+        var title = Component.translatable("replay.mchjong.decision_for", RoomMembers.name(match.participants().get(decision.seat()).name()));
         MahjongUi.text(graphics, font, title, getX() + 7, getY() + 6, width - 14, MahjongUi.ACCENT, false);
         int count = decision.options().size();
         int columns = count > 7 && width >= 130 ? 2 : 1;
@@ -78,7 +78,7 @@ final class ReplayDecisionPanel extends AbstractWidget {
 
     @Override protected void updateWidgetNarration(NarrationElementOutput output) {
         if (decision == null) return;
-        var summary = Component.translatable("replay.mchjong.decision_for", match.participants().get(decision.seat()).name());
+        var summary = Component.translatable("replay.mchjong.decision_for", RoomMembers.name(match.participants().get(decision.seat()).name()));
         summary.append(". ").append(Component.translatable("replay.mchjong.selected"))
             .append(" ").append(decision.options().get(decision.selected()));
         output.add(NarratedElementType.TITLE, summary);

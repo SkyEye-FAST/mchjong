@@ -90,7 +90,7 @@ public final class ReplayBrowserScreen extends Screen {
         MatchList(int x, int y, int width, int height) { super(x, y, width, height, title); }
         private Component label(int entry) {
             var match = index.matches().get(entry);
-            return Component.literal(String.join("  ", match.names()));
+            return RoomMembers.names(match.names());
         }
         private Component standings(ReplayMatch.Header match) {
             if (match.finalRanks().isEmpty()) return Component.empty();
@@ -100,10 +100,10 @@ public final class ReplayBrowserScreen extends Screen {
             for (int i = 0; i < seats.size(); i++) {
                 int seat = seats.get(i);
                 if (i > 0) text.append("  ");
-                text.append(Component.literal(match.finalRanks().get(seat) + ". " + match.names().get(seat) + " "
-                    + (match.variant() == top.skyeyefast.mchjong.engine.MahjongVariant.TAIWAN
+                text.append(Component.literal(match.finalRanks().get(seat) + ". ")).append(RoomMembers.name(match.names().get(seat)))
+                    .append(" " + (match.variant() == top.skyeyefast.mchjong.engine.MahjongVariant.TAIWAN
                         ? String.format(java.util.Locale.ROOT, "%+d", match.taiwanScores().get(seat))
-                        : String.format(java.util.Locale.ROOT, "%+.1f", match.finalScores().get(seat)))));
+                        : String.format(java.util.Locale.ROOT, "%+.1f", match.finalScores().get(seat))));
             }
             return text;
         }

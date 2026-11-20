@@ -41,7 +41,7 @@ record ReplayPresentation(List<Frame> frames, List<Decision> decisions, TableRes
         };
     }
     private static Component caption(ReplayMatch match, int seat, String key) {
-        return seat < 0 ? Component.translatable(key) : Component.translatable("replay.mchjong.player_action", match.participants().get(seat).name(), Component.translatable(key));
+        return seat < 0 ? Component.translatable(key) : Component.translatable("replay.mchjong.player_action", RoomMembers.name(match.participants().get(seat).name()), Component.translatable(key));
     }
     private static Component action(String key, List<Integer> tiles) {
         var label = Component.translatable(key);

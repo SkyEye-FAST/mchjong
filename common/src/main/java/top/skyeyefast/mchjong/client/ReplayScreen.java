@@ -328,7 +328,7 @@ public final class ReplayScreen extends Screen {
             if (seat == viewer) graphics.renderOutline(card.x(), card.y(), card.width(), card.height(), MahjongUi.ACCENT);
             var participant = match.participants().get(seat);
             int inset = PlayerPortrait.draw(graphics, false, participant.bot(), participant.name(), card.x() + 4, card.y() + 3, 10);
-            MahjongUi.text(graphics, font, Component.literal(participant.name()), card.x() + 5 + inset, card.y() + 4,
+            MahjongUi.text(graphics, font, RoomMembers.name(participant.name()), card.x() + 5 + inset, card.y() + 4,
                 card.width() - 9 - inset, MahjongUi.TEXT, false);
             if (board.scoresOnCards()) MahjongUi.text(graphics, font, CountedText.of("ui.mchjong.points", 0, player.points()),
                 card.x() + 5, card.y() + 17, card.width() - 10, MahjongUi.MUTED, false);

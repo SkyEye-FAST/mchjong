@@ -54,7 +54,7 @@ record TableResultState(Component heading, int viewerSeat, List<Seat> seats, Lis
     static TableResultState replay(ReplayMatch match, ReplayHand hand, int viewer) {
         var seats = java.util.stream.IntStream.range(0, hand.finalSeats().size()).mapToObj(i -> {
             var s = hand.finalSeats().get(i);
-            return new Seat(s.points(), s.hand(), s.melds(), s.exposed(), Component.literal(match.participants().get(i).name()),
+            return new Seat(s.points(), s.hand(), s.melds(), s.exposed(), RoomMembers.name(match.participants().get(i).name()),
                 s.occupied(), s.bot(), s.entityBot(), Component.translatable(hand.result().equals("exhaustive")
                     ? s.exposed() ? "ui.mchjong.tenpai" : "ui.mchjong.noten" : "ui.mchjong.no_winner"), MahjongVariant.RIICHI);
         }).toList();

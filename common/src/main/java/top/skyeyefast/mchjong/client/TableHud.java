@@ -73,7 +73,7 @@ final class TableHud {
             Component name = settings.show(TableSettings.Information.NAMES)
                 ? member.participant().bot() && !member.participant().entityBot()
                     ? Component.translatable("ui.mchjong.bot.short", seat + 1)
-                    : Component.literal(member.participant().name()) : Component.empty();
+                    : RoomMembers.name(member.participant().name()) : Component.empty();
             boolean badge = settings.show(p.variant() == top.skyeyefast.mchjong.engine.MahjongVariant.SICHUAN
                 ? TableSettings.Information.STATUS : TableSettings.Information.WINDS);
             Component score = badge && state.indicator() != null ? state.indicator().seats().get(seat) : Component.empty();
@@ -90,7 +90,7 @@ final class TableHud {
             if (member.presence() == PlayerPresence.AWAY) g.renderOutline(x + w - 12, y + 20, 6, 6, MahjongUi.MUTED);
             if (disconnected) g.fill(x + w - 12, y + 20, x + w - 6, y + 26, MahjongUi.NEGATIVE);
             if (mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h) {
-                Component hover = Component.literal(member.participant().name()).append("\n").append(CountedText.of("ui.mchjong.points", 0, p.points()))
+                Component hover = RoomMembers.name(member.participant().name()).copy().append("\n").append(CountedText.of("ui.mchjong.points", 0, p.points()))
                     .append("\n").append(statuses.get(seat));
                 if (settings.show(TableSettings.Information.RANKS)) hover = hover.copy().append("\n").append(Component.translatable("ui.mchjong.rank", 1 + state.seats().stream().filter(other -> other.points() > p.points()).count()));
                 if (settings.show(TableSettings.Information.COUNTS)) hover = hover.copy().append("\n").append(Component.translatable("ui.mchjong.counts", p.hand().size(), p.river().size(), p.norths().size()));
