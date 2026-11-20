@@ -86,6 +86,7 @@ public final class RiichiGame {
     public Phase phase() { return phase; }
     public RiichiRules rules() { return rules; }
     public int points(int seat) { return players[seat].points; }
+    public int riichiSticks() { return riichiSticks; }
     public UUID tableId() { return tableId; }
     public long decision() { return session.decision; }
     public long revision() { return session.revision; }
@@ -95,7 +96,7 @@ public final class RiichiGame {
     /** Snapshot one active bot choice without disclosing other players' draws. */
     public BotPosition botPosition(int seat, UUID sessionId) {
         if (recorder == null || manual || age <= 0 || session.exitVote != null
-            || !session.hasSeatedHuman() || externalBotId(seat) == null
+            || session.paused() || externalBotId(seat) == null
             || phase != Phase.TURN && phase != Phase.REACTION || actions(seat).isEmpty()) return null;
         RiichiPlayerState player = players[seat];
         var pons = player.melds.stream().filter(meld -> meld.type() == Meld.Type.TRIPLET)
@@ -108,7 +109,14 @@ public final class RiichiGame {
     }
 
     public boolean actBot(int seat, long expectedDecision, int actionIndex) {
-        return externalBotId(seat) != null && act(players[seat].member.id, expectedDecision, actionIndex);
+        if (externalBotId(seat) == null || !externalActionReady()) return false;
+        boolean accepted = act(players[seat].member.id, expectedDecision, actionIndex);
+        if (accepted && session.debug.paceMillis > 0) session.recordPacedAction();
+        return accepted;
+    }
+
+    public boolean externalActionReady() {
+        return session.debug.paceMillis == 0 || session.pacedActionReady(age);
     }
     void finishReplay() {
         if (recorder == null) return;
@@ -123,13 +131,21 @@ public final class RiichiGame {
     int settlementSkippedSeats() { return skippedDecision == session.decision ? skippedSeats : 0; }
 
     int settlementTicks() {
-        int duration = phase == Phase.MATCH_END ? ScoreAnnouncements.maximumTicks(wins) + SETTLEMENT_TICKS
-            : phase == Phase.HAND_END ? ScoreAnnouncements.maximumTicks(wins) : 0;
-        return Math.max(0, duration - Math.max(0, age));
+        if (phase != Phase.HAND_END && phase != Phase.MATCH_END) return 0;
+        int handTicks = handResultTicks();
+        if (phase == Phase.HAND_END) return Math.max(0, handTicks - age);
+        int standingsStart = ScoreAnnouncements.maximumTicks(wins);
+        if (age < standingsStart) return SETTLEMENT_TICKS + Math.max(1, handTicks - age);
+        return Math.max(0, session.debug.resultTicks(SETTLEMENT_TICKS) - (age - standingsStart));
+    }
+
+    private int handResultTicks() {
+        return session.debug.resultTicks(ScoreAnnouncements.maximumTicks(wins));
     }
 
     private boolean presentationComplete() {
         if (wins.isEmpty()) return true;
+        if (!session.hasSeatedHuman() && (session.botOnlyMatch() || session.debug.unattended)) return true;
         if (presentedDecision != session.decision) return false;
         for (int seat = 0; seat < rules.players(); seat++) {
             var player = players[seat];
@@ -265,7 +281,7 @@ public final class RiichiGame {
 
     private void finishSettlement() {
         if (phase == Phase.MATCH_END) {
-            session.returnToLobby(true);
+            session.returnToLobby(!session.botOnlyMatch());
         } else {
             if (!dealerRepeats) { dealer = next(dealer); round++; }
             honba = drawResult || dealerRepeats ? honba + 1 : 0;
@@ -328,7 +344,8 @@ public final class RiichiGame {
 
     void createWall() {
         if (!equipped()) throw new IllegalStateException("Cannot deal without a physical set");
-        wall = new Wall(rules, wallSeed(handNumber), dealer, suppliedTiles, !manual);
+        wall = new Wall(rules, session.debug.wallSeed(wallSeed(handNumber), handNumber - 1), dealer, suppliedTiles, !manual);
+        session.rigWall(wall, dealer);
     }
 
     long wallSeed(int hand) { return seed + WALL_SEED_STEP * hand; }
@@ -416,7 +433,8 @@ public final class RiichiGame {
         }
         // The built-in bot takes a legal ron before publishing call-only choices,
         // so a lower-priority call cannot hold up the settlement.
-        for (int i = 0; i < rules.players(); i++) if (players[i].member.bot && players[i].member.externalBotId == null) {
+        for (int i = 0; i < rules.players(); i++) if (session.debug.paceMillis == 0
+            && players[i].member.bot && players[i].member.externalBotId == null) {
             int ron = indexOf(options.get(i), RON);
             if (ron >= 0) {
                 act(players[i].member.id, session.decision, ron);
@@ -580,16 +598,16 @@ public final class RiichiGame {
         age++;
         if (age <= 0) return;
         if (phase == Phase.HAND_END || phase == Phase.MATCH_END) {
-            int handTicks = ScoreAnnouncements.maximumTicks(wins);
+            int handTicks = handResultTicks();
+            int normalHandTicks = ScoreAnnouncements.maximumTicks(wins);
             // Completion can shorten the fallback, but always leaves a server-timed reading tail.
-            if (!wins.isEmpty() && age < handTicks - SETTLEMENT_TICKS && presentationComplete()) {
+            if (session.debug.resultDelayMillis == 0 && !wins.isEmpty()
+                && age < handTicks - SETTLEMENT_TICKS && presentationComplete()) {
                 age = handTicks - SETTLEMENT_TICKS;
                 session.revision++;
             }
-            if (age == handTicks) {
-                if (phase == Phase.MATCH_END) beginFinalStandings();
-                else finishSettlement();
-            }
+            if (phase == Phase.MATCH_END && (age == normalHandTicks || age < normalHandTicks && age >= handTicks))
+                beginFinalStandings();
             else if (settlementTicks() == 0) advanceSettlement();
             else if (age % 20 == 0) session.revision++;
             return;
@@ -602,10 +620,10 @@ public final class RiichiGame {
             moveTicks[seat] = remaining.moveTicks();
             reserveTicks[seat] = remaining.reserveTicks();
         }
-        if (age >= AUTO_ACTION_TICKS) {
+        if (age >= session.debug.actionTicks()) {
             for (int seat = 0; seat < rules.players(); seat++) {
                 RiichiPlayerState player = players[seat];
-                if (player.member.id == null || player.member.bot) continue;
+                if (player.member.id == null || player.member.bot || session.debug.autoplay) continue;
                 var legal = actions(seat);
                 int index;
                 if (player.member.presence == PlayerPresence.DISCONNECTED) {
@@ -616,6 +634,8 @@ public final class RiichiGame {
                         : preference.action(manual ? MatchAutomation.DEFAULT : session.automation.get(seat), phase, player.riichi, player.drawn, legal);
                 }
                 if (index >= 0) {
+                    if (session.debug.paceMillis > 0 && !session.pacedActionReady(age)) continue;
+                    if (session.debug.paceMillis > 0) session.recordPacedAction();
                     act(player.member.id, token, index);
                     return;
                 }
@@ -634,20 +654,24 @@ public final class RiichiGame {
         }
         if ((phase == Phase.TURN || phase == Phase.REACTION || session.manualTimeout && ManualHandling.active(phase))
             && (age == 1 || age % 10 == 0)) session.revision++;
-        if (age > 0 && age % 12 == 0) {
-            for (int seat = 0; seat < rules.players(); seat++) if (players[seat].member.bot) {
+        if (session.decision == token && (session.debug.paceMillis == 0 && !session.debug.autoplay
+            ? age % AUTO_ACTION_TICKS == 0 : session.pacedActionReady(age))) {
+            for (int seat = 0; seat < rules.players(); seat++) if (session.builtInAction(seat)) {
                 var legal = actions(seat);
                 if (!legal.isEmpty()) {
-                    if (players[seat].member.externalBotId != null) continue;
-                    act(players[seat].member.id, session.decision,
-                        TrainingBot.choose(view(players[seat].member.id), players[seat].member.botDifficulty));
+                    var member = players[seat].member;
+                    int choice = TrainingBot.choose(view(member.id), member.botDifficulty);
+                    if (choice < 0) continue;
+                    session.recordPacedAction();
+                    act(member.id, token, choice);
                     return;
                 }
             }
         }
     }
     boolean clockActive(int seat) {
-        return age >= 0 && session.hasSeatedHuman() && !players[seat].member.bot && players[seat].member.presence != PlayerPresence.DISCONNECTED
+        return age >= 0 && session.humanClockActive(seat) && session.hasSeatedHuman()
+            && players[seat].member.presence != PlayerPresence.DISCONNECTED
             && (phase == Phase.TURN || phase == Phase.REACTION || session.manualTimeout && ManualHandling.active(phase))
             && !actions(seat).isEmpty();
     }

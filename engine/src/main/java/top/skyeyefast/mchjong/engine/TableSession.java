@@ -45,6 +45,9 @@ public abstract sealed class TableSession permits RiichiSession, McrSession, Sic
     int exitCooldown;
     private int idleMatchTicks;
     private int lobbyTicks;
+    transient TableDebugSettings debug = new TableDebugSettings();
+    private long roomTicks;
+    private long lastPacedActionTick;
     // Room-local exclusions survive variant changes, but end with the last human or a closed room, not a save.
     private final Set<UUID> removedPlayers = new HashSet<>();
     transient WorldPolicy worldPolicy = WorldPolicy.DEFAULT;
@@ -69,6 +72,85 @@ public abstract sealed class TableSession permits RiichiSession, McrSession, Sic
     public long decision() { return decision; }
     public boolean lobby() { return lifecycle == Lifecycle.LOBBY; }
     public boolean manual() { return manual; }
+    public final void configureDebug(TableDebugSettings settings) { debug = Objects.requireNonNull(settings); }
+
+    /** Starts a fully equipped empty room using the ordinary wind lottery and start checks. */
+    public final boolean startBotMatch() {
+        if (!canStartBotMatch()) return false;
+        for (int seat = 0; seat < capacity; seat++) setBot(seat, BotDifficulty.EASY);
+        beginSeating();
+        if (manual) {
+            for (int seat = 0; seat < capacity; seat++) seating.draw(seat, Integer.numberOfTrailingZeros(seating.available));
+            assignSeats();
+        }
+        if (!allReady()) throw new IllegalStateException("Computer players cannot start the prepared room");
+        startMatch();
+        return true;
+    }
+
+    public final boolean canStartBotMatch() {
+        return lobby() && hostId == null && capacity == 4 && equipped() && allowsBots() && canStartMatch()
+            && Arrays.stream(participants).noneMatch(member -> member.id != null);
+    }
+
+    /** Starts a prepared debug room with the previous lobby's physically seated participants in place. */
+    public final boolean startSeatedMatch(TableSession previous) {
+        if (!previous.lobby() || !lobby() || !tableId.equals(previous.tableId)
+            || !equipped() || !canStartMatch()) return false;
+        int seated = 0;
+        for (int seat = 0; seat < previous.capacity; seat++) {
+            var member = previous.participants[seat];
+            if (!seatedEntity(member)) continue;
+            if (seat >= capacity || member.entityBot && !allowsCompanionPlayers()) return false;
+            seated++;
+        }
+        if (seated < capacity && !allowsBots()) return false;
+        followRoom(previous);
+        for (int seat = 0; seat < capacity; seat++) {
+            var member = previous.participants[seat];
+            if (seat < previous.capacity && seatedEntity(member)) {
+                participants[seat] = Participant.restore(member.snapshot());
+                participants[seat].ready = true;
+                participants[seat].presence = PlayerPresence.SEATED;
+                participants[seat].presenceKnown = true;
+                if (!member.bot && (hostId == null || member.id.equals(previous.hostId))) hostId = member.id;
+            } else setBot(seat, BotDifficulty.EASY);
+        }
+        seating.positioned(capacity);
+        rosterChanged();
+        if (!allReady()) throw new IllegalStateException("Seated participants cannot start the prepared room");
+        startMatch();
+        return true;
+    }
+
+    private static boolean seatedEntity(Participant member) {
+        return member.id != null && (!member.bot || member.entityBot) && member.presence == PlayerPresence.SEATED;
+    }
+
+    /** Keeps snapshots ordered when a server administrator replaces the room at the same table. */
+    public final void followRoom(TableSession previous) {
+        if (!lobby() || !tableId.equals(previous.tableId)) throw new IllegalArgumentException("Different table");
+        revision = Math.max(revision, previous.revision);
+        decision = Math.max(decision, previous.decision);
+        changed(true);
+    }
+
+    public final boolean botOnlyMatch() {
+        return !lobby() && hostId == null && full()
+            && Arrays.stream(participants).limit(capacity).allMatch(member -> member.bot && !member.entityBot);
+    }
+
+    boolean builtInAction(int seat) {
+        var member = participants[seat];
+        return member.id != null && (member.bot ? member.externalBotId == null : debug.autoplay);
+    }
+
+    boolean pacedActionReady(int age) {
+        int delay = debug.actionTicks();
+        return age >= delay && roomTicks - lastPacedActionTick >= delay;
+    }
+
+    void recordPacedAction() { lastPacedActionTick = roomTicks; }
     public void configureWorld(WorldPolicy policy) {
         worldPolicy = Objects.requireNonNull(policy);
         if (!policy.allowConvenienceHints() && convenienceHints) {
@@ -191,11 +273,13 @@ public abstract sealed class TableSession permits RiichiSession, McrSession, Sic
     }
 
     public boolean paused() {
-        if (lobby() || lifecycle == Lifecycle.FINISHED) return false;
-        return pauseForAbsence();
+        return lifecycle != Lifecycle.FINISHED && waitingForHuman();
     }
 
-    protected abstract boolean pauseForAbsence();
+    /** A started match without a seated human that debug settings do not keep running. */
+    private boolean waitingForHuman() {
+        return !lobby() && !debug.unattended && !botOnlyMatch() && !hasSeatedHuman();
+    }
 
     public abstract TimeControl timeControl();
     public abstract boolean configureClock(UUID actor, TimeControl control);
@@ -265,6 +349,7 @@ public abstract sealed class TableSession permits RiichiSession, McrSession, Sic
         replacement.hostId = hostId;
         replacement.removedPlayers.addAll(removedPlayers);
         replacement.worldPolicy = worldPolicy;
+        replacement.debug = debug;
         replacement.configureEquipment(manual, List.of());
         replacement.revision = revision;
         replacement.decision = decision;
@@ -343,7 +428,7 @@ public abstract sealed class TableSession permits RiichiSession, McrSession, Sic
             participants[seat].presence = PlayerPresence.AWAY;
             participants[seat].awayTicks = AWAY_GRACE_TICKS;
         }
-        pendingLeaveDecision = voluntary && !hasSeatedHuman() ? actor : null;
+        pendingLeaveDecision = voluntary && waitingForHuman() ? actor : null;
         changed(false);
     }
 
@@ -411,7 +496,7 @@ public abstract sealed class TableSession permits RiichiSession, McrSession, Sic
     }
 
     public boolean leaveDecision(UUID actor) {
-        return actor != null && actor.equals(pendingLeaveDecision) && !lobby() && !hasSeatedHuman();
+        return actor != null && actor.equals(pendingLeaveDecision) && waitingForHuman();
     }
 
     public boolean resolveLeave(UUID actor, boolean retain) {
@@ -492,17 +577,18 @@ public abstract sealed class TableSession permits RiichiSession, McrSession, Sic
         renewIncarnation();
     }
 
-    /** Advances presence and exit timers; returns false when absence or an exit vote blocks the rule tick. */
     /**
-     * Lets built-in bots draw their winds and confirm readiness at ordinary tables, after every seated human has
-     * drawn. Call only between matches, after {@link #tickRoom()} allows the tick.
+     * Advances wind drawing and readiness for automated seats while the room is open.
      */
     protected final void tickLobbyBots() {
-        if (++lobbyTicks % 12 != 0) return;
-        if (seating.stage == RoomSeating.Stage.DRAWING)
+        if (++lobbyTicks < debug.actionTicks()) return;
+        lobbyTicks = 0;
+        if (seating.stage == RoomSeating.Stage.DRAWING && !debug.autoplay)
             for (int seat = 0; seat < capacity; seat++)
                 if (participants[seat].id != null && !participants[seat].bot && seating.winds[seat] < 0) return;
-        for (int seat = 0; seat < capacity; seat++) if (participants[seat].bot && participants[seat].externalBotId == null) {
+        for (int seat = 0; seat < capacity; seat++) if (builtInAction(seat)) {
+            if (!participants[seat].bot && (participants[seat].ready
+                || participants[seat].presence != PlayerPresence.SEATED)) continue;
             var actions = roomActions(seat);
             int ready = actions.indexOf(new RoomAction(RoomAction.Type.READY));
             if (ready >= 0) { actRoom(participants[seat].id, decision, actions.get(ready)); return; }
@@ -513,6 +599,7 @@ public abstract sealed class TableSession permits RiichiSession, McrSession, Sic
         }
     }
 
+    /** Advances presence and exit timers and checks whether the rule tick can run. */
     protected final boolean tickRoom() {
         for (int seat = 0; seat < capacity; seat++) {
             var participant = participants[seat];
@@ -544,12 +631,22 @@ public abstract sealed class TableSession permits RiichiSession, McrSession, Sic
             return false;
         }
         if (exitCooldown > 0) exitCooldown--;
+        roomTicks++;
         return true;
     }
 
     protected final boolean humanClockActive(int seat) {
         // Away and disconnected humans keep their clocks, so their turns still time out while someone is seated.
-        return !paused() && exitVote == null && occupied(seat) && !participants[seat].bot;
+        return debug.clock && !paused() && exitVote == null && occupied(seat)
+            && !participants[seat].bot && !debug.autoplay;
+    }
+
+    final boolean automatedMatchResult() {
+        return debug.autoplay || debug.resultDelayMillis > 0 || botOnlyMatch();
+    }
+
+    final void tickFinishedMatch(int age, int defaultTicks) {
+        if (age >= debug.resultTicks(defaultTicks)) returnToLobby(!botOnlyMatch());
     }
 
     /** Charges all responders before any action can close their shared decision window. */
@@ -568,8 +665,24 @@ public abstract sealed class TableSession permits RiichiSession, McrSession, Sic
             if (matchDecision() != token) break;
             var actions = legalActions.apply(seat);
             if (actions.isEmpty()) continue;
-            int choice = automaticAction.applyAsInt(seat);
-            if (choice >= 0) { apply.accept(seat, choice); continue; }
+            if ((debug.paceMillis > 0 || debug.autoplay) && builtInAction(seat)) {
+                int elapsed = age.getAsInt();
+                if (pacedActionReady(elapsed)) {
+                    int choice = botAction.applyAsInt(seat);
+                    if (choice >= 0) {
+                        recordPacedAction();
+                        apply.accept(seat, choice);
+                    }
+                }
+                continue;
+            }
+            int choice = debug.paceMillis == 0 || pacedActionReady(age.getAsInt())
+                ? automaticAction.applyAsInt(seat) : -1;
+            if (choice >= 0) {
+                if (debug.paceMillis > 0) recordPacedAction();
+                apply.accept(seat, choice);
+                continue;
+            }
             if (participants[seat].bot) {
                 if (age.getAsInt() >= AUTO_ACTION_TICKS) {
                     choice = botAction.applyAsInt(seat);
@@ -659,9 +772,7 @@ public abstract sealed class TableSession permits RiichiSession, McrSession, Sic
             case READY -> participants[seat].ready = !participants[seat].ready;
             case LEAVE_ROOM -> removeMember(seat);
             case BEGIN_SEATING -> {
-                seating.begin(capacity, manual, seed ^ decision);
-                resetReadiness();
-                if (!manual) assignSeats();
+                beginSeating();
             }
             case DRAW_WIND -> {
                 seating.draw(seat, action.arguments().get(0));
@@ -685,6 +796,12 @@ public abstract sealed class TableSession permits RiichiSession, McrSession, Sic
         changed(true);
         if (allReady()) startMatch();
         return true;
+    }
+
+    private void beginSeating() {
+        seating.begin(capacity, manual, debug.wallSeed(seed ^ decision, 0));
+        resetReadiness();
+        if (!manual) assignSeats();
     }
 
     protected final boolean allReady() {

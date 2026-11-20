@@ -77,6 +77,7 @@ public final class TableCommands {
                 })));
         dispatcher.register(Commands.literal("mchjong")
             .then(world)
+            .then(TableDebugCommands.commands())
             .then(Commands.literal("table").requires(source -> source.hasPermission(2))
                 .then(Commands.literal("close").then(Commands.argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
                     .executes(context -> {

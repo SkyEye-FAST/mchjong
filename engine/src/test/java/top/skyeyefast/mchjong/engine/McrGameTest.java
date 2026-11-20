@@ -21,7 +21,10 @@ class McrGameTest {
         assertEquals(McrGame.Phase.SHUFFLE, game.phase());
         assertNull(game.view(0).opening());
         play(game, 0, SHUFFLE);
-        for (int seat = 0; seat < 4; seat++) play(game, seat, BUILD_WALL);
+        for (int seat = 0; seat < 4; seat++) {
+            play(game, seat, BUILD_WALL);
+            assertTrue(game.actions(seat).stream().noneMatch(action -> action.type() == BUILD_WALL));
+        }
         assertNull(McrCodec.decodeView(McrCodec.encodeView(game.view(0))).opening());
         play(game, 0, PICK_UP_DICE);
         play(game, 0, ROLL_DICE);

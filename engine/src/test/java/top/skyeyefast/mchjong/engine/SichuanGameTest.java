@@ -28,6 +28,7 @@ class SichuanGameTest {
                     assertEquals(unrolled, view.wall().die1() == 0);
                 }
                 if (manual.physicalPhase()) {
+                    assertEquals(automatic.initialOpening(), manual.initialOpening());
                     var current = manual;
                     int seat = java.util.stream.IntStream.range(0, 4).filter(s -> !current.actions(s).isEmpty()).findFirst().orElseThrow();
                     assertTrue(manual.act(seat, manual.decision(), 0));

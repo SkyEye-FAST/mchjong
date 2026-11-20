@@ -39,10 +39,13 @@ public final class SichuanGame {
     public SichuanGame(long seed) { this(seed, SichuanPreset.SBR_2025.config(), Tile.sichuanSet()); }
     public SichuanGame(long seed, SichuanRules rules, List<Integer> stock) { this(seed, rules, stock, false); }
     public SichuanGame(long seed, SichuanRules rules, List<Integer> stock, boolean manual) {
+        this(seed, rules, stock, manual, seed);
+    }
+    SichuanGame(long seed, SichuanRules rules, List<Integer> stock, boolean manual, long firstWallSeed) {
         this.rules = Objects.requireNonNull(rules);
         this.manual = manual;
         nextWallSeed = seed + WALL_SEED_STEP;
-        startHand(new SichuanWall(seed, 0, stock, rules.eastWestLongWall()));
+        startHand(new SichuanWall(firstWallSeed, 0, stock, rules.eastWestLongWall()));
         validate();
     }
 
@@ -73,6 +76,14 @@ public final class SichuanGame {
     public boolean manual() { return manual; }
     public boolean physicalPhase() { return manual && (phase == Phase.SHUFFLE || phase == Phase.BUILD_WALL || phase == Phase.DEAL); }
 
+    private static int dealPacketSize(int packet) { return packet < 12 ? 4 : packet == 12 ? 2 : 1; }
+
+    private static int dealPosition(int packet, int tile) {
+        // The dealer takes the first and third stacks before the other single tiles.
+        if (packet == 12 && tile == 1) return 52;
+        return packet < 12 ? packet * 4 + tile : 48 + packet - 12;
+    }
+
     private ManualHandling.Host host() {
         return new ManualHandling.Host() {
             public ManualHandling.Stage stage() {
@@ -87,18 +98,19 @@ public final class SichuanGame {
             public int dealer() { return SichuanGame.this.dealer(); }
             public int turn() { return turn; }
             // After three rounds of four, the dealer jumps to two tiles and each other player takes one.
-            public int packetSize(int packet) { return packet < 12 ? 4 : packet == 12 ? 2 : 1; }
+            public int packetSize(int packet) { return dealPacketSize(packet); }
             public void phase(ManualHandling.Stage stage) { phase = Phase.valueOf(stage.name()); changed(); }
             // The wall was shuffled and its dice were thrown privately when the hand started.
             public void shuffled() {}
             public void opened() {}
             public void packet(int seat, int count) {
                 var player = players[seat];
-                if (handling.packets == 12) {
-                    player.hand.add(wall.take(48));
-                    player.drawn = wall.take(52);
-                    player.hand.add(player.drawn);
-                } else for (int i = 0; i < count; i++) player.hand.add(wall.draw());
+                for (int i = 0; i < count; i++) {
+                    int position = dealPosition(handling.packets, i);
+                    int tile = wall.take(position);
+                    player.hand.add(tile);
+                    if (position == 52) player.drawn = tile;
+                }
             }
             public void dealt() {
                 SichuanGame.this.dealt();
@@ -152,7 +164,21 @@ public final class SichuanGame {
         wins.addAll(state.wins()); ledger.addAll(state.ledger()); result = state.result();
         manual = state.manual(); handling = ManualHandling.restore(state.handling());
         validate();
+        if (physicalPhase()) initialOpening = reconstructOpening();
         revision = Math.addExact(revision, 1); decision = Math.addExact(decision, 1);
+    }
+
+    private SichuanWall.State reconstructOpening() {
+        var current = wall.save();
+        var slots = new ArrayList<>(current.slots());
+        var dealt = new int[4];
+        // Before the complete deal, hands are still in packet order.
+        for (int packet = 0; packet < handling.packets; packet++) {
+            int seat = (current.dealer() + packet) % 4;
+            for (int i = 0; i < dealPacketSize(packet); i++)
+                slots.set(wall.slotAt(dealPosition(packet, i)), players[seat].hand.get(dealt[seat]++));
+        }
+        return new SichuanWall.State(slots, current.dealer(), current.die1(), current.die2(), 0, current.eastWestLongWall());
     }
     public static SichuanGame restore(State state) { return new SichuanGame(Objects.requireNonNull(state)); }
     public Phase phase() { return phase; }
@@ -172,10 +198,16 @@ public final class SichuanGame {
         return SichuanSettlement.points(entries);
     }
     public boolean nextHand() {
+        return nextHand(nextWallSeed);
+    }
+    boolean nextHand(TableDebugSettings debug) {
+        return nextHand(debug.wallSeed(nextWallSeed, handNumber));
+    }
+    private boolean nextHand(long wallSeed) {
         if (phase != Phase.HAND_END) return false;
         int nextDealer = result.nextDealer(dealer());
         handNumber++;
-        startHand(new SichuanWall(nextWallSeed, nextDealer, Tile.sichuanSet(), rules.eastWestLongWall()));
+        startHand(new SichuanWall(wallSeed, nextDealer, Tile.sichuanSet(), rules.eastWestLongWall()));
         nextWallSeed += WALL_SEED_STEP;
         changed(); validate(); return true;
     }

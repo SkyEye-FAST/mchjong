@@ -38,7 +38,8 @@ public final class McrSession extends TableSession {
         var roster = roster(participants);
         var session = new McrSession(tableId, seed);
         for (int seat = 0; seat < 4; seat++) session.participants[seat] = Participant.restore(roster.get(seat));
-        session.hostId = roster.stream().filter(player -> !player.bot()).findFirst().orElseThrow().id();
+        session.hostId = roster.stream().filter(player -> !player.bot()).map(TableParticipant::id).findFirst()
+            .orElseThrow(() -> new IllegalArgumentException("A positioned MCR room requires a human host"));
         for (var participant : session.participants) if (participant.bot) participant.presence = PlayerPresence.SEATED;
         session.seating.positioned(4);
         session.configureEquipment(false, stock);
@@ -81,7 +82,7 @@ public final class McrSession extends TableSession {
             if (game.phase() == McrGame.Phase.HAND_END || game.phase() == McrGame.Phase.MATCH_END) finishReplay();
         }
         if (game.decision() != decision) resetDecision(false);
-        if (game.phase() == McrGame.Phase.HAND_END)
+        if (game.phase() == McrGame.Phase.HAND_END && !botOnlyMatch())
             for (int bot = 0; bot < 4; bot++) if (participants[bot].bot) confirmed |= 1 << bot;
         if (game.phase() == McrGame.Phase.MATCH_END) lifecycle = Lifecycle.FINISHED;
         if (recorder == null && replay != null && game.initialHands() != null && game.result() == null)
@@ -134,7 +135,7 @@ public final class McrSession extends TableSession {
     protected void startMatch() {
         if (!equipped()) throw new IllegalStateException("Cannot start MCR without its complete stock");
         roster(participants());
-        game = McrGame.fromStock(seed, stock, manual);
+        game = McrGame.fromStock(debug.wallSeed(seed, 0), stock, manual);
         if (worldPolicy.replaysEnabled()) {
             long now = System.currentTimeMillis();
             replay = new ReplayMatch(UUID.randomUUID(), tableId, now, now,
@@ -160,18 +161,25 @@ public final class McrSession extends TableSession {
     public void tick() {
         if (!tickRoom()) return;
         if (game == null) { tickLobbyBots(); return; }
-        if (lifecycle == Lifecycle.FINISHED) return;
+        if (lifecycle == Lifecycle.FINISHED && !automatedMatchResult()) return;
         age = Math.min(14_400, age + 1);
+        if (lifecycle == Lifecycle.FINISHED) { tickFinishedMatch(age, SETTLEMENT_TICKS); return; }
         if (game.phase() == McrGame.Phase.HAND_END) {
-            if (age >= SETTLEMENT_TICKS) nextHand();
+            if (age >= debug.resultTicks(SETTLEMENT_TICKS)) nextHand();
             if (age % 10 == 0) changed(false);
             return;
         }
         tickTurns(List.of(0, 1, 2, 3), clocks, () -> age, game::actions, this::clockActive,
             action -> action.type() == McrAction.Type.PASS || manual && game.physicalPhase(),
             action -> action.type() == McrAction.Type.DISCARD ? action.tiles().get(0) : Tile.ABSENT,
-            game::drawn, this::automaticAction, seat -> game.physicalPhase() ? 0 : McrBot.choose(game.view(seat)),
+            game::drawn, this::automaticAction, seat -> forcedAction(seat) ? 0 : McrBot.choose(game.view(seat)),
             (seat, index) -> apply(seat, game.decision(), index));
+    }
+
+    private boolean forcedAction(int seat) {
+        var actions = game.actions(seat);
+        return game.physicalPhase() || actions.size() == 1 && (actions.get(0).type() == McrAction.Type.DRAW
+            || actions.get(0).type() == McrAction.Type.REPLACE_FLOWER);
     }
 
     private int automaticAction(int seat) {
@@ -190,9 +198,7 @@ public final class McrSession extends TableSession {
             }
             return discard;
         }
-        var actions = game.actions(seat);
-        if (actions.size() == 1 && (actions.get(0).type() == McrAction.Type.DRAW
-            || actions.get(0).type() == McrAction.Type.REPLACE_FLOWER)) return 0;
+        if (forcedAction(seat)) return 0;
         return participants[seat].bot ? -1 : McrAutomation.action(automation.get(seat), game.view(seat));
     }
 
@@ -214,14 +220,13 @@ public final class McrSession extends TableSession {
     }
 
     private void nextHand() {
-        game.nextHand();
+        game.nextHand(debug.wallSeed(seed + McrGame.WALL_SEED_STEP * game.handNumber(), game.handNumber()));
         if (replay != null) recorder = manual ? null : new McrReplayRecorder(game);
         confirmed = 0;
         resetDecision(true);
         changed(false);
     }
 
-    @Override protected boolean pauseForAbsence() { return !hasSeatedHuman(); }
     @Override protected boolean allowsBots() { return worldPolicy.allowBots(); }
 
     @Override protected void addBotChoices(List<RoomAction> actions, int target, Participant member) {
@@ -261,7 +266,7 @@ public final class McrSession extends TableSession {
             visibleClocks.add(new TimeControl.Clock(clock.moveTicks(), clock.reserveTicks(), clockActive(seat)));
         }
         return new View(tableId, incarnation, revision, participants(), seated(), confirmed, paused() || exitVote != null,
-            visibleClocks, game.phase() == McrGame.Phase.HAND_END ? SETTLEMENT_TICKS - age : 0,
+            visibleClocks, game.phase() == McrGame.Phase.HAND_END ? Math.max(0, debug.resultTicks(SETTLEMENT_TICKS) - age) : 0,
             McrView.project(game, viewerSeat(recipient), !paused() && exitVote == null));
     }
 
@@ -292,7 +297,6 @@ public final class McrSession extends TableSession {
             Objects.requireNonNull(timeControl);
             clocks = List.copyOf(clocks);
             if (clocks.size() != (game == null ? 0 : 4) || age < 0 || age > 14_400 || game == null && age != 0
-                || game != null && game.phase() == McrGame.Phase.HAND_END && age >= SETTLEMENT_TICKS
                 || clocks.stream().anyMatch(clock -> clock.active() || clock.moveTicks() < 0
                     || clock.moveTicks() > timeControl.moveSeconds() * 20 || clock.reserveTicks() < 0
                     || clock.reserveTicks() > timeControl.reserveSeconds() * 20))
@@ -341,7 +345,7 @@ public final class McrSession extends TableSession {
     private static List<TableParticipant> roster(List<TableParticipant> participants) {
         var copy = List.copyOf(participants);
         var identities = new HashSet<UUID>();
-        if (copy.size() != 4 || copy.stream().noneMatch(player -> !player.bot())
+        if (copy.size() != 4
             || copy.stream().anyMatch(player -> player.id() == null || player.entityBot() || player.externalBotId() != null
                 || player.bot() && player.difficulty() != BotDifficulty.EASY || !identities.add(player.id())))
             throw new IllegalArgumentException("An MCR session requires four distinct participants in seat order");

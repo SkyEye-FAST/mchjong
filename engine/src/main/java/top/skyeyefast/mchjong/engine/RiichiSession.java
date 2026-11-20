@@ -19,9 +19,26 @@ public final class RiichiSession extends TableSession {
     private transient List<ExternalBot> externalBots = List.of();
     final List<ReplayMatch> archiveQueue = new ArrayList<>();
     final Map<UUID, Integer> pendingExperience = new java.util.HashMap<>();
+    private transient RiichiRig nextRig;
 
     public RiichiSession(UUID tableId, RiichiPreset preset, long seed) {
         this(tableId, preset.config(), seed);
+    }
+
+    public RiichiRig pendingRig() { return nextRig; }
+
+    public boolean queueRig(RiichiRig scenario) {
+        if (rules.preset() != RiichiPreset.MAHJONG_SOUL_4) return false;
+        nextRig = Objects.requireNonNull(scenario);
+        return true;
+    }
+
+    void rigWall(Wall wall, int dealer) {
+        if (nextRig == null) return;
+        if (rules.preset() != RiichiPreset.MAHJONG_SOUL_4) { nextRig = null; return; }
+        int target = host() >= 0 ? host() : dealer;
+        nextRig.arrange(wall, Math.floorMod(target - dealer, capacity));
+        nextRig = null;
     }
 
     public RiichiSession(UUID tableId, RiichiRules rules, long seed) {
@@ -64,7 +81,6 @@ public final class RiichiSession extends TableSession {
         if (lobby()) changed(true);
     }
 
-    @Override protected boolean pauseForAbsence() { return !hasSeatedHuman(); }
     @Override protected boolean allowsCompanionPlayers() { return worldPolicy.allowCompanionPlayers(); }
     @Override protected boolean allowsBots() { return worldPolicy.allowBots(); }
 
