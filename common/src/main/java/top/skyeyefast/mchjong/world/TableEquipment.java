@@ -212,10 +212,20 @@ public final class TableEquipment {
         }
         int seats = cards() ? 4 : rules.players();
         for (var entry : kit.entrySet()) {
+            int needed = 0;
+            int start = entry.getKey() < 0 ? BUST_SLOT : 0, end = entry.getKey() < 0 ? STICK_SLOTS : BUST_SLOT;
+            for (int seat = 0; seat < seats; seat++) {
+                int present = 0;
+                for (int slot = start; slot < end; slot++) {
+                    var stack = copies.get(seat).get(slot);
+                    if (denomination(stack) == entry.getKey()) present += stack.getCount();
+                }
+                needed += Math.max(0, entry.getValue() - present);
+            }
             int available = 0;
             for (var items : contents) for (int slot = MahjongSupplies.TILE_SLOTS; !items.isEmpty() && slot < MahjongSupplies.DYE_SLOT; slot++)
                 if (denomination(items.get(slot)) == entry.getKey()) available += items.get(slot).getCount();
-            if (available < entry.getValue() * seats) {
+            if (available < needed) {
                 var problem = cards() ? entry.getKey() < 0 ? PreparationProblem.DEBT_CARDS : PreparationProblem.SCORING_CARDS
                     : entry.getKey() < 0 ? PreparationProblem.BUST_STICKS : PreparationProblem.POINT_STICKS;
                 if (!problems.contains(problem)) problems.add(problem);
