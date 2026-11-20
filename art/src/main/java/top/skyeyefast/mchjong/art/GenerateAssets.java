@@ -46,16 +46,16 @@ public final class GenerateAssets {
         }
         for (String name : List.of("amethyst", "bone", "calcite", "glass", "quartz", "wood"))
             png("tile_material/" + name, resourceTexture("tile_material/" + name));
-        for (int points : PointStickArtwork.POINTS) {
-            png("point_stick/" + points, PointStickArtwork.texture(points));
+        for (int points : new int[]{0, 100, 1000, 5000, 10000, -10000}) {
+            png("point_stick/" + points, resourceTexture("point_stick/" + points));
             text("assets/mchjong/textures/point_stick/" + points + ".png.mcmeta",
                 "{\"texture\":{\"blur\":true,\"clamp\":true}}");
         }
-        png("item/riichi_stick", PointStickArtwork.texture(1000));
+        png("item/riichi_stick", resourceTexture("item/riichi_stick"));
         for (int points : new int[]{0, 1, 8, 10, 50, 100, -500})
             png("scoring_card/" + points, resourceTexture("scoring_card/" + points));
-        png("gui/sprites/hud/riichi_stick", PointStickArtwork.texture(1000));
-        png("gui/sprites/hud/honba_stick", PointStickArtwork.texture(100));
+        png("gui/sprites/hud/riichi_stick", resourceTexture("gui/sprites/hud/riichi_stick"));
+        png("gui/sprites/hud/honba_stick", resourceTexture("gui/sprites/hud/honba_stick"));
         text("assets/mchjong/models/item/riichi_stick.json", """
             {"textures":{"stick":"mchjong:item/riichi_stick","particle":"mchjong:item/riichi_stick"},
              "elements":[{"from":[2.4,0,7.52],"to":[13.6,0.4,8.48],"shade":false,"faces":{
@@ -81,7 +81,7 @@ public final class GenerateAssets {
     }
 
     private void dice() throws IOException {
-        for (int face = 1; face <= 6; face++) png("item/dice_" + face, DiceArtwork.texture(face));
+        for (int face = 1; face <= 6; face++) png("item/dice_" + face, resourceTexture("item/dice_" + face));
         text("assets/mchjong/models/item/dice.json", """
             {"parent":"minecraft:block/block","textures":{
               "particle":"mchjong:item/dice_1","1":"mchjong:item/dice_1","2":"mchjong:item/dice_2",
