@@ -16,13 +16,19 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Size the tiles of each variant after the tile sets used on real automatic tables, and fit hands, walls, rivers and melds to the new sizes.
 - Give each table sound effect its own subtitle written like the vanilla subtitles of each language, instead of reusing action labels and terms such as the former Chinese wording for placing called tiles.
+- Redesign the interface after the table: screens are felt in a wooden frame, controls are tiles with the primary action in brass and destructive actions in lacquer red, chosen rules and pages are turned face up, and results show the hand's tiles side by side, the scoring rows on a receipt, the points in large figures and the hand grade as a seal.
+- Show maid companions with the face of their current model, and title the table's storage screen with the table's name.
+- Remove the instruction lines from the lobby, the table and the results, together with the personal setting that showed them.
+- Rework the immersive view: larger tiles, each seat as a portrait with its name beside that player's hand, points along the console, the indicators and deposits in a corner box, icon buttons for the table menu, the quick toggles on the left edge, and controls and results at the same size as in the seated view.
 - Turn the viewer's own standing hand toward the camera in the seated view for every variant, while other players still see it upright.
+- Remove the tile counts and status lines such as the current turn from the seat tooltips, together with the display setting for the counts.
 
 ### Fixed
 
 - Keep the replay browser usable when an index entry is unreadable by skipping the affected entry.
 - Count the point sticks and scoring cards already in the stick drawers when checking whether the mahjong boxes can supply a new match, as the drawers are only topped up to the starting kit.
 - Show maid companions by their translated names in the room roster, the seat cards and replays, instead of raw translation keys.
+- Draw riichi and honba sticks in their real proportions with their counts beside them, instead of squeezing them into small blocks.
 
 ## [0.10.0] - 2026-10-17
 

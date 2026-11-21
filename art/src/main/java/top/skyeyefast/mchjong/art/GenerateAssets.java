@@ -56,6 +56,15 @@ public final class GenerateAssets {
             png("scoring_card/" + points, resourceTexture("scoring_card/" + points));
         png("gui/sprites/hud/riichi_stick", resourceTexture("gui/sprites/hud/riichi_stick"));
         png("gui/sprites/hud/honba_stick", resourceTexture("gui/sprites/hud/honba_stick"));
+        for (String name : List.of("icon/arrow_left", "icon/arrow_right", "icon/double_left", "icon/double_right",
+                "icon/first", "icon/last", "icon/dropdown", "icon/check", "icon/exit", "icon/settings", "icon/replays", "icon/view",
+                "portrait/bot"))
+            png("gui/sprites/" + name, resourceTexture("gui/sprites/" + name));
+        for (String name : List.of("felt", "wood")) {
+            png("gui/sprites/" + name, resourceTexture("gui/sprites/" + name));
+            text("assets/mchjong/textures/gui/sprites/" + name + ".png.mcmeta",
+                "{\"gui\":{\"scaling\":{\"type\":\"tile\",\"width\":32,\"height\":32}}}");
+        }
         text("assets/mchjong/models/item/riichi_stick.json", """
             {"textures":{"stick":"mchjong:item/riichi_stick","particle":"mchjong:item/riichi_stick"},
              "elements":[{"from":[2.4,0,7.52],"to":[13.6,0.4,8.48],"shade":false,"faces":{

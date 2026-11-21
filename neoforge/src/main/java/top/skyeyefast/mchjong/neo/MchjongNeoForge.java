@@ -43,9 +43,13 @@ public final class MchjongNeoForge {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
             (net.neoforged.neoforge.event.server.ServerStartingEvent event) -> {
                 top.skyeyefast.mchjong.world.WorldSettings.of(event.getServer());
+                top.skyeyefast.mchjong.stats.StatisticsServer.start(event.getServer());
                 top.skyeyefast.mchjong.config.ServerPresets.load(net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get());
                 top.skyeyefast.mchjong.world.BotServiceClient.load(net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get());
             });
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+            (net.neoforged.neoforge.event.server.ServerStoppedEvent event) ->
+                top.skyeyefast.mchjong.stats.StatisticsServer.stop(event.getServer()));
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
             (net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) -> {
                 if (event.getEntity() instanceof ServerPlayer player) {
@@ -191,6 +195,8 @@ public final class MchjongNeoForge {
             (payload, context) -> top.skyeyefast.mchjong.client.ClientTaiwanNetworking.receive(payload));
         registrar.playToClient(top.skyeyefast.mchjong.network.ReplayPayload.TYPE, top.skyeyefast.mchjong.network.ReplayPayload.CODEC,
             (payload, context) -> top.skyeyefast.mchjong.client.ClientReplays.receive(payload));
+        registrar.playToClient(top.skyeyefast.mchjong.network.StatisticsPayload.TYPE, top.skyeyefast.mchjong.network.StatisticsPayload.CODEC,
+            (payload, context) -> top.skyeyefast.mchjong.client.ClientStatistics.receive(payload));
         registrar.playToClient(top.skyeyefast.mchjong.network.PresetBundlePayload.TYPE, top.skyeyefast.mchjong.network.PresetBundlePayload.CODEC,
             (payload, context) -> top.skyeyefast.mchjong.client.TileFacePresets.receive(payload));
         registrar.playToClient(top.skyeyefast.mchjong.network.StickAppearancePayload.TYPE, top.skyeyefast.mchjong.network.StickAppearancePayload.CODEC,

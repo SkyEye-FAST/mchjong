@@ -18,7 +18,11 @@ final class RoomLobbyControls {
     private RoomLobbyControls() {}
 
     static MahjongButton button(Component label, int x, int y, int width, Runnable action) {
-        return MahjongButton.create(label, ignored -> action.run()).bounds(x, y, width, 20)
+        return button(label, x, y, width, 20, action);
+    }
+
+    static MahjongButton button(Component label, int x, int y, int width, int height, Runnable action) {
+        return MahjongButton.create(label, ignored -> action.run()).bounds(x, y, width, height)
             .tooltip(Tooltip.create(label)).build();
     }
 

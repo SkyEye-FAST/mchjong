@@ -69,6 +69,7 @@ public final class MchjongForgeClient {
             RiichiAudio.tick();
             SeatedCamera.tick();
             ClientReplays.tick();
+            top.skyeyefast.mchjong.client.ClientStatistics.tick();
             top.skyeyefast.mchjong.client.TileFacePresets.tick();
         }
 

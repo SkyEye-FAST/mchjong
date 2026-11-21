@@ -38,7 +38,8 @@ abstract class TableResultsScreen extends Screen {
         return minecraft != null && minecraft.level != null && minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity t ? t : null;
     }
     protected abstract Presentation snapshot();
-    protected abstract void nextHandButton(int width, int height, int scale);
+    /** Adds the button that confirms the next hand within {@code bounds}. */
+    protected abstract void nextHandButton(net.minecraft.client.gui.navigation.ScreenRectangle bounds, int scale);
     protected Component progressText() { return Component.empty(); }
     public void receivedView() { pending = false; rebuild(); }
     @Override public boolean isPauseScreen() { return false; }
@@ -54,7 +55,7 @@ abstract class TableResultsScreen extends Screen {
         var p = snapshot(); if (p == null) return;
         if (revision != p.revision()) pending = false;
         revision = p.revision();
-        int w = canvas().width(), h = canvas().height(), s = immersive() ? 2 : 1;
+        int w = canvas().width(), h = canvas().height(), s = TableCanvas.interfaceScale(immersive());
         if (p.room().exitVote() != null) {
             TableExitControls.voteButtons(pos, p.room(), w, h, s).forEach(this::addRenderableWidget); return;
         }
@@ -65,9 +66,11 @@ abstract class TableResultsScreen extends Screen {
             drawer.setX(w - 10 * s - drawer.getWidth());
             addRenderableWidget(drawer);
         }
-        int span = Math.min(w - 20 * s, 520 * s), left = (w - span) / 2;
-        if (TableSettings.get().show(TableSettings.Information.RESULTS)) {
-            addRenderableWidget(new MahjongButton(10 * s, h - 48 * s, 100 * s, 20 * s,
+        boolean shown = TableSettings.get().show(TableSettings.Information.RESULTS);
+        var frame = new ResultFrame(w, h, s);
+        if (shown) {
+            var tableButton = expanded ? frame.tableButton() : new net.minecraft.client.gui.navigation.ScreenRectangle(10 * s, h - 48 * s, 100 * s, 20 * s);
+            addRenderableWidget(new MahjongButton(tableButton.left(), tableButton.top(), tableButton.width(), tableButton.height(),
                 Component.translatable(expanded ? "ui.mchjong.view_table" : "ui.mchjong.view_results"), ignored -> {
                     if (readout != null) readout.finish(Util.getMillis()); expanded = !expanded; rebuild(); }).textScale(s));
             if (expanded) {
@@ -75,30 +78,30 @@ abstract class TableResultsScreen extends Screen {
                 pages.add(TableResults.Page.HAND); pages.add(TableResults.Page.POINTS);
                 if (p.finished()) pages.add(TableResults.Page.MATCH);
                 if (!p.result().payments().isEmpty()) pages.add(TableResults.Page.PAYMENTS);
-                int tabWidth = span / pages.size();
                 for (int i = 0; i < pages.size(); i++) { var tab = pages.get(i);
-                    addRenderableWidget(new MahjongButton(left + i * tabWidth, 34 * s, tabWidth - 3 * s, 20 * s,
+                    addRenderableWidget(new MahjongButton(frame.tabX(i, pages.size()), frame.top(), frame.tabWidth(pages.size()), frame.tabHeight(),
                         Component.translatable("ui.mchjong.result_page." + tab.ordinal()), ignored -> {
                             if (readout != null) readout.finish(Util.getMillis()); page = tab; rebuild(); }).selected(tab == page).textScale(s));
                 }
-                int top = 58 * s, panelHeight = h - top - 54 * s;
-                if (page == TableResults.Page.POINTS || page == TableResults.Page.MATCH) panelHeight = Math.min(panelHeight, (48 + p.result().seats().size() * 26) * s);
                 if (readout == null) { readout = new ResultReadout(p.result(), started); if (!TableSettings.get().animations) readout.finish(started); }
+                var body = frame.body();
                 results = addRenderableWidget(new TableResults(font, p.result(), p.preset(), p.material(), p.back(), p.backPreset(),
-                    left, top, span, panelHeight, winner, page, started, s).readout(readout).artwork(p.artwork()));
+                    body.left(), body.top(), body.width(), body.height(), winner, page, started, s).readout(readout).artwork(p.artwork()));
             }
         }
+        var primary = shown && expanded ? frame.primary()
+            : new net.minecraft.client.gui.navigation.ScreenRectangle((w - Math.min(260 * s, w - 24 * s)) / 2, h - 26 * s, Math.min(260 * s, w - 24 * s), 20 * s);
         if (p.finished()) {
             int action = p.room().actions().indexOf(new RoomAction(RoomAction.Type.RETURN_TO_LOBBY));
-            if (action >= 0) addRenderableWidget(new MahjongButton((w - 260 * s) / 2, h - 26 * s, 260 * s, 20 * s,
+            if (action >= 0) addRenderableWidget(new MahjongButton(primary.left(), primary.top(), primary.width(), primary.height(),
                 Component.translatable("action.mchjong.return_to_lobby"), ignored -> {
                     if (pending) return; pending = true; RoomLobbyControls.send(pos, p.room(), action); rebuild(); }).primary().textScale(s)).active = !pending;
-        } else nextHandButton(w, h, s);
+        } else nextHandButton(primary, s);
     }
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
         var p = snapshot(); if (p == null) return;
         if (revision != p.revision()) rebuild();
-        var c = canvas(); int mx = (int) c.localX(mouseX), my = (int) c.localY(mouseY), s = immersive() ? 2 : 1;
+        var c = canvas(); int mx = (int) c.localX(mouseX), my = (int) c.localY(mouseY), s = TableCanvas.interfaceScale(immersive());
         c.begin(g);
         try {
             TableBoard board = null;
@@ -110,6 +113,7 @@ abstract class TableResultsScreen extends Screen {
             TableHud.render(font, g, p.board(), p.room(), p.result().seats().stream().map(TableResultState.Seat::status).toList(),
                 c.width(), c.height(), immersive(), TableHud.exclusions(this, null, null, board),
                 p.preset(), p.material(), p.back(), p.backPreset(), mx, my, p.artwork());
+            if (results != null) new ResultFrame(c.width(), c.height(), s).paint(g);
             g.pose().pushPose(); g.pose().translate(0, 0, 600);
             TableExitControls.renderVote(g, font, p.room(), c.width(), c.height(), s);
             TableHud.text(font, g, progressText(), c.width() / 4, c.height() - 38 * s, c.width() / 2, MahjongUi.ACCENT, s);

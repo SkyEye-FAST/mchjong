@@ -51,7 +51,7 @@ final class TableAutomation {
         return toggles;
     }
 
-    int width(int screenWidth) { return expanded ? Math.min(124, Math.max(96, (screenWidth - 28) / 3)) : 44; }
+    int width(int screenWidth) { return expanded ? Math.min(124, Math.max(96, (screenWidth - 28) / 3)) : 24; }
 
     int focusedIndex(GuiEventListener focused) { return focused == null ? -1 : buttons.indexOf(focused); }
 
@@ -65,26 +65,47 @@ final class TableAutomation {
         rebuild.run();
     }
 
-    List<MahjongButton> build(int screenWidth, int bottom, boolean horizontal) {
+    /**
+     * The toggles sit as one column of touching tiles in a grooved group; the strip at the group's foot expands or
+     * collapses the captions. Seated, the group has the width reported by {@link #width} and ends at {@code bottom}.
+     * Immersive, it stands on the left edge below the left seat, in interface units.
+     */
+    List<MahjongButton> build(int screenWidth, int bottom, boolean immersive) {
         buttons = new ArrayList<>();
         var choices = options.get();
         if (choices.isEmpty()) { pending = false; return buttons; }
         int count = choices.size();
-        int width = horizontal ? expanded ? Math.min(180, (screenWidth - 96 - count * 8) / count) : 46 : width(screenWidth) - 20;
-        int gap = horizontal ? 8 : 0;
-        int buttonHeight = horizontal ? 36 : 20;
-        int toggleWidth = horizontal ? 36 : 20;
-        int height = horizontal ? buttonHeight : count * 20 + (count - 1) * gap, top = bottom - height;
-        int horizontalSpan = count * width + count * gap + toggleWidth;
-        int origin = horizontal ? Math.max(8, (screenWidth - horizontalSpan) / 2) : 8;
+        int unit = TableCanvas.interfaceScale(immersive);
+        int inset = 2 * unit, buttonHeight = 15 * unit, strip = buttonHeight;
+        int frameX = immersive ? 4 * unit : 8;
+        int frameWidth = immersive ? (expanded ? Math.min(124, Math.max(96, (screenWidth / unit - 28) / 3)) : 20) * unit
+            : width(screenWidth);
+        int width = frameWidth - 2 * inset;
+        int height = count * buttonHeight;
+        int frameHeight = height + strip + 2 * inset;
+        int frameY = immersive ? TableCanvas.card(3).bottom() + 4 * unit : bottom + inset - frameHeight;
+        int origin = frameX + inset, top = frameY + inset;
+        // Added first so the group is drawn beneath the toggles; its own bounds are only the arrow strip.
+        buttons.add(new MahjongButton(origin, top + height, width, strip,
+            Component.translatable(expanded ? "ui.mchjong.automation_hide" : "ui.mchjong.automation_show"),
+            ignored -> { expanded = !expanded; rebuild.run(); }) {
+                @Override protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+                    MahjongUi.groove(graphics, frameX, frameY, frameWidth, frameHeight);
+                    // The arrow is one more cell of the column, lit like the toggles above it.
+                    boolean lit = isHovered() || isFocused();
+                    if (lit) graphics.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), MahjongUi.HOVER);
+                    MahjongUi.icon(graphics, expanded ? "arrow_left" : "arrow_right", getX() + (getWidth() - 4 * unit + 1) / 2,
+                        getY() + (getHeight() - 7 * unit) / 2, 4 * unit, 7 * unit, MahjongUi.MUTED);
+                }
+            });
         for (int index = 0; index < choices.size(); index++) {
             var choice = choices.get(index);
             String key = choice.key();
             boolean enabled = choice.enabled();
             var label = Component.translatable("settings.mchjong.toggle", Component.translatable(key),
                 Component.translatable(enabled ? "options.on" : "options.off"));
-            var button = new MahjongButton(origin + (horizontal ? index * (width + gap) : 0),
-                top + (horizontal ? 0 : index * (20 + gap)), width, buttonHeight, label, ignored -> {
+            var button = new MahjongButton(origin,
+                top + index * buttonHeight, width, buttonHeight, label, ignored -> {
                 if (pending || !available()) return;
                 pending = true;
                 choice.send().run();
@@ -92,50 +113,31 @@ final class TableAutomation {
             }) {
                 @Override protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
                     var font = Minecraft.getInstance().font;
-                    if (horizontal) renderSurface(graphics);
-                    else MahjongUi.control(graphics, getX(), getY() + 1, getWidth(), 18,
-                        active, isHovered(), isFocused(), enabled, false);
+                    // Plain captions in the groove: on is bright green, off is muted, and the pointer lights the cell.
+                    if (active && (isHovered() || isFocused())) graphics.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), MahjongUi.HOVER);
                     int color = !active ? MahjongUi.DISABLED : enabled ? MahjongUi.POSITIVE : MahjongUi.MUTED;
-                    int markerX = getX() + (horizontal ? 8 : 2), markerSize = horizontal ? 8 : 4;
-                    int markerY = getY() + (getHeight() - markerSize) / 2;
-                    if (enabled) graphics.fill(markerX, markerY, markerX + markerSize, markerY + markerSize, color);
-                    else graphics.renderOutline(markerX, markerY, markerSize, markerSize, color);
+                    boolean shadow = true;
                     var caption = Component.translatable(expanded ? key : key + ".short");
-                    int captionInset = horizontal ? 22 : expanded ? 13 : 8;
-                    float scale = horizontal ? 2 : 1;
-                    int captionWidth = (int) ((getWidth() - captionInset - (horizontal || expanded ? 6 : 2)) / scale);
+                    float scale = unit;
+                    int captionWidth = (int) ((getWidth() - 6 * unit) / scale);
+                    // Centered on the cell's middle; the font's trailing spacing column is left out of the width.
                     graphics.pose().pushPose();
-                    graphics.pose().translate(getX() + captionInset, getY() + getHeight() / 2f, 0);
+                    graphics.pose().translate(getX() + getWidth() / 2f, getY() + getHeight() / 2f, 0);
                     graphics.pose().scale(scale, scale, 1);
-                    if (expanded && font.width(caption) > captionWidth) {
-                        var lines = font.split(caption, captionWidth);
-                        int count = Math.min(2, lines.size());
-                        for (int line = 0; line < count; line++)
-                            graphics.drawString(font, lines.get(line), (captionWidth - font.width(lines.get(line))) / 2,
-                                -count * font.lineHeight / 2 + line * font.lineHeight, color, false);
-                    } else MahjongUi.text(graphics, font, caption, 0, -font.lineHeight / 2, captionWidth, color, true);
+                    var lines = expanded ? font.split(caption, captionWidth) : List.of(caption.getVisualOrderText());
+                    int count = Math.min(2, lines.size());
+                    for (int line = 0; line < count; line++) {
+                        graphics.pose().pushPose();
+                        graphics.pose().translate(-(font.width(lines.get(line)) - 1) / 2f, 0, 0);
+                        graphics.drawString(font, lines.get(line), 0, -count * font.lineHeight / 2 + line * font.lineHeight + 1, color, shadow);
+                        graphics.pose().popPose();
+                    }
                     graphics.pose().popPose();
                 }
             }.selected(enabled);
             button.active = !pending;
             buttons.add(button);
         }
-        buttons.add(new MahjongButton(origin + (horizontal ? count * (width + gap) : width),
-            top + (height - buttonHeight) / 2, toggleWidth, buttonHeight,
-            Component.translatable(expanded ? "ui.mchjong.automation_hide" : "ui.mchjong.automation_show"),
-            ignored -> { expanded = !expanded; rebuild.run(); }) {
-                @Override protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-                    if (horizontal) renderSurface(graphics);
-                    else {
-                        graphics.fill(getX() + 6, getY() + 1, getX() + 14, getY() + 19,
-                            isHoveredOrFocused() ? MahjongUi.HOVER : MahjongUi.PANEL);
-                        if (isFocused()) graphics.renderOutline(getX() + 5, getY() + 1, 10, 18, MahjongUi.ACCENT);
-                    }
-                    MahjongUi.text(graphics, Minecraft.getInstance().font, Component.literal(expanded ? "‹" : "›"),
-                        getX() + 4, getY() + (getHeight() - Minecraft.getInstance().font.lineHeight) / 2,
-                        getWidth() - 8, isHoveredOrFocused() ? MahjongUi.ACCENT : MahjongUi.MUTED, true);
-                }
-            });
         return buttons;
     }
 }

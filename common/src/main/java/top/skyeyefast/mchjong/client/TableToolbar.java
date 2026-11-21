@@ -31,12 +31,39 @@ final class TableToolbar {
     static List<MahjongButton> build(Screen parent, BlockPos pos, TableRoomView room, int width,
                                      boolean immersive, Runnable switchView) {
         var client = Minecraft.getInstance();
-        int scale = immersive ? 2 : 1, right = width - 8 * scale, y = 8 * scale;
+        int scale = TableCanvas.interfaceScale(immersive), right = width - 8 * scale, y = 8 * scale;
         var buttons = new ArrayList<MahjongButton>();
         if (room.exitVote() != null) return buttons;
         String[] keys = {"ui.mchjong.exit", "settings.mchjong.scopes", immersive ? "ui.mchjong.view_seated" : "ui.mchjong.view_immersive", "replay.mchjong.title"};
         Runnable[] actions = {() -> TableExitControls.request(parent, pos, room),
             () -> client.setScreen(new TableOptionsScreen(parent, pos)), switchView, () -> ClientReplays.list(0, "", false)};
+        if (immersive) {
+            // Immersive, the same actions stand as one row of icon tiles in the top-right corner, exit rightmost.
+            String[] icons = {"exit", "settings", "view", "replays"};
+            int size = 18 * scale;
+            for (int index = 0; index < keys.length; index++) {
+                int current = index;
+                String icon = icons[index];
+                var fullCaption = Component.translatable(index == 0 ? "ui.mchjong.exit_hint" : keys[index]);
+                var button = new MahjongButton(width - 4 * scale - size - index * (size + 2 * scale), 4 * scale, size, size,
+                    Component.translatable(keys[index]), ignored -> actions[current].run()) {
+                    @Override protected void renderWidget(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+                        graphics.pose().pushPose();
+                        graphics.pose().translate(getX(), getY(), 0);
+                        graphics.pose().scale(scale, scale, 1);
+                        MahjongUi.tile(graphics, 0, 0, 18, 18, style(), false, isHovered(), isFocused());
+                        var texture = net.minecraft.client.Minecraft.getInstance().getGuiSprites()
+                            .getSprite(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mchjong", "icon/" + icon)).contents();
+                        int w = texture.width(), h = texture.height();
+                        MahjongUi.icon(graphics, icon, (18 - w) / 2, MahjongUi.faceCenter(0, 18, false) + 4 - h / 2, w, h, style().caption());
+                        graphics.pose().popPose();
+                    }
+                };
+                button.setTooltip(Tooltip.create(fullCaption));
+                buttons.add(button);
+            }
+            return buttons;
+        }
         for (int index = 0; index < keys.length; index++) {
             int current = index;
             var fullCaption = Component.translatable(index == 0 ? "ui.mchjong.exit_hint" : keys[index]);

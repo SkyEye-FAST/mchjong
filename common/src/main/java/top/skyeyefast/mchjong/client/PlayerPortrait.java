@@ -3,13 +3,23 @@ package top.skyeyefast.mchjong.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.resources.DefaultPlayerSkin;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import top.skyeyefast.mchjong.engine.RiichiView;
+import top.skyeyefast.mchjong.world.SeatEntity;
 
-/** Player-list skins stay owned and cached by Minecraft; practice bots have a distinct portrait. */
+/**
+ * Faces that fill their square. Players show their skin's face from Minecraft's player list; a companion seated at a
+ * table shows the head of her own current model, rendered from her entity; practice bots have a drawn portrait.
+ */
 final class PlayerPortrait {
-    private static final ResourceLocation MAID_ICON = ResourceLocation.fromNamespaceAndPath("xaerominimap", "entity/icon/sprite/tlm_maid.png");
+    /** A computer player is a mahjong tile with a face, drawn as an image. */
+    private static final net.minecraft.resources.ResourceLocation BOT = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mchjong", "portrait/bot");
     private PlayerPortrait() {}
 
     static int draw(GuiGraphics graphics, RiichiView.Seat player, int x, int y, int size) {
@@ -25,18 +35,16 @@ final class PlayerPortrait {
     static int draw(GuiGraphics graphics, boolean entityBot, boolean bot, String name, int x, int y, int size) {
         if (graphics != null) {
             if (entityBot) {
-                graphics.blit(MAID_ICON, x, y, size, size, 16, 16, 32, 32, 64, 64);
+                graphics.fill(x, y, x + size, y + size, MahjongUi.INPUT);
+                var companion = seatedCompanion(name);
+                if (companion != null) head(graphics, companion, x, y, size);
             } else if (bot) {
-                int pixel = Math.max(1, size / 8);
-                int top = y + size / 4;
-                int eye = size / 4;
-                int middle = x + (size - 2 * pixel) / 2;
-                graphics.fill(x + pixel, top, x + size - pixel, y + size, MahjongUi.EDGE);
-                graphics.fill(x + 2 * pixel, top + pixel, x + size - 2 * pixel, y + size - pixel, MahjongUi.SURFACE);
-                graphics.fill(middle, y, middle + 2 * pixel, top, MahjongUi.ACCENT);
-                graphics.fill(x + eye, y + size / 2, x + eye + pixel, y + size / 2 + pixel, MahjongUi.TEXT);
-                graphics.fill(x + size - eye - pixel, y + size / 2, x + size - eye, y + size / 2 + pixel, MahjongUi.TEXT);
-                graphics.fill(middle, y + size * 3 / 4, middle + 2 * pixel, y + size * 3 / 4 + pixel, MahjongUi.ACCENT);
+                // Replays do not mark companions, so a computer player seated as a companion still shows her face.
+                var companion = seatedCompanion(name);
+                if (companion != null) {
+                    graphics.fill(x, y, x + size, y + size, MahjongUi.INPUT);
+                    head(graphics, companion, x, y, size);
+                } else graphics.blitSprite(BOT, x, y, size, size);
             } else {
                 var connection = Minecraft.getInstance().getConnection();
                 var info = connection == null ? null : connection.getPlayerInfo(name);
@@ -44,5 +52,46 @@ final class PlayerPortrait {
             }
         }
         return size + 4;
+    }
+
+    /**
+     * The seated, non-player entity recorded under {@code name}: tables record a companion by the translation key of
+     * her name, or the name itself when it has none. The nearest match wins.
+     */
+    private static LivingEntity seatedCompanion(String name) {
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.level == null) return null;
+        LivingEntity found = null;
+        double nearest = Double.MAX_VALUE;
+        for (var entity : minecraft.level.entitiesForRendering()) {
+            if (!(entity instanceof LivingEntity living) || living instanceof Player || !(living.getVehicle() instanceof SeatEntity)) continue;
+            var display = living.getName();
+            // Lobbies pass the recorded translation key; results and replays pass the translated name.
+            String recorded = display.getContents() instanceof TranslatableContents translated ? translated.getKey() : display.getString();
+            if (!recorded.equals(name) && !display.getString().equals(name)) continue;
+            double distance = minecraft.player == null ? 0 : living.distanceToSqr(minecraft.player);
+            if (distance < nearest) { nearest = distance; found = living; }
+        }
+        return found;
+    }
+
+    /** The entity's head, facing the viewer and cut to the square, with its face filling the square. */
+    private static void head(GuiGraphics graphics, LivingEntity entity, int x, int y, int size) {
+        float body = entity.yBodyRot, yaw = entity.getYRot(), pitch = entity.getXRot(), head = entity.yHeadRot, headBefore = entity.yHeadRotO;
+        entity.yBodyRot = 180;
+        entity.setYRot(180);
+        entity.setXRot(0);
+        entity.yHeadRot = 180;
+        entity.yHeadRotO = 180;
+        float scale = size * 1.9f;
+        MahjongUi.scissor(graphics, x, y, x + size, y + size);
+        InventoryScreen.renderEntityInInventory(graphics, x + size / 2f, y + size * 0.07f + entity.getEyeHeight() * scale, scale,
+            new Vector3f(), new Quaternionf().rotateZ((float) Math.PI), null, entity);
+        graphics.disableScissor();
+        entity.yBodyRot = body;
+        entity.setYRot(yaw);
+        entity.setXRot(pitch);
+        entity.yHeadRot = head;
+        entity.yHeadRotO = headBefore;
     }
 }

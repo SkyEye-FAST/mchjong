@@ -75,7 +75,7 @@ final class RiichiHints extends TableHintsButton {
         graphics.pose().pushPose();
         graphics.pose().translate(box.x(), box.y(), 0);
         graphics.pose().scale(scale, scale, 1);
-        MahjongUi.panel(graphics, 0, 0, box.width() / scale, box.height() / scale);
+        MahjongUi.groove(graphics, 0, 0, box.width() / scale, box.height() / scale);
         MahjongUi.text(graphics, font, heading, 6, 5, box.width() / scale - 12, MahjongUi.ACCENT, false);
         int tileWidth = box.tileWidth() / scale;
         int tileHeight = Math.round(tileWidth * TileDimensions.LARGE.height() / TileDimensions.LARGE.width());

@@ -78,7 +78,7 @@ public final class SichuanTableScreen extends Screen {
     private TableCanvas canvas() { return presentation.canvas(width, height); }
     private int uiWidth() { return canvas().width(); }
     private int uiHeight() { return canvas().height(); }
-    private int contentScale() { return immersive() ? 2 : 1; }
+    private int contentScale() { return TableCanvas.interfaceScale(immersive()); }
     private double canvasX(double positionX) { return canvas().localX(positionX); }
     private double canvasY(double positionY) { return canvas().localY(positionY); }
     private MahjongTableBlockEntity table() {
@@ -260,10 +260,12 @@ public final class SichuanTableScreen extends Screen {
         if (turnClock != null) {
             var clock = view.clocks().get(view.game().viewerSeat()).after(table().clientViewAgeMillis());
             int textScale = contentScale(), bottom = clockBottom();
-            int nextTop = bottom - (clock.active() ? 28 * contentScale() : 0) - actionHeight;
+            // Immersive, the actions sit on the hand and the clock stands above them; seated, the clock lane is below.
+            int nextTop = immersive() ? bottom + 12 - 4 * textScale - actionHeight : bottom - (clock.active() ? 28 * contentScale() : 0) - actionHeight;
             for (var widget : decisionControls) widget.setY(widget.getY() + nextTop - actionTop);
             actionTop = nextTop;
-            turnClock.update(clock, uiWidth() - 16 * textScale, bottom, textScale);
+            int actionsLeft = decisionControls.stream().mapToInt(net.minecraft.client.gui.components.AbstractWidget::getX).min().orElse(uiWidth() - 12 * textScale);
+            turnClock.update(clock, immersive() ? actionsLeft - 4 * textScale : uiWidth() - 16 * textScale, immersive() ? bottom + 12 - 4 * textScale : bottom, textScale);
         }
         var transform = canvas();
         int mx = (int) Math.floor(transform.localX(mouseX)), my = (int) Math.floor(transform.localY(mouseY));
@@ -310,9 +312,8 @@ public final class SichuanTableScreen extends Screen {
             TableExitControls.renderVote(graphics, font, table().clientTableRoom(), uiWidth(), uiHeight(), textScale);
             super.render(graphics, mx, my, partialTick);
             if (table().clientTableRoom().exitVote() == null && (turnClock == null || !turnClock.visible)
-                && TableSettings.get().show(TableSettings.Information.HELP)) {
-                var help = Component.translatable(view.game().handling() != null && TableHandling.context(view.game()).action() >= 0
-                    ? TableHandling.context(view.game()).help() : "ui.mchjong.help." + TableSettings.get().discardMode.name().toLowerCase(java.util.Locale.ROOT));
+                && view.game().handling() != null && TableHandling.context(view.game()).action() >= 0) {
+                var help = Component.translatable(TableHandling.context(view.game()).help());
                 graphics.pose().pushPose(); graphics.pose().scale(textScale, textScale, 1);
                 MahjongUi.text(graphics, font, help, immersive() ? 106 : 8, uiHeight() / textScale - 11,
                     uiWidth() / textScale - (immersive() ? 118 : 16), MahjongUi.MUTED, false);
@@ -452,7 +453,7 @@ public final class SichuanTableScreen extends Screen {
             int textScale = contentScale(), icons = TableSettings.get().actionTiles ? action.tiles().size() * 10 : 0;
             graphics.pose().pushPose(); graphics.pose().translate(getX() + 4, getY() + 4 * textScale, 0); graphics.pose().scale(textScale, textScale, 1);
             int textWidth = width / textScale - icons - 8;
-            MahjongUi.text(graphics, font, getMessage(), 0, 5, textWidth, captionColor(), false);
+            MahjongUi.text(graphics, font, getMessage(), 0, 5, textWidth, style().caption(), false);
             var deck = table().clientSichuanDeck();
             for (int actionIndex = 0; icons > 0 && actionIndex < action.tiles().size(); actionIndex++) TileGui.tileArtwork(graphics, action.tiles().get(actionIndex), textWidth + actionIndex * 10, 0, 9,
                 false, false, false, false, 0, deck.preset(), deck.material(), deck.back(), deck.backPreset(), tile -> TileMesh.artwork(deck.tile(tile)));

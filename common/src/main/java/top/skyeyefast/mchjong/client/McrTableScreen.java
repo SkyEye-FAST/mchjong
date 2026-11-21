@@ -68,7 +68,7 @@ public final class McrTableScreen extends Screen {
     private TableCanvas canvas() { return presentation.canvas(width, height); }
     private int uiWidth() { return canvas().width(); }
     private int uiHeight() { return canvas().height(); }
-    private int contentScale() { return immersive() ? 2 : 1; }
+    private int contentScale() { return TableCanvas.interfaceScale(immersive()); }
     private double canvasX(double x) { return canvas().localX(x); }
     private double canvasY(double y) { return canvas().localY(y); }
     private MahjongTableBlockEntity table() {
@@ -241,10 +241,12 @@ public final class McrTableScreen extends Screen {
         if (turnClock != null) {
             var clock = view.clocks().get(view.game().viewerSeat()).after(table().clientViewAgeMillis());
             int s = contentScale(), bottom = clockBottom();
-            int nextTop = bottom - (clock.active() ? 28 * contentScale() : 0) - actionHeight;
+            // Immersive, the actions sit on the hand and the clock stands above them; seated, the clock lane is below.
+            int nextTop = immersive() ? bottom + 12 - 4 * s - actionHeight : bottom - (clock.active() ? 28 * contentScale() : 0) - actionHeight;
             for (var widget : decisionControls) widget.setY(widget.getY() + nextTop - actionTop);
             actionTop = nextTop;
-            turnClock.update(clock, uiWidth() - 16 * s, bottom, s);
+            int actionsLeft = decisionControls.stream().mapToInt(net.minecraft.client.gui.components.AbstractWidget::getX).min().orElse(uiWidth() - 12 * s);
+            turnClock.update(clock, immersive() ? actionsLeft - 4 * s : uiWidth() - 16 * s, immersive() ? bottom + 12 - 4 * s : bottom, s);
         }
         var transform = canvas();
         int mx = (int) Math.floor(transform.localX(mouseX)), my = (int) Math.floor(transform.localY(mouseY));
@@ -291,9 +293,8 @@ public final class McrTableScreen extends Screen {
             TableExitControls.renderVote(g, font, table().clientTableRoom(), uiWidth(), uiHeight(), s);
             super.render(g, mx, my, partialTick);
             if (table().clientTableRoom().exitVote() == null && (turnClock == null || !turnClock.visible)
-                && TableSettings.get().show(TableSettings.Information.HELP)) {
-                var help = Component.translatable(view.game().handling() != null && TableHandling.context(view.game()).action() >= 0
-                    ? TableHandling.context(view.game()).help() : "ui.mchjong.help." + TableSettings.get().discardMode.name().toLowerCase(java.util.Locale.ROOT));
+                && view.game().handling() != null && TableHandling.context(view.game()).action() >= 0) {
+                var help = Component.translatable(TableHandling.context(view.game()).help());
                 g.pose().pushPose(); g.pose().scale(s, s, 1);
                 MahjongUi.text(g, font, help, immersive() ? 106 : 8, uiHeight() / s - 11,
                     uiWidth() / s - (immersive() ? 118 : 16), MahjongUi.MUTED, false);
@@ -309,7 +310,7 @@ public final class McrTableScreen extends Screen {
         TableHud.render(font, g, TableBoardState.live(view.game()), table().clientTableRoom(), java.util.stream.IntStream.range(0, 4).<Component>mapToObj(seat -> {
                 var player = view.game().seats().get(seat);
                 return Component.translatable("wind.mchjong." + new String[]{"east", "south", "west", "north"}[Math.floorMod(seat - view.game().dealer(), 4)])
-                    .append("  ").append(Component.translatable(player.winForbidden() ? "mcr.mchjong.win_forbidden" : "mcr.mchjong.flowers", player.flowers().size()));
+                    .append(player.winForbidden() ? Component.literal("\n").append(Component.translatable("mcr.mchjong.win_forbidden")) : Component.empty());
             }).toList(),
             uiWidth(), uiHeight(), immersive(), TableHud.exclusions(this, privateHandBounds(), null, board),
             deck.preset(), deck.material(), deck.back(), deck.backPreset(), mouseX, mouseY, tile -> TileMesh.artwork(deck.tile(tile)));
@@ -421,7 +422,7 @@ public final class McrTableScreen extends Screen {
             int s = contentScale(), icons = TableSettings.get().actionTiles ? action.tiles().size() * 10 : 0;
             g.pose().pushPose(); g.pose().translate(getX() + 4, getY() + 4 * s, 0); g.pose().scale(s, s, 1);
             int textWidth = width / s - icons - 8;
-            MahjongUi.text(g, font, getMessage(), 0, 5, textWidth, captionColor(), false);
+            MahjongUi.text(g, font, getMessage(), 0, 5, textWidth, style().caption(), false);
             var deck = table().clientMcrDeck();
             for (int i = 0; icons > 0 && i < action.tiles().size(); i++) TileGui.tileArtwork(g, action.tiles().get(i), textWidth + i * 10, 0, 9,
                 false, false, false, false, 0, deck.preset(), deck.material(), deck.back(), deck.backPreset(), tile -> TileMesh.artwork(deck.tile(tile)));

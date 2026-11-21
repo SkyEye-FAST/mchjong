@@ -81,6 +81,8 @@ final class ForgeNetworking {
                 (payload, context) -> top.skyeyefast.mchjong.client.ClientTaiwanNetworking.receive(payload))
             .addMain(ReplayPayload.TYPE, ReplayPayload.CODEC,
                 (payload, context) -> top.skyeyefast.mchjong.client.ClientReplays.receive(payload))
+            .addMain(StatisticsPayload.TYPE, StatisticsPayload.CODEC,
+                (payload, context) -> top.skyeyefast.mchjong.client.ClientStatistics.receive(payload))
             .addMain(PresetBundlePayload.TYPE, PresetBundlePayload.CODEC,
                 (payload, context) -> top.skyeyefast.mchjong.client.TileFacePresets.receive(payload))
             .addMain(StickAppearancePayload.TYPE, StickAppearancePayload.CODEC,

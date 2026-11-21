@@ -23,7 +23,10 @@ final class TableTurnClock extends AbstractWidget {
         this.clock = clock;
         this.scale = scale;
         visible = clock.active();
-        setWidth(96 * scale);
+        // As wide as the figures, so its tooltip does not answer over empty table.
+        var font = net.minecraft.client.Minecraft.getInstance().font;
+        int reserve = clock.moveTicks() == 0 || clock.reserveTicks() == 0 ? 0 : font.width("+" + clock.reserveSeconds()) + 3;
+        setWidth((font.width(Integer.toString(clock.moveTicks() == 0 ? clock.reserveSeconds() : clock.moveSeconds())) * 2 + reserve + 6) * scale);
         setHeight(24 * scale);
         setX(right - getWidth());
         setY(bottom - getHeight());
@@ -43,12 +46,10 @@ final class TableTurnClock extends AbstractWidget {
         graphics.pose().pushPose();
         graphics.pose().translate(getX(), getY(), 0);
         graphics.pose().scale(scale, scale, 1);
-        int reserveX = 96 - font.width(reserve);
-        graphics.drawString(font, reserve, reserveX, 11,
-            urgent ? MahjongUi.NEGATIVE : MahjongUi.ACCENT, true);
-        graphics.pose().translate(reserveX - (reserve.isEmpty() ? 0 : 4) - font.width(move) * 2, 2, 0);
-        graphics.pose().scale(2, 2, 1);
-        graphics.drawString(font, move, 0, 0, urgent ? MahjongUi.NEGATIVE : usingReserve ? MahjongUi.ACCENT : MahjongUi.TEXT, true);
+        int reserveX = getWidth() / scale - 5 - font.width(reserve);
+        graphics.drawString(font, reserve, reserveX, 12, urgent ? MahjongUi.NEGATIVE : MahjongUi.ACCENT, true);
+        MahjongUi.big(graphics, font, Component.literal(move), reserveX - (reserve.isEmpty() ? 0 : 3), 4,
+            urgent ? MahjongUi.NEGATIVE : usingReserve ? MahjongUi.ACCENT : MahjongUi.TEXT, 2, 1);
         graphics.pose().popPose();
     }
 
