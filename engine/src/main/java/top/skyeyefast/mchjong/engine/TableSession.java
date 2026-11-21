@@ -193,7 +193,7 @@ public abstract sealed class TableSession permits RiichiSession, McrSession, Sic
     }
 
     public boolean join(UUID id, String name, int seat) {
-        if (id == null || removedPlayer(id) || name == null || name.isBlank() || seat < 0 || seat >= capacity) return false;
+        if (id == null || removedPlayer(id) || name == null || ReplayMatch.isBlankName(name) || seat < 0 || seat >= capacity) return false;
         int existing = seatOf(id);
         if (existing >= 0) {
             if (existing != seat) return false;
@@ -210,7 +210,7 @@ public abstract sealed class TableSession permits RiichiSession, McrSession, Sic
         if (!lobby() || exitVote != null || occupied(seat) || name.chars().anyMatch(Character::isISOControl)) return false;
         Participant participant = participants[seat];
         participant.id = id;
-        participant.name = name.substring(0, Math.min(32, name.length()));
+        participant.name = ReplayMatch.boundedName(name, 32);
         participant.presence = PlayerPresence.SEATED;
         participant.presenceKnown = true;
         if (hostId == null) hostId = id;
@@ -382,14 +382,15 @@ public abstract sealed class TableSession permits RiichiSession, McrSession, Sic
 
     public boolean joinEntityBot(UUID owner, UUID id, String name, int seat) {
         if (!allowsCompanionPlayers()
-            || owner == null || id == null || owner.equals(id) || name == null || name.isBlank()
+            || owner == null || id == null || owner.equals(id) || name == null || ReplayMatch.isBlankName(name)
             || name.chars().anyMatch(Character::isISOControl) || seat < 0 || seat >= capacity || seatOf(id) >= 0
             || hostId != null && seatOf(owner) < 0 || seatOf(owner) >= 0 && participants[seatOf(owner)].bot
             || !lobby() || exitVote != null || occupied(seat)) return false;
         setBot(seat, BotDifficulty.EASY);
         var bot = participants[seat];
         bot.id = id;
-        bot.name = name.substring(0, Math.min(256, name.length()));
+        String displayName = name.length() > 256 ? name.stripLeading() : name;
+        bot.name = ReplayMatch.boundedName(displayName, 256);
         bot.entityBot = true;
         bot.presence = PlayerPresence.SEATED;
         bot.presenceKnown = true;
@@ -826,7 +827,7 @@ public abstract sealed class TableSession permits RiichiSession, McrSession, Sic
         for (int seat = 0; seat < 4; seat++) {
             Participant participant = Objects.requireNonNull(participants[seat]);
             if (participant.id != null && (seat >= capacity || !ids.add(participant.id)
-                || participant.name == null || participant.name.isBlank() || participant.name.length() > 256
+                || participant.name == null || ReplayMatch.isBlankName(participant.name) || participant.name.length() > 256
                 || participant.name.chars().anyMatch(Character::isISOControl)))
                 throw new IllegalStateException("Invalid room participant");
             if (participant.entityBot && (!participant.bot || participant.id == null)

@@ -21,6 +21,8 @@ import org.slf4j.LoggerFactory;
 import top.skyeyefast.mchjong.engine.TableSession;
 import top.skyeyefast.mchjong.network.ReplayPayload;
 import top.skyeyefast.mchjong.network.TableNetworking;
+import top.skyeyefast.mchjong.stats.StatisticsServer;
+import top.skyeyefast.mchjong.world.WorldSettings;
 
 public final class ReplayServer {
     private record State(ReplayStore store, Map<UUID, Long> requests) {}
@@ -33,14 +35,8 @@ public final class ReplayServer {
 
     /** Failed writes remain in the persisted session queue for retry. */
     public static boolean flush(MinecraftServer server, TableSession game) throws IOException {
-        if (!top.skyeyefast.mchjong.world.WorldSettings.of(server).policy().replaysEnabled()) return false;
-        boolean changed = false;
-        for (var match : game.pendingReplays()) {
-            state(server).store().save(match);
-            game.acknowledgeReplay(match.id());
-            changed = true;
-        }
-        return changed;
+        boolean saveReplays = WorldSettings.of(server).policy().replaysEnabled();
+        return StatisticsServer.flush(server, game, saveReplays ? state(server).store() : null);
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -67,7 +63,7 @@ public final class ReplayServer {
     }
 
     private static int send(ServerPlayer player, UUID match, boolean remove, int page, String search, boolean oldestFirst) {
-        if (!top.skyeyefast.mchjong.world.WorldSettings.of(player.server).policy().replaysEnabled()) {
+        if (!WorldSettings.of(player.server).policy().replaysEnabled()) {
             player.sendSystemMessage(Component.translatable("message.mchjong.replays_disabled"));
             return 0;
         }

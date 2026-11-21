@@ -165,15 +165,6 @@ public final class RiichiSession extends TableSession {
             pendingExperience.clear();
             changed = true;
         }
-        if (!policy.replaysEnabled() && (game != null && game.replay != null
-            || game != null && game.recorder != null && !hasExternalBot() || !archiveQueue.isEmpty())) {
-            if (game != null) {
-                game.replay = null;
-                if (!hasExternalBot()) game.recorder = null;
-            }
-            archiveQueue.clear();
-            changed = true;
-        }
         if (lobby()) {
             boolean rosterChanged = false;
             for (int seat = 0; seat < rules.players(); seat++) {
@@ -271,6 +262,8 @@ public final class RiichiSession extends TableSession {
 
     public static RiichiSession restore(State state) {
         Objects.requireNonNull(state);
+        ReplayCodec.validateHistory(state.room().tableId(), MahjongVariant.RIICHI,
+            state.game() == null ? null : state.game().replay(), state.archiveQueue());
         var session = new RiichiSession(state.room().tableId(), state.rules(), state.room().seed());
         session.restoreRoom(state.room());
         session.rules = state.rules();

@@ -219,6 +219,22 @@ Deleting an entry removes it from your replay list without removing other
 participants' access or previously exported files. Server administrators should
 include `<world>/data/mchjong/replays/` in world backups to preserve the archives.
 
+## Statistics and leaderboards
+
+The server keeps statistics for every player who takes part in a match, for
+each variant and, in Riichi mahjong, for three-player and four-player play
+separately. They are recorded whether or not the world keeps replays, and are
+filled once from the replays a world already has. Computer players and maid
+companions are not counted.
+
+Open Profile in the table lobby, or run `/mchjong profile [player]`, to see a
+player's placements, recent trend, rates and most frequent scoring patterns.
+Statistics are visible to everyone on the server. `/mchjong leaderboard
+[variant] [players]` lists the players with the most matches, the best average
+placement, the highest first-place and win rates and the largest single win;
+the placement and rate boards require a minimum number of matches or hands.
+Include `<world>/data/mchjong/statistics/` in world backups.
+
 ## Optional integrations
 
 The following integrations are optional. Install the additional mod for the

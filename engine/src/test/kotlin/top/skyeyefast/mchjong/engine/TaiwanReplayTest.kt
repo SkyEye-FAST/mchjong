@@ -8,6 +8,7 @@ import top.skyeyefast.mchjong.engine.TaiwanAction.Type
 import top.skyeyefast.mchjong.engine.TaiwanFixtures.fixture
 import top.skyeyefast.mchjong.engine.TaiwanFixtures.wait
 import top.skyeyefast.mchjong.engine.TaiwanReplayHand.Kind
+import top.skyeyefast.mchjong.engine.stats.MatchSummary
 
 class TaiwanReplayTest {
     private val players = (0..3).map { ReplayMatch.Participant(UUID(71,it.toLong()),"Player $it",it != 0) }
@@ -29,11 +30,12 @@ class TaiwanReplayTest {
             game = TaiwanCodec.restore(TaiwanCodec.save(game)); recorder = TaiwanReplayRecorder(recording)
             assertTrue(TaiwanReplayPlayback.samePosition(TaiwanReplayPlayback.reconstruct(recording).save(),game.save()))
         }
-        fun finish(): TaiwanReplayHand {
+        fun finish(preserveHand: Int? = null): TaiwanReplayHand {
             var moves = 0
             while (game.phase != TaiwanGame.Phase.FINISHED) {
                 assertTrue(++moves < 1000)
-                if (game.phase == TaiwanGame.Phase.REACTION) pass() else act(game.turn,Type.DISCARD)
+                if (game.phase == TaiwanGame.Phase.REACTION) pass()
+                else act(game.turn,Type.DISCARD,if (game.turn == preserveHand) Tile.kind(game.save().drawn()) else null)
             }
             val hand = recorder.finish(game)
             val replay = ReplayCodec.decode(ReplayCodec.encode(match(hand)),ReplayMatch::class.java)
@@ -133,6 +135,16 @@ class TaiwanReplayTest {
                 own.finish().finalState().outcome().flowerEvent())
         }
     }
+    @Test fun drawStatisticsCountUndeclaredReadyHands() {
+        val run = Run(fixture(mapOf(0 to wait+30),rules=TaiwanPreset.SOUTHERN_COMMON.rules()))
+        run.act(0,Type.DISCARD,30)
+        val hand = run.finish(preserveHand=0)
+        assertNull(hand.settlement().winner())
+        assertEquals(TaiwanWinContext.Ready.NONE,hand.finalState().players()[0].ready())
+        val summary = MatchSummary.of(match(hand),players[0].id)
+        assertEquals(1,summary.drawHands())
+        assertEquals(1,summary.readyAtDraw())
+    }
     @Test fun changedOptionsSelectionEventsWallAndSettlementAreRejected() {
         val run = Run(fixture(mapOf(0 to listOf(33),1 to wait)))
         run.act(0,Type.DISCARD,33); run.act(1,Type.WIN); run.pass()
@@ -184,6 +196,15 @@ class TaiwanReplayTest {
         assertEquals(room.scores().map { s -> 1+room.scores().count { it>s } },archive.header().finalRanks)
         assertEquals(3,archive.participants.count { it.bot }); assertTrue(archive.permits(players[0].id))
         assertFalse(archive.permits(players[1].id)); assertFalse(archive.permits(UUID.randomUUID()))
+        val summary = MatchSummary.of(archive,players[0].id)
+        assertEquals(0,summary.seat())
+        assertEquals(archive.header().finalRanks[0],summary.rank())
+        assertEquals(room.scores()[0],summary.finalPoints())
+        assertNull(MatchSummary.of(archive,players[1].id))
+        assertEquals(3,summary.wins())
+        assertEquals(3,summary.dealIns())
+        assertEquals(15,summary.calledHands())
+        assertEquals(3,summary.patterns()["mchjong:taiwan/declared_ready"])
         ReplayCodec.validate(archive)
         room=TaiwanCodec.restoreSession(TaiwanCodec.saveSession(room)); mount(); repeat(10) { room.tick() }
         assertEquals(listOf(archive),room.pendingReplays())

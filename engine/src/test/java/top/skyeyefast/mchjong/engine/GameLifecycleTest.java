@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import top.skyeyefast.mchjong.engine.stats.MatchSummary;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GameLifecycleTest {
@@ -317,6 +318,36 @@ class GameLifecycleTest {
         assertEquals(RiichiGame.Phase.TURN, practice.phase());
     }
 
+    @Test void nagashiStatisticsUseEachWinnersAwardBeforeOtherNagashiPayments() {
+        var game = started(RiichiPreset.TENHOU_4, 208);
+        int dealer = game.dealer;
+        int child = (dealer + 1) % 4;
+        int other = (dealer + 2) % 4;
+        game.players[dealer].river.add(new RiichiDiscard(Tile.id(Tile.SOUTH, 0, false), false, false, false));
+        game.players[child].river.add(new RiichiDiscard(Tile.id(Tile.SOUTH, 1, false), false, false, false));
+        RiichiSettlement.exhaustive(game);
+        var match = ReplayCodec.decode(ReplayCodec.encode(game.replay), ReplayMatch.class);
+        var hand = match.riichi().hands().getFirst();
+        assertEquals("nagashi", hand.result());
+        assertEquals(8000, hand.deltas().get(dealer));
+        assertEquals(4000, hand.deltas().get(child));
+        for (int seat : new int[]{dealer, child}) {
+            var summary = MatchSummary.of(match, match.participants().get(seat).id());
+            long award = seat == dealer ? 12000 : 8000;
+            assertEquals(1, summary.wins());
+            assertEquals(0, summary.drawHands());
+            assertEquals(0, summary.selfDrawWins());
+            assertEquals(award, summary.winPoints());
+            assertEquals(award, summary.bestWin().points());
+            assertEquals(List.of("Nagashi"), summary.bestWin().patterns());
+            assertEquals(Map.of("Nagashi", 1), summary.patterns());
+        }
+        var losing = MatchSummary.of(match, match.participants().get(other).id());
+        assertEquals(0, losing.drawHands());
+        assertEquals(0, losing.wins());
+        assertEquals(0, losing.dealIns());
+    }
+
     // Match progression has two player-count paths; preset differences have focused rule tests.
     @ParameterizedTest @EnumSource(value = RiichiPreset.class, names = {"TENHOU_4", "MAHJONG_SOUL_3"}) @Timeout(30)
     void completeHanchanAndReloadsPreserveTilesPointsAndPrivacy(RiichiPreset rules) {
@@ -336,6 +367,14 @@ class GameLifecycleTest {
                 assertEquals(game.handNumber, game.replay.handCount());
                 ReplayMatch restored = JSON.fromJson(JSON.toJson(game.replay), ReplayMatch.class);
                 assertEquals(game.replay, restored);
+                var summary = MatchSummary.of(restored, new UUID(1, 1));
+                assertEquals(0, summary.seat());
+                assertEquals(result.finalRanks().getFirst(), summary.rank());
+                assertEquals(result.finalScores().getFirst(), summary.finalScore());
+                assertEquals(2, summary.wins());
+                assertEquals(rules.players() == 3 ? 2 : 5, summary.dealIns());
+                assertEquals(0, summary.calledHands());
+                assertEquals(2, summary.patterns().get("Richi"));
                 assertEquals(TenhouReplay.export(game.replay), TenhouReplay.export(restored));
                 assertFalse(JSON.toJson(restored).contains("\"seed\""), "Sealed replays must not retain RNG seeds");
                 var replayChoices = restored.riichi().hands().stream().flatMap(recorded -> recorded.decisions().stream())

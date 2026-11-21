@@ -18,6 +18,7 @@ public final class TableCommands {
     private TableCommands() {}
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         top.skyeyefast.mchjong.replay.ReplayServer.register(dispatcher);
+        top.skyeyefast.mchjong.stats.StatisticsServer.register(dispatcher);
         var world = Commands.literal("world").requires(source -> source.hasPermission(2))
             .executes(context -> showWorld(context.getSource()))
             .then(Commands.literal("reload").executes(context -> {

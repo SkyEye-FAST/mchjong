@@ -41,6 +41,7 @@ import top.skyeyefast.mchjong.network.TableVariantPayload;
 import top.skyeyefast.mchjong.network.TableNetworking;
 import top.skyeyefast.mchjong.network.TableSeatPayload;
 import top.skyeyefast.mchjong.network.RiichiViewPayload;
+import top.skyeyefast.mchjong.stats.StatisticsServer;
 
 public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     private static final Logger LOGGER = LoggerFactory.getLogger("mchjong");
@@ -612,7 +613,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         if (!checkEquipmentMember(player)) return;
         player.openMenu(new net.minecraft.world.SimpleMenuProvider(
             (id, inventory, owner) -> new top.skyeyefast.mchjong.item.MahjongTableMenu(id, inventory, this),
-            Component.translatable("storage.mchjong.title")));
+            getBlockState().getBlock().getName()));
     }
 
     public int drawerAt(net.minecraft.world.phys.BlockHitResult hit) {
@@ -708,8 +709,9 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     }
 
     public void dropEquipment() {
-        if (level == null || level.isClientSide) return;
-        for (var player : ((ServerLevel) level).players())
+        if (!(level instanceof ServerLevel server)) return;
+        if (host != null) StatisticsServer.retainOnRemoval(server.getServer(), host.session());
+        for (var player : server.players())
             if (player.containerMenu instanceof top.skyeyefast.mchjong.item.PointStickMenu menu && menu.belongsTo(this)) player.closeContainer();
         var pot = equipment.abandonMatch();
         // Clear before spawning: neighbor removal and explosions must never duplicate a loaded set.
@@ -724,16 +726,11 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         net.minecraft.world.level.block.Block.popResource(level, worldPosition, cloth);
         sticks.forEach(stack -> net.minecraft.world.level.block.Block.popResource(level, worldPosition, stack));
         pot.forEach(stack -> net.minecraft.world.level.block.Block.popResource(level, worldPosition, stack));
-        flushReplays();
     }
 
     private void flushReplays() {
         TableSession game = host == null ? null : host.session();
-        boolean pending = game instanceof RiichiSession riichi && !riichi.pendingReplays().isEmpty()
-            || game instanceof McrSession mcr && !mcr.pendingReplays().isEmpty()
-            || game instanceof SichuanSession sichuan && !sichuan.pendingReplays().isEmpty()
-            || game instanceof TaiwanSession taiwan && !taiwan.pendingReplays().isEmpty();
-        if (!(level instanceof ServerLevel server) || !pending
+        if (!(level instanceof ServerLevel server) || game == null || game.pendingReplays().isEmpty()
             || server.getGameTime() < nextArchiveRetry) return;
         try {
             if (top.skyeyefast.mchjong.replay.ReplayServer.flush(server.getServer(), game)) setChanged();

@@ -50,6 +50,7 @@ public final class McrSession extends TableSession {
     /** Presence is deliberately not restored. Old requests cannot target the new incarnation. */
     public static McrSession restore(State state) {
         Objects.requireNonNull(state);
+        ReplayCodec.validateHistory(state.room().tableId(), MahjongVariant.MCR, state.replay(), state.archiveQueue());
         var session = new McrSession(state.room().tableId(), state.room().seed());
         session.restoreRoom(state.room());
         session.stock = state.stock();
@@ -136,13 +137,11 @@ public final class McrSession extends TableSession {
         if (!equipped()) throw new IllegalStateException("Cannot start MCR without its complete stock");
         roster(participants());
         game = McrGame.fromStock(debug.wallSeed(seed, 0), stock, manual);
-        if (worldPolicy.replaysEnabled()) {
-            long now = System.currentTimeMillis();
-            replay = new ReplayMatch(UUID.randomUUID(), tableId, now, now,
-                participants().stream().map(player -> new ReplayMatch.Participant(player.id(), player.name(), player.bot())).toList(),
-                MahjongVariant.MCR, false, null, new McrReplay(List.of()), null, null);
-            recorder = manual ? null : new McrReplayRecorder(game);
-        } else { replay = null; recorder = null; }
+        long now = System.currentTimeMillis();
+        replay = new ReplayMatch(UUID.randomUUID(), tableId, now, now,
+            participants().stream().map(player -> new ReplayMatch.Participant(player.id(), player.name(), player.bot())).toList(),
+            MahjongVariant.MCR, false, null, new McrReplay(List.of()), null, null);
+        recorder = manual ? null : new McrReplayRecorder(game);
         resetDecision(true);
         confirmed = 0;
         lifecycle = Lifecycle.PLAYING;
@@ -309,8 +308,6 @@ public final class McrSession extends TableSession {
                 || confirmed < 0 || confirmed >= 15 || confirmed != 0 && (game == null || game.phase() != McrGame.Phase.HAND_END)
                 || (room.lifecycle() == Lifecycle.LOBBY) != (game == null)
                 || recorder != null && (replay == null || game == null || game.result() != null || recorder.number() != game.handNumber())
-                || replay != null && replay.variant() != MahjongVariant.MCR
-                || archiveQueue.stream().anyMatch(match -> match.variant() != MahjongVariant.MCR || match.handCount() == 0)
                 || game != null && (!Tile.validStandard144Set(stock)
                     || (room.lifecycle() == Lifecycle.FINISHED) != (game.phase() == McrGame.Phase.MATCH_END)))
                 throw new IllegalArgumentException("Invalid MCR session state");

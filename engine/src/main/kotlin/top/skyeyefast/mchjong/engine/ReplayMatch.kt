@@ -19,7 +19,7 @@ data class ReplayMatch(
 ) {
     @JvmRecord
     data class Participant(val id: UUID, val name: String, val bot: Boolean) {
-        init { require(name.isNotBlank() && name.length <= 128) { "Invalid replay player name" } }
+        init { require(name.isNotBlank() && name.length <= NAME_LIMIT) { "Invalid replay player name" } }
     }
 
     @JvmRecord
@@ -48,7 +48,7 @@ data class ReplayMatch(
                     (variant != MahjongVariant.MCR || hands <= 16 && (!complete || hands == 16)) &&
                     (sichuanRules == null || hands <= sichuanRules.matchHands() && (!complete || hands == sichuanRules.matchHands())) &&
                     names.size == (riichiRules?.players() ?: 4) &&
-                    names.none { it.isBlank() || it.length > 128 } &&
+                    names.none { it.isBlank() || it.length > NAME_LIMIT } &&
                     (if (variant == MahjongVariant.TAIWAN) finalScores.isEmpty() && taiwanScores.size == finalRanks.size
                         else taiwanScores.isEmpty() && finalScores.size == finalRanks.size) &&
                     finalScores.none { !it.isFinite() } && finalRanks.none { it !in 1..names.size } &&
@@ -98,6 +98,27 @@ data class ReplayMatch(
     }
 
     fun permits(player: UUID): Boolean = participants.any { !it.bot && it.id == player }
+
+    companion object {
+        internal const val NAME_LIMIT = 128
+
+        @JvmStatic
+        fun isBlankName(name: String): Boolean = name.isBlank()
+
+        @JvmStatic
+        fun recordedName(name: String): String = boundedName(name, NAME_LIMIT)
+
+        @JvmStatic
+        fun boundedName(name: String, limit: Int): String {
+            fun prefix(source: String): String {
+                if (source.length <= limit) return source
+                val end = if (Character.isSurrogatePair(source[limit - 1], source[limit])) limit - 1 else limit
+                return source.substring(0, end)
+            }
+            val candidate = prefix(name)
+            return if (isBlankName(candidate)) prefix(name.trimStart()) else candidate
+        }
+    }
 
     fun appendRiichi(hand: ReplayHand, ended: Boolean): ReplayMatch = copy(
         updatedAt = System.currentTimeMillis(), complete = ended,

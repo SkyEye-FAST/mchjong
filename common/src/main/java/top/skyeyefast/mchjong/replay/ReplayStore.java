@@ -10,6 +10,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Locale;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
 import top.skyeyefast.mchjong.engine.ReplayCodec;
 
@@ -17,21 +19,26 @@ import top.skyeyefast.mchjong.engine.ReplayCodec;
 public final class ReplayStore {
     public static final int MAX_BYTES = 8 * 1024 * 1024;
     private static final int PAGE_SIZE = 12;
+    private static final Logger LOGGER = LoggerFactory.getLogger("mchjong");
     private final Path root;
     private final Gson json;
 
     public ReplayStore(Path root, Gson json) { this.root = root; this.json = json.newBuilder().serializeNulls().create(); }
 
+    public static final class Oversized extends IOException {
+        private Oversized() { super("Replay exceeds the archive size limit"); }
+    }
+
+    /** Archives snapshots sealed by the engine. The load path validates them before playback. */
     public void save(ReplayMatch match) throws IOException {
         if (match.handCount() == 0) throw new IllegalArgumentException("Only completed hands can be archived");
-        ReplayCodec.validate(match);
         if (match.participants().stream().filter(player -> !player.bot())
                 .allMatch(player -> Files.exists(deleted(player.id(), match.id())))) {
             Files.deleteIfExists(root.resolve(match.id() + ".json"));
             return;
         }
         byte[] contents = json.toJson(match).getBytes(StandardCharsets.UTF_8);
-        if (contents.length > MAX_BYTES) throw new IOException("Replay exceeds the archive size limit");
+        if (contents.length > MAX_BYTES) throw new Oversized();
         atomicWrite(root.resolve(match.id() + ".json"), contents);
         byte[] header = json.toJson(match.header()).getBytes(StandardCharsets.UTF_8);
         for (var player : match.participants()) if (!player.bot() && !Files.exists(deleted(player.id(), match.id())))
@@ -69,7 +76,13 @@ public final class ReplayStore {
         var matches = new ArrayList<ReplayMatch.Header>();
         try (var paths = Files.list(directory)) {
             for (Path file : paths.filter(path -> path.getFileName().toString().endsWith(".json")).toList()) {
-                var header = read(file, ReplayMatch.Header.class, 16 * 1024);
+                ReplayMatch.Header header;
+                try {
+                    header = read(file, ReplayMatch.Header.class, 16 * 1024);
+                } catch (IOException invalid) {
+                    LOGGER.warn("Skipping unreadable replay index file {}", file, invalid);
+                    continue;
+                }
                 if (!Files.exists(deleted(player, header.id())) && (query.isEmpty()
                         || header.id().toString().contains(query)
                         || header.names().stream().anyMatch(name -> name.toLowerCase(Locale.ROOT).contains(query))))

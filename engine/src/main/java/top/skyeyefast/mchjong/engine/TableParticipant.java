@@ -14,7 +14,7 @@ public record TableParticipant(UUID id, String name, boolean bot, boolean entity
         Objects.requireNonNull(name);
         Objects.requireNonNull(difficulty);
         if (name.length() > 256 || name.chars().anyMatch(Character::isISOControl)
-            || id != null && name.isBlank() || id == null && (!name.isEmpty() || bot || entityBot || ready)
+            || id != null && ReplayMatch.isBlankName(name) || id == null && (!name.isEmpty() || bot || entityBot || ready)
             || entityBot && !bot || externalBotId != null && (!bot || entityBot
                 || !externalBotId.matches("[a-z0-9][a-z0-9_-]{0,63}")))
             throw new IllegalArgumentException("Invalid table participant");

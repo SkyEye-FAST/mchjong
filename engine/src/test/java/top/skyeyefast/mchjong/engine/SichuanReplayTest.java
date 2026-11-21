@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import top.skyeyefast.mchjong.engine.stats.MatchSummary;
 import static org.junit.jupiter.api.Assertions.*;
 import static top.skyeyefast.mchjong.engine.SichuanAction.Type.*;
 
@@ -131,10 +132,21 @@ class SichuanReplayTest {
         assertEquals(Meld.Type.TRIPLET, game.save().players().get(0).melds().getFirst().type());
         drive(game, recorder, true);
         var hand = recorder.finish(game);
-        var timeline = SichuanReplayPlayback.timeline(match(game.rules(), List.of(hand), false), 0);
+        var replay = match(game.rules(), List.of(hand), false);
+        var timeline = SichuanReplayPlayback.timeline(replay, 0);
         assertEquals(hand.result(), timeline.frames().getLast().state().result());
         assertEquals(1, hand.events().stream().filter(event -> event.kind() == SichuanReplayHand.Kind.PUNG).count());
         assertEquals(0, hand.events().stream().filter(event -> event.kind() == SichuanReplayHand.Kind.KONG).count());
+        var supplier = MatchSummary.of(replay, id(0));
+        assertEquals(0, supplier.seat());
+        assertEquals(0, supplier.rank());
+        assertEquals(1, supplier.dealIns(), "Two players robbed the same kong");
+        assertEquals(1, supplier.calledHands(), "The committed pung survives the robbed upgrade");
+        var winner = MatchSummary.of(replay, id(2));
+        assertEquals(1, winner.wins());
+        assertEquals(0, winner.calledHands());
+        assertEquals(Map.of("robbing_kong", 1), winner.patterns());
+        assertEquals(0, winner.drawHands());
         assertPayments(hand);
     }
 
@@ -168,7 +180,7 @@ class SichuanReplayTest {
         ReplayCodec.validate(match(game.rules(), List.of(hand), false));
     }
 
-    @Test void sessionKeepsSealedHandsUntilMatchEndAndNeverRequeuesAcknowledgedArchives() {
+    @Test void sessionQueuesEachSealedHandWithoutDuplicatingTheMatch() {
         var session = new SichuanSession(TABLE, 711);
         for (int seat = 0; seat < 4; seat++) assertTrue(session.join(id(seat), "Seat " + seat, seat));
         session.seating.positioned(4);
@@ -189,7 +201,8 @@ class SichuanReplayTest {
             }
             assertTrue(session.game().ended());
             assertEquals(number, session.save().replay().handCount());
-            assertEquals(number == 2 ? 1 : 0, session.pendingReplays().size());
+            assertEquals(number, session.pendingReplays().getFirst().handCount());
+            assertEquals(1, session.pendingReplays().size());
             session = SichuanCodec.restoreSession(SichuanCodec.saveSession(session)); seated(session);
             if (number == 1) for (int seat = 0; seat < 4; seat++)
                 assertTrue(session.confirmNextHand(id(seat), TABLE, session.incarnation(), session.game().decision()));
@@ -198,6 +211,7 @@ class SichuanReplayTest {
         assertTrue(archive.complete()); assertEquals(session.game().scores(), archive.sichuan().hands().getLast().finalPoints());
         ReplayCodec.validate(archive);
         assertEquals(archive.sichuan().hands().getLast().finalPoints().stream().map(Integer::doubleValue).toList(), archive.header().finalScores());
+        assertEquals(archive.header().finalRanks().getFirst(), MatchSummary.of(archive, id(0)).rank());
         session.acknowledgeReplay(archive.id());
         session = SichuanCodec.restoreSession(SichuanCodec.saveSession(session));
         session.tick(); session.clearMatch();

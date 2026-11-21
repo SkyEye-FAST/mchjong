@@ -47,7 +47,7 @@ internal object RiichiSettlement {
                 transfer(game, from, winner, ron)
             } else {
                 for (payer in 0 until game.rules.players()) if (payer != winner) {
-                    transfer(game, payer, winner, if (payer == game.dealer) dealerPay else childPay)
+                    transfer(game, payer, winner, tsumoPayment(payer, game.dealer, dealerPay, childPay))
                 }
             }
         }
@@ -130,16 +130,7 @@ internal object RiichiSettlement {
         }
         if (nagashi.isNotEmpty()) {
             for (seat in nagashi) {
-                val score = HandScore(
-                    5,
-                    0,
-                    0,
-                    if (seat == game.dealer) 12000 else 8000,
-                    4000,
-                    if (seat == game.dealer) 4000 else 2000,
-                    listOf(HandScore.Yaku("Nagashi", 5, false)),
-                    0,
-                )
+                val score = nagashiScore(seat == game.dealer)
                 game.wins.add(RiichiView.Win(seat, -1, Tile.ABSENT, score))
                 // Nagashi replaces noten payments. It does not take the riichi pot or honba.
                 payWin(game, seat, -1, score, 0)
@@ -153,10 +144,21 @@ internal object RiichiSettlement {
         finish(game, tenpai[game.dealer], true, false, if (nagashi.isEmpty()) "exhaustive" else "nagashi", before)
     }
 
+    @JvmStatic
     fun nagashiEligible(rules: RiichiRules, melds: List<Meld>, river: List<RiichiDiscard>): Boolean =
         rules.nagashiMangan() && river.isNotEmpty() &&
             (rules.nagashiAllowsCalls() || melds.all { it.closed() }) &&
             river.all { !it.called() && Tile.terminalOrHonor(Tile.kind(it.tile())) }
+
+    @JvmStatic
+    fun nagashiScore(dealer: Boolean): HandScore = HandScore(
+        5, 0, 0, if (dealer) 12000 else 8000, 4000, if (dealer) 4000 else 2000,
+        listOf(HandScore.Yaku("Nagashi", 5, false)), 0,
+    )
+
+    @JvmStatic
+    fun tsumoPayment(payer: Int, dealer: Int, dealerPay: Int, childPay: Int): Int =
+        if (payer == dealer) dealerPay else childPay
 
     private fun transfer(game: RiichiGame, payer: Int, recipient: Int, points: Int) {
         if (payer == recipient || points < 0) throw IllegalStateException("Invalid point transfer")
