@@ -51,11 +51,28 @@ public final class RiichiAnimation implements TableDeal {
     private final long[] riichiStarted = new long[4];
     private List<Cue> cues = List.of();
 
+    private net.minecraft.core.BlockPos table;
+
     public static RiichiAnimation of(MahjongTableBlockEntity table) {
-        return TABLES.computeIfAbsent(table, ignored -> new RiichiAnimation());
+        var animation = TABLES.computeIfAbsent(table, ignored -> new RiichiAnimation());
+        animation.table = table.getBlockPos();
+        return animation;
     }
 
-    public List<Frame> settled() { return settled; }
+    public List<Frame> settled() { return facingCamera(settled); }
+
+    private List<Frame> facingCamera(List<Frame> frames) {
+        float lean = view == null ? 0 : SeatedLean.degrees(table);
+        if (lean <= 0) return frames;
+        int viewer = view.viewerSeat();
+        return frames.stream().map(frame -> {
+            var piece = frame.piece();
+            if (piece.seat() != viewer || piece.area() != RiichiTableScene.Area.HAND || piece.flat() || frame.pitch() != 0) return frame;
+            var position = SeatedLean.position(piece.position(), piece.yaw(), lean, RiichiTableScene.DIMENSIONS.height());
+            return new Frame(new RiichiTableScene.Piece(piece.tile(), piece.seat(), piece.area(), piece.index(), position,
+                piece.yaw(), piece.flat(), piece.back()), -lean);
+        }).toList();
+    }
     public boolean dealing(long now) { return now < openingUntil; }
 
     @Override public double dealProgress(int seat, int index, long now) {
@@ -93,7 +110,10 @@ public final class RiichiAnimation implements TableDeal {
         return new Key(piece.area(), piece.seat(), piece.index());
     }
 
-    public List<Frame> sample(long now) {
+    public List<Frame> sample(long now) { return facingCamera(table(now)); }
+
+    // Motions start from the table pose; the camera-facing lean is applied only on output.
+    private List<Frame> table(long now) {
         if (now >= ending) return settled;
         return settled.stream().map(target -> motions.get(key(target.piece())).at(now)).toList();
     }
@@ -119,7 +139,7 @@ public final class RiichiAnimation implements TableDeal {
             && (view.playerHandVisibility() != top.skyeyefast.mchjong.engine.PlayerHandVisibility.RIICHI || view.viewerSeat() < 0
                 || view.seats().get(view.viewerSeat()).riichi() == next.seats().get(next.viewerSeat()).riichi());
         if (sameViewer && next.revision() <= view.revision()) return;
-        List<Frame> before = sample(now);
+        List<Frame> before = table(now);
         List<Frame> targets = RiichiTableScene.build(next).stream().map(RiichiAnimation::frame).toList();
         boolean newHand = sameViewer && next.handNumber() != view.handNumber()
             && next.phase() == RiichiView.Phase.TURN && next.seats().stream().allMatch(seat -> seat.river().isEmpty());
