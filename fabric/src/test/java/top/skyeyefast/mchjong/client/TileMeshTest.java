@@ -148,7 +148,7 @@ class TileMeshTest {
             TileMesh.drawFace(new PoseStack(), mesh, 0, false, 0);
             assertTrue(mesh.vertices.subList(0, bodyVertices).stream().allMatch(vertex -> vertex.color == material.color()), material.name());
             assertTrue(mesh.vertices.subList(bodyVertices, mesh.vertices.size()).stream().allMatch(vertex -> vertex.color == 0xffffffff), material.name());
-            assertEquals(TileDimensions.LARGE.depth() / 2, mesh.vertices.getLast().position.z);
+            assertEquals(TileDimensions.CANONICAL.depth() / 2, mesh.vertices.getLast().position.z);
         }
     }
 
@@ -161,8 +161,8 @@ class TileMeshTest {
         var face = mesh.vertices.subList(mesh.vertices.size() - 12, mesh.vertices.size());
         assertTrue(face.stream().allMatch(vertex -> vertex.position.y > 0.036 && vertex.normal.y > 0.99));
         for (var vertex : face) {
-            assertEquals(.5f + vertex.position.x / (TileDimensions.LARGE.width() - .003f), vertex.u, 1e-6);
-            assertEquals(.5f + vertex.position.z / (TileDimensions.LARGE.height() - .003f), vertex.v, 1e-6);
+            assertEquals(.5f + vertex.position.x / (TileDimensions.CANONICAL.width() - .003f), vertex.u, 1e-6);
+            assertEquals(.5f + vertex.position.z / (TileDimensions.CANONICAL.height() - .003f), vertex.v, 1e-6);
         }
         var pattern = new Mesh();
         TileMesh.drawBackPattern(pose, pattern, true, 0);
@@ -173,8 +173,8 @@ class TileMeshTest {
         var standing = new Mesh();
         TileMesh.drawBackPattern(new PoseStack(), standing, false, 0);
         for (var vertex : standing.vertices) {
-            assertEquals(.5f - vertex.position.x / (TileDimensions.LARGE.width() - .003f), vertex.u, 1e-6);
-            assertEquals(.5f - vertex.position.y / (TileDimensions.LARGE.height() - .003f), vertex.v, 1e-6);
+            assertEquals(.5f - vertex.position.x / (TileDimensions.CANONICAL.width() - .003f), vertex.u, 1e-6);
+            assertEquals(.5f - vertex.position.y / (TileDimensions.CANONICAL.height() - .003f), vertex.v, 1e-6);
         }
     }
 

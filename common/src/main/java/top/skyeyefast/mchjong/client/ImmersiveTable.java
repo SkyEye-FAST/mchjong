@@ -93,8 +93,8 @@ final class ImmersiveTable {
     void tile(int tile, int side, double x, double z, double width, boolean back, boolean sideways, boolean dim, double h) {
         double w = sideways ? width * ratio : width, d = sideways ? width : width * ratio;
         double top = h + thickness(width);
-        double scale = thickness(width) / TileDimensions.LARGE.depth();
-        double backLayer = (TileMesh.CORE_BACK + TileDimensions.LARGE.depth() / 2) * scale;
+        double scale = thickness(width) / TileDimensions.CANONICAL.depth();
+        double backLayer = (TileMesh.CORE_BACK + TileDimensions.CANONICAL.depth() / 2) * scale;
         double bodyLayer = (TileMesh.CORE_FRONT - TileMesh.CORE_BACK) * scale;
         double faceLayer = thickness(width) - backLayer - bodyLayer;
         boolean showBack = back || tile < 0;
@@ -113,7 +113,7 @@ final class ImmersiveTable {
 
     void standing(int tile, int side, double x, double z, double w) {
         double d = thickness(w), h = w * ratio;
-        double scale = thickness(w) / TileDimensions.LARGE.depth();
+        double scale = thickness(w) / TileDimensions.CANONICAL.depth();
         double coreBack = TileMesh.CORE_BACK * scale, coreFront = TileMesh.CORE_FRONT * scale;
         contact(side, x, z, w, d);
         box(side, x, z + (coreBack - d / 2) / 2, w, coreBack + d / 2, 0, h, backColor, backColor);

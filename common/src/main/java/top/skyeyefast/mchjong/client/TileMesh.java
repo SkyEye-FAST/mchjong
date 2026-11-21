@@ -11,9 +11,9 @@ import net.minecraft.world.item.DyeColor;
 
 /** Material body, optional dyed back and opaque white face share one physical tile envelope. */
 public final class TileMesh {
-    private static final float WIDTH = TileDimensions.LARGE.width();
-    private static final float HEIGHT = TileDimensions.LARGE.height();
-    private static final float DEPTH = TileDimensions.LARGE.depth();
+    private static final float WIDTH = TileDimensions.CANONICAL.width();
+    private static final float HEIGHT = TileDimensions.CANONICAL.height();
+    private static final float DEPTH = TileDimensions.CANONICAL.depth();
     public static final ResourceLocation BACK = ResourceLocation.fromNamespaceAndPath(MahjongContent.MOD_ID, "textures/tile/back.png");
     public static ResourceLocation atlas(top.skyeyefast.mchjong.item.TileFacePreset preset) {
         return TileFacePresets.definition(preset).atlas();

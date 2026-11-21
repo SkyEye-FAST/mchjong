@@ -13,6 +13,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed
 
+- Size the tiles of each variant after the tile sets used on real automatic tables, and fit hands, walls, rivers and melds to the new sizes.
 - Give each table sound effect its own subtitle written like the vanilla subtitles of each language, instead of reusing action labels and terms such as the former Chinese wording for placing called tiles.
 
 ### Fixed
