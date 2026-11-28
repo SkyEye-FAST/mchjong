@@ -31,21 +31,25 @@ public record TableCanvas(int screenWidth, int screenHeight, boolean immersive) 
     void end(GuiGraphics graphics) { if (immersive) graphics.pose().popPose(); }
 
     /**
-     * Interface units per canvas pixel: about one GUI pixel each, as in the seated view, so buttons, plates and the
-     * settlement keep their size across views. Seated it is 1.
+     * Canvas pixels per interface unit. Immersive, one unit is exactly one GUI pixel, as in the seated view, so
+     * buttons, seats and the settlement keep the seated size at every window size instead of jumping between whole
+     * canvas pixels. Seated it is 1.
      */
-    static int interfaceScale(boolean immersive) {
+    static float interfaceScale(boolean immersive) {
         if (!immersive) return 1;
         var minecraft = net.minecraft.client.Minecraft.getInstance();
-        // Without a window, as in layout tests, keep the reference scale of 2.
-        if (minecraft == null) return 2;
+        // Without a window, as in layout tests, keep the reference GUI size of a 1080p screen.
+        if (minecraft == null) return WIDTH / 480f;
         var window = minecraft.getWindow();
         double scale = Math.min(window.getGuiScaledWidth() / (double) WIDTH, window.getGuiScaledHeight() / (double) HEIGHT);
-        return scale <= 0 ? 2 : Math.max(1, (int) Math.round(1 / scale));
+        return scale <= 0 ? WIDTH / 480f : (float) (1 / scale);
     }
 
+    /** {@code units} interface units in whole canvas pixels. */
+    static int units(float units, boolean immersive) { return Math.round(units * interfaceScale(immersive)); }
+
     /** Immersive seat size in interface units: a square portrait above a strip with the name. */
-    static final int SEAT_WIDTH = 52, PORTRAIT = 26, NAME_STRIP = 9;
+    static final int SEAT_WIDTH = 60, PORTRAIT = 16, NAME_STRIP = 10;
 
     /**
      * Where a seat's portrait and name stand on the canvas, by side relative to the viewpoint. Each keeps beside its
@@ -54,16 +58,17 @@ public record TableCanvas(int screenWidth, int screenHeight, boolean immersive) 
      * the left end of the own hand.
      */
     static ScreenRectangle card(int side) {
-        int unit = interfaceScale(true);
-        int width = SEAT_WIDTH * unit, height = (PORTRAIT + 2 + NAME_STRIP) * unit;
+        float unit = interfaceScale(true);
+        int width = Math.round(SEAT_WIDTH * unit), height = Math.round((PORTRAIT + 2 + NAME_STRIP) * unit);
+        int margin = Math.round(4 * unit);
         return switch (side) {
-            case 1 -> new ScreenRectangle(WIDTH - 4 * unit - width, 30 * unit, width, height);
-            case 3 -> new ScreenRectangle(4 * unit, 162, width, height);
-            case 2 -> new ScreenRectangle(856, 4 * unit, 36 * unit, height);
+            case 1 -> new ScreenRectangle(WIDTH - margin - width, Math.round(30 * unit), width, height);
+            case 3 -> new ScreenRectangle(margin, 162, width, height);
+            case 2 -> new ScreenRectangle(856, margin, width, height);
             default -> new ScreenRectangle(200, 632 - height, width, height);
         };
     }
 
     /** The right edge of the left column holding the quick toggles; the own hand starts past it. */
-    static int toggleColumnRight() { return 26 * interfaceScale(true); }
+    static int toggleColumnRight() { return units(26, true); }
 }

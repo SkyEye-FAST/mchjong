@@ -25,9 +25,9 @@ public final class ReplayScreen extends Screen {
     private static final double[] SPEEDS = {0.5, 1.0, 2.0, 4.0};
     private static final TileFacePreset PRESET = TileFacePreset.KANSAI;
     private static final int BAR = 26, ARROW = 16, GAP = 6;
-    /** The interface layer: half the immersive canvas in each direction, scaled by two over the table. */
     /** The interface over the canvas, in units of {@link TableCanvas#interfaceScale} canvas pixels. */
-    private int ui = 2, uiWidth = TableCanvas.WIDTH / 2, uiHeight = TableCanvas.HEIGHT / 2;
+    private float ui = 2;
+    private int uiWidth = TableCanvas.WIDTH / 2, uiHeight = TableCanvas.HEIGHT / 2;
     private final Screen parent;
     private final ReplayMatch match;
     private int handIndex;
@@ -78,8 +78,8 @@ public final class ReplayScreen extends Screen {
 
     @Override protected void init() {
         ui = TableCanvas.interfaceScale(true);
-        uiWidth = TableCanvas.WIDTH / ui;
-        uiHeight = TableCanvas.HEIGHT / ui;
+        uiWidth = (int) (TableCanvas.WIDTH / ui);
+        uiHeight = (int) (TableCanvas.HEIGHT / ui);
         playbackControls.clear(); resultControls.clear();
         if (viewer < 0) viewer = localViewer();
         if (playback == null) playback = ReplayPresentation.of(match, handIndex);
@@ -113,7 +113,7 @@ public final class ReplayScreen extends Screen {
         if (needed > uiWidth - 16) { roundWidth = Math.max(40, roundWidth - (needed - (uiWidth - 16))); needed = fixed + roundWidth; }
         barWidth = needed;
         barX = (uiWidth - barWidth) / 2;
-        barY = viewerHand.top() / ui - BAR - 4;
+        barY = (int) (viewerHand.top() / ui) - BAR - 4;
         int x = barX + 6, y = barY + (BAR - 20) / 2;
         playbackControls.add(addRenderableWidget(MahjongButton.create(wallLabel, ignored -> toggleWall()).bounds(x, y, wallWidth, 20).build()));
         x += wallWidth + GAP + 6;

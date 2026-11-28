@@ -34,7 +34,7 @@ public final class TableResults extends AbstractWidget {
     private final net.minecraft.resources.ResourceLocation backPreset;
     private final Page page;
     private final long started;
-    private final int contentScale;
+    private final float contentScale;
     private int winner;
     private ResultReadout readout;
     private int paymentPage;
@@ -50,19 +50,19 @@ public final class TableResults extends AbstractWidget {
     }
 
     public TableResults(Font font, RiichiView view, TileFacePreset preset, TileMaterial material, DyeColor dye,
-                        int x, int y, int width, int height, int winner, Page page, long started, int contentScale) {
+                        int x, int y, int width, int height, int winner, Page page, long started, float contentScale) {
         this(font, view, preset, material, dye, TileBackPresets.DEFAULT, x, y, width, height, winner, page, started, contentScale);
     }
 
     public TableResults(Font font, RiichiView view, TileFacePreset preset, TileMaterial material, DyeColor dye,
                         net.minecraft.resources.ResourceLocation backPreset,
-                        int x, int y, int width, int height, int winner, Page page, long started, int contentScale) {
+                        int x, int y, int width, int height, int winner, Page page, long started, float contentScale) {
         this(font, TableResultState.riichi(view), preset, material, dye, backPreset, x, y, width, height, winner, page, started, contentScale);
     }
 
     TableResults(Font font, TableResultState view, TileFacePreset preset, TileMaterial material, DyeColor dye,
                  net.minecraft.resources.ResourceLocation backPreset, int x, int y, int width, int height,
-                 int winner, Page page, long started, int contentScale) {
+                 int winner, Page page, long started, float contentScale) {
         super(x, y, width, height, view.heading());
         this.font = font; this.source = view; this.view = view.withViewer(view.viewerSeat()); this.receipts = view.wins().stream().map(TableResultState.Win::rows).toList();
         this.preset = preset; this.material = material; this.dye = dye; this.backPreset = backPreset;
@@ -71,7 +71,7 @@ public final class TableResults extends AbstractWidget {
     }
 
     public TableResults(Font font, RiichiView view, TileFacePreset preset, int x, int y, int width, int height,
-                        int winner, Page page, long started, int contentScale) {
+                        int winner, Page page, long started, float contentScale) {
         this(font, view, preset, TileMaterial.BONE, null, x, y, width, height, winner, page, started, contentScale);
     }
 
@@ -100,9 +100,9 @@ public final class TableResults extends AbstractWidget {
         hits.clear(); awardHits.clear();
         int x = getX(), y = getY();
         if (isFocused()) graphics.renderOutline(x - 2, y - 2, width + 4, height + 4, MahjongUi.BRASS);
-        int contentWidth = width / contentScale, contentHeight = height / contentScale;
-        int contentMouseX = Math.floorDiv(mouseX - x, contentScale);
-        int contentMouseY = Math.floorDiv(mouseY - y, contentScale);
+        int contentWidth = (int) (width / contentScale), contentHeight = (int) (height / contentScale);
+        int contentMouseX = (int) Math.floor((mouseX - x) / contentScale);
+        int contentMouseY = (int) Math.floor((mouseY - y) / contentScale);
         graphics.pose().pushPose();
         graphics.pose().translate(x, y, 0);
         graphics.pose().scale(contentScale, contentScale, 1);
@@ -142,15 +142,21 @@ public final class TableResults extends AbstractWidget {
                     drawHands(graphics, 0, top + 24, width, body - 24);
                     return;
                 }
-                // Shrink the tiles before scaling the whole receipt, which would blur the pixel font.
-                int maxTile = 30, needed;
-                while ((needed = winningHand(null, width, maxTile)) > body && maxTile > 12) maxTile -= 2;
+                // Shrink the tiles, then tighten the receipt's rows, then shrink the tiles further, before scaling the
+                // whole receipt, which would blur the pixel font.
+                int maxTile = 30, rowHeight = 13, needed;
+                while ((needed = winningHand(null, width, maxTile, rowHeight)) > body) {
+                    if (maxTile > 20) maxTile -= 2;
+                    else if (rowHeight > 10) rowHeight--;
+                    else if (maxTile > 12) maxTile -= 2;
+                    else break;
+                }
                 float scale = Math.min(1f, body / (float) Math.max(1, needed));
                 receiptScale = scale; receiptX = (width - width * scale) / 2; receiptY = top;
                 graphics.pose().pushPose();
                 graphics.pose().translate(receiptX, top, 0);
                 graphics.pose().scale(scale, scale, 1);
-                winningHand(graphics, width, maxTile);
+                winningHand(graphics, width, maxTile, rowHeight);
                 graphics.pose().popPose();
             }
         }
@@ -172,10 +178,10 @@ public final class TableResults extends AbstractWidget {
 
     /**
      * One winning hand: the winner and how the hand was won with the indicators at their right, the tiles touching in
-     * a groove at most {@code maxTile} wide, then the scoring rows on an ivory receipt at the left and the points and
-     * grade seal at the right. Measures only when {@code graphics} is null and returns the height.
+     * a groove at most {@code maxTile} wide, then the scoring rows {@code rowHeight} apart on an ivory receipt at the
+     * left and the points and grade seal at the right. Measures only when {@code graphics} is null and returns the height.
      */
-    private int winningHand(GuiGraphics graphics, int span, int maxTile) {
+    private int winningHand(GuiGraphics graphics, int span, int maxTile, int rowHeight) {
         var win = view.wins().get(winner);
         var player = view.seats().get(win.seat());
         boolean named = view.wins().size() == 1;
@@ -234,7 +240,7 @@ public final class TableResults extends AbstractWidget {
         // The receipt: one ivory slip as the background of all scoring rows, reserved in full from the first frame.
         var yaku = receipts.get(winner);
         int visible = readout == null ? yaku.size() : readout.visibleRows(winner);
-        int receiptWidth = span * 56 / 100, rowHeight = 13;
+        int receiptWidth = span * 56 / 100;
         int receiptHeight = yaku.size() * rowHeight + 30;
         int top = y;
         if (graphics != null) MahjongUi.receipt(graphics, 0, top, receiptWidth, receiptHeight);
@@ -504,11 +510,11 @@ public final class TableResults extends AbstractWidget {
     }
 
     @Override public boolean mouseClicked(double x, double y, int button) {
-        double localX = (x - getX()) / contentScale, localY = (y - getY()) / contentScale;
+        double localX = (x - getX()) / (double) contentScale, localY = (y - getY()) / (double) contentScale;
         if (button == 0) for (int i = 0; i < awardHits.size(); i++) if (awardHits.get(i).contains(localX, localY)) {
             helpRow = i; RuleHelp.openAward(Minecraft.getInstance().screen, awardHits.get(i).text()); return true;
         }
-        int contentWidth = width / contentScale;
+        int contentWidth = (int) (width / contentScale);
         if (button == 0 && page == Page.HAND && view.wins().size() > 1 && localY >= 0 && localY < 22) {
             int tabWidth = Math.min(110, contentWidth / view.wins().size());
             if (localX >= 0 && localX < tabWidth * view.wins().size()) {

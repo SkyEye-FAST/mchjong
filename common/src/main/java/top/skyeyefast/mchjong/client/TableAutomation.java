@@ -75,15 +75,15 @@ final class TableAutomation {
         var choices = options.get();
         if (choices.isEmpty()) { pending = false; return buttons; }
         int count = choices.size();
-        int unit = TableCanvas.interfaceScale(immersive);
-        int inset = 2 * unit, buttonHeight = 15 * unit, strip = buttonHeight;
-        int frameX = immersive ? 4 * unit : 8;
-        int frameWidth = immersive ? (expanded ? Math.min(124, Math.max(96, (screenWidth / unit - 28) / 3)) : 20) * unit
+        float unit = TableCanvas.interfaceScale(immersive);
+        int inset = Math.round(2 * unit), buttonHeight = Math.round(15 * unit), strip = buttonHeight;
+        int frameX = immersive ? Math.round(4 * unit) : 8;
+        int frameWidth = immersive ? Math.round((expanded ? Math.min(124, Math.max(96, (int) (screenWidth / unit - 28) / 3)) : 20) * unit)
             : width(screenWidth);
         int width = frameWidth - 2 * inset;
         int height = count * buttonHeight;
         int frameHeight = height + strip + 2 * inset;
-        int frameY = immersive ? TableCanvas.card(3).bottom() + 4 * unit : bottom + inset - frameHeight;
+        int frameY = immersive ? TableCanvas.card(3).bottom() + Math.round(4 * unit) : bottom + inset - frameHeight;
         int origin = frameX + inset, top = frameY + inset;
         // Added first so the group is drawn beneath the toggles; its own bounds are only the arrow strip.
         buttons.add(new MahjongButton(origin, top + height, width, strip,
@@ -94,8 +94,9 @@ final class TableAutomation {
                     // The arrow is one more cell of the column, lit like the toggles above it.
                     boolean lit = isHovered() || isFocused();
                     if (lit) graphics.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), MahjongUi.HOVER);
-                    MahjongUi.icon(graphics, expanded ? "arrow_left" : "arrow_right", getX() + (getWidth() - 4 * unit + 1) / 2,
-                        getY() + (getHeight() - 7 * unit) / 2, 4 * unit, 7 * unit, MahjongUi.MUTED);
+                    int arrowWidth = Math.round(4 * unit), arrowHeight = Math.round(7 * unit);
+                    MahjongUi.icon(graphics, expanded ? "arrow_left" : "arrow_right", getX() + (getWidth() - arrowWidth + 1) / 2,
+                        getY() + (getHeight() - arrowHeight) / 2, arrowWidth, arrowHeight, MahjongUi.MUTED);
                 }
             });
         for (int index = 0; index < choices.size(); index++) {

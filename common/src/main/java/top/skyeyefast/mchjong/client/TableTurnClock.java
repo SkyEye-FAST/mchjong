@@ -12,22 +12,22 @@ import top.skyeyefast.mchjong.engine.TimeControl;
 /** A quiet, right-aligned move allowance and reserve, with a localized accessible label. */
 final class TableTurnClock extends AbstractWidget {
     private TimeControl.Clock clock = new TimeControl.Clock(0, 0, false);
-    private int scale = 1;
+    private float scale = 1;
 
     TableTurnClock() {
         super(0, 0, 96, 24, Component.empty());
         visible = false;
     }
 
-    void update(TimeControl.Clock clock, int right, int bottom, int scale) {
+    void update(TimeControl.Clock clock, int right, int bottom, float scale) {
         this.clock = clock;
         this.scale = scale;
         visible = clock.active();
         // As wide as the figures, so its tooltip does not answer over empty table.
         var font = net.minecraft.client.Minecraft.getInstance().font;
         int reserve = clock.moveTicks() == 0 || clock.reserveTicks() == 0 ? 0 : font.width("+" + clock.reserveSeconds()) + 3;
-        setWidth((font.width(Integer.toString(clock.moveTicks() == 0 ? clock.reserveSeconds() : clock.moveSeconds())) * 2 + reserve + 6) * scale);
-        setHeight(24 * scale);
+        setWidth(Math.round((font.width(Integer.toString(clock.moveTicks() == 0 ? clock.reserveSeconds() : clock.moveSeconds())) * 2 + reserve + 6) * scale));
+        setHeight(Math.round(24 * scale));
         setX(right - getWidth());
         setY(bottom - getHeight());
         Component label = Component.translatable("ui.mchjong.clock", clock.moveSeconds(), clock.reserveSeconds());
@@ -46,7 +46,7 @@ final class TableTurnClock extends AbstractWidget {
         graphics.pose().pushPose();
         graphics.pose().translate(getX(), getY(), 0);
         graphics.pose().scale(scale, scale, 1);
-        int reserveX = getWidth() / scale - 5 - font.width(reserve);
+        int reserveX = Math.round(getWidth() / scale) - 5 - font.width(reserve);
         graphics.drawString(font, reserve, reserveX, 12, urgent ? MahjongUi.NEGATIVE : MahjongUi.ACCENT, true);
         MahjongUi.big(graphics, font, Component.literal(move), reserveX - (reserve.isEmpty() ? 0 : 3), 4,
             urgent ? MahjongUi.NEGATIVE : usingReserve ? MahjongUi.ACCENT : MahjongUi.TEXT, 2, 1);

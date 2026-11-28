@@ -24,7 +24,7 @@ public final class SichuanResultsScreen extends TableResultsScreen {
             deck.preset(), deck.material(), deck.back(), deck.backPreset(), t.clientSichuanCloth(),
             tile -> TileMesh.artwork(deck.tile(tile)), v.game().phase() == SichuanGame.Phase.MATCH_END);
     }
-    @Override protected void nextHandButton(net.minecraft.client.gui.navigation.ScreenRectangle bounds, int scale) {
+    @Override protected void nextHandButton(net.minecraft.client.gui.navigation.ScreenRectangle bounds, float scale) {
         var v = view(); if (v == null || v.game().viewerSeat() < 0) return;
         var button = new MahjongButton(bounds.left(), bounds.top(), bounds.width(), bounds.height(),
             Component.translatable((v.confirmed() & (1 << v.game().viewerSeat())) != 0 ? "sichuan.mchjong.confirmed" : "sichuan.mchjong.next_hand"), ignored -> {

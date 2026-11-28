@@ -78,7 +78,7 @@ public final class SichuanTableScreen extends Screen {
     private TableCanvas canvas() { return presentation.canvas(width, height); }
     private int uiWidth() { return canvas().width(); }
     private int uiHeight() { return canvas().height(); }
-    private int contentScale() { return TableCanvas.interfaceScale(immersive()); }
+    private float contentScale() { return TableCanvas.interfaceScale(immersive()); }
     private double canvasX(double positionX) { return canvas().localX(positionX); }
     private double canvasY(double positionY) { return canvas().localY(positionY); }
     private MahjongTableBlockEntity table() {
@@ -259,13 +259,13 @@ public final class SichuanTableScreen extends Screen {
         if (view.revision() != shownRevision) rebuild();
         if (turnClock != null) {
             var clock = view.clocks().get(view.game().viewerSeat()).after(table().clientViewAgeMillis());
-            int textScale = contentScale(), bottom = clockBottom();
+            float textScale = contentScale(); int bottom = clockBottom();
             // Immersive, the actions sit on the hand and the clock stands above them; seated, the clock lane is below.
-            int nextTop = immersive() ? bottom + 12 - 4 * textScale - actionHeight : bottom - (clock.active() ? 28 * contentScale() : 0) - actionHeight;
+            int nextTop = immersive() ? bottom + 12 - Math.round(4 * textScale) - actionHeight : bottom - (clock.active() ? Math.round(28 * contentScale()) : 0) - actionHeight;
             for (var widget : decisionControls) widget.setY(widget.getY() + nextTop - actionTop);
             actionTop = nextTop;
-            int actionsLeft = decisionControls.stream().mapToInt(net.minecraft.client.gui.components.AbstractWidget::getX).min().orElse(uiWidth() - 12 * textScale);
-            turnClock.update(clock, immersive() ? actionsLeft - 4 * textScale : uiWidth() - 16 * textScale, immersive() ? bottom + 12 - 4 * textScale : bottom, textScale);
+            int actionsLeft = decisionControls.stream().mapToInt(net.minecraft.client.gui.components.AbstractWidget::getX).min().orElse(uiWidth() - Math.round(12 * textScale));
+            turnClock.update(clock, immersive() ? actionsLeft - Math.round(4 * textScale) : uiWidth() - Math.round(16 * textScale), immersive() ? bottom + 12 - Math.round(4 * textScale) : bottom, textScale);
         }
         var transform = canvas();
         int mx = (int) Math.floor(transform.localX(mouseX)), my = (int) Math.floor(transform.localY(mouseY));
@@ -284,9 +284,9 @@ public final class SichuanTableScreen extends Screen {
                     table().clientSichuanCloth(), animation, now, tile -> TileMesh.artwork(deck.tile(tile)));
             }
             hovered = transform.contains(mouseX, mouseY) ? pick(mx, my) : Tile.ABSENT;
-            int textScale = contentScale();
+            float textScale = contentScale();
             graphics.pose().pushPose(); graphics.pose().translate(0, 0, 400); graphics.pose().scale(textScale, textScale, 1);
-            int canvasWidth = uiWidth() / textScale;
+            int canvasWidth = (int) (uiWidth() / textScale);
             if (view.paused()) graphics.drawCenteredString(font, Component.translatable("sichuan.mchjong.paused"), canvasWidth / 2,
                 immersive() ? 183 : 43, MahjongUi.NEGATIVE);
             else if (view.game().submitted()) graphics.drawCenteredString(font, Component.translatable("sichuan.mchjong.responded"),
@@ -315,8 +315,8 @@ public final class SichuanTableScreen extends Screen {
                 && view.game().handling() != null && TableHandling.context(view.game()).action() >= 0) {
                 var help = Component.translatable(TableHandling.context(view.game()).help());
                 graphics.pose().pushPose(); graphics.pose().scale(textScale, textScale, 1);
-                MahjongUi.text(graphics, font, help, immersive() ? 106 : 8, uiHeight() / textScale - 11,
-                    uiWidth() / textScale - (immersive() ? 118 : 16), MahjongUi.MUTED, false);
+                MahjongUi.text(graphics, font, help, immersive() ? 106 : 8, (int) (uiHeight() / textScale) - 11,
+                    (int) (uiWidth() / textScale) - (immersive() ? 118 : 16), MahjongUi.MUTED, false);
                 graphics.pose().popPose();
             }
             if (hovered >= 0 && table().clientTableRoom().exitVote() == null) graphics.renderTooltip(font, tileLabel(hovered), mx, my);
@@ -332,7 +332,7 @@ public final class SichuanTableScreen extends Screen {
     }
     private void renderClaims(GuiGraphics graphics, SichuanSession.View view) {
         var claims = SichuanTableScene.claims(view.game()).stream().filter(claim -> claim.winners().size() > 1).toList();
-        int scale = contentScale();
+        float scale = contentScale();
         graphics.pose().pushPose(); graphics.pose().scale(scale, scale, 1);
         int top = immersive() ? 198 : 40;
         for (var claim : claims) {
@@ -340,7 +340,7 @@ public final class SichuanTableScreen extends Screen {
                 .map(seat -> table().clientTableRoom().seats().get(seat).participant().name()).toList());
             MahjongUi.text(graphics, font, Component.translatable("ui.mchjong.annotation",
                     Component.translatable("sichuan.mchjong.multiple_winners", names), tileLabel(claim.tile())),
-                uiWidth() / scale / 4, top, uiWidth() / scale / 2, MahjongUi.POSITIVE, true);
+                (int) (uiWidth() / scale / 4), top, (int) (uiWidth() / scale / 2), MahjongUi.POSITIVE, true);
             top += 11;
         }
         graphics.pose().popPose();
@@ -450,9 +450,9 @@ public final class SichuanTableScreen extends Screen {
         }
         @Override protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
             renderSurface(graphics);
-            int textScale = contentScale(), icons = TableSettings.get().actionTiles ? action.tiles().size() * 10 : 0;
-            graphics.pose().pushPose(); graphics.pose().translate(getX() + 4, getY() + 4 * textScale, 0); graphics.pose().scale(textScale, textScale, 1);
-            int textWidth = width / textScale - icons - 8;
+            float textScale = contentScale(); int icons = TableSettings.get().actionTiles ? action.tiles().size() * 10 : 0;
+            graphics.pose().pushPose(); graphics.pose().translate(getX() + 4, getY() + Math.round(4 * textScale), 0); graphics.pose().scale(textScale, textScale, 1);
+            int textWidth = (int) (width / textScale) - icons - 8;
             MahjongUi.text(graphics, font, getMessage(), 0, 5, textWidth, style().caption(), false);
             var deck = table().clientSichuanDeck();
             for (int actionIndex = 0; icons > 0 && actionIndex < action.tiles().size(); actionIndex++) TileGui.tileArtwork(graphics, action.tiles().get(actionIndex), textWidth + actionIndex * 10, 0, 9,

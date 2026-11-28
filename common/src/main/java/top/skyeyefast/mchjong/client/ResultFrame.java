@@ -6,32 +6,34 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 /**
  * Where an expanded settlement goes, for every variant: one wooden panel over the table, the page tabs at its top left
  * in the toolbar's row, the settlement in the middle, and along its foot the button back to the table at the left and
- * the primary action at the right. Units are canvas pixels; {@code scale} is 2 in the immersive view.
+ * the primary action at the right. Units are canvas pixels; {@code scale} is {@link TableCanvas#interfaceScale}.
  */
-record ResultFrame(int width, int height, int scale) {
-    int left() { return 14 * scale; }
-    int right() { return width - 14 * scale; }
+record ResultFrame(int width, int height, float scale) {
+    private int units(float value) { return Math.round(value * scale); }
+
+    int left() { return units(14); }
+    int right() { return width - units(14); }
     /** The toolbar's row, shared by the page tabs. */
-    int top() { return 8 * scale; }
-    int tabHeight() { return 22 * scale; }
+    int top() { return units(8); }
+    int tabHeight() { return units(20); }
 
     /** Width of each of {@code tabs} page tabs; together they keep to the left half so the toolbar keeps the right. */
-    int tabWidth(int tabs) { return Math.min(84 * scale, ((width / 2 - left()) - (tabs - 1) * 5 * scale) / Math.max(1, tabs)); }
-    int tabX(int index, int tabs) { return left() + index * (tabWidth(tabs) + 5 * scale); }
+    int tabWidth(int tabs) { return Math.min(units(84), ((width / 2 - left()) - (tabs - 1) * units(5)) / Math.max(1, tabs)); }
+    int tabX(int index, int tabs) { return left() + index * (tabWidth(tabs) + units(5)); }
 
-    int footer() { return height - 32 * scale; }
-    int footerHeight() { return 24 * scale; }
+    int footer() { return height - units(28); }
+    int footerHeight() { return units(20); }
 
     /** The settlement between the tabs and the foot. */
     ScreenRectangle body() {
-        int top = top() + tabHeight() + 8 * scale;
-        return new ScreenRectangle(left(), top, right() - left(), footer() - 8 * scale - top);
+        int top = top() + tabHeight() + units(8);
+        return new ScreenRectangle(left(), top, right() - left(), footer() - units(8) - top);
     }
 
-    ScreenRectangle tableButton() { return new ScreenRectangle(left(), footer(), 100 * scale, footerHeight()); }
+    ScreenRectangle tableButton() { return new ScreenRectangle(left(), footer(), units(100), footerHeight()); }
 
     ScreenRectangle primary() {
-        int span = Math.min(170 * scale, (right() - left()) / 2);
+        int span = Math.min(units(170), (right() - left()) / 2);
         return new ScreenRectangle(right() - span, footer(), span, footerHeight());
     }
 
@@ -39,7 +41,7 @@ record ResultFrame(int width, int height, int scale) {
     void paint(GuiGraphics graphics) {
         graphics.pose().pushPose();
         graphics.pose().scale(scale, scale, 1);
-        MahjongUi.panel(graphics, 4, 2, width / scale - 8, height / scale - 4);
+        MahjongUi.panel(graphics, 4, 2, (int) (width / scale) - 8, (int) (height / scale) - 4);
         graphics.pose().popPose();
     }
 }

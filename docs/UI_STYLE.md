@@ -85,9 +85,10 @@ content. The immersive table instead preserves a single 1280 x 800 layout,
 scaled uniformly and centered with black bars around unused space. Transform
 pointer coordinates back into that same canvas so resizing does not separate
 click targets from the visible controls and tiles. Lay out controls, seats and
-settlements on that canvas in units of `TableCanvas.interfaceScale`, about one
-GUI pixel each, so they keep the size they have in the seated view, and keep
-them clear of the hands and of the table corners where melds collect.
+settlements on that canvas in units of `TableCanvas.interfaceScale`, exactly one
+GUI pixel each, so they keep the size they have in the seated view at every
+window size, and keep them clear of the hands and of the table corners where
+melds collect.
 
 ## Mahjong table and result screens
 

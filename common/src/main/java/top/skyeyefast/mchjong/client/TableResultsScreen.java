@@ -39,7 +39,7 @@ abstract class TableResultsScreen extends Screen {
     }
     protected abstract Presentation snapshot();
     /** Adds the button that confirms the next hand within {@code bounds}. */
-    protected abstract void nextHandButton(net.minecraft.client.gui.navigation.ScreenRectangle bounds, int scale);
+    protected abstract void nextHandButton(net.minecraft.client.gui.navigation.ScreenRectangle bounds, float scale);
     protected Component progressText() { return Component.empty(); }
     public void receivedView() { pending = false; rebuild(); }
     @Override public boolean isPauseScreen() { return false; }
@@ -55,21 +55,22 @@ abstract class TableResultsScreen extends Screen {
         var p = snapshot(); if (p == null) return;
         if (revision != p.revision()) pending = false;
         revision = p.revision();
-        int w = canvas().width(), h = canvas().height(), s = TableCanvas.interfaceScale(immersive());
+        int w = canvas().width(), h = canvas().height();
+        float s = TableCanvas.interfaceScale(immersive());
         if (p.room().exitVote() != null) {
             TableExitControls.voteButtons(pos, p.room(), w, h, s).forEach(this::addRenderableWidget); return;
         }
         TableToolbar.build(this, pos, p.room(), w, immersive(), this::toggleView).forEach(this::addRenderableWidget);
         if (p.room().manual() && p.room().viewerSeat() >= 0) {
             // The bottom-right corner stays clear of the status panel, results tabs and confirmation button.
-            var drawer = TableToolbar.drawer(pos, p.room().viewerSeat(), 0, h - 48 * s, s, () -> {});
-            drawer.setX(w - 10 * s - drawer.getWidth());
+            var drawer = TableToolbar.drawer(pos, p.room().viewerSeat(), 0, h - Math.round(48 * s), s, () -> {});
+            drawer.setX(w - Math.round(10 * s) - drawer.getWidth());
             addRenderableWidget(drawer);
         }
         boolean shown = TableSettings.get().show(TableSettings.Information.RESULTS);
         var frame = new ResultFrame(w, h, s);
         if (shown) {
-            var tableButton = expanded ? frame.tableButton() : new net.minecraft.client.gui.navigation.ScreenRectangle(10 * s, h - 48 * s, 100 * s, 20 * s);
+            var tableButton = expanded ? frame.tableButton() : new net.minecraft.client.gui.navigation.ScreenRectangle(Math.round(10 * s), h - Math.round(48 * s), Math.round(100 * s), Math.round(20 * s));
             addRenderableWidget(new MahjongButton(tableButton.left(), tableButton.top(), tableButton.width(), tableButton.height(),
                 Component.translatable(expanded ? "ui.mchjong.view_table" : "ui.mchjong.view_results"), ignored -> {
                     if (readout != null) readout.finish(Util.getMillis()); expanded = !expanded; rebuild(); }).textScale(s));
@@ -90,7 +91,7 @@ abstract class TableResultsScreen extends Screen {
             }
         }
         var primary = shown && expanded ? frame.primary()
-            : new net.minecraft.client.gui.navigation.ScreenRectangle((w - Math.min(260 * s, w - 24 * s)) / 2, h - 26 * s, Math.min(260 * s, w - 24 * s), 20 * s);
+            : new net.minecraft.client.gui.navigation.ScreenRectangle((w - Math.min(Math.round(260 * s), w - Math.round(24 * s))) / 2, h - Math.round(26 * s), Math.min(Math.round(260 * s), w - Math.round(24 * s)), Math.round(20 * s));
         if (p.finished()) {
             int action = p.room().actions().indexOf(new RoomAction(RoomAction.Type.RETURN_TO_LOBBY));
             if (action >= 0) addRenderableWidget(new MahjongButton(primary.left(), primary.top(), primary.width(), primary.height(),
@@ -101,7 +102,8 @@ abstract class TableResultsScreen extends Screen {
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
         var p = snapshot(); if (p == null) return;
         if (revision != p.revision()) rebuild();
-        var c = canvas(); int mx = (int) c.localX(mouseX), my = (int) c.localY(mouseY), s = TableCanvas.interfaceScale(immersive());
+        var c = canvas(); int mx = (int) c.localX(mouseX), my = (int) c.localY(mouseY);
+        float s = TableCanvas.interfaceScale(immersive());
         c.begin(g);
         try {
             TableBoard board = null;
@@ -116,7 +118,7 @@ abstract class TableResultsScreen extends Screen {
             if (results != null) new ResultFrame(c.width(), c.height(), s).paint(g);
             g.pose().pushPose(); g.pose().translate(0, 0, 600);
             TableExitControls.renderVote(g, font, p.room(), c.width(), c.height(), s);
-            TableHud.text(font, g, progressText(), c.width() / 4, c.height() - 38 * s, c.width() / 2, MahjongUi.ACCENT, s);
+            TableHud.text(font, g, progressText(), c.width() / 4, c.height() - Math.round(38 * s), c.width() / 2, MahjongUi.ACCENT, s);
             super.render(g, mx, my, partial);
             g.pose().popPose();
         } finally { c.end(g); }
