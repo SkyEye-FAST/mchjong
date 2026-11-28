@@ -33,6 +33,22 @@ public final class FabricSmoke implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
     }
 
+    /** Opens a fresh flat creative world without mobs, tutorial hints or pausing when the window loses focus. */
+    static void createWorld(Minecraft client, String folder, String name) {
+        client.options.pauseOnLostFocus = false;
+        client.options.renderDistance().set(5);
+        client.options.simulationDistance().set(5);
+        client.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+        var rules = new GameRules();
+        rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+        rules.getRule(GameRules.RULE_SPAWN_CHUNK_RADIUS).set(0, null);
+        client.createWorldOpenFlows().createFreshLevel(folder,
+            new LevelSettings(name, GameType.CREATIVE, false, Difficulty.PEACEFUL, true, rules, WorldDataConfiguration.DEFAULT),
+            new WorldOptions(12345, false, false),
+            access -> access.registryOrThrow(Registries.WORLD_PRESET)
+                .getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), new TitleScreen());
+    }
+
     private void tick(Minecraft client) {
         if (finished) return;
         try {
@@ -41,20 +57,8 @@ public final class FabricSmoke implements ClientModInitializer {
                 onboarding.onClose();
             } else if (!started && client.screen instanceof TitleScreen) {
                 Files.createDirectories(output);
-                client.options.pauseOnLostFocus = false;
-                client.options.renderDistance().set(5);
-                client.options.simulationDistance().set(5);
-                client.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
-                var rules = new GameRules();
-                rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
-                rules.getRule(GameRules.RULE_SPAWN_CHUNK_RADIUS).set(0, null);
                 started = true;
-                client.createWorldOpenFlows().createFreshLevel("inventory-smoke-" + System.currentTimeMillis(),
-                    new LevelSettings("MChjong inventory checks", GameType.CREATIVE, false,
-                        Difficulty.PEACEFUL, true, rules, WorldDataConfiguration.DEFAULT),
-                    new WorldOptions(12345, false, false),
-                    access -> access.registryOrThrow(Registries.WORLD_PRESET)
-                        .getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), new TitleScreen());
+                createWorld(client, "inventory-smoke-" + System.currentTimeMillis(), "MChjong inventory checks");
             } else if (started && client.player != null && client.getSingleplayerServer() != null) {
                 if (checks == null) {
                     var server = client.getSingleplayerServer();

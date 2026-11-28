@@ -139,7 +139,7 @@ tasks.named('sourcesJar') {
 }
 jar { from(rootProject.file('LICENSE')) }
 
-// Native inventory checks need a real player and world, not a screenshot harness.
+// Native inventory checks and the interface preview need a real player and world.
 sourceSets {
     smoke {
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
@@ -150,6 +150,8 @@ def recipeBrowser = providers.gradleProperty('recipeBrowser').getOrElse('none')
 if (!(recipeBrowser in ['none', 'jei', 'emi', 'rei'])) throw new GradleException('recipeBrowser must be none, jei, emi or rei')
 def smokeEvidence = layout.buildDirectory.dir('smoke/evidence')
 def smokeRun = layout.buildDirectory.dir('smoke/run')
+def previewOutput = layout.buildDirectory.dir('preview/screens')
+def previewRun = layout.buildDirectory.dir('preview/run')
 loom {
     mods {
         mchjong { sourceSet sourceSets.main }
@@ -164,6 +166,33 @@ loom {
             property 'mchjong.smoke', 'true'
             property 'mchjong.smoke.output', smokeEvidence.get().asFile.absolutePath
             property 'java.io.tmpdir', smokeRun.get().asFile.absolutePath
+        }
+        uiPreview {
+            client()
+            source sourceSets.smoke
+            runDir previewRun.get().asFile.absolutePath
+            programArgs '--width', '960', '--height', '540'
+            property 'mchjong.preview', 'true'
+            property 'mchjong.preview.output', previewOutput.get().asFile.absolutePath
+            property 'mchjong.preview.sizes', providers.gradleProperty('previewSizes')
+                .getOrElse('960x540@2,1280x720@2,854x480@2,960x600@2,1280x540@2')
+            property 'mchjong.preview.language', providers.gradleProperty('previewLanguage').getOrElse('zh_cn')
+            property 'mchjong.preview.scene', providers.gradleProperty('previewScene').getOrElse('table')
+            property 'mchjong.preview.variant', providers.gradleProperty('previewVariant').getOrElse('riichi')
+            property 'mchjong.preview.preset', providers.gradleProperty('previewPreset').getOrElse('')
+            if (providers.gradleProperty('previewSettleTicks').isPresent())
+                property 'mchjong.preview.settle', providers.gradleProperty('previewSettleTicks').get()
+            property 'mchjong.preview.stay', providers.gradleProperty('previewStay').getOrElse('false')
+            property 'java.io.tmpdir', previewRun.get().asFile.absolutePath
+        }
+    }
+}
+
+tasks.named('runUiPreview') {
+    doFirst { delete previewOutput }
+    doLast {
+        if (!new File(previewOutput.get().asFile, 'DONE.txt').isFile()) {
+            throw new GradleException("Interface preview failed; see ${previewRun.get().asFile}/logs/latest.log")
         }
     }
 }

@@ -2,11 +2,12 @@
   "schemaVersion": 1,
   "id": "mchjong_smoke",
   "version": "1.0.0",
-  "name": "MChjong client smoke tests",
+  "name": "MChjong client smoke tests and interface preview",
   "environment": "client",
   "entrypoints": {
     "client": [
-      "top.skyeyefast.mchjong.smoke.FabricSmoke"
+      "top.skyeyefast.mchjong.smoke.FabricSmoke",
+      "top.skyeyefast.mchjong.smoke.UiPreview"
     ]
   },
   "mixins": [
