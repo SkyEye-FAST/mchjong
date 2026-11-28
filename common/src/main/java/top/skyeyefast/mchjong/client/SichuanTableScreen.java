@@ -291,9 +291,6 @@ public final class SichuanTableScreen extends Screen {
                 immersive() ? 183 : 43, MahjongUi.NEGATIVE);
             else if (view.game().submitted()) graphics.drawCenteredString(font, Component.translatable("sichuan.mchjong.responded"),
                 canvasWidth / 2, immersive() ? 183 : 43, MahjongUi.MUTED);
-            else if (view.game().phase() == top.skyeyefast.mchjong.engine.SichuanGame.Phase.VOIDING && view.game().rules().selectFirstDiscard())
-                graphics.drawCenteredString(font, Component.translatable("sichuan.mchjong.void_first_discard"),
-                    canvasWidth / 2, immersive() ? 183 : 43, MahjongUi.MUTED);
             graphics.pose().popPose();
             renderSeats(graphics, view, mx, my);
             renderClaims(graphics, view);

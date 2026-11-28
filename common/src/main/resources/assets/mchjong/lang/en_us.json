@@ -1622,7 +1622,6 @@
   "sichuan.mchjong.three_winners": "Three winners, hand complete",
   "sichuan.mchjong.title": "Sichuan Mahjong",
   "sichuan.mchjong.void_choice": "Void Suit: %s",
-  "sichuan.mchjong.void_first_discard": "Choose a tile to select its suit as your void suit and use it as your first discard.",
   "sichuan.mchjong.void_pending": "Void Suit Pending",
   "sichuan.mchjong.won": "Won",
   "sound.mchjong.draw_end": "Draw",

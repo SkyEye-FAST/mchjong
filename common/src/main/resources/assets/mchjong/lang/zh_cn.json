@@ -1622,7 +1622,6 @@
   "sichuan.mchjong.three_winners": "三家和牌，本副结束",
   "sichuan.mchjong.title": "四川麻将",
   "sichuan.mchjong.void_choice": "定缺：%s",
-  "sichuan.mchjong.void_first_discard": "选择一张牌，确认定缺花色及首打牌",
   "sichuan.mchjong.void_pending": "定缺未公布",
   "sichuan.mchjong.won": "已和牌",
   "sound.mchjong.draw_end": "流局",
