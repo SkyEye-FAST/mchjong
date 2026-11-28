@@ -38,10 +38,13 @@ final class TileFaceImages {
                     if (source.getWidth() < 1 || source.getHeight() < 1 || source.getWidth() > 2048 || source.getHeight() > 2048)
                         throw new IOException("Invalid tile image dimensions: " + PresetArchives.TILE_KEYS.get(face));
                     if (face == 31 && blankWhiteDragon) continue;
-                    for (int y = 0; y < 320; y++) for (int x = 0; x < 240; x++) {
-                        int color = sample(source, (x + .5) * source.getWidth() / 240 - .5,
-                            (y + .5) * source.getHeight() / 320 - .5);
-                        int px = cellX + x + 8, py = cellY + y + 32;
+                    // The engraving keeps its drawn proportions, centered in the 240 x 320 area.
+                    double scale = Math.min(240.0 / source.getWidth(), 320.0 / source.getHeight());
+                    int width = (int) Math.round(source.getWidth() * scale), height = (int) Math.round(source.getHeight() * scale);
+                    int left = (240 - width) / 2, top = (320 - height) / 2;
+                    for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
+                        int color = sample(source, (x + .5) / scale - .5, (y + .5) / scale - .5);
+                        int px = cellX + left + x + 8, py = cellY + top + y + 32;
                         glyphs.setPixelRGBA(px, py, color);
                         atlas.setPixelRGBA(px, py, overWhite(color));
                     }

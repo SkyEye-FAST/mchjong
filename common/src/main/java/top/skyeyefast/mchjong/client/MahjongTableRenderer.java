@@ -123,7 +123,7 @@ public final class MahjongTableRenderer implements BlockEntityRenderer<MahjongTa
             // A face-down tile turns the back image toward the table center, including during a flip.
             boolean faceDown = frame.pitch() > 0;
             switch (layer) {
-                case FACE -> TileMesh.drawFace(pose, vertices, piece.tile(), piece.back(), light);
+                case FACE -> TileMesh.drawFace(pose, vertices, piece.tile(), piece.back(), light, RiichiTableScene.DIMENSIONS);
                 case BODY -> TileMesh.drawBody(pose, vertices, light, material, back);
                 case BACK -> TileMesh.drawBack(pose, vertices, faceDown, light, material, back);
                 case PATTERN -> TileMesh.drawBackPattern(pose, vertices, faceDown, light);

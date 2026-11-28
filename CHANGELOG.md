@@ -28,6 +28,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Keep the replay browser usable when an index entry is unreadable by skipping the affected entry.
 - Count the point sticks and scoring cards already in the stick drawers when checking whether the mahjong boxes can supply a new match, as the drawers are only topped up to the starting kit.
 - Show maid companions by their translated names in the room roster, the seat cards and replays, instead of raw translation keys.
+- Keep tile engravings in their drawn proportions on every tile size, both in the interface and on the table, instead of stretching them to the shape of the tile.
 - Draw riichi and honba sticks in their real proportions with their counts beside them, instead of squeezing them into small blocks.
 
 ## [0.10.0] - 2026-10-17
