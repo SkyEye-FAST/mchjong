@@ -5,6 +5,7 @@ import java.util.List;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -40,8 +41,7 @@ public final class TaiwanTableScreen extends Screen {
 
     private List<TableAutomation.Toggle> automationOptions() {
         var current = view();
-        if (current == null || (current.game().phase() != top.skyeyefast.mchjong.engine.TaiwanGame.Phase.TURN
-            && current.game().phase() != top.skyeyefast.mchjong.engine.TaiwanGame.Phase.REACTION)) return List.of();
+        if (current == null || current.game().result() != null) return List.of();
         return TableAutomation.common(pos, table().clientTableRoom(), current.game().decision());
     }
     public void receivedControlReply() { automation.receivedControlReply(); }
@@ -238,8 +238,10 @@ public final class TaiwanTableScreen extends Screen {
         if (turnClock != null) {
             var clock = view.clock().after(table().clientViewAgeMillis());
             float s = contentScale(); int bottom = clockBottom();
+            int clockLane = clock.active() ? 28 : 0;
+            if (!immersive()) bottom = Math.max(bottom, RiichiHud.SEATED_CONTENT_TOP + actionHeight + clockLane);
             // Immersive, the actions sit on the hand and the clock stands above them; seated, the clock lane is below.
-            int nextTop = immersive() ? bottom + 12 - Math.round(4 * s) - actionHeight : bottom - (clock.active() ? Math.round(28 * contentScale()) : 0) - actionHeight;
+            int nextTop = immersive() ? bottom + 12 - Math.round(4 * s) - actionHeight : bottom - clockLane - actionHeight;
             for (var widget : decisionControls) widget.setY(widget.getY() + nextTop - actionTop);
             actionTop = nextTop;
             int actionsLeft = decisionControls.stream().mapToInt(net.minecraft.client.gui.components.AbstractWidget::getX).min().orElse(uiWidth() - Math.round(12 * s));
@@ -263,14 +265,14 @@ public final class TaiwanTableScreen extends Screen {
             }
             hovered = transform.contains(mouseX, mouseY) ? pick(mx, my) : Tile.ABSENT;
             float s = contentScale();
-            g.pose().pushPose(); g.pose().translate(0, 0, 400); g.pose().scale(s, s, 1);
-            int w = (int) (uiWidth() / s);
-            if (view.paused()) g.drawCenteredString(font, Component.translatable("taiwan.mchjong.paused"), w / 2,
-                immersive() ? 183 : 43, MahjongUi.NEGATIVE);
-            else if (view.game().responded()) g.drawCenteredString(font, Component.translatable("taiwan.mchjong.responded"),
-                w / 2, immersive() ? 183 : 43, MahjongUi.MUTED);
-            g.pose().popPose();
-            renderSeats(g, view, mx, my);
+            if (table().clientTableRoom().exitVote() == null || immersive()) {
+                var occupied = TableHud.exclusions(this, privateHandBounds(), null, board);
+                renderSeats(g, view, mx, my, occupied);
+                if (view.paused()) TableHud.status(font, g, Component.translatable("taiwan.mchjong.paused"),
+                    MahjongUi.NEGATIVE, uiWidth(), uiHeight(), immersive(), occupied);
+                else if (view.game().responded()) TableHud.status(font, g, Component.translatable("taiwan.mchjong.responded"),
+                    MahjongUi.MUTED, uiWidth(), uiHeight(), immersive(), occupied);
+            }
             if (hand != null) {
                 var deck = table().clientTaiwanDeck();
                 int focus = hovered;
@@ -298,14 +300,14 @@ public final class TaiwanTableScreen extends Screen {
             g.pose().popPose();
         } finally { transform.end(g); }
     }
-    private void renderSeats(GuiGraphics g, TaiwanSession.View view, int mouseX, int mouseY) {
+    private void renderSeats(GuiGraphics g, TaiwanSession.View view, int mouseX, int mouseY, List<ScreenRectangle> occupied) {
         var deck = table().clientTaiwanDeck();
         TableHud.render(font, g, TableBoardState.live(view), table().clientTableRoom(), java.util.stream.IntStream.range(0, 4).<Component>mapToObj(seat -> {
                 var player = view.game().seats().get(seat);
                 return Component.translatable("wind.mchjong." + new String[]{"east", "south", "west", "north"}[Math.floorMod(seat - view.game().dealer(), 4)])
                     .append(player.ready() == top.skyeyefast.mchjong.engine.TaiwanWinContext.Ready.NONE ? Component.empty() : Component.literal("\n").append(Component.translatable("taiwan.mchjong.ready")));
             }).toList(),
-            uiWidth(), uiHeight(), immersive(), TableHud.exclusions(this, privateHandBounds(), null, board),
+            uiWidth(), uiHeight(), immersive(), occupied,
             deck.preset(), deck.material(), deck.back(), deck.backPreset(), mouseX, mouseY, tile -> TileMesh.artwork(deck.tile(tile)));
     }
     private int clockBottom() {

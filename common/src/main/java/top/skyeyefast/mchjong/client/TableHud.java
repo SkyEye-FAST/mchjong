@@ -31,41 +31,65 @@ final class TableHud {
     interface Portrait { void draw(int x, int y, int size); }
 
     /**
-     * An immersive seat at {@link TableCanvas#card}: the portrait without a frame and the name on a dark strip, below
-     * the portrait or, when {@code row} is true, beside it. The strip is lacquered for the viewer and underlined in
-     * brass on that seat's turn. Points stand on the console instead.
+     * An immersive seat at {@link TableCanvas#card}: the portrait without a frame and the name and seat information
+     * on a dark strip. The seat information can be empty when it is shown on the display panel.
+     * The viewer and opposite seat read across to leave the ends of the table clear. In Facing You the side seats
+     * stack the two lines. The strip is lacquered for the viewer and underlined in brass on that seat's turn.
      */
-    static void immersiveSeat(GuiGraphics g, Font font, ScreenRectangle box, Component name, int nameColor,
-                              boolean own, boolean turn, boolean row, Portrait portrait) {
+    static boolean immersiveSeat(GuiGraphics g, Font font, ScreenRectangle box, Component name, Component seatLabel,
+                                 int nameColor, boolean own, boolean turn, boolean opposite, Portrait portrait) {
         float unit = TableCanvas.interfaceScale(true);
         int size = Math.round(TableCanvas.PORTRAIT * unit), gap = Math.round(2 * unit);
-        int stripHeight = Math.round(TableCanvas.NAME_STRIP * unit);
-        int nameWidth = Math.round((font.width(name) + 6) * unit);
-        if (row && box.width() <= size) {
+        boolean row = own || opposite;
+        boolean stacked = !row && TableCanvas.labelsOnCards();
+        int stripUnits = row ? TableCanvas.NAME_STRIP : TableCanvas.sideStripHeight();
+        int stripHeight = Math.round(stripUnits * unit);
+        int nameWidth = font.width(name), labelWidth = font.width(seatLabel);
+        int separation = nameWidth > 0 && labelWidth > 0 ? font.width(" ") : 0;
+        int preferredWidth = Math.round((stacked ? Math.max(nameWidth, labelWidth) + 4
+            : nameWidth + separation + labelWidth + 6) * unit);
+        if (row && labelWidth == 0 && box.width() <= size + gap) {
             // Too narrow a canvas leaves only the portrait; the seat's tooltip names the player.
             portrait.draw(box.left(), box.top(), size);
-            return;
+            return nameWidth > 0;
         }
+        // When a row cannot fit both the portrait and the seat information, give the strip the full row.
+        boolean portraitFits = !row || labelWidth == 0 || box.width() - size - gap >= Math.round((labelWidth + 3) * unit);
         int stripX, stripY, stripWidth;
         if (row) {
-            portrait.draw(box.left(), box.top(), size);
-            stripX = box.left() + size + gap;
+            if (portraitFits) portrait.draw(box.left(), box.top(), size);
+            stripX = box.left() + (portraitFits ? size + gap : 0);
             stripY = box.top() + (size - stripHeight) / 2;
-            stripWidth = Math.min(nameWidth, box.right() - stripX);
+            stripWidth = Math.min(preferredWidth, box.right() - stripX);
         } else {
             portrait.draw(box.left() + (box.width() - size) / 2, box.top(), size);
-            // The strip fits the name within the seat's width, never narrower than the portrait.
-            stripWidth = net.minecraft.util.Mth.clamp(nameWidth, size, box.width());
+            // Keep the strip at least as wide as the portrait.
+            stripWidth = net.minecraft.util.Mth.clamp(preferredWidth, size, box.width());
             stripX = box.left() + (box.width() - stripWidth) / 2;
             stripY = box.top() + size + gap;
         }
         g.fill(stripX, stripY, stripX + stripWidth, stripY + stripHeight, own ? MahjongUi.PLATE_OWN : MahjongUi.PLATE);
         if (turn) g.fill(stripX, stripY + stripHeight, stripX + stripWidth, stripY + stripHeight + Math.round(unit), MahjongUi.BRASS);
         g.pose().pushPose();
-        g.pose().translate(stripX + 3 * unit, stripY + (stripHeight - 8 * unit) / 2, 0);
+        int inset = stacked ? 2 : 3;
+        g.pose().translate(stripX + inset * unit, stripY + (stripHeight - (stripUnits - 2) * unit) / 2, 0);
         g.pose().scale(unit, unit, 1);
-        MahjongUi.text(g, font, name, 0, 0, Math.round(stripWidth / unit) - 6, nameColor, true, true);
+        int available = Math.max(0, Math.round(stripWidth / unit) - 2 * inset);
+        int nameSpace = available;
+        if (stacked || labelWidth == 0) {
+            MahjongUi.text(g, font, name, 0, 0, available, nameColor, true, true);
+        } else {
+            nameSpace = portraitFits ? Math.min(nameWidth, available - labelWidth - separation) : 0;
+            if (nameSpace < nameWidth && nameSpace < font.width("…")) nameSpace = 0;
+            if (nameSpace > 0) MahjongUi.text(g, font, name, 0, 0, nameSpace, nameColor, false, true);
+        }
+        if (labelWidth > 0) {
+            int labelX = stacked ? (available - labelWidth) / 2 : nameSpace > 0 ? nameSpace + separation : 0;
+            g.drawString(font, turn ? Component.literal(seatLabel.getString()) : seatLabel, labelX,
+                stacked ? TableCanvas.NAME_STRIP : 0, turn ? MahjongUi.ACCENT : MahjongUi.TEXT, true);
+        }
         g.pose().popPose();
+        return nameWidth > nameSpace;
     }
 
     static void text(Font font, GuiGraphics g, Component text, int x, int y, int width, int color, float scale) {
@@ -82,6 +106,25 @@ final class TableHud {
         if (popup != null) occupied.add(popup);
         if (board != null) occupied.add(board.centerBounds());
         return occupied;
+    }
+
+    static ScreenRectangle seatedHeaderAndCards(int width) {
+        return new ScreenRectangle(0, 0, width, RiichiHud.SEATED_CARD_BOTTOM);
+    }
+
+    static void status(Font font, GuiGraphics g, Component message, int color, int width, int height,
+                       boolean immersive, List<ScreenRectangle> occupied) {
+        if (immersive) {
+            float scale = TableCanvas.interfaceScale(true);
+            g.pose().pushPose(); g.pose().translate(0, 0, 400); g.pose().scale(scale, scale, 1);
+            g.drawCenteredString(font, message, (int) (width / scale) / 2, 183, color);
+            g.pose().popPose();
+            return;
+        }
+        var bounds = TableStatusLayout.of(width, height, font.width(message), font.lineHeight + 1, 4, occupied);
+        if (bounds == null) return;
+        MahjongUi.text(g, font, message, bounds.left(), bounds.top(), bounds.width(), color, true, true);
+        occupied.add(bounds);
     }
 
     static void render(Font font, GuiGraphics g, TableBoardState state, TableRoomView room, List<Component> statuses,
@@ -120,7 +163,9 @@ final class TableHud {
                     ? Component.translatable("ui.mchjong.bot.short", seat + 1)
                     : RoomMembers.name(member.participant().name()) : Component.empty();
             if (immersive) {
-                immersiveSeat(g, font, new ScreenRectangle(x, y, w, h), name, disconnected ? MahjongUi.NEGATIVE : MahjongUi.TEXT,
+                Component label = settings.panelText == TableSettings.PanelText.VIEWER
+                    ? TableBoard.panelSeatLabel(state, settings, seat) : Component.empty();
+                immersiveSeat(g, font, new ScreenRectangle(x, y, w, h), name, label, disconnected ? MahjongUi.NEGATIVE : MahjongUi.TEXT,
                     seat == state.viewerSeat(), turn, side == 2, (px, py, size) -> PlayerPortrait.draw(g, member.participant(), px, py, size));
             } else {
             int inset = settings.show(TableSettings.Information.NAMES) ? PlayerPortrait.draw(g, member.participant(), x + 5, y + 2, 10) : 0;
@@ -147,6 +192,7 @@ final class TableHud {
                 g.renderTooltip(font, font.split(hover, 260), mouseX, mouseY);
             }
         }
+        if (!immersive) occupied.add(seatedHeaderAndCards(width));
         // Immersive, the river outlines the focused discard itself; the badge stands in only for a hidden river.
         if (room.exitVote() == null && state.focus() != null && (!immersive && settings.show(TableSettings.Information.FOCUS) || !settings.showRiver)) {
             float scale = TableCanvas.interfaceScale(immersive);
@@ -158,6 +204,7 @@ final class TableHud {
             if (bounds == null || bounds.width() < 22 * scale) return;
             int x = bounds.left(), y = bounds.top(), span = bounds.width();
             MahjongUi.groove(g, x, y, span, badge);
+            occupied.add(bounds);
             text(font, g, label, Math.round(x + 4 * scale), Math.round(y + 5 * scale), Math.round(span - 22 * scale), MahjongUi.ACCENT, scale);
             TileGui.tileArtwork(g, state.focus().tile(), Math.round(x + span - 15 * scale), Math.round(y + scale), Math.round(9 * scale), false, false, false, false, 0, preset, material, back, backPreset, artwork);
         }

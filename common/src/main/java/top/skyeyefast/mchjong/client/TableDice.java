@@ -80,6 +80,10 @@ final class TableDice extends MahjongButton {
 
     void renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         if (!visible || !isHoveredOrFocused()) return;
+        if (!isHovered()) {
+            mouseX = getX() + getWidth() / 2;
+            mouseY = Math.max(RiichiHud.SEATED_CONTENT_TOP + 28, Math.min(getY() + getHeight(), graphics.guiHeight() / 2));
+        }
         var font = Minecraft.getInstance().font;
         if (first == 0) {
             graphics.renderTooltip(font, getMessage(), mouseX, mouseY);

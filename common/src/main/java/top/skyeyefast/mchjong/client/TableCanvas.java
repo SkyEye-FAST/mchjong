@@ -48,37 +48,65 @@ public record TableCanvas(int screenWidth, int screenHeight, boolean immersive) 
     /** {@code units} interface units in whole canvas pixels. */
     static int units(float units, boolean immersive) { return Math.round(units * interfaceScale(immersive)); }
 
-    /** Immersive seat size in interface units: a square portrait and a strip with the name. */
+    /** Immersive seat size in interface units: a square portrait and a text strip. */
     static final int SEAT_WIDTH = 60, PORTRAIT = 16, NAME_STRIP = 10;
+    private static final int VIEWER_SEAT_WIDTH = 104;
 
     /**
-     * Where a seat's portrait and name stand on the canvas, by side relative to the viewpoint. Each keeps beside its
-     * owner's hand on the zoomed table and clear of the corners where melds collect: the side seats outside their hands
-     * with the name below the portrait, the viewer's above the left end of the own hand, and the opposite seat as
-     * {@link #oppositeSeat}.
+     * Where the portrait and text stand, by side relative to the viewpoint. The side cards stand outside the hands,
+     * the viewer's card above the left end of the foreground hand, and the opposite card above the far wall.
      */
     static ScreenRectangle card(int side) {
         float unit = interfaceScale(true);
-        int width = Math.round(SEAT_WIDTH * unit), height = Math.round((PORTRAIT + 2 + NAME_STRIP) * unit);
         int margin = Math.round(4 * unit);
+        int portrait = Math.round(PORTRAIT * unit);
         return switch (side) {
-            case 1 -> new ScreenRectangle(WIDTH - margin - width, Math.round(30 * unit), width, height);
-            case 3 -> new ScreenRectangle(margin, 162, width, height);
+            case 1 -> sideSeat(true, Math.round((labelsOnCards() ? 28 : 30) * unit));
+            // At the smallest GUI size, the corner box reaches below the usual top of the left portrait.
+            case 3 -> sideSeat(false, labelsOnCards() ? Math.max(142, Math.round(44 * unit)) : 162);
             // Clear of the Riichi mahjong corner box with the indicators and deposits, and of the toolbar.
             case 2 -> oppositeSeat(Math.round(88 * unit), TableToolbar.left(WIDTH, true) - margin);
-            default -> new ScreenRectangle(200, 632 - height, width, height);
+            default -> new ScreenRectangle(200, 626 - portrait, rowWidth(), portrait);
         };
+    }
+
+    static boolean labelsOnCards() {
+        return TableSettings.get().panelText == TableSettings.PanelText.VIEWER;
+    }
+
+    static int sideStripHeight() { return (labelsOnCards() ? 2 : 1) * NAME_STRIP; }
+
+    private static int rowWidth() {
+        return units(PORTRAIT + 2 + (labelsOnCards() ? VIEWER_SEAT_WIDTH : SEAT_WIDTH), true);
+    }
+
+    /** A side card below the corner controls with the strip kept outside the projected tile rail. */
+    static ScreenRectangle sideSeat(boolean right, int top) {
+        float unit = interfaceScale(true);
+        int margin = Math.round((labelsOnCards() ? 2 : 4) * unit);
+        int height = Math.round((PORTRAIT + 2 + sideStripHeight()) * unit);
+        int width = Math.round((labelsOnCards() ? VIEWER_SEAT_WIDTH : SEAT_WIDTH) * unit);
+        if (labelsOnCards()) {
+            // Project a clearance line outside the side rails.
+            double edgeX = -TableImmersiveTable.meldCorner(0);
+            double tileHeight = TileDimensions.LARGE.height() * TableImmersiveTable.WORLD_SCALE;
+            var far = TableProjection.project(edgeX, -425, tileHeight);
+            var near = TableProjection.project(edgeX, 425, tileHeight);
+            float edge = far.x() + (near.x() - far.x()) * (top + height - far.y()) / (near.y() - far.y());
+            width = net.minecraft.util.Mth.clamp((int) edge - margin - Math.round(unit), Math.round(PORTRAIT * unit), width);
+        }
+        return new ScreenRectangle(right ? WIDTH - margin - width : margin, top, width, height);
     }
 
     /**
      * The opposite seat as one row centered above the far wall, kept between {@code left} and {@code right} canvas
-     * pixels: it shifts toward the left bound where it does not fit, and where it still does not, only the portrait
-     * stands against the right bound and the seat's tooltip names the player.
+     * pixels. The strip in Facing You can use the available width when the full row does not fit.
      */
     static ScreenRectangle oppositeSeat(int left, int right) {
         float unit = interfaceScale(true);
         int margin = Math.round(4 * unit), size = Math.round(PORTRAIT * unit);
-        int rowWidth = Math.round((PORTRAIT + 2 + SEAT_WIDTH) * unit);
+        int rowWidth = rowWidth();
+        if (labelsOnCards()) rowWidth = Math.min(rowWidth, Math.max(size, right - left));
         int x = Math.max(left, Math.min((WIDTH - rowWidth) / 2, right - rowWidth));
         if (x + rowWidth <= right) return new ScreenRectangle(x, margin, rowWidth, size);
         return new ScreenRectangle(Math.max(left, right - size), margin, size, size);

@@ -26,6 +26,8 @@ public final class TableSettings {
     public enum TileLabels { NAME, MPSZ }
     public enum GuideLines { ALWAYS, HOVER, OFF }
     public enum VoiceSource { SELECTED, OFF }
+    /** Which way the immersive display panel's text reads: toward each seat, as on the table, or all toward the viewer. */
+    public enum PanelText { SEATS, VIEWER }
 
     private static TableSettings current;
     private EnumSet<Information> hiddenInformation = EnumSet.noneOf(Information.class);
@@ -37,6 +39,7 @@ public final class TableSettings {
     public boolean autoSeat = true;
     public boolean animations = true;
     public boolean showRiver = true;
+    public PanelText panelText = PanelText.SEATS;
     public VoiceSource voiceSource = VoiceSource.SELECTED;
     public ResourceLocation riichiStickPreset = RiichiStickPresets.DEFAULT;
     public ResourceLocation voicePreset = VoicePresets.DEFAULT;
@@ -114,6 +117,7 @@ public final class TableSettings {
         settings.autoSeat = bool(config.getOrElse("autoSeat", settings.autoSeat));
         settings.animations = bool(config.getOrElse("animations", settings.animations));
         settings.showRiver = bool(config.getOrElse("showRiver", settings.showRiver));
+        settings.panelText = enumValue(config.getOrElse("panelText", settings.panelText.name()), PanelText.class);
         settings.countdownSounds = bool(config.getOrElse("countdownSounds", settings.countdownSounds));
         settings.recommendPatchouli = bool(config.getOrElse("recommendPatchouli", settings.recommendPatchouli));
         settings.effectsVolume = net.minecraft.util.Mth.clamp(number(config.getOrElse("effectsVolume", settings.effectsVolume)), 0, 1);
@@ -137,6 +141,7 @@ public final class TableSettings {
         config.set("autoSeat", autoSeat);
         config.set("animations", animations);
         config.set("showRiver", showRiver);
+        config.set("panelText", panelText.name());
         config.set("countdownSounds", countdownSounds);
         config.set("recommendPatchouli", recommendPatchouli);
         config.set("effectsVolume", effectsVolume);
@@ -178,7 +183,7 @@ public final class TableSettings {
                 autoSeat = defaults.autoSeat; animations = defaults.animations;
             }
             case VIEW -> {
-                showRiver = defaults.showRiver; cameraDistance = defaults.cameraDistance; cameraHeight = defaults.cameraHeight;
+                showRiver = defaults.showRiver; panelText = defaults.panelText; cameraDistance = defaults.cameraDistance; cameraHeight = defaults.cameraHeight;
                 camera().reset(cameraDistance, cameraHeight);
             }
             case AUDIO -> {
@@ -199,6 +204,7 @@ public final class TableSettings {
         autoSeat = defaults.autoSeat;
         animations = defaults.animations;
         showRiver = defaults.showRiver;
+        panelText = defaults.panelText;
         voiceSource = defaults.voiceSource;
         riichiStickPreset = defaults.riichiStickPreset;
         voicePreset = defaults.voicePreset;

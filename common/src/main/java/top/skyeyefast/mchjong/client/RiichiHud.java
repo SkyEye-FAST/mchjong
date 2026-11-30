@@ -124,23 +124,30 @@ final class RiichiHud {
         int indicatorSpan = seated ? indicators.size() * (indicatorWidth + 2) : 0;
         boolean deposits = seated && settings.show(TableSettings.Information.DEPOSITS);
         String honba = "×" + view.honba(), riichiSticks = "×" + view.riichiSticks();
-        int depositSpan = deposits ? 2 * (STICK_WIDTH + 3) + font.width(honba) + 8 + font.width(riichiSticks) : 0;
+        int depositGap = compactHeader ? 4 : 8;
+        int countSpan = font.width(honba) + font.width(riichiSticks) + 6 + depositGap;
+        int depositStickWidth = STICK_WIDTH;
+        if (compactHeader) depositStickWidth = headerWidth - 14 - countSpan >= 40 ? 20 : 10;
+        int depositSpan = deposits ? 2 * depositStickWidth + countSpan : 0;
         int depositX = 8 + headerWidth - 8 - (compactHeader ? 0 : indicatorSpan) - depositSpan;
         if (compactHeader && !remaining.getString().isEmpty()) remaining = Component.translatable("ui.mchjong.remaining.short", view.remaining());
         if (seated && !TableResults.available(view)
             && (!title.getString().isEmpty() || !remaining.getString().isEmpty() || deposits || !indicators.isEmpty())) {
-            int headerHeight = HEADER_HEIGHT;
+            int headerHeight = compactHeader && deposits ? HEADER_HEIGHT + 2 : HEADER_HEIGHT;
             MahjongUi.panel(graphics, 8, 6, headerWidth, headerHeight);
-            text(font, graphics, title, 14, 12, headerWidth - 14 - indicatorSpan, MahjongUi.TEXT);
-            text(font, graphics, remaining, 14, 22, depositX - 12 - (deposits ? 4 : 0), MahjongUi.MUTED);
+            int labelWidth = headerWidth - 14 - indicatorSpan;
+            text(font, graphics, title, 14, compactHeader ? 10 : 12, labelWidth, MahjongUi.TEXT);
+            text(font, graphics, remaining, 14, compactHeader ? 18 : 22,
+                compactHeader ? labelWidth : depositX - 12 - (deposits ? 4 : 0), MahjongUi.MUTED);
             if (deposits) {
                 // Each stick keeps its drawn proportions, with its count beside it.
-                stick(graphics, depositX, 25, false);
-                int countX = depositX + STICK_WIDTH + 3;
-                graphics.drawString(font, honba, countX, 22, MahjongUi.TEXT, true);
-                int riichiX = countX + font.width(honba) + 8;
-                stick(graphics, riichiX, 25, true);
-                graphics.drawString(font, riichiSticks, riichiX + STICK_WIDTH + 3, 22, MahjongUi.TEXT, true);
+                int depositY = compactHeader ? 26 : 22;
+                stick(graphics, depositX, depositY + 3, false, depositStickWidth);
+                int countX = depositX + depositStickWidth + 3;
+                graphics.drawString(font, honba, countX, depositY, MahjongUi.TEXT, true);
+                int riichiX = countX + font.width(honba) + depositGap;
+                stick(graphics, riichiX, depositY + 3, true, depositStickWidth);
+                graphics.drawString(font, riichiSticks, riichiX + depositStickWidth + 3, depositY, MahjongUi.TEXT, true);
             }
             regions.add(new Region(8, 6, headerWidth, headerHeight, details));
         }
@@ -149,6 +156,7 @@ final class RiichiHud {
         boolean seatsVisible = settings.show(TableSettings.Information.NAMES) || settings.show(TableSettings.Information.WINDS)
             || settings.show(TableSettings.Information.POINTS) || settings.show(TableSettings.Information.RANKS)
             || settings.show(TableSettings.Information.STATUS) || settings.show(TableSettings.Information.MELDS);
+        boolean labelsOnCards = board != null && board.perspective() && settings.panelText == TableSettings.PanelText.VIEWER;
         for (int seat = 0; seatsVisible && seat < view.seats().size(); seat++) {
             var player = view.seats().get(seat);
             PlayerPresence presence = room != null && seat < room.seats().size() ? room.seats().get(seat).presence() : null;
@@ -172,7 +180,7 @@ final class RiichiHud {
                 hover = hover.copy().append("  ").append(wind);
             }
             if (settings.show(TableSettings.Information.POINTS)) {
-                shortLine = shortLine.copy().append(" " + player.points());
+                shortLine = shortLine.copy().append((labelsOnCards && shortLine.getString().isEmpty() ? "" : " ") + player.points());
                 hover = hover.copy().append("\n").append(CountedText.of("ui.mchjong.points", 0, player.points()));
             }
             if (settings.show(TableSettings.Information.RANKS)) {
@@ -205,7 +213,8 @@ final class RiichiHud {
             if (board != null) {
                 if (board.perspective()) {
                     var box = new net.minecraft.client.gui.navigation.ScreenRectangle(x, top, cardWidth, cardHeight);
-                    TableHud.immersiveSeat(graphics, font, box, name.getString().isEmpty() ? shortLine : name,
+                    TableHud.immersiveSeat(graphics, font, box, !labelsOnCards && name.getString().isEmpty() ? shortLine : name,
+                        labelsOnCards ? shortLine : Component.empty(),
                         disconnected ? MahjongUi.NEGATIVE : MahjongUi.TEXT, seat == view.viewerSeat(), turn,
                         TableBoard.side(seat, view.viewerSeat(), view.seats().size()) == 2,
                         (px, py, size) -> PlayerPortrait.draw(graphics, player, px, py, size));
@@ -294,8 +303,13 @@ final class RiichiHud {
 
     /** Seated, the round panel's height and the top of the seat cards beneath it. */
     static final int HEADER_HEIGHT = 30, CARD_TOP = 40;
+    private static final int CARD_HEIGHT = 22, MELD_SUMMARY_HEIGHT = 16;
+    static final int SEATED_CARD_BOTTOM = CARD_TOP + CARD_HEIGHT + MELD_SUMMARY_HEIGHT;
+    static final int SEATED_CONTENT_TOP = SEATED_CARD_BOTTOM + 4;
 
-    static int seatedCardHeight(boolean summary, int tileWidth) { return 22 + (summary ? tileWidth == 0 ? 12 : 16 : 0); }
+    static int seatedCardHeight(boolean summary, int tileWidth) {
+        return CARD_HEIGHT + (summary ? tileWidth == 0 ? 12 : MELD_SUMMARY_HEIGHT : 0);
+    }
 
     private boolean furiten(RiichiView view) {
         if (furitenView == view) return furiten;
@@ -321,15 +335,10 @@ final class RiichiHud {
         return 0;
     }
 
-    static void stick(GuiGraphics graphics, int x, int y, boolean riichi) {
-        stick(graphics, x, y, riichi, 1);
-    }
+    private static final int STICK_WIDTH = 30;
 
-    /** Width of a deposit stick in the round panel; the sprites are twelve times as long as they are thick. */
-    static final int STICK_WIDTH = 30;
-
-    static void stick(GuiGraphics graphics, int x, int y, boolean riichi, int scale) {
-        drawStickSprite(graphics, riichi, x, y, STICK_WIDTH * scale, 3 * scale);
+    private static void stick(GuiGraphics graphics, int x, int y, boolean riichi, int width) {
+        drawStickSprite(graphics, riichi, x, y, width, width / 10);
     }
 
     private static void drawStickSprite(GuiGraphics graphics, boolean riichi, int x, int y, int width, int height) {

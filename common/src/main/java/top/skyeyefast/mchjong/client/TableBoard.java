@@ -4,8 +4,10 @@ import com.mojang.math.Axis;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.Meld;
 import top.skyeyefast.mchjong.engine.Tile;
 import top.skyeyefast.mchjong.item.TileFacePreset;
@@ -380,8 +382,9 @@ final class TableBoard {
     }
 
     private void immersiveCenter(GuiGraphics graphics, TableBoardState view) {
-        if (view.indicator() != null) { variantIndicator(graphics, view); return; }
         var settings = TableSettings.get();
+        if (settings.panelText == TableSettings.PanelText.VIEWER) { viewerPanel(graphics, view); return; }
+        if (view.indicator() != null) { variantIndicator(graphics, view); return; }
         var font = Minecraft.getInstance().font;
         graphics.pose().pushPose();
         graphics.pose().mulPoseMatrix(TableProjection.surface(0, 0, 0, 8.5));
@@ -401,21 +404,70 @@ final class TableBoard {
         var settings = TableSettings.get();
         var font = Minecraft.getInstance().font;
         for (int seat = 0; seat < players; seat++) {
-            Component label = Component.empty();
-            boolean labels = settings.show(view.seats().get(seat).variant() == top.skyeyefast.mchjong.engine.MahjongVariant.SICHUAN
-                ? TableSettings.Information.STATUS : TableSettings.Information.WINDS);
-            if (labels) label = view.indicator() == null ? Component.translatable("wind.mchjong."
-                + WINDS[Math.floorMod(seat - view.dealer(), players)] + ".short") : view.indicator().seats().get(seat);
-            if (settings.show(TableSettings.Information.POINTS))
-                label = label.copy().append(label.getString().isEmpty() ? "" : " ").append(Long.toString(view.seats().get(seat).points()));
+            Component label = panelSeatLabel(view, settings, seat);
             if (label.getString().isEmpty()) continue;
-            boolean turn = seat == view.turn() && settings.show(TableSettings.Information.TURN);
+            int side = side(seat, viewer, players);
             graphics.pose().pushPose();
-            graphics.pose().mulPoseMatrix(TableProjection.surface(side(seat, viewer, players), 0, 58, 8.5));
+            graphics.pose().mulPoseMatrix(TableProjection.surface(side, 0, 58, 8.5));
             graphics.pose().scale(2, 2, 1);
-            MahjongUi.text(graphics, font, label, -34, -4, 68, turn ? MahjongUi.ACCENT : MahjongUi.TEXT, true);
+            MahjongUi.text(graphics, font, label, -34, -4, 68, panelSeatColor(view, settings, seat), true);
             graphics.pose().popPose();
         }
+    }
+
+    private void viewerPanel(GuiGraphics graphics, TableBoardState view) {
+        var settings = TableSettings.get();
+        var font = Minecraft.getInstance().font;
+        var caption = settings.show(TableSettings.Information.ROUND)
+            ? view.indicator() == null ? view.roundLabel() : view.indicator().title() : Component.empty();
+        var remaining = settings.show(TableSettings.Information.REMAINING) && view.remaining() >= 0
+            ? Component.translatable("ui.mchjong.remaining.short", view.remaining()) : Component.empty();
+
+        int captionWidth = font.width(caption), remainingWidth = font.width(remaining);
+        if (captionWidth == 0 && remainingWidth == 0) return;
+        int lineStep = font.lineHeight + 3;
+        boolean twoLines = captionWidth > 0 && remainingWidth > 0;
+        // Leave a margin inside the inset face at x = ±72 and z = ±69.
+        float maxDepthScale = 128f / (font.lineHeight + (twoLines ? lineStep : 0));
+        float scale = Math.min(134f / Math.max(captionWidth, remainingWidth), maxDepthScale);
+        // Compensate for the camera's foreshortening along the depth of the face.
+        float depthScale = Math.min(scale / .72f, maxDepthScale);
+        float offset = twoLines ? lineStep * depthScale / 2 : 0;
+        panelLine(graphics, font, caption, -offset, scale, depthScale, view.indicator() == null ? MahjongUi.ACCENT : MahjongUi.MUTED);
+        panelLine(graphics, font, remaining, offset, scale, depthScale, MahjongUi.TEXT);
+    }
+
+    private static void panelLine(GuiGraphics graphics, Font font, Component label, float z, float scale, float depthScale, int color) {
+        int width = font.width(label);
+        if (width == 0) return;
+        graphics.pose().pushPose();
+        graphics.pose().mulPoseMatrix(TableProjection.surface(0, 0, z, 8.5));
+        graphics.pose().scale(scale, depthScale, 1);
+        graphics.pose().translate(-width / 2f, -font.lineHeight / 2f, 0);
+        MahjongUi.text(graphics, font, label, 0, 0, width, color, true);
+        graphics.pose().popPose();
+    }
+
+    private static Component panelWind(TableBoardState view, TableSettings settings, int seat) {
+        if (!settings.show(view.seats().get(seat).variant() == MahjongVariant.SICHUAN
+            ? TableSettings.Information.STATUS : TableSettings.Information.WINDS)) return Component.empty();
+        return view.indicator() == null ? Component.translatable("wind.mchjong."
+            + WINDS[Math.floorMod(seat - view.dealer(), view.players())] + ".short") : view.indicator().seats().get(seat);
+    }
+
+    private static Component panelPoints(TableBoardState view, TableSettings settings, int seat) {
+        return settings.show(TableSettings.Information.POINTS)
+            ? Component.literal(Long.toString(view.seats().get(seat).points())) : Component.empty();
+    }
+
+    static Component panelSeatLabel(TableBoardState view, TableSettings settings, int seat) {
+        Component wind = panelWind(view, settings, seat), points = panelPoints(view, settings, seat);
+        if (wind.getString().isEmpty()) return points;
+        return points.getString().isEmpty() ? wind : wind.copy().append(" ").append(points);
+    }
+
+    private static int panelSeatColor(TableBoardState view, TableSettings settings, int seat) {
+        return seat == view.turn() && settings.show(TableSettings.Information.TURN) ? MahjongUi.ACCENT : MahjongUi.TEXT;
     }
 
     private void variantIndicator(GuiGraphics graphics, TableBoardState view) {
