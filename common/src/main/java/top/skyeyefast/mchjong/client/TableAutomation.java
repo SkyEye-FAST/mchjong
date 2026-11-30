@@ -126,6 +126,8 @@ final class TableAutomation {
                     graphics.pose().translate(getX() + getWidth() / 2f, getY() + getHeight() / 2f, 0);
                     graphics.pose().scale(scale, scale, 1);
                     var lines = expanded ? font.split(caption, captionWidth) : List.of(caption.getVisualOrderText());
+                    // Collapsed, the cell shows one character, so the full toggle stays in the tooltip.
+                    captionFits(expanded && lines.size() <= 2);
                     int count = Math.min(2, lines.size());
                     for (int line = 0; line < count; line++) {
                         graphics.pose().pushPose();

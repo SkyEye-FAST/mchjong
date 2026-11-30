@@ -9,6 +9,8 @@ import net.minecraft.network.chat.Component;
 /**
  * A tile-shaped button with native focus, keyboard activation, sound, tooltip and narration. Buttons that belong to a
  * group of choices show the chosen one face up and lifted and the others face down; option buttons are rows of a list.
+ * The tooltip is the one a caller sets; without one, the button offers its label only while the label is not fully
+ * visible, so a readable caption is never repeated.
  */
 public class MahjongButton extends Button {
     private boolean choice;
@@ -22,10 +24,36 @@ public class MahjongButton extends Button {
     private Component optionValue;
     private Boolean checked;
     private float textScale = 1;
+    private Tooltip labelTooltip, explicitTooltip;
+    private boolean tooltipSet, captionFits;
 
     public MahjongButton(int x, int y, int width, int height, Component message, OnPress action) {
         super(x, y, width, height, message, action, DEFAULT_NARRATION);
-        setTooltip(Tooltip.create(message));
+        labelTooltip = Tooltip.create(message);
+        // A rebuilt screen creates its buttons again; without this, a hovered tooltip skips its first frame and flickers.
+        setTooltipDelay(java.time.Duration.ofMillis(-1));
+        refreshTooltip();
+    }
+
+    /** Sets the tooltip shown instead of the label; {@code null} shows none. */
+    @Override public void setTooltip(Tooltip tooltip) {
+        tooltipSet = true;
+        explicitTooltip = tooltip;
+        refreshTooltip();
+    }
+
+    /**
+     * Reports whether the whole label is visible. Buttons that draw their own caption call this from their rendering;
+     * until then the label is assumed hidden, as on icon buttons.
+     */
+    protected final void captionFits(boolean fits) {
+        if (captionFits == fits) return;
+        captionFits = fits;
+        refreshTooltip();
+    }
+
+    private void refreshTooltip() {
+        super.setTooltip(tooltipSet ? explicitTooltip : captionFits ? null : labelTooltip);
     }
 
     /** Makes this button one of a group of choices; the chosen one is turned face up. */
@@ -54,7 +82,8 @@ public class MahjongButton extends Button {
 
     @Override public void setMessage(Component message) {
         super.setMessage(message);
-        setTooltip(Tooltip.create(message));
+        labelTooltip = Tooltip.create(message);
+        refreshTooltip();
     }
 
     @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
@@ -63,6 +92,7 @@ public class MahjongButton extends Button {
         if (optionLabel != null) {
             int color = active ? MahjongUi.TEXT : MahjongUi.DISABLED;
             int valueWidth = checked != null ? 12 : Math.min(width / 2, font.width(optionValue));
+            captionFits(font.width(optionLabel) <= width - valueWidth - 24);
             MahjongUi.text(g, font, optionLabel, getX() + 8, getY() + (height - 8) / 2, width - valueWidth - 24, color, false, true);
             if (checked != null) {
                 int cx = getX() + width - 18, cy = getY() + (height - 10) / 2;
@@ -77,6 +107,7 @@ public class MahjongButton extends Button {
         if (dropdown) MahjongUi.dropdown(g, getX() + width - 17, captionY + 2, style.caption());
         if (navigation) {
             int available = width - 16 - mark;
+            captionFits(font.width(getMessage()) <= available);
             MahjongUi.text(g, font, caption(available), getX() + 8, captionY, available, style.caption(), false, style.shadow());
             return;
         }
@@ -84,6 +115,7 @@ public class MahjongButton extends Button {
         g.pose().translate(getX() + (width - mark) / 2f, captionY + 4, 0);
         g.pose().scale(textScale, textScale, 1);
         int captionWidth = (int) ((width - 8 - mark) / textScale);
+        captionFits(font.width(getMessage()) <= captionWidth);
         MahjongUi.text(g, font, caption(captionWidth), -captionWidth / 2, -4, captionWidth, style.caption(), true, style.shadow());
         g.pose().popPose();
     }

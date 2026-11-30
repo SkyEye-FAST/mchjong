@@ -403,12 +403,14 @@ public final class TaiwanTableScreen extends Screen {
     }
     private final class ActionButton extends MahjongButton {
         private final top.skyeyefast.mchjong.engine.TaiwanGameState.Action action;
+        /** The label with its tiles, offered while the caption or the tile icons are not fully shown. */
+        private final net.minecraft.client.gui.components.Tooltip details;
         ActionButton(int x, int y, int w, int h, top.skyeyefast.mchjong.engine.TaiwanGameState.Action action, Runnable press) {
             super(x, y, w, h, actionLabel(action), ignored -> press.run());
             this.action = action;
             if (action.type() == TaiwanAction.Type.WIN) primary();
             var label = getMessage().copy(); for (int tile : action.tiles()) label.append("\n").append(tileLabel(tile));
-            setTooltip(net.minecraft.client.gui.components.Tooltip.create(label));
+            details = net.minecraft.client.gui.components.Tooltip.create(label);
         }
         @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
             renderSurface(g);
@@ -416,6 +418,7 @@ public final class TaiwanTableScreen extends Screen {
             g.pose().pushPose(); g.pose().translate(getX() + 4, getY() + Math.round(4 * s), 0); g.pose().scale(s, s, 1);
             int textWidth = (int) (width / s) - icons - 8;
             MahjongUi.text(g, font, getMessage(), 0, 5, textWidth, style().caption(), false);
+            setTooltip(font.width(getMessage()) <= textWidth && (icons > 0 || action.tiles().isEmpty()) ? null : details);
             var deck = table().clientTaiwanDeck();
             for (int i = 0; icons > 0 && i < action.tiles().size(); i++) TileGui.tileArtwork(g, action.tiles().get(i), textWidth + i * 10, 0, 9,
                 false, false, false, false, 0, deck.preset(), deck.material(), deck.back(), deck.backPreset(), tile -> TileMesh.artwork(deck.tile(tile)));

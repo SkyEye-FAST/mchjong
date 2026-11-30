@@ -31,18 +31,29 @@ final class TableHud {
     interface Portrait { void draw(int x, int y, int size); }
 
     /**
-     * An immersive seat at {@link TableCanvas#card}: the portrait without a frame, the name on a dark strip beneath it,
-     * lacquered for the viewer and underlined in brass on that seat's turn. Points stand on the console instead.
+     * An immersive seat at {@link TableCanvas#card}: the portrait without a frame and the name on a dark strip, below
+     * the portrait or, in a box only as tall as the portrait, beside it. The strip is lacquered for the viewer and
+     * underlined in brass on that seat's turn. Points stand on the console instead.
      */
     static void immersiveSeat(GuiGraphics g, Font font, ScreenRectangle box, Component name, int nameColor,
                               boolean own, boolean turn, Portrait portrait) {
         float unit = TableCanvas.interfaceScale(true);
-        int size = Math.round(TableCanvas.PORTRAIT * unit);
-        portrait.draw(box.left() + (box.width() - size) / 2, box.top(), size);
-        int stripY = box.top() + size + Math.round(2 * unit), stripHeight = Math.round(TableCanvas.NAME_STRIP * unit);
-        // The strip fits the name within the seat's width, never narrower than the portrait.
-        int stripWidth = Math.clamp(Math.round((font.width(name) + 6) * unit), size, box.width());
-        int stripX = box.left() + (box.width() - stripWidth) / 2;
+        int size = Math.round(TableCanvas.PORTRAIT * unit), gap = Math.round(2 * unit);
+        int stripHeight = Math.round(TableCanvas.NAME_STRIP * unit);
+        int nameWidth = Math.round((font.width(name) + 6) * unit);
+        int stripX, stripY, stripWidth;
+        if (box.height() < size + gap + stripHeight) {
+            portrait.draw(box.left(), box.top(), size);
+            stripX = box.left() + size + gap;
+            stripY = box.top() + (size - stripHeight) / 2;
+            stripWidth = Math.min(nameWidth, box.right() - stripX);
+        } else {
+            portrait.draw(box.left() + (box.width() - size) / 2, box.top(), size);
+            // The strip fits the name within the seat's width, never narrower than the portrait.
+            stripWidth = Math.clamp(nameWidth, size, box.width());
+            stripX = box.left() + (box.width() - stripWidth) / 2;
+            stripY = box.top() + size + gap;
+        }
         g.fill(stripX, stripY, stripX + stripWidth, stripY + stripHeight, own ? MahjongUi.PLATE_OWN : MahjongUi.PLATE);
         if (turn) g.fill(stripX, stripY + stripHeight, stripX + stripWidth, stripY + stripHeight + Math.round(unit), MahjongUi.BRASS);
         g.pose().pushPose();

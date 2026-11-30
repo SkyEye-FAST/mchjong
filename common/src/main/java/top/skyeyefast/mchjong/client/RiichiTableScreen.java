@@ -402,7 +402,6 @@ public final class RiichiTableScreen extends Screen {
         if (riichi) {
             var button = MahjongButton.create(Component.translatable(choosingRiichi ? "ui.mchjong.cancel_riichi" : "action.mchjong.riichi"),
                 ignored -> toggleRiichi()).bounds(startX, actionTop, boxWidth, buttonHeight).build();
-            button.setTooltip(Tooltip.create(button.getMessage()));
             addRenderableWidget(button);
             decisionButtons.add(button);
             slot++;
@@ -414,7 +413,6 @@ public final class RiichiTableScreen extends Screen {
             CalloutButton button = new CalloutButton(startX + slot % columns * (boxWidth + buttonGap),
                 actionTop + slot / columns * (buttonHeight + buttonGap), boxWidth, buttonHeight, label, action,
                 () -> send(snapshot, index));
-            button.setTooltip(Tooltip.create(label));
             addRenderableWidget(button);
             callouts.add(button);
             decisionButtons.add(button);
@@ -566,7 +564,7 @@ public final class RiichiTableScreen extends Screen {
                 : drawerButton(view.viewerSeat(), Math.round(14 * scale) + countdownWidth, scale));
             addRenderableWidget(MahjongButton.create(Component.translatable(viewKey), ignored -> toggleView())
                 .bounds(uiWidth() - Math.round(10 * scale) - viewWidth, Math.round(8 * scale), viewWidth, Math.round(20 * scale))
-                .tooltip(Tooltip.create(Component.translatable(viewKey))).build().textScale(scale));
+                .build().textScale(scale));
             return;
         }
         TableToolbar.build(this, pos, room(), uiWidth(), immersive(), this::toggleView)
@@ -1286,7 +1284,9 @@ public final class RiichiTableScreen extends Screen {
             if (width < icons + (font.width(getMessage()) + 16) * scale) icons = 0;
             boolean caption = true;
             int captionWidth = Math.max(16, (int) ((width - icons - 16) / scale));
-            var lines = caption ? font.split(getMessage(), captionWidth).stream().limit(2).toList() : List.<net.minecraft.util.FormattedCharSequence>of();
+            var wrapped = font.split(getMessage(), captionWidth);
+            captionFits(wrapped.size() <= 2);
+            var lines = caption ? wrapped.stream().limit(2).toList() : List.<net.minecraft.util.FormattedCharSequence>of();
             graphics.pose().pushPose();
             graphics.pose().translate(getX() + 8, getY() + height / 2f, 0);
             graphics.pose().scale(scale, scale, 1);

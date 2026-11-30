@@ -438,12 +438,14 @@ public final class SichuanTableScreen extends Screen {
     }
     private final class ActionButton extends MahjongButton {
         private final SichuanAction action;
+        /** The label with its tiles, offered while the caption or the tile icons are not fully shown. */
+        private final net.minecraft.client.gui.components.Tooltip details;
         ActionButton(int positionX, int positionY, int canvasWidth, int widgetHeight, SichuanAction action, Runnable press) {
             super(positionX, positionY, canvasWidth, widgetHeight, actionLabel(action), ignored -> press.run());
             this.action = action;
             if (action.type() == SichuanAction.Type.WIN) primary();
             var label = getMessage().copy(); for (int tile : action.tiles()) label.append("\n").append(tileLabel(tile));
-            setTooltip(net.minecraft.client.gui.components.Tooltip.create(label));
+            details = net.minecraft.client.gui.components.Tooltip.create(label);
         }
         @Override protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
             renderSurface(graphics);
@@ -451,6 +453,7 @@ public final class SichuanTableScreen extends Screen {
             graphics.pose().pushPose(); graphics.pose().translate(getX() + 4, getY() + Math.round(4 * textScale), 0); graphics.pose().scale(textScale, textScale, 1);
             int textWidth = (int) (width / textScale) - icons - 8;
             MahjongUi.text(graphics, font, getMessage(), 0, 5, textWidth, style().caption(), false);
+            setTooltip(font.width(getMessage()) <= textWidth && (icons > 0 || action.tiles().isEmpty()) ? null : details);
             var deck = table().clientSichuanDeck();
             for (int actionIndex = 0; icons > 0 && actionIndex < action.tiles().size(); actionIndex++) TileGui.tileArtwork(graphics, action.tiles().get(actionIndex), textWidth + actionIndex * 10, 0, 9,
                 false, false, false, false, 0, deck.preset(), deck.material(), deck.back(), deck.backPreset(), tile -> TileMesh.artwork(deck.tile(tile)));

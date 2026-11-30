@@ -62,9 +62,20 @@ public final class ReplayServer {
                                 StringArgumentType.getString(context, "search"), BoolArgumentType.getBool(context, "oldest")))))))));
     }
 
+    /** Replays stay closed while the player is seated in a match in progress, including a paused one. */
+    private static boolean seatedInMatch(ServerPlayer player) {
+        return player.getVehicle() instanceof top.skyeyefast.mchjong.world.SeatEntity seat
+            && player.serverLevel().getBlockEntity(seat.tablePos()) instanceof top.skyeyefast.mchjong.world.MahjongTableBlockEntity table
+            && table.participantRoom(player) instanceof TableSession session && !session.lobby() && session.seatOf(player.getUUID()) >= 0;
+    }
+
     private static int send(ServerPlayer player, UUID match, boolean remove, int page, String search, boolean oldestFirst) {
         if (!WorldSettings.of(player.server).policy().replaysEnabled()) {
             player.sendSystemMessage(Component.translatable("message.mchjong.replays_disabled"));
+            return 0;
+        }
+        if (seatedInMatch(player)) {
+            player.sendSystemMessage(Component.translatable("message.mchjong.replays_in_match"));
             return 0;
         }
         State state = state(player.server);

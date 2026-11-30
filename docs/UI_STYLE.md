@@ -61,9 +61,11 @@ interface, such as a line explaining what to click; a control's label and its
 tooltip carry its meaning. Do not join parts of a label with separator marks
 such as a middle dot. Size controls to fit their labels or wrap the text
 instead of removing essential nouns. When visual truncation is unavoidable,
-keep the complete label in the tooltip and narration. A tooltip may explain a
-control's effect or why it is unavailable; it should not contain an unrelated
-mahjong tutorial.
+keep the complete label in the tooltip and narration; a label that is fully
+visible is not repeated as a tooltip. A tooltip may briefly explain a control's
+effect or why it is unavailable; it should not list conditions, defaults or
+consequences the player does not need at that moment, nor contain a mahjong
+tutorial. Keep messages equally short.
 
 ## Screen organization
 

@@ -44,7 +44,7 @@ public final class TableResults extends AbstractWidget {
     private int helpRow;
     private float receiptScale = 1;
     private float receiptX;
-    private int receiptY;
+    private float receiptY;
     private record Hit(int x, int y, int width, int height, Component text) {
         boolean contains(double px, double py) { return px >= x && px < x + width && py >= y && py < y + height; }
     }
@@ -152,9 +152,10 @@ public final class TableResults extends AbstractWidget {
                     else break;
                 }
                 float scale = Math.min(1f, body / (float) Math.max(1, needed));
-                receiptScale = scale; receiptX = (width - width * scale) / 2; receiptY = top;
+                // A frame taller than the hand needs keeps the hand in its middle rather than at the top.
+                receiptScale = scale; receiptX = (width - width * scale) / 2; receiptY = top + Math.max(0, (body - needed * scale) / 2);
                 graphics.pose().pushPose();
-                graphics.pose().translate(receiptX, top, 0);
+                graphics.pose().translate(receiptX, receiptY, 0);
                 graphics.pose().scale(scale, scale, 1);
                 winningHand(graphics, width, maxTile, rowHeight);
                 graphics.pose().popPose();
@@ -216,22 +217,26 @@ public final class TableResults extends AbstractWidget {
             hand.add(win.tile());
             int tileWidth = maxTile;
             while (tileWidth > 5 && handWidth(hand.size(), player, win.seat(), tileWidth, true) > span - 16) tileWidth--;
-            int tileHeight = Math.round(tileWidth * TileDimensions.LARGE.height() / TileDimensions.LARGE.width());
+            // The concealed tiles share the melds' proportions, which are the variant's own.
+            var dimensions = TileDimensions.of(player.variant());
+            int tileHeight = Math.round(tileWidth * dimensions.ratio());
+            // The tiles stand with their body showing below the face, as in the hand on the table.
+            int depth = Math.max(2, tileWidth / 8);
             // An added kan stacks a tile above the row; leave room above the hand only for that.
             int raise = raise(player, win.seat(), tileWidth);
-            int grooveHeight = raise + tileHeight + 12;
+            int grooveHeight = raise + tileHeight + depth + 12;
             if (graphics != null) MahjongUi.groove(graphics, 0, y, span, grooveHeight);
             int tileY = y + 6 + raise, separation = separation(tileWidth), x = 8;
             for (int i = 0; i < hand.size(); i++) {
                 boolean last = i == hand.size() - 1;
                 if (last) x += separation;
-                if (graphics != null) TileGui.tileArtwork(graphics, hand.get(i), x, last ? tileY - 3 : tileY, tileWidth, false, false, last, false, 0,
-                    preset, material, dye, backPreset, artwork);
+                if (graphics != null) TileGui.tileArtwork(graphics, hand.get(i), x, last ? tileY - 3 : tileY, tileWidth, false, false, last, false, depth,
+                    preset, material, dye, backPreset, artwork, dimensions);
                 x += tileWidth;
             }
             for (var meld : player.melds()) {
                 x += separation;
-                if (graphics != null) TileGui.meldArtwork(graphics, player.layout(meld, win.seat()), x, tileY, tileWidth, 0, preset, material, dye, backPreset, artwork);
+                if (graphics != null) TileGui.meldArtwork(graphics, player.layout(meld, win.seat()), x, tileY, tileWidth, depth, preset, material, dye, backPreset, artwork);
                 x += TileGui.meldWidth(player.layout(meld, win.seat()), tileWidth);
             }
             y += grooveHeight + 8;
