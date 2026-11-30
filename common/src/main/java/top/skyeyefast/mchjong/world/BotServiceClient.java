@@ -161,6 +161,7 @@ public final class BotServiceClient {
             if (position == null) continue;
             if (failedHand[seat] != position.handNumber() || failedDecision[seat] != position.decision()) errors[seat] = null;
             if (current != null && current.future().isDone()) {
+                if (!game.externalActionReady()) continue;
                 pending[seat] = null;
                 try {
                     HttpResponse<String> response = current.future().join();

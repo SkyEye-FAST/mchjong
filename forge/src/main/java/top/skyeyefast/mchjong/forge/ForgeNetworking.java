@@ -110,6 +110,9 @@ final class ForgeNetworking {
         channel.messageBuilder(YakuSetsPayload.class, 30, NetworkDirection.PLAY_TO_CLIENT)
             .encoder(YakuSetsPayload::write).decoder(YakuSetsPayload::decode)
             .consumerMainThread((payload, context) -> top.skyeyefast.mchjong.client.ClientYakuSets.receive(payload)).add();
+        channel.messageBuilder(StatisticsPayload.class, 31, NetworkDirection.PLAY_TO_CLIENT)
+            .encoder(StatisticsPayload::write).decoder(StatisticsPayload::decode)
+            .consumerMainThread((payload, context) -> top.skyeyefast.mchjong.client.ClientStatistics.receive(payload)).add();
         PayloadPackets.initialize(payload -> channel.toVanillaPacket(payload, NetworkDirection.PLAY_TO_SERVER),
             payload -> channel.toVanillaPacket(payload, NetworkDirection.PLAY_TO_CLIENT));
     }

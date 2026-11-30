@@ -165,14 +165,14 @@ public final class RiichiRulesScreen extends Screen implements TableChildScreen 
                 draft = draft.preset().config(); numbers.clear(); rejected = false; init();
             }).bounds(layout.bodyLeft(), y, layout.bodyWidth(), 20).build());
             bind(reset, () -> editReason() != null ? editReason() : !table.canSupplyReds(draft.sanma(), draft.preset().defaultRedFives())
-                ? text("rules.mchjong.insufficient_reds") : null, text("rules.mchjong.restore_defaults"));
+                ? text("rules.mchjong.insufficient_reds") : null, null);
         });
         layout = SettingsLayout.of(width, height, Category.values().length * 22, rows.size() * 24 + 14);
         for (var category : Category.values()) {
             var label = text(category.key());
             addRenderableWidget(MahjongButton.create(label, ignored -> { group = category; page = 0; init(); })
                 .bounds(layout.left(), layout.contentTop() + category.ordinal() * 22, layout.rail(), 20)
-                .tooltip(Tooltip.create(label)).build().navigation().selected(group == category));
+                .build().navigation().selected(group == category));
         }
         int capacity = Math.max(1, (layout.paging() - layout.contentTop() - 14) / 24);
         pages = Math.max(1, (rows.size() + capacity - 1) / capacity); page = net.minecraft.util.Mth.clamp(page, 0, pages - 1);
@@ -202,7 +202,7 @@ public final class RiichiRulesScreen extends Screen implements TableChildScreen 
             int count = 4 - i;
             var button = addRenderableWidget(MahjongButton.create(text("ui.mchjong.players." + count), ignored -> chooseCount(count))
                 .bounds(left + caption + i * (cell + 4), y, cell, 20).build().selected(count == draft.players()));
-            bind(button, () -> countAvailability(count), text("ui.mchjong.players." + count));
+            bind(button, () -> countAvailability(count), null);
         }
     }
     private void optionRow(RiichiRuleOption option, int y) {
@@ -274,7 +274,10 @@ public final class RiichiRulesScreen extends Screen implements TableChildScreen 
         for (var binding : editors) {
             var reason = binding.reason().get(); binding.widget().active = reason == null;
             if (binding.widget() instanceof MahjongEditBox field) field.setEditable(reason == null);
-            binding.widget().setTooltip(Tooltip.create(reason == null ? binding.help() : reason));
+            Component tip = reason == null ? binding.help() : reason;
+            if (tip != null) binding.widget().setTooltip(Tooltip.create(tip));
+            else if (binding.widget() instanceof MahjongButton button) button.clearTooltip();
+            else binding.widget().setTooltip(null);
         }
         apply.active = editReason() == null && allowedByWorld() && !invalid() && presetReason(draft.preset()) == null
             && !draft.equals(baselineSettings.rules());

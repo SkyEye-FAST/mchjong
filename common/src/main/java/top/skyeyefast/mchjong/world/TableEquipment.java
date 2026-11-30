@@ -31,6 +31,7 @@ public final class TableEquipment {
     public int reserveValue() { return cards() ? -500 : -10000; }
     private boolean loading;
     private java.util.List<ItemStack> matchSticks = java.util.List.of();
+    private java.util.List<ItemStack> riichiPot = java.util.List.of();
     private int clothColor = -1;
     private TileMaterial material = TileMaterial.BONE;
     private DyeColor back;
@@ -101,6 +102,97 @@ public final class TableEquipment {
         for (int index = 0; index < matchSticks.size(); index++)
             drawers[index / STICK_SLOTS].setItem(index % STICK_SLOTS, matchSticks.get(index).copy());
         matchSticks = java.util.List.of();
+        riichiPot = java.util.List.of();
+    }
+
+    /** Redistributes the match's physical supplies only when every balance can be represented. */
+    boolean settleAutomatically(java.util.List<Integer> changes, int deposits) {
+        if (!matchActive()) return false;
+        var pool = new java.util.ArrayList<ItemStack>();
+        var debts = new java.util.ArrayList<ItemStack>();
+        riichiPot.forEach(stack -> pool.add(stack.copy()));
+        var balances = new int[changes.size()];
+        var rows = new java.util.ArrayList<java.util.List<ItemStack>>();
+        for (int seat = 0; seat < changes.size(); seat++) {
+            var row = new java.util.ArrayList<ItemStack>();
+            for (int slot = 0; slot < STICK_SLOTS; slot++) {
+                var current = drawers[seat].getItem(slot);
+                if (!current.isEmpty()) {
+                    if (!MahjongSupplies.storable(current)) return false;
+                    if (denomination(current) > 0) pool.add(current.copy());
+                    else if (denomination(current) == reserveValue() && current.getCount() == 1) debts.add(current.copy());
+                    else return false;
+                }
+                if (slot != BUST_SLOT) balances[seat] += denomination(matchSticks.get(seat * STICK_SLOTS + slot))
+                    * matchSticks.get(seat * STICK_SLOTS + slot).getCount();
+            }
+            balances[seat] += changes.get(seat);
+            rows.add(row);
+        }
+        for (int seat = 0; seat < balances.length; seat++) if (balances[seat] < 0 && !debts.isEmpty()) {
+            rows.get(seat).add(debts.remove(debts.size() - 1));
+            balances[seat] -= reserveValue();
+        }
+        // The escrow must consist of the same 1,000-point sticks displayed on the table.
+        var pot = new java.util.ArrayList<ItemStack>();
+        for (var stack : pool) if (deposits > 0 && denomination(stack) == 1000) {
+            int count = Math.min(deposits, stack.getCount());
+            pot.add(stack.split(count));
+            deposits -= count;
+        }
+        if (deposits != 0) return false;
+        pool.removeIf(ItemStack::isEmpty);
+        pool.sort(java.util.Comparator.comparingInt(this::denomination).reversed());
+        var seats = java.util.stream.IntStream.range(0, balances.length).boxed()
+            .sorted(java.util.Comparator.comparingInt(seat -> balances[seat])).toList();
+        for (int seat : seats) {
+            var row = rows.get(seat);
+            int remaining = balances[seat];
+            if (remaining < 0 || !takePayment(pool, row, remaining)) return false;
+            while (row.size() < BUST_SLOT) row.add(ItemStack.EMPTY);
+            row.add(row.stream().anyMatch(stack -> denomination(stack) == reserveValue()) || debts.isEmpty()
+                ? ItemStack.EMPTY : debts.remove(debts.size() - 1));
+        }
+        if (!debts.isEmpty() || pool.stream().anyMatch(stack -> !stack.isEmpty())) return false;
+        loading = true;
+        try {
+            for (int seat = 0; seat < rows.size(); seat++) for (int slot = 0; slot < STICK_SLOTS; slot++)
+                drawers[seat].setItem(slot, rows.get(seat).get(slot));
+            riichiPot = java.util.List.copyOf(pot);
+        } finally { loading = false; }
+        return true;
+    }
+
+    private boolean takePayment(java.util.List<ItemStack> pool, java.util.List<ItemStack> row, int remaining) {
+        if (remaining == 0) return true;
+        int unit = cards() ? 1 : 100;
+        if (remaining % unit != 0) return false;
+        int total = pool.stream().mapToInt(stack -> denomination(stack) * stack.getCount()).sum();
+        if (remaining > total) return false;
+        remaining /= unit;
+        // Search only reachable sums, with a separate pass per physical copy.
+        var source = new int[remaining + 1];
+        java.util.Arrays.fill(source, -1);
+        source[0] = -2;
+        for (int index = 0; index < pool.size() && source[remaining] < 0; index++) {
+            var stack = pool.get(index);
+            int value = denomination(stack) / unit;
+            for (int copy = 0; copy < stack.getCount() && source[remaining] < 0; copy++)
+                for (int sum = remaining; sum >= value; sum--)
+                    if (source[sum] == -1 && source[sum - value] != -1) source[sum] = index;
+        }
+        if (source[remaining] == -1) return false;
+        while (remaining > 0) {
+            var stack = pool.get(source[remaining]);
+            remaining -= denomination(stack) / unit;
+            var item = stack.split(1);
+            var target = row.stream().filter(slot -> ItemStack.isSameItemSameTags(slot, item)
+                && slot.getCount() < slot.getMaxStackSize()).findFirst().orElse(null);
+            if (target != null) target.grow(1);
+            else if (row.size() < BUST_SLOT) row.add(item);
+            else return false;
+        }
+        return true;
     }
 
     public void returnSticks(ItemStack carried, int side) {
@@ -196,7 +288,7 @@ public final class TableEquipment {
         for (int seat = 0; seat < 4; seat++) {
             var row = new java.util.ArrayList<ItemStack>();
             for (int slot = 0; slot < STICK_SLOTS; slot++) {
-                var stack = drawers[seat].getItem(slot);
+                var stack = matchActive() ? matchSticks.get(seat * STICK_SLOTS + slot) : drawers[seat].getItem(slot);
                 if (!stack.isEmpty() && (!stack.is(paymentItem()) || !MahjongSupplies.storable(stack) || denomination(stack) == 0)
                     && !problems.contains(PreparationProblem.DRAWER_SPACE)) problems.add(PreparationProblem.DRAWER_SPACE);
                 row.add(stack.copy());
@@ -212,10 +304,20 @@ public final class TableEquipment {
         }
         int seats = cards() ? 4 : rules.players();
         for (var entry : kit.entrySet()) {
+            int needed = 0;
+            int start = entry.getKey() < 0 ? BUST_SLOT : 0, end = entry.getKey() < 0 ? STICK_SLOTS : BUST_SLOT;
+            for (int seat = 0; seat < seats; seat++) {
+                int present = 0;
+                for (int slot = start; slot < end; slot++) {
+                    var stack = copies.get(seat).get(slot);
+                    if (denomination(stack) == entry.getKey()) present += stack.getCount();
+                }
+                needed += Math.max(0, entry.getValue() - present);
+            }
             int available = 0;
             for (var items : contents) for (int slot = MahjongSupplies.TILE_SLOTS; !items.isEmpty() && slot < MahjongSupplies.DYE_SLOT; slot++)
                 if (denomination(items.get(slot)) == entry.getKey()) available += items.get(slot).getCount();
-            if (available < entry.getValue() * seats) {
+            if (available < needed) {
                 var problem = cards() ? entry.getKey() < 0 ? PreparationProblem.DEBT_CARDS : PreparationProblem.SCORING_CARDS
                     : entry.getKey() < 0 ? PreparationProblem.BUST_STICKS : PreparationProblem.POINT_STICKS;
                 if (!problems.contains(problem)) problems.add(problem);
@@ -254,7 +356,12 @@ public final class TableEquipment {
         return stack.is(paymentItem()) ? top.skyeyefast.mchjong.item.MahjongComponents.points(stack) : 0;
     }
 
-    public void abandonMatch() { matchSticks = java.util.List.of(); }
+    public java.util.List<ItemStack> abandonMatch() {
+        matchSticks = java.util.List.of();
+        var pot = riichiPot;
+        riichiPot = java.util.List.of();
+        return pot;
+    }
 
     public boolean canSupplyReds(boolean sanma, top.skyeyefast.mchjong.engine.RedFives reds) {
         for (int slot = 0; slot < BOX_SLOTS; slot++)
@@ -319,9 +426,17 @@ public final class TableEquipment {
         ListTag initialSticks = new ListTag();
         for (var stack : matchSticks) initialSticks.add(stack.save(new CompoundTag()));
         tag.put("match_sticks", initialSticks);
+        if (!riichiPot.isEmpty()) {
+            var storedPot = new ListTag();
+            for (var stack : riichiPot) storedPot.add(stack.save(new CompoundTag()));
+            tag.put("riichi_pot", storedPot);
+        }
     }
 
     public void load(CompoundTag tag) {
+        var storedPot = tag.getList("riichi_pot", 10);
+        riichiPot = java.util.stream.IntStream.range(0, storedPot.size())
+            .mapToObj(index -> ItemStack.of(storedPot.getCompound(index))).toList();
         if (tag.contains("match_sticks")) {
             var stored = tag.getList("match_sticks", 10);
             if (!stored.isEmpty() && stored.size() != 4 * STICK_SLOTS) throw new IllegalArgumentException("Invalid match drawers");

@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import top.skyeyefast.mchjong.engine.stats.MatchSummary;
 import static org.junit.jupiter.api.Assertions.*;
 import static top.skyeyefast.mchjong.engine.McrAction.Type.*;
 
@@ -44,13 +45,18 @@ class McrReplayTest {
     }
 
     @Test @Timeout(20) void sessionSaveRetainsUnwrittenHandOnceAndRestoreContinuesCurrentRecorder() {
-        var roster = List.of(new TableParticipant(id(0), "East"), new TableParticipant(id(1), "South"),
-            new TableParticipant(id(2), "West"), new TableParticipant(id(3), "North"));
-        var session = McrSession.start(TABLE, roster, 711, Tile.standard144Set());
+        var session = new McrSession(TABLE, 711);
+        for (int seat = 0; seat < 4; seat++) assertTrue(session.join(id(seat), "Seat " + seat, seat));
+        session.seating.positioned(4);
+        var policy = new WorldPolicy(true, false, true, 5000, false, true, true, true, null);
+        session.configureWorld(policy);
+        assertTrue(session.configureEquipment(false, Tile.standard144Set()));
+        session.startMatch();
         session.synchronizeSeats(Map.of(id(0), 0, id(1), 1, id(2), 2, id(3), 3));
         for (int step = 0; step < 650 && session.view(id(0)).game().result() == null; step++) {
             if (step == 10) {
                 session = McrCodec.restoreSession(McrCodec.saveSession(session));
+                session.configureWorld(policy);
                 session.synchronizeSeats(Map.of(id(0), 0, id(1), 1, id(2), 2, id(3), 3));
             }
             int seat = -1;
@@ -116,6 +122,30 @@ class McrReplayTest {
         var session = McrSession.start(TABLE, roster, 711, Tile.standard144Set());
         assertTrue(session.save().replay().participants().get(3).bot());
         assertFalse(session.save().replay().permits(id(3)));
+    }
+
+    @Test void matchSummaryCountsCommittedOpenKongAndItsReplacementWin() {
+        var game = McrGameTest.fixed(13, new McrGameTest.Fixture().hand(0, "279m147p258s2345z5m")
+            .hand(1, "555m123456p78s11z").tail(0, Tile.parseKind("9s")).build());
+        var recorder = new McrReplayRecorder(game);
+        int tile = game.hand(0).stream().filter(value -> Tile.kind(value) == Tile.parseKind("5m")).findFirst().orElseThrow();
+        accept(game, recorder, 0, game.actions(0).indexOf(new McrAction(DISCARD, tile)));
+        choose(game, recorder, 1, MELDED_KONG);
+        for (int seat = 0; seat < 4 && game.phase() == McrGame.Phase.REACTION; seat++)
+            if (game.actions(seat).stream().anyMatch(action -> action.type() == PASS)) choose(game, recorder, seat, PASS);
+        choose(game, recorder, 1, WIN);
+        var replay = match(recorder.finish(game));
+        var winner = MatchSummary.of(replay, id(1));
+        assertEquals(1, winner.seat());
+        assertEquals(0, winner.rank());
+        assertEquals(1, winner.wins());
+        assertEquals(1, winner.selfDrawWins());
+        assertEquals(0, winner.dealIns());
+        assertEquals(1, winner.calledHands());
+        assertEquals(-1, winner.readyAtDraw());
+        assertEquals(1, winner.patterns().get("out_with_replacement_tile"));
+        assertEquals(0, MatchSummary.of(replay, id(0)).dealIns());
+        assertNull(MatchSummary.of(replay, id(3)));
     }
 
     private static ReplayMatch match(McrReplayHand hand) {

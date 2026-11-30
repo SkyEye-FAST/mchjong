@@ -19,8 +19,6 @@ final class RiichiCodec {
 
     private RiichiCodec() {}
 
-    static JsonElement save(RiichiSession session) { return JSON.toJsonTree(session.save()); }
-
     static RiichiSession restore(JsonElement state) {
         try {
             requireFields(state, RiichiSession.State.class);

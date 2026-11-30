@@ -9,19 +9,26 @@ import net.minecraft.client.gui.navigation.FocusNavigationEvent;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
 
-/** Scrolls whole rows while keeping each rule a native, independently focusable button. */
+/**
+ * Scrolls whole rows while keeping each rule a native, independently focusable button. The list takes the height it is
+ * given rather than the height of its rules: when more rules exist than fit, the next one peeks out cut off below the
+ * last whole row, beside a thin brass scroll thumb.
+ */
 public final class RoomVariantList extends AbstractWidget {
-    private static final int ROW = 24;
+    static final int ROW = 26;
+    /** Width kept free at the right for the scroll thumb when the rules do not all fit. */
+    static final int SCROLLBAR = 6;
+    private static final int TILE = 22;
     private final List<MahjongButton> buttons;
     private final IntConsumer changed;
     private final int rows;
     private int first;
 
     RoomVariantList(int x, int y, int width, int height, List<MahjongButton> buttons, int first, IntConsumer changed) {
-        super(x, y, width, Math.max(ROW, height / ROW * ROW), Component.empty());
+        super(x, y, width, Math.max(ROW, height), Component.empty());
         this.buttons = buttons;
         this.changed = changed;
-        rows = this.height / ROW;
+        rows = Math.max(1, this.height / ROW);
         scrollTo(first);
     }
 
@@ -41,8 +48,9 @@ public final class RoomVariantList extends AbstractWidget {
             var button = buttons.get(index);
             button.visible = index >= first && index < first + rows;
             button.setX(getX());
-            button.setY(getY() + (index - first) * ROW);
-            button.setWidth(width - (maximum() > 0 ? 8 : 0));
+            button.setY(getY() + 2 + (index - first) * ROW);
+            button.setWidth(width - (maximum() > 0 ? SCROLLBAR : 0));
+            button.setHeight(TILE);
             if (!button.visible) button.setFocused(false);
         }
         changed.accept(first);
@@ -50,9 +58,15 @@ public final class RoomVariantList extends AbstractWidget {
 
     @Override protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         if (maximum() == 0) return;
+        // The next rule peeks out below the last whole row, cut at the list's lower edge.
+        int peekTop = getY() + 2 + rows * ROW;
+        if (first + rows < buttons.size() && peekTop < getY() + height) {
+            MahjongUi.scissor(graphics, getX() - 2, getY(), getX() + width, getY() + height);
+            MahjongUi.tile(graphics, getX(), peekTop, width - SCROLLBAR, TILE, MahjongUi.Style.DOWN, false, false, false);
+            graphics.disableScissor();
+        }
         int thumb = thumbHeight(), top = getY() + first * (height - thumb) / maximum();
-        graphics.fill(getX() + width - 4, getY(), getX() + width - 2, getY() + height, MahjongUi.EDGE);
-        graphics.fill(getX() + width - 5, top, getX() + width - 1, top + thumb, MahjongUi.ACCENT);
+        MahjongUi.scrollThumb(graphics, getX() + width - 2, getY(), height, top, thumb);
     }
 
     @Override public boolean mouseScrolled(double x, double y, double vertical) {
@@ -66,7 +80,7 @@ public final class RoomVariantList extends AbstractWidget {
     }
 
     @Override public boolean mouseClicked(double x, double y, int button) {
-        if (button != 0 || maximum() == 0 || !isMouseOver(x, y) || x < getX() + width - 8) return false;
+        if (button != 0 || maximum() == 0 || !isMouseOver(x, y) || x < getX() + width - SCROLLBAR) return false;
         scrollAt(y);
         return true;
     }

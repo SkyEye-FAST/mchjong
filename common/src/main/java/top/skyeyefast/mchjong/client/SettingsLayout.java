@@ -20,9 +20,8 @@ record SettingsLayout(int left, int top, int span, int rail, int height) {
     int paging() { return top + height - 52; }
     void paint(GuiGraphics graphics, Font font, Component title) {
         MahjongUi.panel(graphics, left - 6, top, span + 12, height);
-        graphics.fill(left - 5, top + 1, left + span + 5, top + 27, MahjongUi.INPUT);
-        MahjongUi.text(graphics, font, title, left + 7, top + 10, span - 14, MahjongUi.TEXT, false);
-        if (rail > 0) graphics.fill(left + rail + 3, contentTop(), left + rail + 4, paging(), MahjongUi.EDGE);
-        graphics.fill(left, footer() - 5, left + span, footer() - 4, MahjongUi.EDGE);
+        if (MahjongUi.big(null, font, title, 0, 0, MahjongUi.TEXT, 2, -1) <= span - 8)
+            MahjongUi.big(graphics, font, title, left + 2, top + 8, MahjongUi.TEXT, 2, -1);
+        else MahjongUi.text(graphics, font, title, left + 2, top + 11, span - 8, MahjongUi.TEXT, false, true);
     }
 }

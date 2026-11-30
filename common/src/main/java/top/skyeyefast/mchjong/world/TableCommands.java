@@ -18,6 +18,7 @@ public final class TableCommands {
     private TableCommands() {}
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         top.skyeyefast.mchjong.replay.ReplayServer.register(dispatcher);
+        top.skyeyefast.mchjong.stats.StatisticsServer.register(dispatcher);
         var world = Commands.literal("world").requires(source -> source.hasPermission(2))
             .executes(context -> showWorld(context.getSource()))
             .then(Commands.literal("reload").executes(context -> {
@@ -77,6 +78,7 @@ public final class TableCommands {
                 })));
         dispatcher.register(Commands.literal("mchjong")
             .then(world)
+            .then(TableDebugCommands.commands())
             .then(Commands.literal("table").requires(source -> source.hasPermission(2))
                 .then(Commands.literal("close").then(Commands.argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
                     .executes(context -> {

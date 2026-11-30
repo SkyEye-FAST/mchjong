@@ -27,6 +27,10 @@ public final class SichuanCodec {
     public static SichuanGame restore(String json) { return SichuanGame.restore(decode(json, SichuanGame.State.class)); }
     public static String saveSession(SichuanSession session) { return encode(session.save()); }
     public static SichuanSession restoreSession(String json) { return SichuanSession.restore(decode(json, SichuanSession.State.class)); }
+    static SichuanSession restoreTableState(JsonElement tree) {
+        requireFields(tree, SichuanSession.State.class);
+        return SichuanSession.restore(JSON.fromJson(tree, SichuanSession.State.class));
+    }
     public static String encodeView(SichuanView view) { return encode(Objects.requireNonNull(view)); }
     public static SichuanView decodeView(String json) { return decode(json, SichuanView.class); }
     public static String encodeSessionView(SichuanSession.View view) { return encode(Objects.requireNonNull(view)); }

@@ -27,7 +27,7 @@ class TablePresentationTest {
         assertEquals(165, wrapped.y() + wrapped.height());
         var immersive = RiichiHints.layout(1050, 230, 38, 620, 13, 2);
         assertNotNull(immersive);
-        assertEquals(32, immersive.tileWidth());
+        assertEquals(16, immersive.tileWidth());
         assertEquals(13, immersive.columns());
         assertEquals(640, immersive.x() + immersive.width() / 2);
         assertEquals(620, immersive.y() + immersive.height());
@@ -46,8 +46,8 @@ class TablePresentationTest {
             List.of(4, 5, 6, 7), 1, 4);
         for (var part : MeldLayout.of(added, 0).parts()) {
             double depth = part.sideways() ? TileDimensions.SMALL.width() : TileDimensions.SMALL.height();
-            int y = 28 + (int) Math.round((part.z() + TileDimensions.SMALL.height() / 2.0 - depth / 2) * 7 / TileDimensions.SMALL.width());
-            assertTrue(y >= 24, "Added kan must clear the wind/score row");
+            int y = 26 + (int) Math.round((part.z() + TileDimensions.SMALL.height() / 2.0 - depth / 2) * 7 / TileDimensions.SMALL.width());
+            assertTrue(y >= 22, "Added kan must clear the wind/score row");
             assertTrue(y + Math.round(depth * 7 / TileDimensions.SMALL.width()) < RiichiHud.seatedCardHeight(true, 7));
         }
     }
@@ -152,7 +152,7 @@ class TablePresentationTest {
         var hidden = new top.skyeyefast.mchjong.engine.RiichiView.Seat(false, "Opponent", true, false, false,
             25000, java.util.Collections.nCopies(14, top.skyeyefast.mchjong.engine.Tile.HIDDEN),
             top.skyeyefast.mchjong.engine.Tile.HIDDEN, List.of(), List.of(), List.of(), false, false, false);
-        assertEquals(6.5 * TileDimensions.SMALL.width() * 320 + RiichiTableScene.DRAW_GAP * 160, TableImmersiveTable.discardSourceX(TableBoardState.seat(hidden), 1, 0, 4, 60, true), 1e-6);
+        assertEquals(6.5 * TableImmersiveTable.dimensions(top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI).width() * 320 + RiichiTableScene.DRAW_GAP * 160, TableImmersiveTable.discardSourceX(TableBoardState.seat(hidden), 1, 0, 4, 60, true), 1e-6);
         assertEquals(-RiichiTableScene.DRAW_GAP * 160, TableImmersiveTable.discardSourceX(TableBoardState.seat(hidden), 1, 0, 4, 60, false), 1e-6);
     }
 

@@ -39,6 +39,7 @@ public final class MchjongClient implements ClientModInitializer {
             top.skyeyefast.mchjong.client.RiichiAudio.tick();
             top.skyeyefast.mchjong.client.SeatedCamera.tick();
             top.skyeyefast.mchjong.client.ClientReplays.tick();
+            top.skyeyefast.mchjong.client.ClientStatistics.tick();
             top.skyeyefast.mchjong.client.TileFacePresets.tick();
         });
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(client ->
@@ -76,6 +77,10 @@ public final class MchjongClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.ReplayPayload.TYPE, (client, handler, buffer, sender) -> {
             var payload = top.skyeyefast.mchjong.network.ReplayPayload.decode(buffer);
             client.execute(() -> top.skyeyefast.mchjong.client.ClientReplays.receive(payload));
+        });
+        ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.StatisticsPayload.TYPE, (client, handler, buffer, sender) -> {
+            var payload = top.skyeyefast.mchjong.network.StatisticsPayload.decode(buffer);
+            client.execute(() -> top.skyeyefast.mchjong.client.ClientStatistics.receive(payload));
         });
         ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.PresetBundlePayload.TYPE, (client, handler, buffer, sender) -> {
             var payload = top.skyeyefast.mchjong.network.PresetBundlePayload.decode(buffer);

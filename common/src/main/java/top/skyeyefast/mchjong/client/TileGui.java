@@ -93,10 +93,9 @@ public final class TileGui {
                 TileMesh.TILE_WIDTH, TileMesh.TILE_HEIGHT, TileMesh.TILE_WIDTH, TileMesh.TILE_HEIGHT);
         } else {
             graphics.fill(0, 0, width, height, 0xfff4eedb);
-            int face = artwork;
-            graphics.blit(TileMesh.atlas(preset), 1, 1, width - 2, height - 2,
-                face % 8 * TileMesh.TILE_WIDTH, face / 8 * TileMesh.TILE_HEIGHT,
-                TileMesh.TILE_WIDTH, TileMesh.TILE_HEIGHT, TileMesh.ATLAS_WIDTH, TileMesh.ATLAS_HEIGHT);
+            float[] region = TileMesh.artworkRegion(artwork, (height - 2) / (float) Math.max(1, width - 2));
+            graphics.blit(TileMesh.atlas(preset), 1, 1, width - 2, height - 2, region[0], region[1],
+                Math.round(region[2]), Math.round(region[3]), TileMesh.ATLAS_WIDTH, TileMesh.ATLAS_HEIGHT);
         }
         if (depth > 0 && !dimmed) {
             graphics.fill(1, 1, width - 1, 2, 0x55ffffff);

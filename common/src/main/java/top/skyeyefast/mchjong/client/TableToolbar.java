@@ -3,7 +3,6 @@ package top.skyeyefast.mchjong.client;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -13,7 +12,7 @@ import top.skyeyefast.mchjong.engine.TableRoomView;
 final class TableToolbar {
     private TableToolbar() {}
 
-    static MahjongButton drawer(BlockPos pos, int side, int x, int y, int scale, Runnable before) {
+    static MahjongButton drawer(BlockPos pos, int side, int x, int y, float scale, Runnable before) {
         var client = Minecraft.getInstance();
         boolean cards = client.level != null && client.level.getBlockEntity(pos) instanceof top.skyeyefast.mchjong.world.MahjongTableBlockEntity table
             && table.clientVariant() != top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI;
@@ -25,29 +24,52 @@ final class TableToolbar {
                 top.skyeyefast.mchjong.world.TableGeometry.drawerBounds(side).getCenter());
             client.gameMode.useItemOn(client.player, net.minecraft.world.InteractionHand.MAIN_HAND,
                 new net.minecraft.world.phys.BlockHitResult(location, top.skyeyefast.mchjong.world.TableGeometry.SIDES[side], BlockPos.containing(location), false));
-        }).bounds(x, y, width * scale, 20 * scale).build().textScale(scale);
+        }).bounds(x, y, Math.round(width * scale), Math.round(20 * scale)).build().textScale(scale);
     }
 
+    private interface SlotConsumer {
+        void accept(int index, Component caption, int x, int y, int width, int height);
+    }
+
+    private static int layout(int width, boolean immersive, SlotConsumer consumer) {
+        var client = Minecraft.getInstance();
+        float scale = TableCanvas.interfaceScale(immersive);
+        int margin = Math.round((immersive ? 4 : 8) * scale);
+        int right = width - margin;
+        if (client == null) return right;
+        int gap = Math.round(4 * scale), height = Math.round(20 * scale);
+        String[] keys = {"ui.mchjong.exit", "settings.mchjong.scopes", immersive ? "ui.mchjong.view_seated" : "ui.mchjong.view_immersive"};
+        int left = right;
+        for (int index = 0; index < keys.length; index++) {
+            var caption = Component.translatable(keys[index]);
+            int span = Math.round((client.font.width(caption) + 14) * scale);
+            left = right - span;
+            consumer.accept(index, caption, left, margin, span, height);
+            right = left - gap;
+        }
+        return left;
+    }
+
+    /** Left edge of the top-right toolbar in the same coordinates as {@code width}. */
+    static int left(int width, boolean immersive) {
+        return layout(width, immersive, (index, caption, x, y, span, height) -> {});
+    }
+
+    /**
+     * The table menu along the top right, exit rightmost: settings and the view switch beside it. Replays are not
+     * offered while a match is in progress.
+     */
     static List<MahjongButton> build(Screen parent, BlockPos pos, TableRoomView room, int width,
                                      boolean immersive, Runnable switchView) {
-        var client = Minecraft.getInstance();
-        int scale = immersive ? 2 : 1, right = width - 8 * scale, y = 8 * scale;
         var buttons = new ArrayList<MahjongButton>();
         if (room.exitVote() != null) return buttons;
-        String[] keys = {"ui.mchjong.exit", "settings.mchjong.scopes", immersive ? "ui.mchjong.view_seated" : "ui.mchjong.view_immersive", "replay.mchjong.title"};
+        var client = Minecraft.getInstance();
+        float scale = TableCanvas.interfaceScale(immersive);
         Runnable[] actions = {() -> TableExitControls.request(parent, pos, room),
-            () -> client.setScreen(new TableOptionsScreen(parent, pos)), switchView, () -> ClientReplays.list(0, "", false)};
-        for (int index = 0; index < keys.length; index++) {
-            int current = index;
-            var fullCaption = Component.translatable(index == 0 ? "ui.mchjong.exit_hint" : keys[index]);
-            boolean compact = !immersive && width < 560;
-            var caption = Component.translatable(keys[index] + (compact && index == 3 ? ".short" : ""));
-            int span = (client.font.width(caption) + (compact ? 8 : 14)) * scale;
-            var button = MahjongButton.create(caption, ignored -> actions[current].run())
-                .bounds(right - span, y, span, 20 * scale).tooltip(Tooltip.create(fullCaption)).build().textScale(scale);
-            buttons.add(button);
-            right -= span + 4 * scale;
-        }
+            () -> client.setScreen(new TableOptionsScreen(parent, pos)), switchView};
+        layout(width, immersive, (index, caption, x, y, span, height) ->
+            buttons.add(MahjongButton.create(caption, ignored -> actions[index].run())
+                .bounds(x, y, span, height).build().textScale(scale)));
         return buttons;
     }
 }

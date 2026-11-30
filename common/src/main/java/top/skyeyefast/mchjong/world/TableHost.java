@@ -11,7 +11,9 @@ import top.skyeyefast.mchjong.engine.RiichiPreset;
 import top.skyeyefast.mchjong.engine.RiichiRuleOption;
 import top.skyeyefast.mchjong.engine.RiichiSession;
 import top.skyeyefast.mchjong.engine.SichuanSession;
+import top.skyeyefast.mchjong.engine.SichuanPreset;
 import top.skyeyefast.mchjong.engine.TaiwanSession;
+import top.skyeyefast.mchjong.engine.TaiwanPreset;
 import top.skyeyefast.mchjong.engine.TableSession;
 import top.skyeyefast.mchjong.engine.TableSessionCodec;
 import top.skyeyefast.mchjong.engine.WorldPolicy;
@@ -27,6 +29,18 @@ final class TableHost {
     }
 
     private TableHost(TableSession session) { this.session = Objects.requireNonNull(session); }
+
+    static TableHost debugRoom(UUID tableId, long seed, MahjongVariant variant, String preset) {
+        return new TableHost(switch (variant) {
+            case RIICHI -> new RiichiSession(tableId,
+                preset == null ? RiichiPreset.MAHJONG_SOUL_4 : RiichiPreset.valueOf(preset), seed);
+            case MCR -> new McrSession(tableId, seed);
+            case SICHUAN -> new SichuanSession(tableId, seed,
+                (preset == null ? SichuanPreset.SBR_2025 : SichuanPreset.valueOf(preset)).config());
+            case TAIWAN -> new TaiwanSession(tableId, seed,
+                (preset == null ? TaiwanPreset.POCKET_COMMON : TaiwanPreset.valueOf(preset)).rules());
+        });
+    }
 
     static TableHost restore(String encoded) { return new TableHost(TableSessionCodec.restore(encoded)); }
     String save() { return TableSessionCodec.save(session); }

@@ -8,6 +8,12 @@ import top.skyeyefast.mchjong.engine.Tile;
 /** Shared ordering and geometry for the table mesh, HUD and action previews. */
 public record MeldLayout(List<Part> parts, double width, TileDimensions dimensions) {
     public record Part(int tile, double x, double z, boolean sideways, boolean back) {}
+
+    /** The same arrangement for tiles enlarged by {@code factor}, as the immersive table draws them. */
+    MeldLayout scaled(double factor) {
+        return new MeldLayout(parts.stream().map(part -> new Part(part.tile(), part.x() * factor, part.z() * factor, part.sideways(), part.back())).toList(),
+            width * factor, new TileDimensions((float) (dimensions.width() * factor), (float) (dimensions.height() * factor), (float) (dimensions.depth() * factor)));
+    }
     public MeldLayout { parts = List.copyOf(parts); }
 
     public static MeldLayout of(Meld meld, int owner, top.skyeyefast.mchjong.engine.MahjongVariant variant, boolean reveal) {

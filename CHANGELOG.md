@@ -7,6 +7,42 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- Add operator commands for autoplay, decision and result timing, unattended play, deterministic shuffles, prepared Riichi mahjong walls, computer-only matches, and seating players and maid companions before starting a match in place.
+- Keep per-player statistics for every variant on the server, filled once from existing replays, with a profile page and server-wide leaderboards opened from the lobby or with `/mchjong profile` and `/mchjong leaderboard`.
+
+### Changed
+
+- Size the tiles of each variant after the tile sets used on real automatic tables, and fit hands, walls, rivers and melds to the new sizes.
+- Give each table sound effect its own subtitle written like the vanilla subtitles of each language, instead of reusing action labels and terms such as the former Chinese wording for placing called tiles.
+- Redesign the interface after the table: screens are felt in a wooden frame, controls are tiles with the primary action in brass and destructive actions in lacquer red, chosen rules and pages are turned face up, and results show the hand's tiles side by side, the scoring rows on a receipt, the points in large figures and the hand grade as a seal.
+- Show maid companions with the face of their current model, and title the table's storage screen with the table's name.
+- Remove the instruction lines from the lobby, the table and the results, together with the personal setting that showed them.
+- Rework the immersive view: larger tiles, each seat as a small portrait with its name beside that player's hand and the opposite seat above the far wall, points along the console, the indicators and deposits in a corner box, the quick toggles on the left edge, and controls and results at exactly the seated size at every window size.
+- Turn the viewer's own standing hand toward the camera in the seated view for every variant, while other players still see it upright.
+- Remove the tile counts and status lines such as the current turn from the seat tooltips, together with the display setting for the counts.
+- Show a button's label as its tooltip only while the label is shortened, and drop the long tooltips of the table menu and the round box.
+- Shorten messages and descriptions that listed conditions, defaults and consequences beyond what the controls show, such as the table placement message and the end-match confirmation.
+- Keep the replays closed while the player is seated in a match in progress, and drop the replay button from the table menu.
+- Show the hand on the result page with the tiles' body below their faces, in the middle of a taller result frame.
+
+### Removed
+
+- Remove the candidate analysis shown for the viewer's decisions in Riichi mahjong replays; replays only play back what happened.
+
+### Fixed
+
+- Keep the replay browser usable when an index entry is unreadable by skipping the affected entry.
+- Count the point sticks and scoring cards already in the stick drawers when checking whether the mahjong boxes can supply a new match, as the drawers are only topped up to the starting kit.
+- Show maid companions by their translated names in the room roster, the seat cards and replays, instead of raw translation keys.
+- Keep tile engravings in their drawn proportions on every tile size, both in the interface and on the table, instead of stretching them to the shape of the tile.
+- Stop tooltips from flickering while a table screen refreshes.
+- Keep the replay's player names clear of the control bar and the export button.
+- Draw riichi and honba sticks in their real proportions with their counts beside them, instead of squeezing them into small blocks.
+
+## [0.10.0] - 2026-10-17
+
 ### Changed
 
 - Show fu, payment multiples, limit hands, uma, kong payments, dye values, stick and card kits and similar fixed values in the Mahjong Manual as tables on a new `mchjong:table` page, include the table text in the in-game rule explanations, and rewrite colon and semicolon lists in all four languages as sentences.
@@ -557,7 +593,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Deterministic high-resolution tile artwork generation and resource-pack tile-back customization.
 - GitHub Release automation for tagged versions, publishing both Fabric and NeoForge artifacts.
 
-[Unreleased]: https://github.com/SkyEye-FAST/mchjong/compare/0.9.1...HEAD
+[Unreleased]: https://github.com/SkyEye-FAST/mchjong/compare/0.10.0...HEAD
+[0.10.0]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.10.0
 [0.9.1]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.9.1
 [0.9.0]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.9.0
 [0.8.2]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.8.2

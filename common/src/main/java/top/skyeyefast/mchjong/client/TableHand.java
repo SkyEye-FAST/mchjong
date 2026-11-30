@@ -33,14 +33,18 @@ final class TableHand {
         this.perspective = perspective;
         right = width - (perspective ? 24 : 8);
         this.tiles = tiles;
-        tileWidth = Math.max(1, Math.min(maxTileWidth, (width - 36) / Math.max(variant == top.skyeyefast.mchjong.engine.MahjongVariant.TAIWAN ? 17 : 14, tiles.size())));
+        // Immersive, the hand stays centered as on the rail, never reaching the quick toggles on the left edge.
+        int reserved = perspective ? TableCanvas.toggleColumnRight() + 12 : 0;
+        int slots = Math.max(variant == top.skyeyefast.mchjong.engine.MahjongVariant.TAIWAN ? 17 : 14, tiles.size()) + (perspective ? 2 : 0);
+        tileWidth = Math.max(1, Math.min(maxTileWidth, (perspective ? right - reserved : width - 36) / slots));
         tileHeight = Math.round(tileWidth * TileDimensions.of(variant).ratio());
         gap = drawn == Tile.ABSENT || tiles.isEmpty() || tiles.get(tiles.size() - 1) != drawn ? 0 : Math.max(18, tileWidth / 2);
         span = tiles.size() * tileWidth + gap;
         // Chinese public tiles occupy the board; the foreground hand stays centered.
         int railLeft = (width - Math.max(14, tiles.size()) * tileWidth - Math.max(18, tileWidth / 2)) / 2;
         y = height - (perspective ? 15 : 20) - tileHeight;
-        int centered = (width - span) / 2;
+        int centered = Math.max(reserved, (width - span) / 2);
+        if (perspective) railLeft = Math.max(reserved, railLeft);
         left = variant == top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI ? railLeft
             : perspective ? TableImmersiveTable.foregroundLeft(melds, flowers, tiles.size(), gap > 0, owner,
                 variant, centered, span, y - Math.max(12, tileWidth / 5) - 2) : centered;

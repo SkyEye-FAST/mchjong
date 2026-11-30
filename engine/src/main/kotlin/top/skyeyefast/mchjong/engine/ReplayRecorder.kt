@@ -166,7 +166,7 @@ internal class ReplayRecorder(game: RiichiGame) {
             if (player.drawn >= 0 && hand.remove(player.drawn)) hand += player.drawn
             allSeats += RiichiView.Seat(
                 visible.entityBot(),
-                visible.name(),
+                ReplayMatch.recordedName(visible.name()),
                 visible.occupied(),
                 visible.bot(),
                 visible.ready(),

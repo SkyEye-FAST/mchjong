@@ -21,6 +21,20 @@ final class TableImmersiveTable {
     private final Map<Integer, ChineseTableLayout.PublicArea> publicAreas = new HashMap<>();
     private final Map<Integer, List<net.minecraft.world.phys.Vec3>> riverPositions = new HashMap<>();
     private static final double WORLD_SCALE = 320;
+    /**
+     * The drawn table keeps its size while public tiles grow by this factor, so rivers, melds and opponents' hands stay
+     * readable on the fixed canvas. Every immersive layout derives from {@link #dimensions} and {@link #layout}.
+     */
+    private static final double TILE_SCALE = 1.55;
+
+    static TileDimensions dimensions(top.skyeyefast.mchjong.engine.MahjongVariant variant) {
+        var size = TileDimensions.of(variant);
+        return new TileDimensions((float) (size.width() * TILE_SCALE), (float) (size.height() * TILE_SCALE), (float) (size.depth() * TILE_SCALE));
+    }
+
+    private static MeldLayout layout(TableBoardState.Seat player, top.skyeyefast.mchjong.engine.Meld meld, int seat) {
+        return player.layout(meld, seat).scaled(TILE_SCALE);
+    }
     private double thickness(double width) { return mesh.thickness(width); }
     private final Map<Integer, TableBoard.Point> points = new HashMap<>();
     private final Map<Integer, Integer> widths = new HashMap<>();
@@ -30,7 +44,7 @@ final class TableImmersiveTable {
     private final int[] rows = new int[4];
 
     TableImmersiveTable(TableBoardState view) {
-        dimensions = TileDimensions.of(view.seats().get(0).variant());
+        dimensions = dimensions(view.seats().get(0).variant());
         ratio = dimensions.ratio();
         tileWidth = dimensions.width() * WORLD_SCALE;
         mesh = new ImmersiveTable(dimensions);
@@ -52,7 +66,8 @@ final class TableImmersiveTable {
     TableBoard.Rect riverArea(int seat) {
         int side = side(seat);
         float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
-        for (double x : new double[]{-114, 114}) for (double z : new double[]{RIVER_START, RIVER_START + rows[side] * 50})
+        double half = 3 * tileWidth + tileWidth * (ratio - 1);
+        for (double x : new double[]{-half, half}) for (double z : new double[]{RIVER_START, RIVER_START + rows[side] * tileWidth * ratio})
             for (double h : new double[]{0, thickness(tileWidth)}) {
                 var p = TableProjection.seat(side, x, z, h);
                 minX = Math.min(minX, p.x()); maxX = Math.max(maxX, p.x());
@@ -75,7 +90,7 @@ final class TableImmersiveTable {
             for (int seat = 0; seat < players; seat++) {
                 var player = view.seats().get(seat);
                 int owner = seat;
-                var layouts = player.melds().stream().map(meld -> player.layout(meld, owner)).toList();
+                var layouts = player.melds().stream().map(meld -> layout(player, meld, owner)).toList();
                 if (seat == viewer) {
                     var handTiles = new java.util.ArrayList<>(player.hand());
                     if (player.drawn() >= 0 && handTiles.remove(Integer.valueOf(player.drawn()))) handTiles.add(player.drawn());
@@ -185,9 +200,9 @@ final class TableImmersiveTable {
                 x = origin.x * WORLD_SCALE;
                 z = origin.z * WORLD_SCALE;
             }
-            double span = player.layout(meld, seat).width() * w / dimensions.width();
+            double span = layout(player, meld, seat).width() * w / dimensions.width();
             if (!left) x -= span;
-            for (var part : player.layout(meld, seat).parts()) {
+            for (var part : layout(player, meld, seat).parts()) {
                 double scale = publicAreas.containsKey(seat) ? WORLD_SCALE : w / (double) dimensions.width();
                 tile(part.tile(), side, x + part.x() * scale, z + part.z() * scale, w, part.back(), part.sideways(), false, 0);
             }
@@ -199,12 +214,12 @@ final class TableImmersiveTable {
     private static void foregroundClearance(java.util.List<ChineseTableLayout.Bounds> occupied,
                                             int seat, int span, int handTop) {
         if (span == 0) return;
-        double screenY = handTop - 342;
+        double screenY = (handTop - TableProjection.CENTER_Y) / TableProjection.ZOOM;
         double z = screenY / (.72 + .694 * screenY / 1500) / WORLD_SCALE;
         double edge = top.skyeyefast.mchjong.world.TableGeometry.FELT_HALF_WIDTH;
         double screenX = TableCanvas.WIDTH - 24 - span - 8 - 640;
         double x = Math.min(screenX / TableProjection.scale(z * WORLD_SCALE, 0),
-            screenX / TableProjection.scale(edge * WORLD_SCALE, 0)) / WORLD_SCALE;
+            screenX / TableProjection.scale(edge * WORLD_SCALE, 0)) / TableProjection.ZOOM / WORLD_SCALE;
         occupied.add(new ChineseTableLayout.Bounds(top.skyeyefast.mchjong.world.TableGeometry.orient(
             (x + edge) / 2, 0, (z + edge) / 2, seat), seat * 90, edge - x, edge - z));
     }
@@ -213,8 +228,8 @@ final class TableImmersiveTable {
     static int foregroundLeft(java.util.List<top.skyeyefast.mchjong.engine.Meld> melds, int flowers,
                               int handCount, boolean drawn, int owner, top.skyeyefast.mchjong.engine.MahjongVariant variant,
                               int centered, int span, int handTop) {
-        var size = TileDimensions.of(variant);
-        var layouts = melds.stream().map(m -> MeldLayout.of(m, owner, variant, true)).toList();
+        var size = dimensions(variant);
+        var layouts = melds.stream().map(m -> MeldLayout.of(m, owner, variant, true).scaled(TILE_SCALE)).toList();
         var occupied = new java.util.ArrayList<ChineseTableLayout.Bounds>();
         foregroundClearance(occupied, owner, span, handTop);
         var area = ChineseTableLayout.publicArea(layouts, flowers, handCount, drawn, owner, occupied, size);
@@ -241,21 +256,21 @@ final class TableImmersiveTable {
     static double meldCorner(int side) { return (side % 2 == 0 ? 510 : 425) - 3; }
 
     static double outerRail(int side) {
-        return (side % 2 == 0 ? 425 : 510) - 3 - TileDimensions.SMALL.height() * WORLD_SCALE / 2;
+        return (side % 2 == 0 ? 425 : 510) - 3 - dimensions(top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI).height() * WORLD_SCALE / 2;
     }
 
     static double handLeft(TableBoardState.Seat player, int seat, int side) {
-        double w = TileDimensions.of(player.variant()).width() * WORLD_SCALE;
+        double w = dimensions(player.variant()).width() * WORLD_SCALE;
         double handWidth = player.hand().size() * w + (player.drawn() != top.skyeyefast.mchjong.engine.Tile.ABSENT ? RiichiTableScene.DRAW_GAP * WORLD_SCALE : 0);
         if (player.variant() != top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI) {
-            var layouts = player.melds().stream().map(meld -> player.layout(meld, seat)).toList();
+            var layouts = player.melds().stream().map(meld -> layout(player, meld, seat)).toList();
             return ChineseTableLayout.publicArea(layouts, player.norths().size(), player.hand().size(),
                 player.drawn() != top.skyeyefast.mchjong.engine.Tile.ABSENT, seat, new java.util.ArrayList<>(),
-                TileDimensions.of(player.variant())).handLeft() * WORLD_SCALE - w / 2;
+                dimensions(player.variant())).handLeft() * WORLD_SCALE - w / 2;
 
         }
         double meldLeft = meldCorner(side);
-        for (var meld : player.melds()) meldLeft -= player.layout(meld, seat).width() * WORLD_SCALE + 5;
+        for (var meld : player.melds()) meldLeft -= layout(player, meld, seat).width() * WORLD_SCALE + 5;
         return Math.min(-handWidth / 2.0, meldLeft - 18 - handWidth);
     }
 
@@ -263,7 +278,7 @@ final class TableImmersiveTable {
         int index = player.hand().indexOf(tile);
         // Hidden identities remain unknown; a draw still has a public end-of-hand position.
         double slot = index >= 0 ? index + .5 : tsumogiri ? player.hand().size() - .5 : player.hand().size() / 2.0;
-        return handLeft(player, seat, TableBoard.side(seat, viewer, players)) + slot * TileDimensions.of(player.variant()).width() * WORLD_SCALE
+        return handLeft(player, seat, TableBoard.side(seat, viewer, players)) + slot * dimensions(player.variant()).width() * WORLD_SCALE
             + (tsumogiri && player.drawn() != top.skyeyefast.mchjong.engine.Tile.ABSENT ? RiichiTableScene.DRAW_GAP * WORLD_SCALE : 0);
     }
 
@@ -298,7 +313,7 @@ final class TableImmersiveTable {
         var p = TableProjection.seat(side, x, z, h);
         points.put(tile, new TableBoard.Point(Math.round(p.x()), Math.round(p.y())));
         var world = vertex(side, x, z, h);
-        widths.put(tile, (int) Math.round(width * TableProjection.scale(world.z(), h)));
+        widths.put(tile, (int) Math.round(width * TableProjection.ZOOM * TableProjection.scale(world.z(), h)));
     }
 
     /** The moving tile lands using exactly the river's solid, camera and material. */

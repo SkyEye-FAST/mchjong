@@ -30,12 +30,60 @@ public record TableCanvas(int screenWidth, int screenHeight, boolean immersive) 
 
     void end(GuiGraphics graphics) { if (immersive) graphics.pose().popPose(); }
 
+    /**
+     * Canvas pixels per interface unit. Immersive, one unit is exactly one GUI pixel, as in the seated view, so
+     * buttons, seats and the settlement keep the seated size at every window size instead of jumping between whole
+     * canvas pixels. Seated it is 1.
+     */
+    static float interfaceScale(boolean immersive) {
+        if (!immersive) return 1;
+        var minecraft = net.minecraft.client.Minecraft.getInstance();
+        // Without a window, as in layout tests, keep the reference GUI size of a 1080p screen.
+        if (minecraft == null) return WIDTH / 480f;
+        var window = minecraft.getWindow();
+        double scale = Math.min(window.getGuiScaledWidth() / (double) WIDTH, window.getGuiScaledHeight() / (double) HEIGHT);
+        return scale <= 0 ? WIDTH / 480f : (float) (1 / scale);
+    }
+
+    /** {@code units} interface units in whole canvas pixels. */
+    static int units(float units, boolean immersive) { return Math.round(units * interfaceScale(immersive)); }
+
+    /** Immersive seat size in interface units: a square portrait and a strip with the name. */
+    static final int SEAT_WIDTH = 60, PORTRAIT = 16, NAME_STRIP = 10;
+
+    /**
+     * Where a seat's portrait and name stand on the canvas, by side relative to the viewpoint. Each keeps beside its
+     * owner's hand on the zoomed table and clear of the corners where melds collect: the side seats outside their hands
+     * with the name below the portrait, the viewer's above the left end of the own hand, and the opposite seat as
+     * {@link #oppositeSeat}.
+     */
     static ScreenRectangle card(int side) {
+        float unit = interfaceScale(true);
+        int width = Math.round(SEAT_WIDTH * unit), height = Math.round((PORTRAIT + 2 + NAME_STRIP) * unit);
+        int margin = Math.round(4 * unit);
         return switch (side) {
-            case 1 -> new ScreenRectangle(1106, 108, 166, 48);
-            case 3 -> new ScreenRectangle(8, 108, 166, 48);
-            case 2 -> new ScreenRectangle(557, 8, 166, 48);
-            default -> new ScreenRectangle(12, 722, 180, 48);
+            case 1 -> new ScreenRectangle(WIDTH - margin - width, Math.round(30 * unit), width, height);
+            case 3 -> new ScreenRectangle(margin, 162, width, height);
+            // Clear of the Riichi mahjong corner box with the indicators and deposits, and of the toolbar.
+            case 2 -> oppositeSeat(Math.round(88 * unit), TableToolbar.left(WIDTH, true) - margin);
+            default -> new ScreenRectangle(200, 632 - height, width, height);
         };
     }
+
+    /**
+     * The opposite seat as one row centered above the far wall, kept between {@code left} and {@code right} canvas
+     * pixels: it shifts toward the left bound where it does not fit, and where it still does not, only the portrait
+     * stands against the right bound and the seat's tooltip names the player.
+     */
+    static ScreenRectangle oppositeSeat(int left, int right) {
+        float unit = interfaceScale(true);
+        int margin = Math.round(4 * unit), size = Math.round(PORTRAIT * unit);
+        int rowWidth = Math.round((PORTRAIT + 2 + SEAT_WIDTH) * unit);
+        int x = Math.max(left, Math.min((WIDTH - rowWidth) / 2, right - rowWidth));
+        if (x + rowWidth <= right) return new ScreenRectangle(x, margin, rowWidth, size);
+        return new ScreenRectangle(Math.max(left, right - size), margin, size, size);
+    }
+
+    /** The right edge of the left column holding the quick toggles; the own hand starts past it. */
+    static int toggleColumnRight() { return units(26, true); }
 }

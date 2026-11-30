@@ -1,16 +1,31 @@
 package top.skyeyefast.mchjong.client;
 
 import java.util.List;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.PlayerPresence;
 import top.skyeyefast.mchjong.engine.TableRoomView;
 
-/** Shared member labels for the preparation roster, match roster and HUD. */
+/** Shared member labels for the preparation roster, match roster, HUD and replays. */
 final class RoomMembers {
     private RoomMembers() {}
     static Component name(TableRoomView room, int seat) {
         var player = room.seats().get(seat).participant();
-        return player.id() == null ? Component.translatable("room.mchjong.empty") : Component.literal(player.name());
+        return player.id() == null ? Component.translatable("room.mchjong.empty") : name(player.name());
+    }
+
+    /**
+     * Companions are recorded under their entity name's translation key, including in replays, which do not mark
+     * companions. Names with a client translation are translated; other names are shown as written.
+     */
+    static Component name(String name) {
+        return Language.getInstance().has(name) ? Component.translatable(name) : Component.literal(name);
+    }
+
+    static Component names(List<String> names) {
+        var text = Component.empty();
+        for (int i = 0; i < names.size(); i++) text.append(i == 0 ? "" : "  ").append(name(names.get(i)));
+        return text;
     }
     static Component status(TableRoomView room, List<top.skyeyefast.mchjong.engine.ExternalBot> bots, int seat) {
         var state = room.seats().get(seat); var player = state.participant();

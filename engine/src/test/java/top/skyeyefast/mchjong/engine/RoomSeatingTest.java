@@ -228,6 +228,15 @@ class RoomSeatingTest {
         assertEquals(-1, game.seatOf(maid));
     }
 
+    @Test void aCompanionNameRemainsNonblankAfterSurrogateSafeTruncation() {
+        var room = room(false, 1);
+        UUID maid = id(8);
+        assertFalse(room.joinEntityBot(id(0), maid, "\u00a0", 1));
+        assertTrue(room.joinEntityBot(id(0), maid, " ".repeat(127) + "\uD83D\uDE00", 1));
+        String name = room.participants().get(1).name();
+        assertEquals("\uD83D\uDE00", new ReplayMatch.Participant(maid, ReplayMatch.recordedName(name), true).name());
+    }
+
     @Test void absentCompanionsReleaseLobbySeatsAndCanBeDismissedByTheHost() {
         var game = room(false, 1);
         UUID maid = id(8);

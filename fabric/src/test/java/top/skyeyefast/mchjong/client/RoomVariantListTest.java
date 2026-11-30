@@ -18,9 +18,9 @@ class RoomVariantListTest {
         assertFalse(buttons.get(0).visible);
         assertEquals(13, saved[0]);
         for (var button : buttons) {
-            assertEquals(76, button.getWidth());
+            assertEquals(84 - RoomVariantList.SCROLLBAR, button.getWidth());
             if (button.visible) {
-                assertTrue(button.getY() >= 44 && button.getY() + button.getHeight() <= 164);
+                assertTrue(button.getY() >= list.getY() && button.getY() + button.getHeight() <= list.getY() + list.getHeight());
                 assertFalse(button.isMouseOver(110, button.getY() + 4));
             }
         }

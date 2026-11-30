@@ -30,6 +30,8 @@ import top.skyeyefast.mchjong.engine.TaiwanGameState;
 import top.skyeyefast.mchjong.engine.TaiwanPreset;
 import top.skyeyefast.mchjong.engine.TaiwanReplay;
 import top.skyeyefast.mchjong.engine.TaiwanReplayRecorder;
+import top.skyeyefast.mchjong.engine.stats.MatchSummary;
+import top.skyeyefast.mchjong.stats.StatisticsStore;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ReplayStoreTest {
@@ -103,6 +105,24 @@ class ReplayStoreTest {
         try (var files = Files.walk(directory)) { assertTrue(files.noneMatch(path -> path.toString().endsWith(".tmp"))); }
     }
 
+    @Test void statisticsUpsertsKeepOneSnapshotAndAtomicallyReplaceThePlayerArchive() throws Exception {
+        var store = new StatisticsStore(directory, json);
+        UUID id = UUID.randomUUID();
+        var imported = MatchSummary.of(match(id, 1), owner);
+        var initial = store.upsert(owner, "Owner", imported);
+        assertEquals(initial, store.upsert(owner, "Owner", imported));
+        assertEquals(List.of(imported), store.load(owner).matches());
+
+        var live = MatchSummary.of(match(id, 2), owner);
+        var latest = store.upsert(owner, "Owner", live);
+        assertEquals(List.of(live), latest.matches());
+        assertEquals(latest, store.upsert(owner, "Owner", imported));
+        assertEquals(latest, new StatisticsStore(directory, json).load(owner));
+        try (var files = Files.list(directory)) {
+            assertEquals(List.of(directory.resolve(owner + ".json")), files.toList());
+        }
+    }
+
     @Test void archiveListsArePaginatedAndEmptyMatchesAreNeverSaved() throws Exception {
         var store = new ReplayStore(directory, json);
         for (int i = 0; i < 13; i++) store.save(match(new UUID(3, i), 1));
@@ -116,6 +136,18 @@ class ReplayStoreTest {
         assertTrue(store.list(UUID.randomUUID(), 0, "", false).matches().isEmpty());
         assertThrows(IllegalArgumentException.class, () -> store.list(owner, -1, "", false));
         assertThrows(IllegalArgumentException.class, () -> store.save(match(UUID.randomUUID(), 0)));
+    }
+
+    @Test void archiveListSkipsMalformedIndexEntries() throws Exception {
+        var store = new ReplayStore(directory, json);
+        var first = match(new UUID(3, 1), 1);
+        var second = match(new UUID(3, 2), 1);
+        store.save(first);
+        store.save(second);
+        Path index = directory.resolve("by-player").resolve(owner.toString());
+        Files.writeString(index.resolve(new UUID(3, 3) + ".json"), "{broken");
+
+        assertEquals(List.of(first.header(), second.header()), store.list(owner, 0, "", false).matches());
     }
 
     @Test void deletionIsPrivateDurableAndNotUndoneByLaterHands() throws Exception {

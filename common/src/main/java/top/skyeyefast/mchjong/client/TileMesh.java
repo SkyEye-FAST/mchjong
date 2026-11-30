@@ -11,9 +11,9 @@ import net.minecraft.world.item.DyeColor;
 
 /** Material body, optional dyed back and opaque white face share one physical tile envelope. */
 public final class TileMesh {
-    private static final float WIDTH = TileDimensions.LARGE.width();
-    private static final float HEIGHT = TileDimensions.LARGE.height();
-    private static final float DEPTH = TileDimensions.LARGE.depth();
+    private static final float WIDTH = TileDimensions.CANONICAL.width();
+    private static final float HEIGHT = TileDimensions.CANONICAL.height();
+    private static final float DEPTH = TileDimensions.CANONICAL.depth();
     public static final ResourceLocation BACK = top.skyeyefast.mchjong.platform.ResourceIds.of(MahjongContent.MOD_ID, "textures/tile/back.png");
     public static ResourceLocation atlas(top.skyeyefast.mchjong.item.TileFacePreset preset) {
         return TileFacePresets.definition(preset).atlas();
@@ -32,6 +32,8 @@ public final class TileMesh {
     private static final float[] OUTLINE = outline(WIDTH / 2, HEIGHT / 2, .003f);
     private static final float[] CAP_OUTLINE = outline(WIDTH / 2 - .0015f, HEIGHT / 2 - .0015f, .002f);
     private static final int[][] CAP_QUADS = {{0,1,4,5}, {1,2,3,4}, {5,6,7,0}};
+    /** Half extents of the artwork on the canonical face. */
+    private static final float ART_WIDTH = .048f, ART_HEIGHT = .073f;
     private TileMesh() {}
 
     public static int face(int tile) {
@@ -64,7 +66,13 @@ public final class TileMesh {
     }
 
     public static void drawFace(PoseStack pose, VertexConsumer vertices, int tile, boolean concealed, int light) {
-        if (!concealed && tile >= 0) drawArtwork(pose, vertices, face(tile), light);
+        drawFace(pose, vertices, tile, concealed, light, TileDimensions.CANONICAL);
+    }
+
+    /** As {@link #drawFace(PoseStack, VertexConsumer, int, boolean, int)} on a pose scaled to {@code dimensions}. */
+    public static void drawFace(PoseStack pose, VertexConsumer vertices, int tile, boolean concealed, int light,
+                                TileDimensions dimensions) {
+        if (!concealed && tile >= 0) drawArtwork(pose, vertices, face(tile), light, dimensions);
         else drawWhiteFront(pose, vertices, light);
     }
 
@@ -75,13 +83,37 @@ public final class TileMesh {
 
     /** Physical item designs include flowers without allocating riichi wall tile IDs to them. */
     public static void drawArtwork(PoseStack pose, VertexConsumer vertices, int face, int light) {
+        drawArtwork(pose, vertices, face, light, TileDimensions.CANONICAL);
+    }
+
+    /**
+     * Draws the artwork on a pose that {@link TileDimensions#apply} scales to {@code dimensions}; the atlas region is
+     * cropped so the scaling does not stretch the engraving.
+     */
+    public static void drawArtwork(PoseStack pose, VertexConsumer vertices, int face, int light, TileDimensions dimensions) {
         if (face < 0 || face >= 45) throw new IllegalArgumentException("Invalid tile artwork");
         drawWhiteFront(pose, vertices, light);
-        float u0 = (face % 8 * TILE_WIDTH + 0.5f) / ATLAS_WIDTH;
-        float v0 = (face / 8 * TILE_HEIGHT + 0.5f) / ATLAS_HEIGHT;
-        float u1 = (face % 8 * TILE_WIDTH + TILE_WIDTH - 0.5f) / ATLAS_WIDTH;
-        float v1 = (face / 8 * TILE_HEIGHT + TILE_HEIGHT - 0.5f) / ATLAS_HEIGHT;
-        texturedFace(pose, vertices, u0, v0, u1, v1, 0.048f, 0.073f, DEPTH / 2, light, false, 0xffffffff);
+        float[] region = artworkRegion(face, ART_HEIGHT / ART_WIDTH * dimensions.ratio() / TileDimensions.CANONICAL.ratio());
+        float u0 = (region[0] + 0.5f) / ATLAS_WIDTH, v0 = (region[1] + 0.5f) / ATLAS_HEIGHT;
+        float u1 = (region[0] + region[2] - 0.5f) / ATLAS_WIDTH, v1 = (region[1] + region[3] - 0.5f) / ATLAS_HEIGHT;
+        texturedFace(pose, vertices, u0, v0, u1, v1, ART_WIDTH, ART_HEIGHT, DEPTH / 2, light, false, 0xffffffff);
+    }
+
+    /**
+     * The left, top, width and height in atlas pixels of a face's cell cropped around its centered engraving to
+     * {@code aspect} (height over width). Mapping this region onto a face of the same aspect keeps the engraving in its
+     * drawn proportions, whatever the tile size.
+     */
+    static float[] artworkRegion(int face, float aspect) {
+        float width = aspect > 0 ? Math.min(TILE_WIDTH, TILE_HEIGHT / aspect) : TILE_WIDTH;
+        float height = aspect > 0 ? width * aspect : TILE_HEIGHT;
+        // Tiny GUI tiles can have an aspect narrower than the 240 x 320 engraving; keep the full engraving and its margins.
+        if (width < 240 || height < 320) {
+            width = TILE_WIDTH;
+            height = TILE_HEIGHT;
+        }
+        return new float[]{face % 8 * TILE_WIDTH + (TILE_WIDTH - width) / 2, face / 8 * TILE_HEIGHT + (TILE_HEIGHT - height) / 2,
+            width, height};
     }
 
     private static void drawWhiteFront(PoseStack pose, VertexConsumer vertices, int light) {

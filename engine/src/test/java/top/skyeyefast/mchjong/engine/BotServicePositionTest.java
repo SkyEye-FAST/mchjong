@@ -38,7 +38,8 @@ class BotServicePositionTest {
         assertEquals("mortal-4p", restored.externalBotId(0));
         GameLifecycleTest.startPositioned(room);
         RiichiGame game = room.game();
-        assertNull(game.replay);
+        assertNotNull(game.replay);
+        assertTrue(game.replay.participants().getFirst().bot());
         assertNotNull(game.recorder);
 
         UUID session = UUID.randomUUID();

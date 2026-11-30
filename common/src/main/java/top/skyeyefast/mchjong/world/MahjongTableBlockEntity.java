@@ -2,6 +2,7 @@ package top.skyeyefast.mchjong.world;
 
 import java.security.SecureRandom;
 import java.util.UUID;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -15,6 +16,7 @@ import net.minecraft.world.phys.AABB;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import top.skyeyefast.mchjong.engine.RiichiGame;
+import top.skyeyefast.mchjong.engine.RiichiRig;
 import top.skyeyefast.mchjong.engine.RiichiSession;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.McrCodec;
@@ -38,6 +40,7 @@ import top.skyeyefast.mchjong.network.TableVariantPayload;
 import top.skyeyefast.mchjong.network.TableNetworking;
 import top.skyeyefast.mchjong.network.TableSeatPayload;
 import top.skyeyefast.mchjong.network.RiichiViewPayload;
+import top.skyeyefast.mchjong.stats.StatisticsServer;
 
 public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     private static final Logger LOGGER = LoggerFactory.getLogger("mchjong");
@@ -71,6 +74,9 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     private long nextArchiveRetry;
     private final TableEquipment equipment = new TableEquipment(this::equipmentChanged);
     private boolean syncingEquipment;
+    private java.util.List<Integer> debugPaymentChanges;
+    private int debugPaymentDeposits;
+    private long debugPaymentRevision = -1;
     private final java.util.Map<UUID, Integer> hintedSeats = new java.util.HashMap<>();
     private final java.util.Map<UUID, Integer> seatHintEnds = new java.util.HashMap<>();
 
@@ -92,6 +98,31 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             if (table.memberRoom(player) != null) return table;
         }
         return null;
+    }
+
+    static java.util.List<MahjongTableBlockEntity> nearbyTables(ServerLevel level, net.minecraft.world.phys.Vec3 pos) {
+        return java.util.List.copyOf(TABLES).stream().filter(table -> table.level == level && !table.isRemoved()
+            && pos.distanceToSqr(table.worldPosition.getCenter()) <= 24 * 24
+            && level.getChunkSource().hasChunk(table.worldPosition.getX() >> 4, table.worldPosition.getZ() >> 4)
+            && level.getBlockEntity(table.worldPosition) == table).toList();
+    }
+
+    Component debugStools() {
+        Component[] names = new Component[4];
+        java.util.Arrays.fill(names, Component.translatable("message.mchjong.debug_empty_stool"));
+        for (var mount : level.getEntitiesOfClass(SeatEntity.class, new AABB(worldPosition).inflate(4))) {
+            if (mount.tablePos().equals(worldPosition) && mount.getFirstPassenger() instanceof net.minecraft.world.entity.LivingEntity rider
+                && rider.isAlive()) names[mount.seat()] = rider.getDisplayName();
+        }
+        var stools = Component.empty();
+        for (int seat = 0; seat < names.length; seat++) {
+            // One stool per line avoids a locale-specific list separator.
+            stools.append("\n");
+            stools.append(Component.translatable("message.mchjong.debug_stool",
+                Component.translatable("wind.mchjong." + TableGeometry.SIDES[seat].getName()), seat, names[seat]));
+        }
+        return Component.translatable("message.mchjong.debug_stools",
+            worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(), stools);
     }
 
     TableSession memberRoom(UUID player) {
@@ -118,10 +149,80 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         return true;
     }
 
+    boolean queueDebugRig(RiichiRig scenario) {
+        var session = serverRiichiSession();
+        return session != null && session.queueRig(scenario);
+    }
+
+    void startDebugBotMatch(MahjongVariant variant, String preset) throws CommandSyntaxException {
+        serverHost();
+        if (host == null || unreadableSave != null) throw TableCommands.error("message.mchjong.table_unavailable");
+        var previous = host;
+        var policy = WorldSettings.of(level.getServer()).policy().gamePolicy();
+        var replacement = TableHost.debugRoom(previous.session().tableId(), SEEDS.nextLong(), variant, preset);
+        if (replacement.riichi() != null && policy.forcedPreset() != null
+            && policy.forcedPreset() != replacement.riichi().rules().preset())
+            throw TableCommands.error("message.mchjong.debug_botmatch_unavailable");
+        replacement.session().configureDebug(TableDebugCommands.settings(level.getServer()));
+        if (previous.riichi() != null && replacement.riichi() != null && previous.riichi().pendingRig() != null)
+            replacement.riichi().queueRig(previous.riichi().pendingRig());
+        replacement.prepare(equipment, automatic(), policy);
+        previous.prepare(equipment, automatic(), policy);
+        if (!replacement.session().canStartBotMatch())
+            throw TableCommands.error("message.mchjong.debug_botmatch_unavailable");
+        flushExperience();
+        flushReplays();
+        if (previous.session().hasPendingSideEffects()) throw TableCommands.error("message.mchjong.debug_pending");
+        previous.session().closeMatch();
+        synchronizeEquipment();
+        refreshParticipants(false);
+        flushReplays();
+        if (previous.session().hasPendingSideEffects()) throw TableCommands.error("message.mchjong.debug_pending");
+        replacement.prepare(equipment, automatic(), policy);
+        replacement.session().followRoom(previous.session());
+        if (!replacement.session().startBotMatch()) throw TableCommands.error("message.mchjong.debug_botmatch_unavailable");
+        installDebugMatch(replacement);
+    }
+
+    void startDebugSeatedMatch(MahjongVariant variant, String preset) throws CommandSyntaxException {
+        var previous = serverHost();
+        if (previous == null) throw TableCommands.error("message.mchjong.table_unavailable");
+        if (!previous.session().lobby()) throw TableCommands.error("message.mchjong.debug_start_lobby");
+        flushExperience();
+        flushReplays();
+        if (previous.session().hasPendingSideEffects()) throw TableCommands.error("message.mchjong.debug_pending");
+        var policy = WorldSettings.of(level.getServer()).policy().gamePolicy();
+        var replacement = TableHost.debugRoom(previous.session().tableId(), SEEDS.nextLong(), variant, preset);
+        if (replacement.riichi() != null && policy.forcedPreset() != null
+            && policy.forcedPreset() != replacement.riichi().rules().preset())
+            throw TableCommands.error("message.mchjong.debug_start_unavailable");
+        replacement.session().configureDebug(TableDebugCommands.settings(level.getServer()));
+        if (previous.riichi() != null && replacement.riichi() != null && previous.riichi().pendingRig() != null)
+            replacement.riichi().queueRig(previous.riichi().pendingRig());
+        boolean started = false;
+        try {
+            replacement.prepare(equipment, automatic(), policy);
+            started = replacement.session().startSeatedMatch(previous.session());
+        } finally {
+            if (!started) previous.prepare(equipment, automatic(), policy);
+        }
+        if (!started) throw TableCommands.error("message.mchjong.debug_start_unavailable");
+        installDebugMatch(replacement);
+    }
+
+    private void installDebugMatch(TableHost replacement) {
+        host = replacement;
+        synchronizeEquipment();
+        appearanceChanged();
+        setChanged();
+        publishNearbyViews();
+    }
+
     private TableHost serverHost() {
         if (level == null || level.isClientSide) throw new IllegalStateException("Private state accessed outside server");
         if (unreadableSave != null) return null;
         if (host == null) host = new TableHost(UUID.randomUUID(), SEEDS.nextLong());
+        host.session().configureDebug(TableDebugCommands.settings(level.getServer()));
         var policy = WorldSettings.of(level.getServer()).policy();
         if (host.prepare(equipment, automatic(), policy.gamePolicy())) appearanceChanged();
         synchronizeEquipment();
@@ -147,7 +248,8 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
 
     private void synchronizeEquipment() {
         boolean active = host != null && !host.session().lobby()
-            && host.session().lifecycle() != TableSession.Lifecycle.FINISHED;
+            && (host.session().lifecycle() != TableSession.Lifecycle.FINISHED
+                || equipment.matchActive() && automaticPayments());
         if (automatic() || syncingEquipment || equipment.matchActive() == active) return;
         syncingEquipment = true;
         try {
@@ -156,7 +258,10 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             if (active) {
                 if (!equipment.prepareMatch()) throw new IllegalStateException("Starting match without its reserved supplies");
             }
-            else equipment.endMatch();
+            else {
+                equipment.endMatch();
+                debugPaymentChanges = null;
+            }
             setChanged();
         } finally { syncingEquipment = false; }
     }
@@ -330,19 +435,45 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         host.tick();
         table.flushExperience();
         table.synchronizeEquipment();
+        table.updateDebugPayments();
         table.ticks++;
         table.tickSeatHints();
         table.flushReplays();
         var worldPolicy = WorldSettings.of(level.getServer()).policy();
         if (host.session().revision() != table.sentRevision || !worldPolicy.equals(table.sentWorldPolicy) || table.ticks % 40 == 0) {
             table.setChanged();
-            for (ServerPlayer player : ((ServerLevel) level).players()) {
-                if (player.distanceToSqr(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5) <= 24 * 24)
-                    table.sendView(player, false, false);
-            }
-            table.sentRevision = host.session().revision();
-            table.sentWorldPolicy = worldPolicy;
+            table.publishNearbyViews();
         }
+    }
+
+    private void publishNearbyViews() {
+        for (ServerPlayer player : ((ServerLevel) level).players()) {
+            if (player.distanceToSqr(worldPosition.getX() + 0.5, worldPosition.getY(), worldPosition.getZ() + 0.5) <= 24 * 24)
+                sendView(player, false, false);
+        }
+        sentRevision = host.session().revision();
+        sentWorldPolicy = WorldSettings.of(level.getServer()).policy();
+    }
+
+    private boolean automaticPayments() {
+        return !automatic() && (host.session().botOnlyMatch() || TableDebugCommands.settings(level.getServer()).autoplay);
+    }
+
+    private void updateDebugPayments() {
+        var session = host.session();
+        if (!equipment.matchActive() || !automaticPayments() || session.revision() == debugPaymentRevision) return;
+        debugPaymentRevision = session.revision();
+        var riichi = host.riichiGame();
+        int baseline = riichi == null ? 500 : riichi.rules().startingPoints();
+        int deposits = riichi == null ? 0 : riichi.riichiSticks();
+        var changes = java.util.stream.IntStream.range(0, session.capacity())
+            .mapToObj(seat -> pointScore(session, seat) - baseline).toList();
+        if (changes.equals(debugPaymentChanges) && deposits == debugPaymentDeposits) return;
+        if (debugPaymentChanges == null && deposits == 0 && changes.stream().allMatch(value -> value == 0)) return;
+        debugPaymentChanges = changes;
+        debugPaymentDeposits = deposits;
+        if (equipment.settleAutomatically(changes, deposits)) setChanged();
+        else LOGGER.debug("Cannot settle automated drawer payments at {} with the available supplies", worldPosition);
     }
 
     private void flushExperience() {
@@ -384,6 +515,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     }
 
     private void sendView(ServerPlayer player, boolean open, boolean controlReply) {
+        if (player.connection == null || !player.connection.isAcceptingMessages()) return;
         top.skyeyefast.mchjong.config.YakuSets.sendIfChanged(player);
         TableSession current = serverSession();
         if (current != null) switch (current.variant()) {
@@ -465,6 +597,8 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     }
 
     private void equipmentChanged() {
+        debugPaymentChanges = null;
+        debugPaymentRevision = -1;
         appearanceChanged();
         sentRevision = -1;
     }
@@ -478,7 +612,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         if (!checkEquipmentMember(player)) return;
         player.openMenu(new net.minecraft.world.SimpleMenuProvider(
             (id, inventory, owner) -> new top.skyeyefast.mchjong.item.MahjongTableMenu(id, inventory, this),
-            Component.translatable("storage.mchjong.title")));
+            getBlockState().getBlock().getName()));
     }
 
     public int drawerAt(net.minecraft.world.phys.BlockHitResult hit) {
@@ -505,15 +639,19 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     }
 
     public int pointScore(int side) {
-        if (serverSession() instanceof McrSession mcr) {
+        return pointScore(serverSession(), side);
+    }
+
+    private static int pointScore(TableSession session, int side) {
+        if (session instanceof McrSession mcr) {
             var view = mcr.view(null);
             return view == null ? 500 : 500 + view.game().seats().get(side).points();
         }
-        if (serverSession() instanceof TaiwanSession taiwan)
+        if (session instanceof TaiwanSession taiwan)
             return taiwan.game() == null ? 500 : Math.toIntExact(500 + taiwan.scores().get(side));
-        if (serverSession() instanceof SichuanSession sichuan)
+        if (session instanceof SichuanSession sichuan)
             return sichuan.game() == null ? 500 : 500 + sichuan.game().scores().get(side);
-        RiichiGame game = serverGame();
+        RiichiGame game = session instanceof RiichiSession riichi ? riichi.game() : null;
         return game == null || side >= game.rules().players() ? 0 : game.points(side);
     }
 
@@ -570,10 +708,11 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     }
 
     public void dropEquipment() {
-        if (level == null || level.isClientSide) return;
-        for (var player : ((ServerLevel) level).players())
+        if (!(level instanceof ServerLevel server)) return;
+        if (host != null) StatisticsServer.retainOnRemoval(server.getServer(), host.session());
+        for (var player : server.players())
             if (player.containerMenu instanceof top.skyeyefast.mchjong.item.PointStickMenu menu && menu.belongsTo(this)) player.closeContainer();
-        equipment.abandonMatch();
+        var pot = equipment.abandonMatch();
         // Clear before spawning: neighbor removal and explosions must never duplicate a loaded set.
         var boxes = java.util.stream.IntStream.range(0, TableEquipment.BOX_SLOTS)
             .mapToObj(slot -> equipment.boxes().removeItemNoUpdate(slot)).toList();
@@ -585,16 +724,12 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         boxes.forEach(stack -> net.minecraft.world.level.block.Block.popResource(level, worldPosition, stack));
         net.minecraft.world.level.block.Block.popResource(level, worldPosition, cloth);
         sticks.forEach(stack -> net.minecraft.world.level.block.Block.popResource(level, worldPosition, stack));
-        flushReplays();
+        pot.forEach(stack -> net.minecraft.world.level.block.Block.popResource(level, worldPosition, stack));
     }
 
     private void flushReplays() {
         TableSession game = host == null ? null : host.session();
-        boolean pending = game instanceof RiichiSession riichi && !riichi.pendingReplays().isEmpty()
-            || game instanceof McrSession mcr && !mcr.pendingReplays().isEmpty()
-            || game instanceof SichuanSession sichuan && !sichuan.pendingReplays().isEmpty()
-            || game instanceof TaiwanSession taiwan && !taiwan.pendingReplays().isEmpty();
-        if (!(level instanceof ServerLevel server) || !pending
+        if (!(level instanceof ServerLevel server) || game == null || game.pendingReplays().isEmpty()
             || server.getGameTime() < nextArchiveRetry) return;
         try {
             if (top.skyeyefast.mchjong.replay.ReplayServer.flush(server.getServer(), game)) setChanged();
@@ -609,36 +744,73 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         TableSession session = serverSession();
         if (session == null) { open(player); return; }
         if (seatedViewer(player) != null) { open(player); return; }
-        if (session.removedPlayer(player.getUUID())) {
-            player.displayClientMessage(Component.translatable("message.mchjong.room_removed"), true);
-            return;
-        }
-        if (seat < 0 || seat >= session.capacity()) {
-            player.displayClientMessage(Component.translatable("message.mchjong.inactive_seat"), true);
-            return;
-        }
         if (player.isSpectator() || player.isPassenger()) return;
+        String error = seatPlayer(session, player, seat);
+        if (error == null) sendView(player, true, false);
+        else player.displayClientMessage(Component.translatable(error), true);
+    }
+
+    void debugSeat(ServerPlayer player, int requested) throws CommandSyntaxException {
+        TableSession session = serverSession();
+        if (session == null) throw TableCommands.error("message.mchjong.table_unavailable");
+        int seat = requested;
+        if (seat < 0) {
+            seat = session.seatOf(player.getUUID());
+            if (seat < 0) {
+                var free = freeStools(session);
+                if (free.isEmpty()) throw TableCommands.error("message.mchjong.debug_no_free_stool");
+                seat = free.get(0);
+            }
+        }
+        if (seatedViewer(player) != null && mountedAt(player, seat)) return;
+        String error = seatPlayer(session, player, seat);
+        if (error != null) throw TableCommands.error(error);
+    }
+
+    private String seatPlayer(TableSession session, ServerPlayer player, int seat) {
+        if (session.removedPlayer(player.getUUID())) return "message.mchjong.room_removed";
+        if (seat < 0 || seat >= session.capacity()) return "message.mchjong.inactive_seat";
+        if (player.serverLevel() != level || !player.isAlive() || player.isSpectator() || player.isPassenger()
+            || player.connection == null) return "message.mchjong.debug_seat_unavailable";
         BlockPos stool = TableGeometry.stool(worldPosition, seat);
-        if (!level.getBlockState(stool).is(MahjongContent.STOOL)) {
-            player.displayClientMessage(Component.translatable("message.mchjong.missing_stool"), true);
-            return;
-        }
+        if (!level.getBlockState(stool).is(MahjongContent.STOOL)) return "message.mchjong.missing_stool";
         int membership = session.seatOf(player.getUUID());
-        if (membership >= 0 && membership != seat || membership < 0 && session.occupied(seat)
-            || !level.getEntitiesOfClass(SeatEntity.class, new AABB(stool).inflate(0.1), e -> !e.isRemoved() && e.isVehicle()).isEmpty()) {
-            player.displayClientMessage(Component.translatable("message.mchjong.occupied"), true);
-            return;
-        }
+        if (membership >= 0 && membership != seat || membership < 0 && (session.occupied(seat) || !session.lobby())
+            || stoolOccupied(stool)) return "message.mchjong.occupied";
         SeatEntity mount = mount(player, seat);
-        if (mount == null) return;
+        if (mount == null) return "message.mchjong.debug_seat_unavailable";
         if (!session.join(player.getUUID(), player.getGameProfile().getName(), seat)) {
             player.stopRiding();
             mount.discard();
-            player.displayClientMessage(Component.translatable("message.mchjong.occupied"), true);
-            return;
+            return "message.mchjong.occupied";
         }
         setChanged();
-        sendView(player, true, false);
+        sentRevision = -1;
+        return null;
+    }
+
+    private boolean stoolOccupied(BlockPos stool) {
+        return !level.getEntitiesOfClass(SeatEntity.class, new AABB(stool).inflate(0.1), e -> !e.isRemoved() && e.isVehicle()).isEmpty();
+    }
+
+    private java.util.List<Integer> freeStools(TableSession session) {
+        var free = new java.util.ArrayList<Integer>(session.capacity());
+        for (int seat = 0; seat < session.capacity(); seat++) if (freeStool(session, seat)) free.add(seat);
+        return free;
+    }
+
+    private boolean freeStool(TableSession session, int seat) {
+        var stool = TableGeometry.stool(worldPosition, seat);
+        return !session.occupied(seat) && level.getBlockState(stool).is(MahjongContent.STOOL) && !stoolOccupied(stool);
+    }
+
+    java.util.List<Integer> debugCompanionStools(ServerPlayer owner) throws CommandSyntaxException {
+        RiichiSession session = serverRiichiSession();
+        if (session == null || !session.lobby() || !WorldSettings.of(level.getServer()).policy().allowCompanionPlayers())
+            throw TableCommands.error("message.mchjong.debug_companion_room");
+        if (owner.serverLevel() != level || !owner.isAlive() || owner.isSpectator() || seatedViewer(owner) == null)
+            throw TableCommands.error("message.mchjong.debug_companion_owner");
+        return freeStools(session);
     }
 
     /** Moves a room member to the seat assigned by the authoritative game state. */
@@ -688,13 +860,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         if (!(companion.getOwner() instanceof ServerPlayer owner) || owner.serverLevel() != level
             || !owner.isAlive() || owner.isSpectator() || owner.distanceToSqr(worldPosition.getCenter()) > 64
             || !current.lobby()) return -1;
-        var seats = current.roomView(null).seats();
-        for (int seat = 0; seat < current.rules().players(); seat++) {
-            BlockPos stool = TableGeometry.stool(worldPosition, seat);
-            if (seats.get(seat).participant().id() == null && level.getBlockState(stool).is(MahjongContent.STOOL)
-                && level.getEntitiesOfClass(SeatEntity.class, new AABB(stool).inflate(0.1), e -> !e.isRemoved() && e.isVehicle()).isEmpty())
-                return seat;
-        }
+        for (int seat = 0; seat < current.capacity(); seat++) if (freeStool(current, seat)) return seat;
         return -1;
     }
 
@@ -710,7 +876,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         if (seat < 0 || companion.isPassenger()) return false;
         BlockPos stool = TableGeometry.stool(worldPosition, seat);
         if (companion.distanceToSqr(stool.getCenter()) > 4 || !level.getBlockState(stool).is(MahjongContent.STOOL)
-            || !level.getEntitiesOfClass(SeatEntity.class, new AABB(stool).inflate(0.1), e -> !e.isRemoved() && e.isVehicle()).isEmpty()) return false;
+            || stoolOccupied(stool)) return false;
         SeatEntity mount = mount(companion, seat);
         if (mount == null) return false;
         Component name = companion.getName();
@@ -739,7 +905,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     private SeatEntity mount(net.minecraft.world.entity.LivingEntity player, int seat) {
         SeatEntity mount = new SeatEntity(MahjongContent.SEAT_ENTITY, level);
         mount.initialize(worldPosition, seat, player.getUUID());
-        level.addFreshEntity(mount);
+        if (!level.addFreshEntity(mount)) return null;
         if (!player.startRiding(mount, true)) {
             mount.discard();
             return null;

@@ -57,7 +57,7 @@ final class ReplayWallPanel extends AbstractWidget {
             int x = getX() + 9 + column * (cardWidth + 8);
             int y = bodyTop + row * (cardHeight + 5);
             graphics.fill(x, y, x + cardWidth, y + cardHeight, MahjongUi.SURFACE);
-            MahjongUi.text(graphics, font, Component.literal(match.participants().get(side).name()), x + 4, y + 4,
+            MahjongUi.text(graphics, font, RoomMembers.name(match.participants().get(side).name()), x + 4, y + 4,
                 cardWidth - 8, MahjongUi.TEXT, false);
             var slots = playback.wallSlots().get(side);
             stacksPerSide = slots.size() / 2;

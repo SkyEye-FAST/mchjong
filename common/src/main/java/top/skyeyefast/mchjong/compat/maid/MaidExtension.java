@@ -10,9 +10,12 @@ import com.mojang.datafixers.util.Pair;
 import java.util.List;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.ai.behavior.BehaviorControl;
+import top.skyeyefast.mchjong.world.TableDebugCommands;
 
 /** Loaded through each maid mod's optional extension discovery, on both logical sides. */
 public class MaidExtension implements ILittleMaid {
+    public MaidExtension() { TableDebugCommands.registerCompanionSpawner(MaidDebug::spawn); }
+
     @Override public void addAdditionMaidLayer(
             com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.EntityMaidRenderer renderer,
             net.minecraft.client.renderer.entity.EntityRendererProvider.Context context) {

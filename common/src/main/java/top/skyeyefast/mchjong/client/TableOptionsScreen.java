@@ -121,8 +121,8 @@ public final class TableOptionsScreen extends Screen implements TableChildScreen
                     ? entry.message().copy().append("\n").append(Component.translatable("settings.mchjong.convenience_hints_help"))
                     : tab == 0 && entry.label().getString().equals(Component.translatable("settings.mchjong.spectator_hand_visibility.label").getString())
                         ? entry.message().copy().append("\n").append(Component.translatable("settings.mchjong.spectator_hand_visibility.help"))
-                        : entry.message();
-            button.setTooltip(Tooltip.create(help));
+                        : null;
+            if (help != null) button.setTooltip(Tooltip.create(help));
             addRenderableWidget(button);
         }
         if (pages > 1) {
