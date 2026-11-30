@@ -63,7 +63,7 @@ public final class UiPreview implements ClientModInitializer {
     private int settleTicks;
     private final List<Size> sizes = new ArrayList<>();
     private Stage stage = Stage.TITLE;
-    private int wait, ticks, size;
+    private int wait, ticks, size, joined;
     private CompletableFuture<?> pending;
 
     @Override public void onInitializeClient() {
@@ -113,6 +113,9 @@ public final class UiPreview implements ClientModInitializer {
                 }
                 case WORLD -> {
                     if (client.player == null || client.getSingleplayerServer() == null) return;
+                    // Seating on the tick the player logs in can fail silently, leaving a match without the player.
+                    if (joined == 0) joined = ticks;
+                    if (ticks - joined < 40) return;
                     var server = client.getSingleplayerServer();
                     var id = client.player.getUUID();
                     pending = server.submit(() -> stageTable(server.getPlayerList().getPlayer(id)));
@@ -168,8 +171,16 @@ public final class UiPreview implements ClientModInitializer {
                 case SEATED -> {
                     if (replay) {
                         // The replay is always on the canvas: the middle of the hand, then its end.
-                        press(client, "replay.mchjong.first_step");
+                        var screen = replayScreen(client);
+                        press(client, "ui.mchjong.view_table");
+                        if (!press(client, "replay.mchjong.first_step")) {
+                            int before;
+                            do { before = screen.cursor(); }
+                            while (press(client, "replay.mchjong.previous_step") && screen.cursor() < before);
+                        }
                         for (int step = 0; step < 6; step++) press(client, "replay.mchjong.next_step");
+                        if (screen.cursor() != 6 || present(client, "ui.mchjong.view_table"))
+                            throw new IllegalStateException("Replay preview failed to reach middle step 6 (cursor=" + screen.cursor() + ")");
                         wait = 10;
                         stage = Stage.MIDDLE;
                         return;
@@ -181,12 +192,25 @@ public final class UiPreview implements ClientModInitializer {
                     stage = Stage.IMMERSIVE;
                 }
                 case MIDDLE -> {
+                    var screen = replayScreen(client);
+                    if (screen.cursor() != 6 || present(client, "ui.mchjong.view_table"))
+                        throw new IllegalStateException("Replay preview expected middle frame at step 6 (cursor=" + screen.cursor() + ")");
                     capture(client, "middle");
-                    press(client, "replay.mchjong.last_step");
+                    if (!press(client, "replay.mchjong.last_step")) {
+                        int before;
+                        do { before = screen.cursor(); }
+                        while (press(client, "replay.mchjong.next_step") && screen.cursor() > before);
+                    }
+                    press(client, "ui.mchjong.view_results");
                     wait = 10;
                     stage = Stage.IMMERSIVE;
                 }
                 case IMMERSIVE -> {
+                    if (replay) {
+                        var screen = replayScreen(client);
+                        if (screen.cursor() <= 6 || !present(client, "ui.mchjong.view_table"))
+                            throw new IllegalStateException("Replay preview expected settled end frame (cursor=" + screen.cursor() + ")");
+                    }
                     capture(client, replay ? "end" : "immersive");
                     size++;
                     stage = Stage.RESIZE;
@@ -233,6 +257,9 @@ public final class UiPreview implements ClientModInitializer {
             "mchjong debug start " + pos + " riichi mahjong_soul_4"));
         else commands.add("mchjong debug start " + pos + " " + variant + (preset.isBlank() ? "" : " " + preset));
         for (String command : commands) command(player, command);
+        var session = table.participantRoom(player);
+        if (session == null || session.lobby() || session.seatOf(player.getUUID()) < 0)
+            throw new IllegalStateException("The preview player is not seated in the started match");
         return open(player);
     }
 
@@ -283,6 +310,11 @@ public final class UiPreview implements ClientModInitializer {
             throw new IllegalStateException("/" + command + ": " + failure.getMessage(), failure);
         }
         return null;
+    }
+
+    private static top.skyeyefast.mchjong.client.ReplayScreen replayScreen(Minecraft client) {
+        if (client.screen instanceof top.skyeyefast.mchjong.client.ReplayScreen screen) return screen;
+        throw new IllegalStateException("Expected ReplayScreen, found " + client.screen);
     }
 
     private static boolean tableScreen(Minecraft client) {
