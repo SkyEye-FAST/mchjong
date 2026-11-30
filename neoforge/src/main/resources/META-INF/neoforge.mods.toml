@@ -54,14 +54,14 @@ side="BOTH"
 [[dependencies.mchjong]]
 modId="touhou_little_maid"
 type="optional"
-versionRange="[${touhou_little_maid_version},)"
+versionRange="[${touhou_little_maid_min_version},)"
 ordering="AFTER"
 side="BOTH"
 
 [[dependencies.mchjong]]
 modId="jei"
 type="optional"
-versionRange="[${jei_version},)"
+versionRange="[${jei_min_version},)"
 ordering="AFTER"
 side="CLIENT"
 

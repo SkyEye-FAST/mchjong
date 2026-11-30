@@ -31,11 +31,11 @@ dependencies {
     if (providers.gradleProperty('withModMenu').getOrElse('false').toBoolean()) {
         modLocalRuntime "com.terraformersmc:modmenu:${modmenu_version}"
     }
-    implementation "com.electronwill.night-config:toml:${night_config_version}"
-    include "com.electronwill.night-config:core:${night_config_version}"
-    include "com.electronwill.night-config:toml:${night_config_version}"
+    implementation "com.electronwill.night-config:toml:${fabric_night_config_version}"
+    include "com.electronwill.night-config:core:${fabric_night_config_version}"
+    include "com.electronwill.night-config:toml:${fabric_night_config_version}"
     modCompileOnly "net.createmod.ponder:ponder-fabric:${ponder_version}+mc${minecraft_version}"
-    modCompileOnly "mezz.jei:jei-${minecraft_version}-fabric-api:${jei_version}"
+    modCompileOnly "mezz.jei:jei-${minecraft_version}-fabric-api:${jei_fabric_version}"
     modCompileOnly "dev.emi:emi-fabric:${emi_version}:api"
     modCompileOnly "me.shedaniel:RoughlyEnoughItems-api-fabric:${rei_version}"
     modCompileOnly "maven.modrinth:touhoulittlemaid-orihime:${orihime_version}"
@@ -48,7 +48,7 @@ dependencies {
         runtimeOnly "org.openjdk.nashorn:nashorn-core:${nashorn_version}"
     }
     if (providers.gradleProperty('recipeBrowser').getOrElse('none') == 'jei') {
-        modLocalRuntime "mezz.jei:jei-${minecraft_version}-fabric:${jei_version}"
+        modLocalRuntime "mezz.jei:jei-${minecraft_version}-fabric:${jei_fabric_version}"
         modLocalRuntime "net.mezzdev.config:mezz_config-${minecraft_version}-fabric:${mezz_config_version}"
     }
     if (providers.gradleProperty('recipeBrowser').getOrElse('none') == 'emi') {
@@ -112,11 +112,11 @@ processResources {
         minecraft_version: minecraft_version,
         java_version: java_version,
         fabric_loader_min_version: fabric_loader_min_version,
-        ponder_version: ponder_version,
-        jei_version: jei_version,
+        ponder_min_version: ponder_min_version,
+        jei_min_version: jei_min_version,
         emi_version: emi_version,
         rei_version: rei_version,
-        orihime_version: orihime_version
+        orihime_min_version: orihime_min_version
     ]
     inputs.properties properties
     filesMatching('fabric.mod.json') { expand properties }

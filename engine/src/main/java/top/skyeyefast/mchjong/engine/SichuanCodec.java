@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
+import com.google.gson.Strictness;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import java.io.IOException;
@@ -48,7 +49,7 @@ public final class SichuanCodec {
         try {
             validateDocument(json);
             try (var reader = new JsonReader(new StringReader(json))) {
-                reader.setLenient(false);
+                reader.setStrictness(Strictness.LEGACY_STRICT);
                 JsonElement tree = JSON.getAdapter(JsonElement.class).read(reader);
                 if (tree == null || !tree.isJsonObject() || reader.peek() != JsonToken.END_DOCUMENT)
                     throw new JsonParseException("Expected one Sichuan object");
@@ -61,7 +62,7 @@ public final class SichuanCodec {
     }
     private static void validateDocument(String json) throws IOException {
         try (var reader = new JsonReader(new StringReader(json))) {
-            reader.setLenient(false);
+            reader.setStrictness(Strictness.LEGACY_STRICT);
             if (reader.peek() != JsonToken.BEGIN_OBJECT) throw new JsonParseException("Expected Sichuan object");
             var names = new ArrayDeque<Set<String>>();
             while (reader.peek() != JsonToken.END_DOCUMENT) {

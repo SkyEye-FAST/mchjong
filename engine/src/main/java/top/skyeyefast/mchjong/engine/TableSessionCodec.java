@@ -9,6 +9,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonSerializer;
+import com.google.gson.Strictness;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import java.io.IOException;
@@ -129,7 +130,7 @@ public final class TableSessionCodec {
         if (encoded == null || encoded.isEmpty())
             throw new IllegalArgumentException("Invalid table save size");
         try (var reader = new JsonReader(new StringReader(encoded))) {
-            reader.setLenient(false);
+            reader.setStrictness(Strictness.LEGACY_STRICT);
             if (reader.peek() != JsonToken.BEGIN_OBJECT) throw new JsonParseException("Expected a table save object");
             var names = new ArrayDeque<Set<String>>();
             while (reader.peek() != JsonToken.END_DOCUMENT) {

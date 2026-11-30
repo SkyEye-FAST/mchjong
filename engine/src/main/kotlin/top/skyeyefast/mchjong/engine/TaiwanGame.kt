@@ -786,7 +786,9 @@ class TaiwanGame private constructor(
                 val eight = event in setOf(TaiwanHandAnalyzer.FlowerEvent.EIGHT_AFTER_REPLACEMENT, TaiwanHandAnalyzer.FlowerEvent.EIGHT_AFTER_INITIAL_REPLACEMENT)
                 require(p.flowers.size == if (eight) 8 else 7)
                 val payer = if (eight) null else (0..3).single { it != s && players[it].flowers.size == 1 }
-                require(end.supplier() == payer && end.flowerPayer() == payer)
+                val supplier: Int? = end.supplier()
+                val flowerPayer: Int? = end.flowerPayer()
+                require(supplier == payer && flowerPayer == payer)
                 val initial = event in setOf(TaiwanHandAnalyzer.FlowerEvent.EIGHT_AFTER_INITIAL_REPLACEMENT, TaiwanHandAnalyzer.FlowerEvent.SEVEN_AFTER_INITIAL_REPLACEMENT)
                 if (initial) require(draws == 0 && calls == 0 && players.all { it.discards == 0 } && s != opening.dealer && end.tile() == Tile.ABSENT)
                 else if (event == TaiwanHandAnalyzer.FlowerEvent.SEVEN_ON_OPPONENT_FLOWER) require(end.tile() == Tile.ABSENT && payer == turn)

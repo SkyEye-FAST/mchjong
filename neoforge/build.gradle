@@ -77,7 +77,8 @@ dependencies {
     compileOnly "dev.emi:emi-neoforge:${emi_version}:api"
     compileOnly "me.shedaniel:RoughlyEnoughItems-api-neoforge:${rei_version}"
     if (providers.gradleProperty('recipeBrowser').getOrElse('none') == 'jei') {
-        runtimeOnly "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
+        // The published mod already contains the JEI libraries listed in its POM.
+        runtimeOnly("mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}") { transitive = false }
         runtimeOnly "net.mezzdev.config:mezz_config-${minecraft_version}-neoforge:${mezz_config_version}"
     }
     if (providers.gradleProperty('recipeBrowser').getOrElse('none') == 'emi') {
@@ -146,10 +147,10 @@ processResources {
         patchouli_version: rootProject.patchouli_version,
         create_version: rootProject.create_version,
         create_ponder_min_version: rootProject.create_ponder_min_version,
-        jei_version: rootProject.jei_version,
+        jei_min_version: rootProject.jei_min_version,
         emi_version: rootProject.emi_version,
         rei_version: rootProject.rei_version,
-        touhou_little_maid_version: rootProject.touhou_little_maid_version
+        touhou_little_maid_min_version: rootProject.touhou_little_maid_min_version
     ]
     inputs.properties properties
     filesMatching('META-INF/neoforge.mods.toml') { expand properties }

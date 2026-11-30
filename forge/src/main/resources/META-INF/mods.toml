@@ -13,7 +13,7 @@ description='''Playable, in-world mahjong tables with configurable rules.'''
 [[dependencies.mchjong]]
 modId="jei"
 mandatory=false
-versionRange="[${jei_version},)"
+versionRange="[${jei_min_version},)"
 ordering="AFTER"
 side="CLIENT"
 
