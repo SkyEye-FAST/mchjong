@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.Strictness;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import java.io.StringReader;
@@ -103,7 +104,7 @@ public final class YakuSetCodec {
     private static void validate(String json) {
         if (json == null || json.length() > MAX_CHARS) throw new IllegalArgumentException("Award document exceeds limit");
         try (var reader = new JsonReader(new StringReader(json))) {
-            reader.setLenient(false);
+            reader.setStrictness(Strictness.LEGACY_STRICT);
             if (reader.peek() != JsonToken.BEGIN_OBJECT) throw new IllegalArgumentException("Expected award object");
             var names = new ArrayDeque<Set<String>>();
             while (reader.peek() != JsonToken.END_DOCUMENT) switch (reader.peek()) {

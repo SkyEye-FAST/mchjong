@@ -69,11 +69,13 @@ dependencies {
     compileOnly "dev.architectury:architectury-neoforge:${rei_architectury_version}"
     compileOnly "me.shedaniel.cloth:basic-math:${rei_basic_math_version}"
     if (providers.gradleProperty('recipeBrowser').getOrElse('none') == 'jei') {
-        runtimeOnly "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
+        // The published mod already contains the JEI libraries listed in its POM.
+        runtimeOnly("mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}") { transitive = false }
         runtimeOnly "net.mezzdev.config:mezz_config-${minecraft_version}-neoforge:${mezz_config_version}"
     }
     if (providers.gradleProperty('recipeBrowser').getOrElse('none') == 'rei') {
         runtimeOnly "me.shedaniel:RoughlyEnoughItems-neoforge:${rei_version}"
+        runtimeOnly "dev.architectury:architectury-neoforge:${rei_architectury_version}"
     }
     implementation project(path: ':engine', configuration: 'embeddedEngine')
     compileOnly "org.jetbrains.kotlin:kotlin-stdlib:${kotlin_version}"
@@ -101,9 +103,9 @@ processResources {
         minecraft_version: rootProject.minecraft_version,
         neo_loader_min_version: rootProject.neo_loader_min_version,
         patchouli_version: rootProject.patchouli_version,
-        jei_version: rootProject.jei_version,
+        jei_min_version: rootProject.jei_min_version,
         rei_version: rootProject.rei_version,
-        touhou_little_maid_version: rootProject.touhou_little_maid_version
+        touhou_little_maid_min_version: rootProject.touhou_little_maid_min_version
     ]
     inputs.properties properties
     filesMatching('META-INF/neoforge.mods.toml') { expand properties }

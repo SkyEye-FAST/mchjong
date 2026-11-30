@@ -40,9 +40,9 @@
   "suggests": {
     "modmenu": "*",
     "patchouli": "*",
-    "jei": ">=${jei_version}",
+    "jei": ">=${jei_min_version}",
     "roughlyenoughitems": ">=${rei_version}",
-    "touhou_little_maid": ">=${orihime_version}"
+    "touhou_little_maid": ">=${orihime_min_version}"
   },
   "depends": {
     "fabricloader": ">=${fabric_loader_min_version}",
