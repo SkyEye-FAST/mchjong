@@ -11,7 +11,7 @@ import top.skyeyefast.mchjong.world.TableGeometry;
 
 /** Taiwan physical scene, preserving the engine fixed-slot contract. The same seat-local geometry is rotated for every player. */
 public final class TaiwanTableScene {
-    public static final TileDimensions DIMENSIONS = TileDimensions.SMALL;
+    public static final TileDimensions DIMENSIONS = TileDimensions.TAIWAN;
     public static final double WIDTH = DIMENSIONS.width();
     public static final double HEIGHT = DIMENSIONS.height();
     public static final double DEPTH = DIMENSIONS.depth();

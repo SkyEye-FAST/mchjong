@@ -135,8 +135,8 @@ final class ImmersiveTable {
     void tile(int tile, int side, double x, double z, double width, boolean back, boolean sideways, boolean dim, double h) {
         double w = sideways ? width * ratio : width, d = sideways ? width : width * ratio;
         double top = h + thickness(width);
-        double scale = thickness(width) / TileDimensions.LARGE.depth();
-        double backLayer = (TileMesh.CORE_BACK + TileDimensions.LARGE.depth() / 2) * scale;
+        double scale = thickness(width) / TileDimensions.CANONICAL.depth();
+        double backLayer = (TileMesh.CORE_BACK + TileDimensions.CANONICAL.depth() / 2) * scale;
         double bodyLayer = (TileMesh.CORE_FRONT - TileMesh.CORE_BACK) * scale;
         double faceLayer = thickness(width) - backLayer - bodyLayer;
         boolean showBack = back || tile < 0;
@@ -150,12 +150,12 @@ final class ImmersiveTable {
         box(side, x, z, w, d, h + bottomLayer + bodyLayer, top, topColor, topColor);
         Vertex[] face = rectangle(side, x - w / 2 + 1, z - d / 2 + 1, x + w / 2 - 1, z + d / 2 - 1, top + .2);
         if (sideways) face = new Vertex[]{face[1], face[2], face[3], face[0]};
-        artwork(face, tile, back, dim);
+        artwork(face, tile, back, dim, (float) ((width * ratio - 2) / (width - 2)));
     }
 
     void standing(int tile, int side, double x, double z, double w) {
         double d = thickness(w), h = w * ratio;
-        double scale = thickness(w) / TileDimensions.LARGE.depth();
+        double scale = thickness(w) / TileDimensions.CANONICAL.depth();
         double coreBack = TileMesh.CORE_BACK * scale, coreFront = TileMesh.CORE_FRONT * scale;
         contact(side, x, z, w, d);
         box(side, x, z + (coreBack - d / 2) / 2, w, coreBack + d / 2, 0, h, backColor, backColor);
@@ -165,7 +165,7 @@ final class ImmersiveTable {
         artwork(new Vertex[]{vertex(side, x + w / 2.0 - 1, z - d / 2 - .1, h - 2),
             vertex(side, x - w / 2.0 + 1, z - d / 2 - .1, h - 2),
             vertex(side, x - w / 2.0 + 1, z - d / 2 - .1, 2),
-            vertex(side, x + w / 2.0 - 1, z - d / 2 - .1, 2)}, -1, true, false);
+            vertex(side, x + w / 2.0 - 1, z - d / 2 - .1, 2)}, -1, true, false, 0);
         var front = new Vertex[]{vertex(side, x - w / 2.0, z + d / 2 + .1, h),
             vertex(side, x + w / 2.0, z + d / 2 + .1, h),
             vertex(side, x + w / 2.0, z + d / 2 + .1, 0),
@@ -175,7 +175,7 @@ final class ImmersiveTable {
             artwork(new Vertex[]{vertex(side, x - w / 2.0 + 1, z + d / 2 + .2, h - 2),
                 vertex(side, x + w / 2.0 - 1, z + d / 2 + .2, h - 2),
                 vertex(side, x + w / 2.0 - 1, z + d / 2 + .2, 2),
-                vertex(side, x - w / 2.0 + 1, z + d / 2 + .2, 2)}, tile, false, false);
+                vertex(side, x - w / 2.0 + 1, z + d / 2 + .2, 2)}, tile, false, false, (float) ((h - 4) / (w - 2)));
         }
     }
 
@@ -204,15 +204,18 @@ final class ImmersiveTable {
         faces.add(new Face(rectangle(side, x - w / 2 - 1, z - d / 2 - 1, x + w / 2 + 1, z + d / 2 + 1, .1),
             TileMesh.atlas(preset), TileMesh.SWATCH_U, TileMesh.SWATCH_V, TileMesh.SWATCH_U, TileMesh.SWATCH_V, 0x33000000, true));
     }
-    private void artwork(Vertex[] vertices, int tile, boolean back, boolean dim) {
+    /** Paints a face; {@code aspect} is the face's height over its width, which the engraving's crop follows. */
+    private void artwork(Vertex[] vertices, int tile, boolean back, boolean dim, float aspect) {
         if (back || tile < 0) {
             faces.add(new Face(vertices, backTexture, 0, 0, 1, 1, backColor, false));
             faces.add(new Face(vertices, backPattern, 0, 0, 1, 1, 0xffffffff, false));
             return;
         }
-        int face = artworkIndex.applyAsInt(tile);
-        faces.add(new Face(vertices, TileMesh.atlas(preset), (face % 8 * 256 + .5f) / 2048, (face / 8 * 384 + .5f) / 4096,
-            (face % 8 * 256 + 255.5f) / 2048, (face / 8 * 384 + 383.5f) / 4096, dim ? 0xffa5afa9 : 0xffffffff, false));
+        float[] region = TileMesh.artworkRegion(artworkIndex.applyAsInt(tile), aspect);
+        faces.add(new Face(vertices, TileMesh.atlas(preset),
+            (region[0] + .5f) / TileMesh.ATLAS_WIDTH, (region[1] + .5f) / TileMesh.ATLAS_HEIGHT,
+            (region[0] + region[2] - .5f) / TileMesh.ATLAS_WIDTH, (region[1] + region[3] - .5f) / TileMesh.ATLAS_HEIGHT,
+            dim ? 0xffa5afa9 : 0xffffffff, false));
     }
     private static Vertex[] rectangle(int side, double x0, double z0, double x1, double z1, double h) {
         return new Vertex[]{vertex(side, x0, z0, h), vertex(side, x1, z0, h), vertex(side, x1, z1, h), vertex(side, x0, z1, h)};

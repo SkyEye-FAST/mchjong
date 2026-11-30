@@ -18,6 +18,8 @@ public final class ResultReadout {
     private final List<String> limits;
     private final int[] visible;
     private final long[] scored;
+    private final long[][] shown;
+    private final long[] gradedAt;
     private int winner;
     private Stage stage = Stage.YAKU;
     private boolean complete;
@@ -31,6 +33,8 @@ public final class ResultReadout {
         visible = new int[wins.size()];
         scored = new long[wins.size()];
         graded = new boolean[wins.size()];
+        shown = rows.stream().map(list -> new long[list.size()]).toArray(long[][]::new);
+        gradedAt = new long[wins.size()];
         java.util.Arrays.fill(scored, -1);
         next = now + 400;
         if (wins.isEmpty()) finish(now);
@@ -41,6 +45,7 @@ public final class ResultReadout {
         rows = view.wins().stream().map(w -> w.rows().stream().map(TableResultState.Row::voice).toList()).toList();
         limits = view.wins().stream().map(TableResultState.Win::limitVoice).toList();
         visible = new int[rows.size()]; scored = new long[rows.size()]; graded = new boolean[rows.size()];
+        shown = rows.stream().map(list -> new long[list.size()]).toArray(long[][]::new); gradedAt = new long[rows.size()];
         java.util.Arrays.fill(scored, -1); next = now + 400;
         if (rows.isEmpty()) finish(now);
     }
@@ -59,6 +64,10 @@ public final class ResultReadout {
 
     public Stage stage() { return stage; }
     public boolean limitVisible(int index) { return graded[index]; }
+    /** When a scoring row appeared; 0 when it was shown without a reveal, for example after skipping. */
+    public long rowShownAt(int index, int row) { return row < shown[index].length ? shown[index][row] : 0; }
+    /** When the limit grade appeared; 0 when it was shown without a reveal. */
+    public long limitShownAt(int index) { return gradedAt[index]; }
 
     /** One event per tick. Silence is measured after playback, including long recordings. */
     public Event tick(long now, boolean speaking) {
@@ -71,6 +80,7 @@ public final class ResultReadout {
                 stage = Stage.YAKU;
                 next = now + 750;
                 quietSince = -1;
+                shown[winner][visible[winner]] = now;
                 return new Event(stage, winner, rows.get(winner).get(visible[winner]++));
             }
             if (now - quietSince < YAKU_PAUSE_MILLIS) return null;
@@ -82,6 +92,7 @@ public final class ResultReadout {
         if (stage == Stage.POINTS && limits.get(winner) != null) {
             stage = Stage.LIMIT;
             graded[winner] = true;
+            gradedAt[winner] = now;
             next = now + 900;
             quietSince = -1;
             return new Event(stage, winner, limits.get(winner));

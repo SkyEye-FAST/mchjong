@@ -1,10 +1,112 @@
 package top.skyeyefast.mchjong.engine;
 
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BotScenarioTest {
+    @Test void debugStartPreservesMountedSeatsAndRigsTheHostHand() {
+        for (boolean manual : new boolean[]{false, true}) {
+            var tableId = new UUID(0, 1);
+            var owner = new UUID(0, 2);
+            var guest = new UUID(0, 3);
+            var companion = new UUID(0, 4);
+            var previous = new RiichiSession(tableId, RiichiPreset.MAHJONG_SOUL_4, 42);
+            assertTrue(previous.join(owner, "Owner", 2));
+            assertTrue(previous.join(guest, "Guest", 0));
+            assertTrue(previous.joinEntityBot(owner, companion, "Maid", 3));
+
+            var room = new RiichiSession(tableId, RiichiPreset.MAHJONG_SOUL_4, 42);
+            var debug = new TableDebugSettings();
+            debug.autoplay = true;
+            debug.unattended = true;
+            debug.paceMillis = 50;
+            room.configureDebug(debug);
+            room.configureEquipment(manual, Tile.set(false, room.rules().redFives()));
+            assertTrue(room.queueRig(RiichiRig.YAKUMAN));
+            assertTrue(room.startSeatedMatch(previous));
+            assertEquals(2, room.host());
+            assertEquals(2, room.seatOf(owner));
+            assertEquals(0, room.seatOf(guest));
+            assertEquals(3, room.seatOf(companion));
+            assertTrue(room.entityBot(companion));
+            assertTrue(room.trainingSeat(1));
+            assertTrue(room.participants().stream().allMatch(TableParticipant::ready));
+
+            // The server can finish the hand without either player mounted or responding.
+            room.synchronizeSeats(java.util.Map.of(companion, 3));
+            var game = room.game();
+            for (int tick = 0; tick < 180 && game.wins.isEmpty(); tick++) room.tick();
+            assertEquals(1, game.wins.size());
+            assertEquals(2, game.wins.getFirst().seat());
+            assertTrue(game.wins.getFirst().score().yakuman() > 0);
+        }
+    }
+
+    @Test void preparedWallsProduceTheirAdvertisedResultsThroughBothDealingPaths() {
+        for (var scenario : RiichiRig.values()) for (boolean manual : new boolean[]{false, true}) {
+            for (int offset = 0; offset < 4; offset++) {
+                var reds = RedFives.values()[offset % RedFives.values().length];
+                var rules = RiichiPreset.MAHJONG_SOUL_4.config().with(RiichiRuleOption.RED_FIVES, reds.ordinal());
+                var room = new RiichiSession(new UUID(0, 1), rules, 42);
+                var debug = new TableDebugSettings();
+                debug.paceMillis = 50;
+                room.configureDebug(debug);
+                room.configureEquipment(manual, Tile.set(false, reds));
+                if (offset == 0) {
+                    assertTrue(room.queueRig(scenario));
+                    assertTrue(room.startBotMatch());
+                } else {
+                    debug.autoplay = true;
+                    assertTrue(room.join(new UUID(0, 2), "Player", 0));
+                    for (int seat = 1; seat < 4; seat++) room.setBot(seat, BotDifficulty.EASY);
+                    room.seating.positioned(4);
+                    room.startMatch();
+                    var game = room.game();
+                    game.dealer = 4 - offset;
+                    game.round = offset % 3 * 4;
+                    assertTrue(room.queueRig(scenario));
+                    game.startHand();
+                }
+                var game = room.game();
+                String context = scenario + ", ordinary table " + manual + ", dealer offset " + offset;
+                boolean pon = false;
+                for (int tick = 0; tick < 180 && game.wins.isEmpty(); tick++) {
+                    room.tick();
+                    pon |= game.players[0].melds.stream().anyMatch(meld -> meld.type() == Meld.Type.TRIPLET);
+                    for (int seat = 1; seat < 4; seat++) {
+                        var other = game.players[seat];
+                        assertTrue(other.melds.isEmpty(), context);
+                        if (other.hand.size() == 13)
+                            assertTrue(RiichiHandAnalyzer.waits(other.hand, List.of()).isEmpty(), context);
+                        if (game.phase() == RiichiGame.Phase.REACTION && game.lastFrom == 0 && game.pending == null)
+                            assertTrue(game.actions(seat).isEmpty(), context);
+                    }
+                }
+                assertNull(room.pendingRig(), context);
+                assertEquals(1, game.wins.size(), context);
+                var win = game.wins.getFirst();
+                var target = game.players[0];
+                assertEquals(0, win.seat(), context);
+                switch (scenario) {
+                    case RIICHI_TSUMO -> {
+                        assertEquals(-1, win.from(), context);
+                        assertTrue(target.riichi && target.river.size() == 1, context);
+                        assertNotNull(ScoreAnnouncements.limit(win.score(), offset == 0), context);
+                    }
+                    case RON -> assertTrue(win.from() >= 0 && target.riichi, context);
+                    case PON_KAN -> {
+                        assertTrue(pon, context);
+                        assertTrue(target.melds.stream().anyMatch(meld -> meld.type() == Meld.Type.ADDED_QUAD), context);
+                    }
+                    case YAKUMAN -> assertTrue(win.from() < 0 && win.score().yakuman() > 0
+                        && target.melds.isEmpty(), context);
+                }
+            }
+        }
+    }
+
     private static RiichiAction choose(RiichiGame game) {
         var view = game.view(game.players[0].member.id);
         return view.actions().get(TrainingBot.choose(view, BotDifficulty.HARD));

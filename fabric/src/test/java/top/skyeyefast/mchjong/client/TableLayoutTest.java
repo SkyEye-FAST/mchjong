@@ -284,6 +284,40 @@ class TableLayoutTest {
         return piece.position().z - (piece.yaw() == 90 ? TileDimensions.SMALL.width() : TileDimensions.SMALL.height()) / 2.0;
     }
 
+    @Test void fullWallsAndFourRowRiversClearTheCenterConsoleAndStayInsideTheFelt() {
+        double edge = top.skyeyefast.mchjong.world.TableGeometry.FELT_HALF_WIDTH;
+        var console = new net.minecraft.world.phys.AABB(-TableIndicator.HALF_WIDTH, top.skyeyefast.mchjong.world.TableGeometry.FELT_Y,
+            -TableIndicator.HALF_WIDTH, TableIndicator.HALF_WIDTH, top.skyeyefast.mchjong.world.TableGeometry.FELT_Y + .04, TableIndicator.HALF_WIDTH);
+        for (RiichiPreset rules : List.of(RiichiPreset.TENHOU_4, RiichiPreset.TENHOU_3)) {
+            var base = start(rules);
+            var discards = new ArrayList<RiichiDiscard>();
+            for (int i = 0; i < 24; i++) discards.add(new RiichiDiscard(i, i == 5, false, false));
+            var seats = new ArrayList<RiichiView.Seat>();
+            for (int seat = 0; seat < rules.players(); seat++) {
+                var hand = java.util.stream.IntStream.range(80, 94).boxed().toList();
+                seats.add(new RiichiView.Seat(false, "Test", true, false, false, 25000, hand, hand.getLast(),
+                    List.of(), discards, List.of(), false, false, false));
+            }
+            var view = new RiichiView(base.tableId(), base.revision(), base.decision(), base.handNumber(), base.rules(),
+                base.phase(), base.viewerSeat(), base.dealer(), base.round(), base.honba(), base.riichiSticks(),
+                base.turn(), base.remaining(), base.wallBreak(), base.wall(), base.focus(), seats, base.actions(),
+                base.wins(), base.result(), base.deltas(), base.finalScores(), base.finalUma(), base.timeControl(),
+                base.clocks(), base.finalRanks(), base.playerHandVisibility(), base.openHands(), base.exitVote(),
+                base.handling(), base.autoPlay(), base.ronBlocked(), base.riichiHan(), base.riichiSafeTiles(),
+                base.externalBots(), base.settlementTicks(), base.settlementSkippedSeats());
+            var pieces = new ArrayList<RiichiTableScene.Piece>();
+            for (int i = 0; i < base.wall().size(); i++) pieces.add(RiichiTableScene.wallPiece(view, i, true));
+            pieces.addAll(RiichiTableScene.build(view).stream().filter(p -> p.area() != RiichiTableScene.Area.WALL).toList());
+            for (int i = 0; i < pieces.size(); i++) {
+                var box = bounds(pieces.get(i));
+                assertTrue(box.minX >= -edge && box.maxX <= edge && box.minZ >= -edge && box.maxZ <= edge, pieces.get(i).toString());
+                assertFalse(box.intersects(console), pieces.get(i).toString());
+                for (int j = i + 1; j < pieces.size(); j++)
+                    assertFalse(box.intersects(bounds(pieces.get(j))), rules + ": " + pieces.get(i) + " intersects " + pieces.get(j));
+            }
+        }
+    }
+
     @Test void hidingRiversAlwaysShowsRemainingTilesAndResetRestoresDefaults() {
         var settings = new TableSettings();
         settings.toggle(TableSettings.Information.REMAINING);

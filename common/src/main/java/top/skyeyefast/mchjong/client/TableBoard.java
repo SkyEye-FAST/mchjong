@@ -383,19 +383,38 @@ final class TableBoard {
         var settings = TableSettings.get();
         var font = Minecraft.getInstance().font;
         graphics.pose().pushMatrix();
-        graphics.pose().mul(TableProjection.surface(0, 0, -48, 8.5));
-        graphics.pose().scale(2, 2);
+        graphics.pose().mul(TableProjection.surface(0, 0, 0, 8.5));
+        graphics.pose().pushMatrix();
+        graphics.pose().scale(3, 3);
         if (settings.show(TableSettings.Information.ROUND)) MahjongUi.text(graphics, font,
-            view.roundLabel(), -42, 1, 84, MahjongUi.ACCENT, true);
+            view.roundLabel(), -24, -9, 48, MahjongUi.ACCENT, true);
         if (settings.show(TableSettings.Information.REMAINING) && view.remaining() >= 0) MahjongUi.text(graphics, font,
-            Component.translatable("ui.mchjong.remaining.short", view.remaining()), -42, 17, 84, MahjongUi.TEXT, true);
-        if (view.honba() >= 0 && settings.show(TableSettings.Information.DEPOSITS)) {
-            RiichiHud.stick(graphics, -30, 39, false);
-            RiichiHud.stick(graphics, 5, 39, true);
-            graphics.text(font, Integer.toString(view.honba()), -12, 36, MahjongUi.MUTED, false);
-            graphics.text(font, Integer.toString(view.riichiSticks()), 23, 36, MahjongUi.MUTED, false);
-        }
+            Component.translatable("ui.mchjong.remaining.short", view.remaining()), -24, 1, 48, MahjongUi.TEXT, true);
         graphics.pose().popMatrix();
+        graphics.pose().popMatrix();
+        consoleSides(graphics, view);
+    }
+
+    /** Each seat's wind and points along its own side of the console, facing that seat. */
+    private void consoleSides(GuiGraphicsExtractor graphics, TableBoardState view) {
+        var settings = TableSettings.get();
+        var font = Minecraft.getInstance().font;
+        for (int seat = 0; seat < players; seat++) {
+            Component label = Component.empty();
+            boolean labels = settings.show(view.seats().get(seat).variant() == top.skyeyefast.mchjong.engine.MahjongVariant.SICHUAN
+                ? TableSettings.Information.STATUS : TableSettings.Information.WINDS);
+            if (labels) label = view.indicator() == null ? Component.translatable("wind.mchjong."
+                + WINDS[Math.floorMod(seat - view.dealer(), players)] + ".short") : view.indicator().seats().get(seat);
+            if (settings.show(TableSettings.Information.POINTS))
+                label = label.copy().append(label.getString().isEmpty() ? "" : " ").append(Long.toString(view.seats().get(seat).points()));
+            if (label.getString().isEmpty()) continue;
+            boolean turn = seat == view.turn() && settings.show(TableSettings.Information.TURN);
+            graphics.pose().pushMatrix();
+            graphics.pose().mul(TableProjection.surface(side(seat, viewer, players), 0, 58, 8.5));
+            graphics.pose().scale(2, 2);
+            MahjongUi.text(graphics, font, label, -34, -4, 68, turn ? MahjongUi.ACCENT : MahjongUi.TEXT, true);
+            graphics.pose().popMatrix();
+        }
     }
 
     private void variantIndicator(GuiGraphicsExtractor graphics, TableBoardState view) {
@@ -412,6 +431,7 @@ final class TableBoard {
             MahjongUi.text(graphics, font, Component.translatable("ui.mchjong.remaining.short", view.remaining()), -32, -5, 64, MahjongUi.TEXT, true);
             graphics.pose().popMatrix();
         }
+        consoleSides(graphics, view);
     }
 
     private void center(GuiGraphicsExtractor graphics, TableBoardState view) {
@@ -419,7 +439,7 @@ final class TableBoard {
         var font = Minecraft.getInstance().font;
         Component caption = view.indicator() == null ? view.roundLabel() : view.indicator().title();
         int cx = center.x() + center.width() / 2, cy = center.y() + center.height() / 2;
-        MahjongUi.panel(graphics, center.x(), center.y(), center.width(), center.height());
+        MahjongUi.groove(graphics, center.x(), center.y(), center.width(), center.height());
         for (int seat = 0; !scoresOnCards() && seat < players; seat++) {
             int side = side(seat, viewer, players);
             int length = side % 2 == 0 ? center.width() : center.height();

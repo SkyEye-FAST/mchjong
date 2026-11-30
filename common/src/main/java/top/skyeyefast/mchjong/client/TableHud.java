@@ -17,11 +17,57 @@ import top.skyeyefast.mchjong.item.TileMaterial;
 
 /** Shared player cards, presence, score, public hand summaries and focus presentation. */
 final class TableHud {
+    /**
+     * A seat plate: a groove in the seated view and a translucent plate over the immersive table; the viewer's plate
+     * is red, and the seat whose turn it is has a brass frame.
+     */
     static void surface(GuiGraphicsExtractor g, int x, int y, int width, int height, boolean immersive, boolean own, boolean turn) {
-        g.fill(x, y, x + width, y + height, immersive ? own ? 0xc832554f : 0xb80c2024 : own ? MahjongUi.SELECTED : MahjongUi.PANEL);
-        if (immersive) g.outline(x, y, width, height, turn ? MahjongUi.ACCENT : own ? 0xff73938b : 0xff355257);
-        if (turn) g.fill(x, y, x + 2, y + height, MahjongUi.ACCENT);
+        if (immersive) g.fill(x, y, x + width, y + height, own ? MahjongUi.PLATE_OWN : MahjongUi.PLATE);
+        else if (own) MahjongUi.ownGroove(g, x, y, width, height);
+        else MahjongUi.groove(g, x, y, width, height);
+        if (turn) g.outline(x - 1, y - 1, width + 2, height + 2, MahjongUi.BRASS);
     }
+    /** Draws a portrait filling a square of {@code size} canvas pixels at the given corner. */
+    interface Portrait { void draw(int x, int y, int size); }
+
+    /**
+     * An immersive seat at {@link TableCanvas#card}: the portrait without a frame and the name on a dark strip, below
+     * the portrait or, when {@code row} is true, beside it. The strip is lacquered for the viewer and underlined in
+     * brass on that seat's turn. Points stand on the console instead.
+     */
+    static void immersiveSeat(GuiGraphicsExtractor g, Font font, ScreenRectangle box, Component name, int nameColor,
+                              boolean own, boolean turn, boolean row, Portrait portrait) {
+        float unit = TableCanvas.interfaceScale(true);
+        int size = Math.round(TableCanvas.PORTRAIT * unit), gap = Math.round(2 * unit);
+        int stripHeight = Math.round(TableCanvas.NAME_STRIP * unit);
+        int nameWidth = Math.round((font.width(name) + 6) * unit);
+        if (row && box.width() <= size) {
+            // Too narrow a canvas leaves only the portrait; the seat's tooltip names the player.
+            portrait.draw(box.left(), box.top(), size);
+            return;
+        }
+        int stripX, stripY, stripWidth;
+        if (row) {
+            portrait.draw(box.left(), box.top(), size);
+            stripX = box.left() + size + gap;
+            stripY = box.top() + (size - stripHeight) / 2;
+            stripWidth = Math.min(nameWidth, box.right() - stripX);
+        } else {
+            portrait.draw(box.left() + (box.width() - size) / 2, box.top(), size);
+            // The strip fits the name within the seat's width, never narrower than the portrait.
+            stripWidth = Math.clamp(nameWidth, size, box.width());
+            stripX = box.left() + (box.width() - stripWidth) / 2;
+            stripY = box.top() + size + gap;
+        }
+        g.fill(stripX, stripY, stripX + stripWidth, stripY + stripHeight, own ? MahjongUi.PLATE_OWN : MahjongUi.PLATE);
+        if (turn) g.fill(stripX, stripY + stripHeight, stripX + stripWidth, stripY + stripHeight + Math.round(unit), MahjongUi.BRASS);
+        g.pose().pushMatrix();
+        g.pose().translate(stripX + 3 * unit, stripY + (stripHeight - 8 * unit) / 2);
+        g.pose().scale(unit, unit);
+        MahjongUi.text(g, font, name, 0, 0, Math.round(stripWidth / unit) - 6, nameColor, true, true);
+        g.pose().popMatrix();
+    }
+
     static void text(Font font, GuiGraphicsExtractor g, Component text, int x, int y, int width, int color, float scale) {
         g.pose().pushMatrix(); g.pose().translate(x, y); g.pose().scale(scale, scale);
         MahjongUi.text(g, font, text, 0, 0, (int) (width / scale), color, false);
@@ -45,70 +91,75 @@ final class TableHud {
         var settings = TableSettings.get();
         if (!immersive && (settings.show(TableSettings.Information.ROUND) || settings.show(TableSettings.Information.REMAINING))) {
             int header = Math.min(280, Math.max(84, width - 224));
-            MahjongUi.panel(g, 8, 7, header, 26);
-            occupied.add(new ScreenRectangle(8, 7, header, 26));
+            MahjongUi.panel(g, 8, 6, header, RiichiHud.HEADER_HEIGHT);
+            occupied.add(new ScreenRectangle(8, 6, header, RiichiHud.HEADER_HEIGHT));
             if (settings.show(TableSettings.Information.ROUND)) MahjongUi.text(g, font,
-                state.indicator() == null ? state.roundLabel() : state.indicator().title(), 12, 10, header - 8, MahjongUi.TEXT, false);
+                state.indicator() == null ? state.roundLabel() : state.indicator().title(), 14, 12, header - 14, MahjongUi.TEXT, false, true);
             if (settings.show(TableSettings.Information.REMAINING)) MahjongUi.text(g, font,
-                Component.translatable("ui.mchjong.remaining.short", state.remaining()), 12, 22, header - 8, MahjongUi.MUTED, false);
+                Component.translatable("ui.mchjong.remaining.short", state.remaining()), 14, 22, header - 14, MahjongUi.MUTED, false, true);
         }
         boolean visible = settings.show(TableSettings.Information.NAMES) || settings.show(TableSettings.Information.POINTS)
             || settings.show(TableSettings.Information.WINDS)
             || settings.show(TableSettings.Information.STATUS) || settings.show(TableSettings.Information.MELDS)
-            || settings.show(TableSettings.Information.COUNTS) || settings.show(TableSettings.Information.RANKS);
+            || settings.show(TableSettings.Information.RANKS);
         for (int seat = 0; visible && seat < state.players(); seat++) {
             var p = state.seats().get(seat); var member = room.seats().get(seat);
-            int w = (width - 16 - (state.players() - 1) * 4) / state.players(), x = 8 + seat * (w + 4), y = 38;
+            int w = (width - 16 - (state.players() - 1) * 4) / state.players(), x = 8 + seat * (w + 4), y = RiichiHud.CARD_TOP;
             int meldWidth = settings.show(TableSettings.Information.MELDS) ? RiichiHud.summaryTileWidth(p.melds(), seat, w - 10) : 0;
             boolean summary = !p.melds().isEmpty() && settings.show(TableSettings.Information.MELDS);
             int h = RiichiHud.seatedCardHeight(summary, meldWidth);
-            if (immersive) { var rect = TableCanvas.card(TableBoard.side(seat, state.viewerSeat(), state.players()));
+            int side = TableBoard.side(seat, state.viewerSeat(), state.players());
+            if (immersive) { var rect = TableCanvas.card(side);
                 x = rect.left(); y = rect.top(); w = rect.width(); h = rect.height(); }
             boolean turn = seat == state.turn() && settings.show(TableSettings.Information.TURN);
             boolean disconnected = member.presence() == PlayerPresence.DISCONNECTED;
-            surface(g, x, y, w, h, immersive, seat == state.viewerSeat(), turn);
+            if (!immersive) surface(g, x, y, w, h, false, seat == state.viewerSeat(), turn);
             occupied.add(new ScreenRectangle(x, y, w, h));
-            int inset = settings.show(TableSettings.Information.NAMES) ? PlayerPortrait.draw(g, member.participant(),
-                x + (immersive ? 8 : 5), y + (immersive ? 8 : 2), immersive ? 32 : 10) : 0;
             Component name = settings.show(TableSettings.Information.NAMES)
                 ? member.participant().bot() && !member.participant().entityBot()
                     ? Component.translatable("ui.mchjong.bot.short", seat + 1)
-                    : Component.literal(member.participant().name()) : Component.empty();
+                    : RoomMembers.name(member.participant().name()) : Component.empty();
+            if (immersive) {
+                immersiveSeat(g, font, new ScreenRectangle(x, y, w, h), name, disconnected ? MahjongUi.NEGATIVE : MahjongUi.TEXT,
+                    seat == state.viewerSeat(), turn, side == 2, (px, py, size) -> PlayerPortrait.draw(g, member.participant(), px, py, size));
+            } else {
+            int inset = settings.show(TableSettings.Information.NAMES) ? PlayerPortrait.draw(g, member.participant(), x + 5, y + 2, 10) : 0;
             boolean badge = settings.show(p.variant() == top.skyeyefast.mchjong.engine.MahjongVariant.SICHUAN
                 ? TableSettings.Information.STATUS : TableSettings.Information.WINDS);
             Component score = badge && state.indicator() != null ? state.indicator().seats().get(seat) : Component.empty();
             if (settings.show(TableSettings.Information.POINTS)) score = score.copy()
                 .append(score.getString().isEmpty() ? "" : " ").append(Long.toString(p.points()));
             int color = disconnected ? MahjongUi.NEGATIVE : MahjongUi.TEXT;
-            text(font, g, name, x + (immersive ? 8 : 5) + inset, y + (immersive ? 6 : 4), w - inset - 18, color, immersive ? 1.75f : 1);
-            text(font, g, score, x + (immersive ? 8 + inset : 5), y + (immersive ? 27 : 14), w - (immersive ? inset + 18 : 10),
-                disconnected ? MahjongUi.NEGATIVE : turn ? MahjongUi.ACCENT : MahjongUi.MUTED, immersive ? 2 : 1);
-            if (!immersive && summary) {
-                if (meldWidth == 0) MahjongUi.text(g, font, CountedText.of("ui.mchjong.meld_groups", 0, p.melds().size()), x + 5, y + 25, w - 10, MahjongUi.MUTED, false);
-                else { int mx = x + 5; for (var meld : p.melds()) { TileGui.meldArtwork(g, p.layout(meld, seat), mx, y + 27, meldWidth, 0, preset, material, back, backPreset, artwork); mx += TileGui.meldWidth(p.layout(meld, seat), meldWidth) + 2; } }
+            text(font, g, name, x + 5 + inset, y + 3, w - inset - 18, color, 1);
+            text(font, g, score, x + 5, y + 12, w - 10, disconnected ? MahjongUi.NEGATIVE : turn ? MahjongUi.ACCENT : MahjongUi.MUTED, 1);
+            if (summary) {
+                if (meldWidth == 0) MahjongUi.text(g, font, CountedText.of("ui.mchjong.meld_groups", 0, p.melds().size()), x + 5, y + 23, w - 10, MahjongUi.MUTED, false);
+                else { int mx = x + 5; for (var meld : p.melds()) { TileGui.meldArtwork(g, p.layout(meld, seat), mx, y + 25, meldWidth, 0, preset, material, back, backPreset, artwork); mx += TileGui.meldWidth(p.layout(meld, seat), meldWidth) + 2; } }
+            }
             }
             if (member.presence() == PlayerPresence.AWAY) g.outline(x + w - 12, y + 20, 6, 6, MahjongUi.MUTED);
             if (disconnected) g.fill(x + w - 12, y + 20, x + w - 6, y + 26, MahjongUi.NEGATIVE);
             if (mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h) {
-                Component hover = Component.literal(member.participant().name()).append("\n").append(CountedText.of("ui.mchjong.points", 0, p.points()))
+                Component hover = RoomMembers.name(member.participant().name()).copy().append("\n").append(CountedText.of("ui.mchjong.points", 0, p.points()))
                     .append("\n").append(statuses.get(seat));
                 if (settings.show(TableSettings.Information.RANKS)) hover = hover.copy().append("\n").append(Component.translatable("ui.mchjong.rank", 1 + state.seats().stream().filter(other -> other.points() > p.points()).count()));
-                if (settings.show(TableSettings.Information.COUNTS)) hover = hover.copy().append("\n").append(Component.translatable("ui.mchjong.counts", p.hand().size(), p.river().size(), p.norths().size()));
-                hover = hover.copy().append("\n").append(RoomMembers.presence(member.presence()));
+                if (member.presence() != PlayerPresence.SEATED) hover = hover.copy().append("\n").append(RoomMembers.presence(member.presence()));
                 g.setTooltipForNextFrame(font, font.split(hover, 260), mouseX, mouseY);
             }
         }
-        if (room.exitVote() == null && state.focus() != null && (settings.show(TableSettings.Information.FOCUS) || !settings.showRiver)) {
-            int scale = immersive ? 2 : 1;
+        // Immersive, the river outlines the focused discard itself; the badge stands in only for a hidden river.
+        if (room.exitVote() == null && state.focus() != null && (!immersive && settings.show(TableSettings.Information.FOCUS) || !settings.showRiver)) {
+            float scale = TableCanvas.interfaceScale(immersive);
             var label = Component.translatable("ui.mchjong.focus");
-            int preferred = immersive ? TableCanvas.card(1).bottom() + 4 * scale : 84;
-            var bounds = TableStatusLayout.focus(width, height, (font.width(label) + 27) * scale,
-                17 * scale, 4 * scale, preferred, occupied);
+            int preferred = immersive ? TableCanvas.card(1).bottom() + Math.round(4 * scale) : 84;
+            int badge = Math.round(17 * scale);
+            var bounds = TableStatusLayout.focus(width, height, Math.round((font.width(label) + 27) * scale),
+                badge, Math.round(4 * scale), preferred, occupied);
             if (bounds == null || bounds.width() < 22 * scale) return;
             int x = bounds.left(), y = bounds.top(), span = bounds.width();
-            MahjongUi.panel(g, x, y, span, 17 * scale);
-            text(font, g, label, x + 4 * scale, y + 5 * scale, span - 22 * scale, MahjongUi.ACCENT, scale);
-            TileGui.tileArtwork(g, state.focus().tile(), x + span - 15 * scale, y + scale, 9 * scale, false, false, false, false, 0, preset, material, back, backPreset, artwork);
+            MahjongUi.groove(g, x, y, span, badge);
+            text(font, g, label, Math.round(x + 4 * scale), Math.round(y + 5 * scale), Math.round(span - 22 * scale), MahjongUi.ACCENT, scale);
+            TileGui.tileArtwork(g, state.focus().tile(), Math.round(x + span - 15 * scale), Math.round(y + scale), Math.round(9 * scale), false, false, false, false, 0, preset, material, back, backPreset, artwork);
         }
     }
 }

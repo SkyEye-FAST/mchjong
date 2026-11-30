@@ -6,9 +6,9 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import top.skyeyefast.mchjong.engine.RiichiAction;
 import top.skyeyefast.mchjong.engine.PlayerPresence;
 import top.skyeyefast.mchjong.engine.TableRoomView;
 import top.skyeyefast.mchjong.engine.RiichiView;
@@ -39,6 +39,49 @@ final class RiichiHud {
         }
         return halfWidth;
     }
+    /**
+     * Immersive, the indicators and the table deposits share one framed box in the top-left corner, drawn in
+     * interface units so it keeps the seated size.
+     */
+    private void immersiveHeader(Font font, GuiGraphicsExtractor graphics, RiichiView view, List<Integer> indicators, Component details,
+                                 TileFacePreset preset) {
+        var settings = TableSettings.get();
+        boolean deposits = settings.show(TableSettings.Information.DEPOSITS), dora = settings.show(TableSettings.Information.DORA);
+        if (!dora && !deposits) return;
+        // Five indicator slots, face down until revealed; each deposit is a short stick with its count.
+        float unit = TableCanvas.interfaceScale(true);
+        int tile = 11, slots = 5, stick = 16;
+        int tileHeight = Math.round(tile * TileDimensions.LARGE.height() / TileDimensions.LARGE.width());
+        String honba = "×" + view.honba(), riichiSticks = "×" + view.riichiSticks();
+        int tiles = dora ? slots * (tile + 1) - 1 : 0;
+        int sticks = deposits ? 2 * (stick + 2) + font.width(honba) + 6 + font.width(riichiSticks) : 0;
+        int width = Math.max(tiles, sticks) + 12;
+        int height = 12 + (dora ? tileHeight : 0) + (dora && deposits ? 4 : 0) + (deposits ? 8 : 0);
+        graphics.pose().pushMatrix();
+        int margin = Math.round(4 * unit);
+        graphics.pose().translate(margin, margin);
+        graphics.pose().scale(unit, unit);
+        MahjongUi.panel(graphics, 0, 0, width, height);
+        int y = 6;
+        if (dora) {
+            for (int slot = 0; slot < slots; slot++) {
+                boolean shown = slot < indicators.size();
+                TileGui.tile(graphics, shown ? indicators.get(slot) : -1, (width - tiles) / 2 + slot * (tile + 1), y, tile, !shown, false, false, preset);
+            }
+            y += tileHeight + 4;
+        }
+        if (deposits) {
+            int x = (width - sticks) / 2;
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("mchjong", "hud/honba_stick"), x, y + 3, stick, 2);
+            graphics.text(font, honba, x + stick + 2, y, MahjongUi.TEXT, true);
+            x += stick + 2 + font.width(honba) + 6;
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("mchjong", "hud/riichi_stick"), x, y + 3, stick, 2);
+            graphics.text(font, riichiSticks, x + stick + 2, y, MahjongUi.TEXT, true);
+        }
+        graphics.pose().popMatrix();
+        regions.add(new Region(margin, margin, Math.round(width * unit), Math.round(height * unit), details));
+    }
+
     Component tooltip(int x, int y) {
         return regions.stream().filter(region -> region.contains(x, y)).map(Region::text).findFirst().orElse(null);
     }
@@ -58,8 +101,6 @@ final class RiichiHud {
             : Math.min(220, Math.max(110, width - 190));
         Component details = Component.translatable(view.rules().translationKey()).append("\n").append(RiichiTableScreen.roundName(view))
             .append("\n").append(CountedText.of("ui.mchjong.table_deposits", 1, view.honba(), view.riichiSticks()));
-        details = details.copy().append("\n").append(Component.translatable("settings.mchjong.hand_visibility",
-            Component.translatable("settings.mchjong.hand_visibility." + view.playerHandVisibility().name().toLowerCase(java.util.Locale.ROOT))));
         Component title = settings.show(TableSettings.Information.ROUND) ? Component.translatable("ui.mchjong.round.short",
                 Component.translatable("wind.mchjong." + WINDS[Math.min(3, view.round() / view.rules().players())]),
                 view.round() % view.rules().players() + 1)
@@ -77,37 +118,37 @@ final class RiichiHud {
             if (index >= 0 && view.wall().get(index) >= 0) indicators.add(view.wall().get(index));
         }
         boolean seated = board == null;
+        if (!seated && !TableResults.available(view)) immersiveHeader(font, graphics, view, indicators, details, preset);
         boolean compactHeader = seated && headerWidth < 160;
-        int indicatorWidth = board != null ? 28 : compactHeader ? 8 : 14;
-        int indicatorSpan = indicators.size() * (indicatorWidth + 2);
-        if (board != null) headerWidth = Math.max(36, indicatorSpan + 8);
+        int indicatorWidth = compactHeader ? 8 : 14;
+        int indicatorSpan = seated ? indicators.size() * (indicatorWidth + 2) : 0;
         boolean deposits = seated && settings.show(TableSettings.Information.DEPOSITS);
-        int depositSpan = deposits ? 34 + font.width(Integer.toString(view.honba())) + font.width(Integer.toString(view.riichiSticks())) : 0;
-        int depositX = 8 + headerWidth - 4 - (compactHeader ? 0 : indicatorSpan) - depositSpan;
+        String honba = "×" + view.honba(), riichiSticks = "×" + view.riichiSticks();
+        int depositSpan = deposits ? 2 * (STICK_WIDTH + 3) + font.width(honba) + 8 + font.width(riichiSticks) : 0;
+        int depositX = 8 + headerWidth - 8 - (compactHeader ? 0 : indicatorSpan) - depositSpan;
         if (compactHeader && !remaining.getString().isEmpty()) remaining = Component.translatable("ui.mchjong.remaining.short", view.remaining());
-        if (!TableResults.available(view)
+        if (seated && !TableResults.available(view)
             && (!title.getString().isEmpty() || !remaining.getString().isEmpty() || deposits || !indicators.isEmpty())) {
-            int headerHeight = board != null ? 48 : 26;
-            MahjongUi.panel(graphics, 8, 7, headerWidth, headerHeight);
-            text(font, graphics, title, 12, board != null ? 12 : 10, headerWidth - 8 - indicatorSpan, MahjongUi.TEXT);
-            if (board == null) text(font, graphics, remaining, 12, 22,
-                seated ? depositX - 12 - (deposits ? 4 : 0) : headerWidth - 8 - indicatorSpan, MahjongUi.MUTED);
+            int headerHeight = HEADER_HEIGHT;
+            MahjongUi.panel(graphics, 8, 6, headerWidth, headerHeight);
+            text(font, graphics, title, 14, 12, headerWidth - 14 - indicatorSpan, MahjongUi.TEXT);
+            text(font, graphics, remaining, 14, 22, depositX - 12 - (deposits ? 4 : 0), MahjongUi.MUTED);
             if (deposits) {
+                // Each stick keeps its drawn proportions, with its count beside it.
                 stick(graphics, depositX, 25, false);
-                int countX = depositX + 16;
-                graphics.text(font, Integer.toString(view.honba()), countX, 22, MahjongUi.MUTED, false);
-                int riichiX = countX + font.width(Integer.toString(view.honba())) + 2;
+                int countX = depositX + STICK_WIDTH + 3;
+                graphics.text(font, honba, countX, 22, MahjongUi.TEXT, true);
+                int riichiX = countX + font.width(honba) + 8;
                 stick(graphics, riichiX, 25, true);
-                graphics.text(font, Integer.toString(view.riichiSticks()), riichiX + 16, 22, MahjongUi.MUTED, false);
+                graphics.text(font, riichiSticks, riichiX + STICK_WIDTH + 3, 22, MahjongUi.TEXT, true);
             }
-            regions.add(new Region(8, 7, headerWidth, headerHeight, details));
+            regions.add(new Region(8, 6, headerWidth, headerHeight, details));
         }
         int cardWidth = (width - 16 - (view.seats().size() - 1) * 4) / view.seats().size();
-        int top = 38;
+        int top = CARD_TOP;
         boolean seatsVisible = settings.show(TableSettings.Information.NAMES) || settings.show(TableSettings.Information.WINDS)
             || settings.show(TableSettings.Information.POINTS) || settings.show(TableSettings.Information.RANKS)
-            || settings.show(TableSettings.Information.STATUS) || settings.show(TableSettings.Information.COUNTS)
-            || settings.show(TableSettings.Information.MELDS);
+            || settings.show(TableSettings.Information.STATUS) || settings.show(TableSettings.Information.MELDS);
         for (int seat = 0; seatsVisible && seat < view.seats().size(); seat++) {
             var player = view.seats().get(seat);
             PlayerPresence presence = room != null && seat < room.seats().size() ? room.seats().get(seat).presence() : null;
@@ -147,47 +188,34 @@ final class RiichiHud {
                     shortLine = appendStatus(shortLine, Component.translatable("room.mchjong.disconnected.short"));
                 hover = hover.copy().append("\n").append(RoomMembers.presence(presence));
             }
-            if (settings.show(TableSettings.Information.STATUS)) {
-                if (seat == view.dealer()) hover = hover.copy().append("\n").append(Component.translatable("ui.mchjong.dealer"));
-                if (seat == view.turn()) hover = hover.copy().append("\n").append(Component.translatable("ui.mchjong.current_turn"));
-                if (player.riichi()) hover = hover.copy().append("\n").append(Component.translatable("ui.mchjong.riichi_status"));
-                if (player.exposed()) hover = hover.copy().append("\n").append(Component.translatable("ui.mchjong.exposed"));
-            }
-            if (settings.show(TableSettings.Information.COUNTS)) hover = hover.copy().append("\n")
-                .append(Component.translatable("ui.mchjong.counts", player.hand().size(), player.river().size(), player.norths().size()));
-            if (settings.show(TableSettings.Information.MELDS)) for (var meld : player.melds()) hover = hover.copy().append("\n")
-                .append(Component.translatable(new RiichiAction(RiichiAction.Type.fromMeld(meld.type())).translationKey()));
             int x = 8 + seat * (cardWidth + 4);
             boolean meldSummary = seated && settings.show(TableSettings.Information.MELDS) && !player.melds().isEmpty();
             int summaryWidth = meldSummary ? summaryTileWidth(player.melds(), seat, cardWidth - 10) : 0;
             int cardHeight = seatedCardHeight(meldSummary, summaryWidth);
-            top = 38;
+            top = CARD_TOP;
             if (board != null) {
                 var card = board.card(seat);
                 x = card.x(); top = card.y(); cardWidth = card.width(); cardHeight = card.height();
             }
-            TableHud.surface(graphics, x, top, cardWidth, cardHeight, board != null && board.perspective(),
-                seat == view.viewerSeat(), seat == view.turn() && settings.show(TableSettings.Information.TURN));
+            boolean immersive = board != null && board.perspective();
             boolean turn = seat == view.turn() && settings.show(TableSettings.Information.TURN);
+            if (!immersive) TableHud.surface(graphics, x, top, cardWidth, cardHeight, false, seat == view.viewerSeat(), turn);
             boolean riichi = player.riichi() && settings.show(TableSettings.Information.STATUS);
-            if (riichi) {
-                graphics.fill(x + 2, top + cardHeight - 1, x + cardWidth, top + cardHeight, MahjongUi.ACCENT);
-                stick(graphics, x + cardWidth - 19, top, true);
-            }
-            if (turn) graphics.fill(x, top, x + 2, top + cardHeight, MahjongUi.ACCENT);
+            if (riichi && !immersive) graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("mchjong", "hud/riichi_stick"), x + cardWidth - 28, top + 3, 24, 2);
             if (board != null) {
                 if (board.perspective()) {
-                    int inset = name.getString().isEmpty() ? 0 : PlayerPortrait.draw(graphics, player, x + 8, top + 8, 32);
-                    Component label = name.getString().isEmpty() ? shortLine : name;
-                    textScaled(font, graphics, label, x + 8 + inset, top + 6, cardWidth - 18 - inset,
-                        disconnected ? MahjongUi.NEGATIVE : MahjongUi.TEXT, 1.75f);
-                    if (!name.getString().isEmpty()) textScaled(font, graphics, shortLine, x + 8 + inset, top + 27,
-                        cardWidth - 18 - inset, disconnected ? MahjongUi.NEGATIVE : turn ? MahjongUi.ACCENT : MahjongUi.MUTED, 2);
-                    int markerX = x + cardWidth - 12, markerY = top + 8;
-                    if (turn) graphics.fill(markerX, markerY, markerX + 6, markerY + 6, MahjongUi.ACCENT);
-                    if (disconnected) graphics.fill(markerX, markerY + 12, markerX + 6, markerY + 18, MahjongUi.NEGATIVE);
-                    else if (presence == PlayerPresence.AWAY)
-                        graphics.outline(markerX, markerY + 12, 6, 6, MahjongUi.MUTED);
+                    var box = new net.minecraft.client.gui.navigation.ScreenRectangle(x, top, cardWidth, cardHeight);
+                    TableHud.immersiveSeat(graphics, font, box, name.getString().isEmpty() ? shortLine : name,
+                        disconnected ? MahjongUi.NEGATIVE : MahjongUi.TEXT, seat == view.viewerSeat(), turn,
+                        TableBoard.side(seat, view.viewerSeat(), view.seats().size()) == 2,
+                        (px, py, size) -> PlayerPortrait.draw(graphics, player, px, py, size));
+                    float unit = TableCanvas.interfaceScale(true);
+                    int stickWidth = Math.round(24 * unit);
+                    if (riichi) graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("mchjong", "hud/riichi_stick"),
+                        x + (cardWidth - stickWidth) / 2, top + cardHeight + Math.round(3 * unit), stickWidth, Math.round(2 * unit));
+                    int marker = Math.round(6 * unit), markerX = x + cardWidth - marker, markerY = top;
+                    if (disconnected) graphics.fill(markerX, markerY, markerX + marker, markerY + marker, MahjongUi.NEGATIVE);
+                    else if (presence == PlayerPresence.AWAY) graphics.outline(markerX, markerY, marker, marker, MahjongUi.MUTED);
                 } else {
                     int inset = name.getString().isEmpty() ? 0 : PlayerPortrait.draw(graphics, player, x + 4, top + 3, 14);
                     Component label = name.getString().isEmpty() ? shortLine : name;
@@ -198,18 +226,18 @@ final class RiichiHud {
                 }
             } else {
                 int inset = name.getString().isEmpty() ? 0 : PlayerPortrait.draw(graphics, player, x + 5, top + 2, 10);
-                text(font, graphics, name, x + 5 + inset, top + 4, cardWidth - 10 - inset,
+                text(font, graphics, name, x + 5 + inset, top + 3, cardWidth - 10 - inset,
                     disconnected ? MahjongUi.NEGATIVE : MahjongUi.TEXT);
-                text(font, graphics, shortLine, x + 5, top + 14, cardWidth - 10,
+                text(font, graphics, shortLine, x + 5, top + 12, cardWidth - 10,
                     disconnected ? MahjongUi.NEGATIVE : turn ? MahjongUi.ACCENT : MahjongUi.MUTED);
                 if (meldSummary) {
                     int tileWidth = summaryWidth;
                     if (tileWidth == 0) text(font, graphics, CountedText.of("ui.mchjong.meld_groups", 0, player.melds().size()),
-                        x + 5, top + 25, cardWidth - 10, MahjongUi.MUTED);
+                        x + 5, top + 23, cardWidth - 10, MahjongUi.MUTED);
                     else {
                         int meldX = x + 5;
                         for (var meld : player.melds()) {
-                            TileGui.meld(graphics, meld, seat, meldX, top + 28, tileWidth, preset, material, dye, backPreset);
+                            TileGui.meld(graphics, meld, seat, meldX, top + 26, tileWidth, preset, material, dye, backPreset);
                             meldX += TileGui.meldWidth(meld, seat, tileWidth) + 2;
                         }
                     }
@@ -218,17 +246,16 @@ final class RiichiHud {
             regions.add(new Region(x, top, cardWidth, cardHeight, hover));
             if (seat == view.viewerSeat() && settings.show(TableSettings.Information.STATUS) && furiten(view)) {
                 Component label = Component.translatable("ui.mchjong.furiten");
-                int scale = board != null && board.perspective() ? 2 : 1;
-                int badgeWidth = Math.min(cardWidth, (font.width(label) + 8) * scale);
+                float scale = TableCanvas.interfaceScale(board != null && board.perspective());
+                int badgeWidth = Math.min(cardWidth, Math.round((font.width(label) + 8) * scale));
                 int badgeY = top + cardHeight + 2;
-                graphics.fill(x, badgeY, x + badgeWidth, badgeY + 12 * scale, MahjongUi.DANGER);
-                textScaled(font, graphics, label, x + 4 * scale, badgeY + 2 * scale, badgeWidth - 8 * scale, MahjongUi.ON_DANGER, scale);
-                regions.add(new Region(x, badgeY, badgeWidth, 12 * scale, Component.translatable("ui.mchjong.furiten_hint")));
+                textScaled(font, graphics, label, x, badgeY + Math.round(2 * scale), badgeWidth, MahjongUi.SEAL, scale);
+                regions.add(new Region(x, badgeY, badgeWidth, Math.round(12 * scale), Component.translatable("ui.mchjong.furiten_hint")));
             }
         }
-        if (!indicators.isEmpty()) {
-            int start = headerWidth + 4 - indicatorSpan;
-            int x = start, tileWidth = indicatorWidth, tileY = 9;
+        if (seated && !indicators.isEmpty()) {
+            int start = headerWidth - indicatorSpan;
+            int x = start, tileWidth = indicatorWidth, tileY = 12;
             for (int tile : indicators) {
                 TileGui.tile(graphics, tile, x, tileY, tileWidth, false, false, false, preset);
                 x += tileWidth + 2;
@@ -241,21 +268,22 @@ final class RiichiHud {
     void renderFocus(Font font, GuiGraphicsExtractor graphics, RiichiView view, int width, int canvasHeight, boolean immersive,
                      List<net.minecraft.client.gui.navigation.ScreenRectangle> occupied, TileFacePreset preset) {
         var settings = TableSettings.get();
-        if (view.focus() != null && (settings.show(TableSettings.Information.FOCUS) || !settings.showRiver)) {
+        // Immersive, the river outlines the focused discard itself; the badge stands in only for a hidden river.
+        if (view.focus() != null && (!immersive && settings.show(TableSettings.Information.FOCUS) || !settings.showRiver)) {
             Component focus = Component.translatable("ui.mchjong.focus");
-            int scale = immersive ? 2 : 1;
-            int height = 17 * scale;
+            float scale = TableCanvas.interfaceScale(immersive);
+            int height = Math.round(17 * scale);
             occupied.addAll(bounds());
-            int preferred = immersive ? TableCanvas.card(1).bottom() + 4 * scale : bottom() + 4;
-            var bounds = TableStatusLayout.focus(width, canvasHeight, (font.width(focus) + 27) * scale,
-                height, 4 * scale, preferred, occupied);
+            int preferred = immersive ? TableCanvas.card(1).bottom() + Math.round(4 * scale) : bottom() + 4;
+            var bounds = TableStatusLayout.focus(width, canvasHeight, Math.round((font.width(focus) + 27) * scale),
+                height, Math.round(4 * scale), preferred, occupied);
             if (bounds == null || bounds.width() < 22 * scale) return;
             int x = bounds.left(), y = bounds.top(), span = bounds.width();
-            MahjongUi.panel(graphics, x, y, span, height);
-            if (span > 28 * scale) textScaled(font, graphics, focus, x + 4 * scale, y + 5 * scale,
-                span - 22 * scale, MahjongUi.ACCENT, scale);
-            TileGui.tile(graphics, view.focus().tile(), x + span - 15 * scale, y + scale,
-                9 * scale, false, false, false, preset);
+            MahjongUi.groove(graphics, x, y, span, height);
+            if (span > 28 * scale) textScaled(font, graphics, focus, Math.round(x + 4 * scale), Math.round(y + 5 * scale),
+                Math.round(span - 22 * scale), MahjongUi.ACCENT, scale);
+            TileGui.tile(graphics, view.focus().tile(), Math.round(x + span - 15 * scale), Math.round(y + scale),
+                Math.round(9 * scale), false, false, false, preset);
             regions.add(new Region(x, y, span, height, RiichiTableScreen.playerName(view, view.focus().seat()).copy().append("  ").append(focus)));
         }
     }
@@ -264,7 +292,10 @@ final class RiichiHud {
         return line.getString().isEmpty() ? status : line.copy().append("  ").append(status);
     }
 
-    static int seatedCardHeight(boolean summary, int tileWidth) { return 24 + (summary ? tileWidth == 0 ? 12 : 16 : 0); }
+    /** Seated, the round panel's height and the top of the seat cards beneath it. */
+    static final int HEADER_HEIGHT = 30, CARD_TOP = 40;
+
+    static int seatedCardHeight(boolean summary, int tileWidth) { return 22 + (summary ? tileWidth == 0 ? 12 : 16 : 0); }
 
     private boolean furiten(RiichiView view) {
         if (furitenView == view) return furiten;
@@ -294,9 +325,12 @@ final class RiichiHud {
         stick(graphics, x, y, riichi, 1);
     }
 
+    /** Width of a deposit stick in the round panel; the sprites are twelve times as long as they are thick. */
+    static final int STICK_WIDTH = 30;
+
     static void stick(GuiGraphicsExtractor graphics, int x, int y, boolean riichi, int scale) {
-        int width = 14 * scale, height = 4 * scale;
-        graphics.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+        int width = STICK_WIDTH * scale, height = 3 * scale;
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED,
             Identifier.fromNamespaceAndPath("mchjong", "hud/" + (riichi ? "riichi_stick" : "honba_stick")),
             x, y, width, height);
     }
@@ -309,7 +343,7 @@ final class RiichiHud {
         graphics.pose().pushMatrix();
         graphics.pose().scale(scale, scale);
         MahjongUi.text(graphics, font, text, Math.round(x / scale), Math.round(y / scale),
-            Math.round(width / scale), color, false);
+            Math.round(width / scale), color, false, true);
         graphics.pose().popMatrix();
     }
 }

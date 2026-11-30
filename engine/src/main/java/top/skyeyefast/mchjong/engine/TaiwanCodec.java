@@ -33,6 +33,11 @@ public final class TaiwanCodec {
 
     public static String saveSession(TaiwanSession session) { return encode(session.save(), MAX_SESSION_CHARS); }
 
+    static TaiwanSession restoreTableState(JsonElement tree) {
+        requireFields(tree, TaiwanSession.State.class);
+        return TaiwanSession.restore(JSON.fromJson(tree, TaiwanSession.State.class));
+    }
+
     public static TaiwanSession restoreSession(String json) {
         try {
             return TaiwanSession.restore(decode(json, TaiwanSession.State.class, MAX_SESSION_CHARS));

@@ -67,7 +67,7 @@ public final class TaiwanTableScreen extends Screen {
     private TableCanvas canvas() { return presentation.canvas(width, height); }
     private int uiWidth() { return canvas().width(); }
     private int uiHeight() { return canvas().height(); }
-    private int contentScale() { return immersive() ? 2 : 1; }
+    private float contentScale() { return TableCanvas.interfaceScale(immersive()); }
     private double canvasX(double x) { return canvas().localX(x); }
     private double canvasY(double y) { return canvas().localY(y); }
     private MahjongTableBlockEntity table() {
@@ -237,11 +237,13 @@ public final class TaiwanTableScreen extends Screen {
         if (view.revision() != shownRevision) rebuild();
         if (turnClock != null) {
             var clock = view.clock().after(table().clientViewAgeMillis());
-            int s = contentScale(), bottom = clockBottom();
-            int nextTop = bottom - (clock.active() ? 28 * contentScale() : 0) - actionHeight;
+            float s = contentScale(); int bottom = clockBottom();
+            // Immersive, the actions sit on the hand and the clock stands above them; seated, the clock lane is below.
+            int nextTop = immersive() ? bottom + 12 - Math.round(4 * s) - actionHeight : bottom - (clock.active() ? Math.round(28 * contentScale()) : 0) - actionHeight;
             for (var widget : decisionControls) widget.setY(widget.getY() + nextTop - actionTop);
             actionTop = nextTop;
-            turnClock.update(clock, uiWidth() - 16 * s, bottom, s);
+            int actionsLeft = decisionControls.stream().mapToInt(net.minecraft.client.gui.components.AbstractWidget::getX).min().orElse(uiWidth() - Math.round(12 * s));
+            turnClock.update(clock, immersive() ? actionsLeft - Math.round(4 * s) : uiWidth() - Math.round(16 * s), immersive() ? bottom + 12 - Math.round(4 * s) : bottom, s);
         }
         var transform = canvas();
         int mx = (int) Math.floor(transform.localX(mouseX)), my = (int) Math.floor(transform.localY(mouseY));
@@ -260,9 +262,9 @@ public final class TaiwanTableScreen extends Screen {
                     table().clientTaiwanCloth(), animation, now, tile -> TileMesh.artwork(deck.tile(tile)));
             }
             hovered = transform.contains(mouseX, mouseY) ? pick(mx, my) : Tile.ABSENT;
-            int s = contentScale();
-            g.pose().pushMatrix(); g.pose().translate(0, 0); g.pose().scale(s);
-            int w = uiWidth() / s;
+            float s = contentScale();
+            g.pose().pushMatrix(); g.pose().translate(0, 0); g.pose().scale(s, s);
+            int w = (int) (uiWidth() / s);
             if (view.paused()) g.centeredText(font, Component.translatable("taiwan.mchjong.paused"), w / 2,
                 immersive() ? 183 : 43, MahjongUi.NEGATIVE);
             else if (view.game().responded()) g.centeredText(font, Component.translatable("taiwan.mchjong.responded"),
@@ -284,12 +286,11 @@ public final class TaiwanTableScreen extends Screen {
             TableExitControls.renderVote(g, font, table().clientTableRoom(), uiWidth(), uiHeight(), s);
             super.extractRenderState(g, mx, my, partialTick);
             if (table().clientTableRoom().exitVote() == null && (turnClock == null || !turnClock.visible)
-                && TableSettings.get().show(TableSettings.Information.HELP)) {
-                var help = Component.translatable(view.game().handling() != null && TableHandling.context(view.game()).action() >= 0
-                    ? TableHandling.context(view.game()).help() : "ui.mchjong.help." + TableSettings.get().discardMode.name().toLowerCase(java.util.Locale.ROOT));
+                && view.game().handling() != null && TableHandling.context(view.game()).action() >= 0) {
+                var help = Component.translatable(TableHandling.context(view.game()).help());
                 g.pose().pushMatrix(); g.pose().scale(s, s);
-                MahjongUi.text(g, font, help, immersive() ? 106 : 8, uiHeight() / s - 11,
-                    uiWidth() / s - (immersive() ? 118 : 16), MahjongUi.MUTED, false);
+                MahjongUi.text(g, font, help, immersive() ? 106 : 8, (int) (uiHeight() / s) - 11,
+                    (int) (uiWidth() / s) - (immersive() ? 118 : 16), MahjongUi.MUTED, false);
                 g.pose().popMatrix();
             }
             if (hovered >= 0 && table().clientTableRoom().exitVote() == null) g.setTooltipForNextFrame(font, tileLabel(hovered), mx, my);
@@ -302,7 +303,6 @@ public final class TaiwanTableScreen extends Screen {
         TableHud.render(font, g, TableBoardState.live(view), table().clientTableRoom(), java.util.stream.IntStream.range(0, 4).<Component>mapToObj(seat -> {
                 var player = view.game().seats().get(seat);
                 return Component.translatable("wind.mchjong." + new String[]{"east", "south", "west", "north"}[Math.floorMod(seat - view.game().dealer(), 4)])
-                    .append("  ").append(Component.translatable("taiwan.mchjong.flowers", player.flowers().size()))
                     .append(player.ready() == top.skyeyefast.mchjong.engine.TaiwanWinContext.Ready.NONE ? Component.empty() : Component.literal("\n").append(Component.translatable("taiwan.mchjong.ready")));
             }).toList(),
             uiWidth(), uiHeight(), immersive(), TableHud.exclusions(this, privateHandBounds(), null, board),
@@ -407,19 +407,22 @@ public final class TaiwanTableScreen extends Screen {
     }
     private final class ActionButton extends MahjongButton {
         private final top.skyeyefast.mchjong.engine.TaiwanGameState.Action action;
+        /** The label with its tiles, offered while the caption or the tile icons are not fully shown. */
+        private final net.minecraft.client.gui.components.Tooltip details;
         ActionButton(int x, int y, int w, int h, top.skyeyefast.mchjong.engine.TaiwanGameState.Action action, Runnable press) {
             super(x, y, w, h, actionLabel(action), ignored -> press.run());
             this.action = action;
             if (action.type() == TaiwanAction.Type.WIN) primary();
             var label = getMessage().copy(); for (int tile : action.tiles()) label.append("\n").append(tileLabel(tile));
-            setTooltip(net.minecraft.client.gui.components.Tooltip.create(label));
+            details = net.minecraft.client.gui.components.Tooltip.create(label);
         }
         @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
             renderSurface(g);
-            int s = contentScale(), icons = TableSettings.get().actionTiles ? action.tiles().size() * 10 : 0;
-            g.pose().pushMatrix(); g.pose().translate(getX() + 4, getY() + 4 * s); g.pose().scale(s);
-            int textWidth = width / s - icons - 8;
-            MahjongUi.text(g, font, getMessage(), 0, 5, textWidth, captionColor(), false);
+            float s = contentScale(); int icons = TableSettings.get().actionTiles ? action.tiles().size() * 10 : 0;
+            g.pose().pushMatrix(); g.pose().translate(getX() + 4, getY() + Math.round(4 * s)); g.pose().scale(s, s);
+            int textWidth = (int) (width / s) - icons - 8;
+            MahjongUi.text(g, font, getMessage(), 0, 5, textWidth, style().caption(), false);
+            setTooltip(font.width(getMessage()) <= textWidth && (icons > 0 || action.tiles().isEmpty()) ? null : details);
             var deck = table().clientTaiwanDeck();
             for (int i = 0; icons > 0 && i < action.tiles().size(); i++) TileGui.tileArtwork(g, action.tiles().get(i), textWidth + i * 10, 0, 9,
                 false, false, false, false, 0, deck.preset(), deck.material(), deck.back(), deck.backPreset(), tile -> TileMesh.artwork(deck.tile(tile)));

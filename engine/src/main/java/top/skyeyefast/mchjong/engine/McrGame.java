@@ -10,8 +10,8 @@ import java.util.Objects;
 public final class McrGame {
     public enum Phase { SHUFFLE, BUILD_WALL, DEAL, INITIAL_FLOWERS, REPLACE_FLOWER, DRAW, TURN, REACTION, HAND_END, MATCH_END }
 
-    private static final long WALL_SEED_STEP = 0x9e3779b97f4a7c15L;
-    private final long seed;
+    static final long WALL_SEED_STEP = 0x9e3779b97f4a7c15L;
+    private long seed;
     private boolean manual;
     private List<Integer> stock;
     private ManualHandling handling = new ManualHandling();
@@ -241,7 +241,10 @@ public final class McrGame {
                 else drawNow(handling.replacement);
             }
             public void next(int seat) { turn = (seat + 1) % 4; }
-            public void revised() { revision++; }
+            public void revised() {
+                rebuildChoices();
+                revision++;
+            }
         };
     }
     boolean responded(int seat) { checkSeat(seat); return replies[seat] != null; }
@@ -287,9 +290,14 @@ public final class McrGame {
 
     /** Starts the next hand only at HAND_END; otherwise returns false unchanged, including at MATCH_END. */
     public boolean nextHand() {
+        return nextHand(seed + WALL_SEED_STEP * (handIndex + 1));
+    }
+
+    boolean nextHand(long wallSeed) {
         if (phase != Phase.HAND_END) return false;
         handIndex++;
-        startHand(manual ? null : new McrWall(seed + WALL_SEED_STEP * handIndex, dealer(), stock));
+        seed = wallSeed - WALL_SEED_STEP * handIndex;
+        startHand(manual ? null : new McrWall(wallSeed, dealer(), stock));
         revision = Math.addExact(revision, 1);
         return true;
     }

@@ -147,6 +147,44 @@ remove an online member from a loaded room in the lobby; end a running match
 before removing a member. Protecting tables from being broken is left to claim
 or protection mods.
 
+### Table debug commands
+
+Permission level 2 grants access to `/mchjong debug`. These settings apply to the
+running server and reset on restart.
+
+| Command after `/mchjong debug` | Effect |
+| --- | --- |
+| `autoplay <true\|false>` | Let built-in computer players make decisions for human seats, including at ordinary tables. Seated players can still use their normal controls. |
+| `pace <milliseconds>` | Set the minimum delay for automated decisions, from 0 to 720000 milliseconds. Use 0 for the normal pace. |
+| `resultDelay <milliseconds>` | Set the automatic hand and match result display time, from 0 to 10000 milliseconds. Use 0 for normal result timing. Players can still advance results with their usual controls. |
+| `clock <true\|false>` | Enable or suspend turn-clock countdowns. |
+| `unattended <true\|false>` | Continue loaded matches when no human is seated. Human seats need autoplay or another legal response to advance. |
+| `seat <player> <pos> [seat]` | Seat an online player, including a Carpet fake player, at a table in the same dimension. Use a world direction or a stool index. Omit the selector for the first free stool or the player's assigned stool. |
+| `companions <pos> <owner> [count]` | Create and seat up to three Touhou Little Maid companions owned by the seated player in a Riichi mahjong lobby. Omit the count to fill all free stools. |
+| `start <pos> [variant] [preset]` | Start a match from the lobby without moving seated participants. The server assigns winds by stool index and fills the other seats with built-in computer players. |
+| `botmatch <pos> <variant> [preset]` | Replace the room at a loaded, equipped table and start four built-in computer players. These matches run without seated humans and use the table's normal dealing actions. |
+| `seed <long\|off>` | Set the shuffle seed for subsequent walls. Use the same seed, tile stock and hand number to repeat a shuffle. |
+| `rig <pos> <scenario>` | Arrange the next wall using the four-player Mahjong Soul preset. The room host gets the prepared hand. When the match has no host, the dealer gets it. |
+| `status [pos]` | Show the debug settings and who occupies each physical stool at the selected table or at loaded tables within 24 blocks. |
+
+Use the table center in the current dimension. The stools are south (0), east
+(1), north (2) and west (3). Use `riichi`, `mcr`, `sichuan` or `taiwan` for the
+variant. Command completion lists the available presets. The default variant
+and preset for `start` are `riichi` and `mahjong_soul_4`.
+
+Enable autoplay and unattended play to run a match with fake players without
+opening a screen. Debug maids stay mounted independently of their work schedule
+and the owner's presence. Close the match with `/mchjong table close <pos>`
+before removing the staged maids with `/kill @e[tag=mchjong_debug_maid]`.
+
+The wall scenarios are `riichi_tsumo`, `ron`, `pon_kan` and `yakuman`.
+Queue a scenario before starting a match to use it on the first hand.
+
+Ordinary tables still need their dice and payment supplies. When every seat is
+automated, the server redistributes the physical supplies if the drawers can
+represent the required balances with the available denominations. The game
+always applies the points or scores shown in the result.
+
 ### External computer opponents
 
 To use an external Riichi mahjong opponent, first run a compatible bot service
@@ -180,6 +218,22 @@ sharing an export can reveal information that was hidden during play.
 Deleting an entry removes it from your replay list without removing other
 participants' access or previously exported files. Server administrators should
 include `<world>/data/mchjong/replays/` in world backups to preserve the archives.
+
+## Statistics and leaderboards
+
+The server keeps statistics for every player who takes part in a match, for
+each variant and, in Riichi mahjong, for three-player and four-player play
+separately. They are recorded whether or not the world keeps replays, and are
+filled once from the replays a world already has. Computer players and maid
+companions are not counted.
+
+Open Profile in the table lobby, or run `/mchjong profile [player]`, to see a
+player's placements, recent trend, rates and most frequent scoring patterns.
+Statistics are visible to everyone on the server. `/mchjong leaderboard
+[variant] [players]` lists the players with the most matches, the best average
+placement, the highest first-place and win rates and the largest single win;
+the placement and rate boards require a minimum number of matches or hands.
+Include `<world>/data/mchjong/statistics/` in world backups.
 
 ## Optional integrations
 

@@ -17,7 +17,7 @@ import top.skyeyefast.mchjong.world.TableGeometry;
 public final class TableSettings {
     public enum Information {
         RULES, ROUND, REMAINING, DEPOSITS, TURN, DORA, FOCUS,
-        NAMES, WINDS, POINTS, RANKS, STATUS, COUNTS, MELDS, RESULTS, HELP;
+        NAMES, WINDS, POINTS, RANKS, STATUS, MELDS, RESULTS;
 
         public String key() { return "settings.mchjong.info." + name().toLowerCase(Locale.ROOT); }
     }

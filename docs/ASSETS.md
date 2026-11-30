@@ -102,6 +102,8 @@ Tile-face keys are `1m`-`9m`, `1p`-`9p`, `1s`-`9s`, `1z`-`7z`, `0m`, `0p`, `0s`
 and `1q`-`8q`. The suits are characters, circles and bamboo. The honor-tile order
 is East Wind, South Wind, West Wind, North Wind, White Dragon, Green Dragon and
 Red Dragon. Zero denotes a red five tile. Flower-tile images use the eight q keys.
+Each image is fitted to the engraved area of the face without changing its
+proportions, so draw it 3 wide by 4 high to fill that area on every tile size.
 Supply every required image, then select the tile-face preset in the mahjong box
 and apply it with Mahjong Dye. Face and back archives reload automatically after
 changes, so an updated design becomes available without recreating the preset ID.

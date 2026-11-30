@@ -46,21 +46,36 @@ final class RoomLobby {
         }
     }
 
-    private record Layout(int left, int top, int span, int height) {
-        static Layout of(int width, int height, int entries, boolean roster) {
-            int span = Math.min(464, width - 32);
-            int wanted = 78 + entries * (roster ? 34 : 24) + (roster ? 48 : 72);
-            int panelHeight = Math.min(Math.min(304, height - 24), Math.max(216, wanted));
-            return new Layout((width - span) / 2, (height - panelHeight) / 2, span, panelHeight);
+    /**
+     * The lobby fills the window with one wooden panel: title and toolbar on top, the rules and the links in the left
+     * column, the roster or the match settings on the right, and the primary action at the bottom right.
+     */
+    private record Layout(int width, int height) {
+        static final int GAP = 4, LINK = 22;
+        int left() { return 16; }
+        int right() { return width - 16; }
+        int top() { return 15; }
+        int contentTop() { return top() + 31; }
+        /** Top of the footer buttons. */
+        int footer() { return height - 16 - 24; }
+        int sidebarWidth() { return Math.clamp((width - 32) * 4 / 15, 96, 150); }
+        /** The links sit at the bottom of the left column; the rule list takes the space above them. */
+        int linksTop() { return height - 16 - 4 * LINK; }
+        int bodyLeft() { return left() + sidebarWidth() + 10; }
+        int bodyWidth() { return right() - bodyLeft(); }
+        int bodyBottom() { return footer() - 6; }
+        int rowHeight(int seats) {
+            return Math.clamp((bodyBottom() - contentTop() - (seats - 1) * GAP) / Math.max(1, seats), 20, 42);
         }
-        int sidebarWidth() { return Math.clamp(span / 4, 84, 112); }
-        int bodyLeft() { return left + sidebarWidth() + 8; }
-        int bodyWidth() { return span - sidebarWidth() - 8; }
-        int contentTop() { return top + 80; }
-        int footer() { return top + height - 26; }
-        int status() { return footer() - 14; }
-        int rosterPitch(int seats) { return Math.min(34, (status() - contentTop() - 4) / seats); }
+        int rowTop(int seats, int seat) { return contentTop() + seat * (rowHeight(seats) + GAP); }
     }
+
+    private static final String[] WINDS = {"east", "south", "west", "north"};
+
+    /** When this lobby was first shown, for the roster entrance. */
+    private final long opened = net.minecraft.util.Util.getMillis();
+    /** Width of the three equal toolbar buttons at the top right, which the title must not overlap. */
+    private int toolbarWidth = 58;
 
     RoomLobby(Screen parent, BlockPos pos, Runnable rebuild) {
         this.parent = parent;
@@ -80,63 +95,65 @@ final class RoomLobby {
     }
 
     List<AbstractWidget> build(TableRoomView room, int width, int height) {
-        variantList = null;
-        layout = Layout.of(width, height, tab == 0 ? room.seats().size() : options(parent, pos, room).size(), tab == 0);
+        layout = new Layout(width, height);
         if (revision != room.revision()) { revision = room.revision(); pending = false; }
         var buttons = new ArrayList<AbstractWidget>();
         var client = Minecraft.getInstance();
         if (room.exitVote() != null) return new ArrayList<>(TableExitControls.voteButtons(pos, room, width, height));
-        int body = layout.bodyLeft(), span = layout.bodyWidth(), top = layout.top();
-        int toolbarWidth = 48;
-        int settingsWidth = RoomLobbyControls.buttonWidth(Component.translatable("settings.mchjong.scopes"), toolbarWidth);
-        int toolbarLeft = body + span - settingsWidth - 2 * toolbarWidth - 8;
-        buttons.add(RoomLobbyControls.button(Component.translatable("settings.mchjong.scopes"), toolbarLeft, top + 6, settingsWidth,
+        int top = layout.top(), left = layout.left(), side = layout.sidebarWidth();
+        Component[] tools = {Component.translatable("settings.mchjong.scopes"), Component.translatable("action.mchjong.leave_room"),
+            Component.translatable("room.mchjong.dissolve")};
+        int widest = 0;
+        for (var tool : tools) widest = Math.max(widest, client.font.width(tool) + 20);
+        toolbarWidth = Math.clamp(widest, 56, Math.max(56, (layout.right() - left) / 6));
+        int toolbarLeft = layout.right() - 3 * toolbarWidth - 10;
+        buttons.add(RoomLobbyControls.button(tools[0], toolbarLeft, top, toolbarWidth, 22,
             () -> client.setScreen(new TableOptionsScreen(parent, pos))));
         int leave = RoomLobbyControls.find(room, RoomAction.Type.LEAVE_ROOM, List.of());
-        var leaveButton = RoomLobbyControls.button(Component.translatable("action.mchjong.leave_room"), toolbarLeft + settingsWidth + 4,
-            top + 6, toolbarWidth, () -> send(room, leave)).shortCaption(Component.translatable("action.mchjong.leave_room.short"));
+        var leaveButton = RoomLobbyControls.button(tools[1], toolbarLeft + toolbarWidth + 5, top, toolbarWidth, 22, () -> send(room, leave))
+            .shortCaption(Component.translatable("action.mchjong.leave_room.short")).danger();
         leaveButton.active = leave >= 0 && !pending;
         buttons.add(leaveButton);
-        var close = RoomLobbyControls.button(Component.translatable("room.mchjong.dissolve"), toolbarLeft + settingsWidth + toolbarWidth + 8, top + 6,
-            toolbarWidth, () -> TableExitControls.request(parent, pos, room)).shortCaption(Component.translatable("room.mchjong.dissolve.short"));
+        var close = RoomLobbyControls.button(tools[2], toolbarLeft + 2 * toolbarWidth + 10, top, toolbarWidth, 22,
+            () -> TableExitControls.request(parent, pos, room)).shortCaption(Component.translatable("room.mchjong.dissolve.short")).danger();
         close.active = host(room) && !pending;
         buttons.add(close);
+
+        // Left column: the rules stand as tiles, the chosen one face up; the links below are rows of one list.
         var variants = new ArrayList<MahjongButton>();
         for (var variant : MahjongVariant.values()) {
-            var button = RoomLobbyControls.variantButton(pos, room, variant, 0, 0,
-                layout.sidebarWidth(), () -> { pending = true; rebuild.run(); }).navigation();
+            var button = RoomLobbyControls.variantButton(pos, room, variant, 0, 0, side,
+                () -> { pending = true; rebuild.run(); }).navigation().selected(room.variant() == variant);
             button.active &= !pending;
             variants.add(button);
         }
-        variantList = new RoomVariantList(layout.left(), top + 32, layout.sidebarWidth(), layout.status() - top - 38,
+        var variantList = new RoomVariantList(left, layout.contentTop(), side, layout.linksTop() - 8 - layout.contentTop(),
             variants, variantScroll, value -> variantScroll = value);
         if (selectedVariant != room.variant()) variantList.reveal(room.variant().ordinal());
         selectedVariant = room.variant();
         // Minecraft 26.1.2 sends clicks to the first hovered child, so buttons precede the scrollbar area.
         buttons.addAll(variants);
         buttons.add(variantList);
-        int linkWidth = (span - 4) / 2;
-        var replays = RoomLobbyControls.button(Component.translatable("replay.mchjong.title"), body + span - linkWidth, top + 56, linkWidth,
-            () -> ClientReplays.list(0, "", false)).navigation().shortCaption(Component.translatable("replay.mchjong.title.short"));
-        replays.active = table() != null && table().clientWorldPolicy().replaysEnabled();
-        buttons.add(replays);
-        var invite = RoomLobbyControls.button(Component.translatable("ui.mchjong.invite"), body + span - 2 * linkWidth - 4, top + 56, linkWidth,
-            () -> client.setScreen(new TableInviteScreen(parent, pos))).navigation().shortCaption(Component.translatable("ui.mchjong.invite.short"));
+        int linkY = layout.linksTop(), other = 1 - tab;
+        var more = Component.literal("›");
+        buttons.add(RoomLobbyControls.button(Component.translatable(other == 0 ? "room.mchjong.participants" : "lobby.mchjong.match_settings"),
+            left, linkY, side, Layout.LINK, () -> { tab = other; this.page = 0; rebuild.run(); })
+            .option(Component.translatable(other == 0 ? "room.mchjong.participants" : "lobby.mchjong.match_settings"), more));
+        var invite = RoomLobbyControls.button(Component.translatable("ui.mchjong.invite"), left, linkY + Layout.LINK, side, Layout.LINK,
+            () -> client.setScreen(new TableInviteScreen(parent, pos))).option(Component.translatable("ui.mchjong.invite"), more);
         invite.active = room.viewerSeat() >= 0 && room.lobby() && table().clientWorldPolicy().invitationsEnabled();
         buttons.add(invite);
-        String[] tabs = {"room.mchjong.participants", "lobby.mchjong.match_settings"};
-        int tabWidth = (span - 4) / 2;
-        for (int index = 0; index < tabs.length; index++) {
-            int selected = index;
-            var button = RoomLobbyControls.button(Component.translatable(tabs[index]), body + index * (tabWidth + 4), top + 32,
-                tabWidth, () -> { tab = selected; page = 0; rebuild.run(); }).navigation().selected(tab == index);
-            if (index == 0) button.shortCaption(Component.translatable("room.mchjong.participants.short"));
-            buttons.add(button);
-        }
+        var replays = RoomLobbyControls.button(Component.translatable("replay.mchjong.title"), left, linkY + 2 * Layout.LINK, side, Layout.LINK,
+            () -> ClientReplays.list(0, "", false)).option(Component.translatable("replay.mchjong.title"), more);
+        replays.active = table() != null && table().clientWorldPolicy().replaysEnabled();
+        buttons.add(replays);
+        buttons.add(RoomLobbyControls.button(Component.translatable("profile.mchjong.title"), left, linkY + 3 * Layout.LINK, side, Layout.LINK,
+            () -> ClientStatistics.profile("")).option(Component.translatable("profile.mchjong.title"), more));
+        int body = layout.bodyLeft(), span = layout.bodyWidth();
         if (tab == 0) buildRoster(buttons, room);
         else {
             var options = options(parent, pos, room);
-            int rows = Math.max(1, (layout.status() - layout.contentTop() - 24) / 22);
+            int rows = Math.max(1, (layout.bodyBottom() - layout.contentTop() - 24) / 22);
             int pages = Math.max(1, (options.size() + rows - 1) / rows);
             page = Math.clamp(page, 0, pages - 1);
             for (int row = 0; row < rows && page * rows + row < options.size(); row++) {
@@ -145,10 +162,10 @@ final class RoomLobby {
                 buttons.add(button);
             }
             if (pages > 1) {
-                var previous = RoomLobbyControls.button(Component.literal("‹"), body, layout.status() - 24, 24,
+                var previous = RoomLobbyControls.button(Component.literal("‹"), body, layout.bodyBottom() - 20, 24,
                     () -> { page--; rebuild.run(); });
                 previous.active = page > 0; buttons.add(previous);
-                var next = RoomLobbyControls.button(Component.literal("›"), body + span - 24, layout.status() - 24, 24,
+                var next = RoomLobbyControls.button(Component.literal("›"), body + span - 24, layout.bodyBottom() - 20, 24,
                     () -> { page++; rebuild.run(); });
                 next.active = page + 1 < pages; buttons.add(next);
             }
@@ -158,32 +175,35 @@ final class RoomLobby {
     }
 
     private void buildRoster(List<AbstractWidget> buttons, TableRoomView room) {
-        int pitch = layout.rosterPitch(room.seats().size());
-        for (int seat = 0; seat < room.seats().size(); seat++) {
-            int y = layout.contentTop() + seat * pitch + (pitch - 20) / 2;
+        int count = room.seats().size(), rowHeight = layout.rowHeight(count);
+        int height = Math.min(22, rowHeight - 6);
+        for (int seat = 0; seat < count; seat++) {
+            int y = layout.rowTop(count, seat) + (rowHeight - height) / 2;
+            int right = layout.right() - 10;
             var participant = room.seats().get(seat).participant();
             var choices = botChoices(room, seat);
             if (!choices.isEmpty() && (participant.id() == null || participant.bot() || room.seats().get(seat).presence() == PlayerPresence.DISCONNECTED)) {
-                var label = choices.size() > 1 ? participant.bot() ? botName(room, seat).copy().append(" ›") : Component.translatable("room.mchjong.add_bot")
+                var label = choices.size() > 1 ? participant.bot() ? botName(room, seat) : Component.translatable("room.mchjong.add_bot")
                     : choices.getFirst().label();
-                var button = RoomLobbyControls.button(label, layout.bodyLeft() + layout.bodyWidth() - 78, y, 78, () -> chooseBot(room, choices));
+                var button = RoomLobbyControls.button(label, right - BOT_WIDTH, y, BOT_WIDTH, height, () -> chooseBot(room, choices));
+                if (choices.size() > 1) button.dropdown();
                 button.active = !pending;
                 buttons.add(button);
             } else if (seat != room.host() && host(room) && participant.id() != null && !participant.bot()) {
                 int transfer = RoomLobbyControls.find(room, RoomAction.Type.TRANSFER_HOST, List.of(seat));
                 var transferLabel = Component.translatable("room.mchjong.transfer");
-                int transferWidth = RoomLobbyControls.buttonWidth(transferLabel, 78);
-                var button = RoomLobbyControls.button(transferLabel, layout.bodyLeft() + layout.bodyWidth() - controlsWidth(room, seat),
-                    y, transferWidth, () -> send(room, transfer));
+                int transferWidth = RoomLobbyControls.buttonWidth(transferLabel, BOT_WIDTH);
+                var button = RoomLobbyControls.button(transferLabel, right - controlsWidth(room, seat), y, transferWidth, height,
+                    () -> send(room, transfer));
                 button.setTooltip(Tooltip.create(Component.translatable("room.mchjong.transfer_host", participant.name())));
                 button.active = transfer >= 0 && !pending;
                 buttons.add(button);
                 int kick = RoomLobbyControls.find(room, RoomAction.Type.KICK, List.of(seat));
                 if (kick >= 0) {
                     var removeLabel = Component.translatable("room.mchjong.kick");
-                    int removeWidth = RoomLobbyControls.buttonWidth(removeLabel, 78);
-                    var remove = RoomLobbyControls.button(removeLabel, layout.bodyLeft() + layout.bodyWidth() - removeWidth,
-                        y, removeWidth, () -> send(room, kick));
+                    int removeWidth = RoomLobbyControls.buttonWidth(removeLabel, BOT_WIDTH);
+                    var remove = RoomLobbyControls.button(removeLabel, right - removeWidth, y, removeWidth, height,
+                        () -> send(room, kick)).danger();
                     remove.setTooltip(Tooltip.create(Component.translatable("room.mchjong.kick_player", participant.name())));
                     remove.active = !pending;
                     buttons.add(remove);
@@ -192,24 +212,26 @@ final class RoomLobby {
         }
     }
 
+    private static final int BOT_WIDTH = 72;
+
     private int controlsWidth(TableRoomView room, int seat) {
         var state = room.seats().get(seat);
         var player = state.participant();
-        if (!botChoices(room, seat).isEmpty() && (player.id() == null || player.bot() || state.presence() == PlayerPresence.DISCONNECTED)) return 78;
+        if (!botChoices(room, seat).isEmpty() && (player.id() == null || player.bot() || state.presence() == PlayerPresence.DISCONNECTED)) return BOT_WIDTH;
         if (!host(room) || player.id() == null || player.bot() || seat == room.host()) return 0;
-        int width = RoomLobbyControls.buttonWidth(Component.translatable("room.mchjong.transfer"), 78);
+        int width = RoomLobbyControls.buttonWidth(Component.translatable("room.mchjong.transfer"), BOT_WIDTH);
         if (RoomLobbyControls.find(room, RoomAction.Type.KICK, List.of(seat)) >= 0)
-            width += 4 + RoomLobbyControls.buttonWidth(Component.translatable("room.mchjong.kick"), 78);
+            width += 4 + RoomLobbyControls.buttonWidth(Component.translatable("room.mchjong.kick"), BOT_WIDTH);
         return width;
     }
 
     private void buildStage(List<AbstractWidget> buttons, TableRoomView room) {
-        int x = layout.left(), y = layout.footer(), span = layout.span();
+        int x = layout.bodyLeft(), y = layout.footer(), span = layout.bodyWidth();
         if (room.seating() == RoomSeating.Stage.DRAWING) {
             int cell = (span - (room.seats().size() - 1) * 4) / room.seats().size();
             for (int slot = 0; slot < room.seats().size(); slot++) {
                 int action = RoomLobbyControls.find(room, RoomAction.Type.DRAW_WIND, List.of(slot));
-                var button = RoomLobbyControls.button(Component.translatable("room.mchjong.wind_tile", slot + 1), x + slot * (cell + 4), y, cell,
+                var button = RoomLobbyControls.button(Component.translatable("room.mchjong.wind_tile", slot + 1), x + slot * (cell + 4), y, cell, 24,
                     () -> send(room, action)).primary();
                 button.active = action >= 0 && !pending; buttons.add(button);
             }
@@ -217,14 +239,8 @@ final class RoomLobby {
         }
         int action = RoomLobbyControls.find(room, room.seating() == RoomSeating.Stage.GATHERING ? RoomAction.Type.BEGIN_SEATING : RoomAction.Type.READY, List.of());
         String key;
+        int fill = room.seating() == RoomSeating.Stage.GATHERING ? RoomLobbyControls.find(room, RoomAction.Type.FILL_BOTS, List.of()) : -1;
         if (room.seating() == RoomSeating.Stage.GATHERING) {
-            int fill = RoomLobbyControls.find(room, RoomAction.Type.FILL_BOTS, List.of());
-            if (fill >= 0) {
-                var button = RoomLobbyControls.button(Component.translatable("action.mchjong.fill_bots"), x, y, (span - 4) / 2, () -> send(room, fill));
-                if (action < 0) button.primary();
-                button.active = !pending; buttons.add(button);
-                x += (span + 4) / 2; span = (span - 4) / 2;
-            }
             key = action >= 0 ? room.manual() ? "room.mchjong.start_manual" : "room.mchjong.start_auto"
                 : !room.equipmentProblems().isEmpty() ? room.equipmentProblems().getFirst().translationKey()
                 : host(room) ? "lobby.mchjong.wait_players" : "room.mchjong.wait_host";
@@ -233,9 +249,22 @@ final class RoomLobby {
             key = action >= 0 ? ready ? "action.mchjong.unready" : "action.mchjong.ready"
                 : !room.equipmentProblems().isEmpty() ? room.equipmentProblems().getFirst().translationKey() : "room.mchjong.take_seats";
         }
+        // The primary action sits at the bottom right, with filling the empty seats beside it when that is possible.
+        var font = Minecraft.getInstance().font;
+        int count = fill >= 0 ? 2 : 1;
+        int buttonWidth = Math.min((span - 4) / count, Math.max(170, Math.max(font.width(Component.translatable(key)),
+            fill >= 0 ? font.width(Component.translatable("action.mchjong.fill_bots")) : 0) + 40));
+        x = layout.right() - count * buttonWidth - (count - 1) * 4;
+        if (fill >= 0) {
+            var button = RoomLobbyControls.button(Component.translatable("action.mchjong.fill_bots"), x, y, buttonWidth, 24, () -> send(room, fill));
+            if (action < 0) button.primary();
+            button.active = !pending; buttons.add(button);
+            x += buttonWidth + 4;
+        }
+        span = buttonWidth;
         int index = action;
         boolean help = !room.equipmentProblems().isEmpty();
-        var primary = RoomLobbyControls.button(Component.translatable(key), x, y, span, () -> {
+        var primary = RoomLobbyControls.button(Component.translatable(key), x, y, span, 24, () -> {
             if (help) Minecraft.getInstance().setScreen(new TableHelpScreen(parent, Component.translatable("room.mchjong.equipment.title"),
                 () -> table() == null ? List.of() : table().clientTableRoom().equipmentProblems().stream().map(p -> (Component) Component.translatable(p.translationKey())
                     .append("\n").append(Component.translatable(p.translationKey() + ".description"))).toList()));
@@ -342,26 +371,66 @@ final class RoomLobby {
         if (layout == null) return;
         var font = Minecraft.getInstance().font;
         var l = layout;
-        MahjongUi.panel(graphics, l.left() - 6, l.top(), l.span() + 12, l.height());
-        graphics.fill(l.left() - 5, l.top() + 1, l.left() + l.span() + 5, l.top() + 28, MahjongUi.INPUT);
-        MahjongUi.text(graphics, font, Component.translatable("lobby.mchjong.stage." + room.seating().name().toLowerCase(java.util.Locale.ROOT)),
-            l.left() + 4, l.top() + 11, l.span() - 164, MahjongUi.TEXT, false);
-        graphics.fill(l.left(), l.footer() - 18, l.left() + l.span(), l.footer() - 17, MahjongUi.EDGE);
-        graphics.fill(l.bodyLeft() - 5, l.top() + 32, l.bodyLeft() - 4, l.footer() - 22, MahjongUi.EDGE);
+        graphics.fill(0, 0, width, height, MahjongUi.BACKDROP);
+        MahjongUi.panel(graphics, 6, 6, width - 12, height - 12);
+        var title = Component.translatable("lobby.mchjong.stage." + room.seating().name().toLowerCase(java.util.Locale.ROOT));
+        int titleSpan = l.right() - 3 * toolbarWidth - 20 - l.left();
+        int titleWidth = MahjongUi.big(null, font, title, 0, 0, MahjongUi.TEXT, 2, -1);
+        var subtitle = subtitle(room);
+        if (titleWidth + 10 + font.width(subtitle) <= titleSpan) {
+            MahjongUi.big(graphics, font, title, l.left(), l.top() + 2, MahjongUi.TEXT, 2, -1);
+            graphics.text(font, subtitle, l.left() + titleWidth + 10, l.top() + 9, MahjongUi.MUTED, true);
+        } else {
+            MahjongUi.text(graphics, font, title, l.left(), l.top() + 2, titleSpan, MahjongUi.TEXT, false, true);
+            MahjongUi.text(graphics, font, subtitle, l.left(), l.top() + 13, titleSpan, MahjongUi.MUTED, false, true);
+        }
+        MahjongUi.groove(graphics, l.left(), l.linksTop(), l.sidebarWidth(), 4 * Layout.LINK);
         if (tab == 0) {
-            int pitch = l.rosterPitch(room.seats().size());
-            for (int seat = 0; seat < room.seats().size(); seat++) {
+            int count = room.seats().size(), rowHeight = l.rowHeight(count);
+            var settings = table().clientRiichiSettings();
+            var bots = settings == null ? List.<top.skyeyefast.mchjong.engine.ExternalBot>of() : settings.externalBots();
+            for (int seat = 0; seat < count; seat++) {
                 var state = room.seats().get(seat); var player = state.participant();
-                int y = l.contentTop() + seat * pitch;
-                int textWidth = l.bodyWidth() - controlsWidth(room, seat) - 8;
-                graphics.fill(l.bodyLeft(), y, l.bodyLeft() + l.bodyWidth(), y + pitch - 2, seat == room.viewerSeat() ? MahjongUi.SELECTED : MahjongUi.INPUT);
-                int portrait = PlayerPortrait.draw(graphics, player, l.bodyLeft() + 5, y + 3, 10);
+                int y = l.rowTop(count, seat);
+                float enter = UiMotion.progress(UiMotion.stagger(opened, seat, UiMotion.STAGGER), UiMotion.SLIDE);
+                int x = l.bodyLeft() + UiMotion.slide(enter, 24), rowWidth = l.bodyWidth();
+                boolean viewer = seat == room.viewerSeat(), empty = player.id() == null;
+                if (viewer) MahjongUi.ownGroove(graphics, x, y, rowWidth, rowHeight);
+                else MahjongUi.groove(graphics, x, y, rowWidth, rowHeight);
+                boolean tall = rowHeight >= 30;
+                int textX = x + 8;
+                if (state.wind() >= 0) {
+                    var wind = Component.translatable("wind.mchjong." + WINDS[state.wind()] + ".short");
+                    int scale = tall ? 2 : 1;
+                    MahjongUi.big(graphics, font, wind, textX + 10, y + (rowHeight - 8 * scale) / 2,
+                        state.wind() == 0 ? MahjongUi.SEAL : MahjongUi.TEXT, scale, 0);
+                }
+                textX += 28;
+                int textRight = x + rowWidth - 10 - controlsWidth(room, seat) - 8;
+                int face = Math.clamp(rowHeight - 12, 8, 30);
+                int faceY = y + (rowHeight - face) / 2;
+                if (!empty) {
+                    PlayerPortrait.draw(graphics, player, textX, faceY, face);
+                }
+                textX += face + 10;
                 var name = RoomMembers.name(room, seat);
-                int color = seat == room.viewerSeat() ? MahjongUi.ACCENT : player.id() != null && state.presence() == PlayerPresence.DISCONNECTED ? MahjongUi.NEGATIVE : MahjongUi.TEXT;
-                MahjongUi.text(graphics, font, name, l.bodyLeft() + 4 + portrait, y + 2, textWidth - portrait, color, false);
-                var settings = table().clientRiichiSettings();
-                var status = RoomMembers.status(room, settings == null ? List.of() : settings.externalBots(), seat);
-                MahjongUi.text(graphics, font, status, l.bodyLeft() + 5, y + Math.min(17, pitch - 11), textWidth, player.ready() ? MahjongUi.POSITIVE : MahjongUi.MUTED, false);
+                boolean away = !empty && state.presence() == PlayerPresence.DISCONNECTED;
+                int nameY = tall ? y + rowHeight / 2 - 11 : y + (rowHeight - 8) / 2;
+                int nameWidth = Math.min(textRight - textX, font.width(name));
+                MahjongUi.text(graphics, font, name, textX, nameY, nameWidth, empty ? MahjongUi.MUTED : MahjongUi.TEXT, false, true);
+                int wordX = tall ? textX : textX + nameWidth + 10, wordY = tall ? y + rowHeight / 2 + 3 : nameY;
+                if (!empty) {
+                    // Status words stand on their own in their colors: host, kind or presence, then readiness.
+                    if (seat == room.host()) wordX = word(graphics, font, Component.translatable("room.mchjong.host.short"), wordX, wordY, textRight, MahjongUi.ACCENT);
+                    Component kind = player.entityBot() ? Component.translatable("room.mchjong.maid")
+                        : player.bot() ? Component.literal(Component.translatable("ui.mchjong.bot", "").getString().strip()) : RoomMembers.presence(state.presence());
+                    wordX = word(graphics, font, kind, wordX, wordY, textRight, away ? MahjongUi.NEGATIVE : MahjongUi.MUTED);
+                    // A computer player's difficulty is already the caption of its button when the viewer can change it.
+                    if (player.bot() && controlsWidth(room, seat) == 0)
+                        wordX = word(graphics, font, RoomMembers.botName(room, bots, seat), wordX, wordY, textRight, MahjongUi.MUTED);
+                    if (player.ready()) word(graphics, font, Component.translatable("ui.mchjong.ready"), wordX, wordY, textRight, MahjongUi.POSITIVE);
+                }
+                var status = RoomMembers.status(room, bots, seat);
                 var hover = name.copy().append("\n").append(status);
                 if (player.id() != null && state.wind() >= 0) {
                     var position = top.skyeyefast.mchjong.world.TableGeometry.stool(pos, state.wind());
@@ -370,22 +439,41 @@ final class RoomLobby {
                 var service = table() == null ? null : table().clientBotService();
                 String error = service == null || seat >= service.seatErrors().size() ? null : service.seatErrors().get(seat);
                 if (error != null) {
-                    MahjongUi.text(graphics, font, Component.literal("!"), l.bodyLeft() + l.bodyWidth() - 88, y + 3, 8, MahjongUi.NEGATIVE, false);
+                    MahjongUi.text(graphics, font, Component.literal("!"), textRight + 2, y + (rowHeight - 8) / 2, 8, MahjongUi.NEGATIVE, false, true);
                     hover.append("\n").append(Component.translatable("bot.mchjong.service." + error));
                 }
-                boolean details = state.wind() >= 0 || error != null || font.width(name) > textWidth - portrait || font.width(status) > textWidth;
-                if (details && mouseX >= l.bodyLeft() && mouseX < l.bodyLeft() + textWidth && mouseY >= y && mouseY < y + pitch - 2)
+                if (!empty && mouseX >= x && mouseX < textRight && mouseY >= y && mouseY < y + rowHeight)
                     graphics.setTooltipForNextFrame(font, hover, mouseX, mouseY);
             }
         } else {
             var options = options(parent, pos, room);
-            int rows = Math.max(1, (l.status() - l.contentTop() - 24) / 22), pages = Math.max(1, (options.size() + rows - 1) / rows);
-            if (pages > 1) graphics.centeredText(font, (page + 1) + " / " + pages, l.bodyLeft() + l.bodyWidth() / 2, l.status() - 18, MahjongUi.MUTED);
+            int rows = Math.max(1, (l.bodyBottom() - l.contentTop() - 24) / 22), pages = Math.max(1, (options.size() + rows - 1) / rows);
+            if (pages > 1) graphics.centeredText(font, (page + 1) + " / " + pages, l.bodyLeft() + l.bodyWidth() / 2, l.bodyBottom() - 14, MahjongUi.MUTED);
         }
-        if (pending) MahjongUi.text(graphics, font, Component.translatable("rules.mchjong.pending"),
-            l.left(), l.status(), l.span(), MahjongUi.ACCENT, false);
-        else MahjongUi.text(graphics, font, Component.translatable("lobby.mchjong.guide." + room.seating().name().toLowerCase(java.util.Locale.ROOT)),
-            l.left(), l.status(), l.span(), MahjongUi.MUTED, false);
         TableExitControls.renderVote(graphics, font, room, width, height);
+    }
+
+    /**
+     * The rules preset beside the title, with the player count for Riichi, for example "雀魂（四人麻将）". The rule
+     * family itself is already the chosen tile of the rule list.
+     */
+    private Component subtitle(TableRoomView room) {
+        var table = table();
+        if (table == null) return Component.empty();
+        return switch (room.variant()) {
+            case RIICHI -> TableChildScreen.root(parent) instanceof RiichiTableScreen riichi
+                ? Component.translatable("ui.mchjong.annotation", Component.translatable(riichi.roomSettings().rules().preset().presetKey()),
+                    Component.translatable("ui.mchjong.players." + riichi.roomSettings().rules().players())) : Component.empty();
+            case SICHUAN -> Component.translatable(table.clientSichuanSettings().presetKey());
+            case TAIWAN -> Component.translatable(table.clientTaiwanSettings().presetKey());
+            case MCR -> Component.empty();
+        };
+    }
+
+    /** Draws a status word when it fits before {@code right} and returns where the next word starts. */
+    private static int word(GuiGraphicsExtractor graphics, net.minecraft.client.gui.Font font, Component label, int x, int y, int right, int color) {
+        if (label.getString().isEmpty() || x + font.width(label) > right) return x;
+        graphics.text(font, label, x, y, color, true);
+        return x + font.width(label) + 10;
     }
 }

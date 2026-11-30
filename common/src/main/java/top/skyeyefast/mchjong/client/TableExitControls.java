@@ -33,9 +33,9 @@ final class TableExitControls {
         return voteButtons(pos, room, width, height, 1);
     }
 
-    static List<MahjongButton> voteButtons(BlockPos pos, TableRoomView room, int width, int height, int scale) {
-        width /= scale;
-        height /= scale;
+    static List<MahjongButton> voteButtons(BlockPos pos, TableRoomView room, int width, int height, float scale) {
+        width = (int) (width / scale);
+        height = (int) (height / scale);
         var vote = room.exitVote();
         if (vote == null || room.viewerSeat() < 0) return List.of();
         int span = Math.min(320, width - 24), left = (width - span) / 2, y = height / 2 + 30;
@@ -47,8 +47,8 @@ final class TableExitControls {
             send(pos, room, TableSessionControlPayload.Operation.ANSWER_EXIT, vote.id(), false))
             .bounds(left + (span + 4) / 2, y, (span - 4) / 2, 20).build();
         for (var button : List.of(agree, reject)) {
-            button.setX(button.getX() * scale); button.setY(button.getY() * scale);
-            button.setWidth(button.getWidth() * scale); button.setHeight(button.getHeight() * scale);
+            button.setX(Math.round(button.getX() * scale)); button.setY(Math.round(button.getY() * scale));
+            button.setWidth(Math.round(button.getWidth() * scale)); button.setHeight(Math.round(button.getHeight() * scale));
             button.textScale(scale);
         }
         return List.of(agree, reject);
@@ -58,11 +58,11 @@ final class TableExitControls {
         renderVote(graphics, font, room, width, height, 1);
     }
 
-    static void renderVote(GuiGraphicsExtractor graphics, Font font, TableRoomView room, int width, int height, int scale) {
+    static void renderVote(GuiGraphicsExtractor graphics, Font font, TableRoomView room, int width, int height, float scale) {
         var vote = room.exitVote();
         if (vote == null || room.viewerSeat() < 0) return;
-        width /= scale;
-        height /= scale;
+        width = (int) (width / scale);
+        height = (int) (height / scale);
         graphics.pose().pushMatrix();
         graphics.pose().scale(scale, scale);
         int span = Math.min(320, width - 24), left = (width - span) / 2, top = height / 2 - 64;

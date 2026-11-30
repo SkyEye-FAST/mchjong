@@ -34,7 +34,6 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
 
     private void extractPanel(GuiGraphicsExtractor graphics, float partialTick, int mouseX, int mouseY) {
         MahjongUi.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
-        graphics.fill(leftPos + 1, topPos + 1, leftPos + imageWidth - 1, topPos + 3, MahjongUi.ACCENT);
         for (var slot : menu.slots) MahjongUi.slot(graphics, leftPos + slot.x, topPos + slot.y,
             slot.index < PointStickMenu.DRAWER_SLOTS && slot.index / top.skyeyefast.mchjong.world.TableEquipment.STICK_SLOTS == menu.recipientSide());
     }
@@ -54,12 +53,31 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
                 total == menu.score(row) ? MahjongUi.POSITIVE : MahjongUi.ACCENT, false);
         }
         MahjongUi.text(graphics, font, playerInventoryTitle, 113, 116, 162, MahjongUi.MUTED, false);
-        int y = 128;
-        for (var line : font.split(Component.translatable(menu.cards() ? "cards.mchjong.deliver" : "sticks.mchjong.deliver"), 94)) {
-            graphics.text(font, line, 10, y, MahjongUi.MUTED, false);
-            y += 10;
-        }
-        MahjongUi.text(graphics, font, Component.translatable(menu.cards() ? "cards.mchjong.balance" : "sticks.mchjong.balance"), 10, 204, 266, MahjongUi.MUTED, true);
+    }
+
+    /** The player row under the pointer, or -1; a row covers its name and its total. */
+    private int row(double mouseX, double mouseY) {
+        double x = mouseX - leftPos, y = mouseY - topPos - 22;
+        if (x < 10 || x >= 106 || y < 0 || y >= 4 * 24 || y % 24 >= 20) return -1;
+        int row = (int) (y / 24);
+        return row < players() ? row : -1;
+    }
+
+    private int players() {
+        return tablePos != null && minecraft.level != null
+            && minecraft.level.getBlockEntity(tablePos) instanceof top.skyeyefast.mchjong.world.MahjongTableBlockEntity table
+            && table.clientRoom() != null ? table.clientRoom().seats().size() : 4;
+    }
+
+    private void choose(int row) {
+        menu.clickMenuButton(minecraft.player, row);
+        minecraft.gameMode.handleInventoryButtonClick(menu.containerId, row);
+    }
+
+    @Override public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        int row = row(event.x(), event.y());
+        if (event.button() == 0 && row >= 0) { choose(row); return true; }
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
@@ -70,19 +88,17 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
             if (hoveredSlot.hasItem()) lines.addAll(getTooltipFromItem(minecraft, hoveredSlot.getItem()));
             lines.add(Component.translatable(menu.cards() ? "cards.mchjong.debt_reserve" : "sticks.mchjong.bust_reserve"));
             graphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY);
+        } else if (row(mouseX, mouseY) >= 0) {
+            // What the figures of the rows mean.
+            graphics.setTooltipForNextFrame(font, font.split(Component.translatable(menu.cards() ? "cards.mchjong.balance" : "sticks.mchjong.balance"), 200),
+                mouseX, mouseY);
         }
     }
 
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
         if (vertical == 0 || mouseX < leftPos || mouseX >= leftPos + imageWidth
             || mouseY < topPos || mouseY >= topPos + 118) return super.mouseScrolled(mouseX, mouseY, horizontal, vertical);
-        int players = 4;
-        if (tablePos != null && minecraft.level != null
-            && minecraft.level.getBlockEntity(tablePos) instanceof top.skyeyefast.mchjong.world.MahjongTableBlockEntity table
-            && table.clientRoom() != null) players = table.clientRoom().seats().size();
-        int target = Math.floorMod(menu.recipientSide() + (vertical > 0 ? -1 : 1), players);
-        menu.clickMenuButton(minecraft.player, target);
-        minecraft.gameMode.handleInventoryButtonClick(menu.containerId, target);
+        choose(Math.floorMod(menu.recipientSide() + (vertical > 0 ? -1 : 1), players()));
         return true;
     }
 

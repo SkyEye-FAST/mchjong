@@ -32,7 +32,6 @@ public final class TaiwanSession extends TableSession {
     public TaiwanGame game() { return game; }
     public TaiwanRules rules() { return rules.restore(); }
     @Override protected long matchDecision() { return game == null ? decision : game.getDecision(); }
-    @Override protected boolean pauseForAbsence() { return !hasSeatedHuman(); }
     @Override protected boolean allowsBots() { return worldPolicy.allowBots(); }
     @Override protected void addBotChoices(List<RoomAction> actions, int target, Participant member) {
         if (!member.bot) actions.add(new RoomAction(RoomAction.Type.SET_BOT,List.of(target,0)));
@@ -98,7 +97,8 @@ public final class TaiwanSession extends TableSession {
         validateRoster(roster);
         var session = new TaiwanSession(table,seed,rules);
         for (int s = 0; s < 4; s++) session.participants[s] = Participant.restore(roster.get(s));
-        session.hostId = roster.stream().filter(p -> !p.bot()).findFirst().orElseThrow().id();
+        session.hostId = roster.stream().filter(p -> !p.bot()).map(TableParticipant::id).findFirst()
+            .orElseThrow(() -> new IllegalArgumentException("A positioned Taiwan room requires a human host"));
         session.seating.positioned(4);
         session.configureEquipment(false,stock);
         session.startMatch();
@@ -108,18 +108,16 @@ public final class TaiwanSession extends TableSession {
         if (!equipped()) throw new IllegalStateException("Missing Taiwan stock");
         validateRoster(participants());
         completed.clear(); futureSeed = seed;
-        if (worldPolicy.replaysEnabled()) {
-            long now = System.currentTimeMillis();
-            replay = new ReplayMatch(UUID.randomUUID(),tableId,now,now,
-                participants().stream().map(p -> new ReplayMatch.Participant(p.id(),p.name(),p.bot())).toList(),
-                MahjongVariant.TAIWAN,false,null,null,null,new TaiwanReplay(rules,List.of()));
-        }
+        long now = System.currentTimeMillis();
+        replay = new ReplayMatch(UUID.randomUUID(),tableId,now,now,
+            participants().stream().map(p -> new ReplayMatch.Participant(p.id(),p.name(),p.bot())).toList(),
+            MahjongVariant.TAIWAN,false,null,null,null,new TaiwanReplay(rules,List.of()));
         deal(0,Tile.EAST,0);
         lifecycle = Lifecycle.PLAYING; renewIncarnation(); updateEnd();
     }
     private void deal(int dealer, int wind, int continuation) {
         long previous = game == null ? 0 : game.getDecision();
-        var random = new java.util.Random(futureSeed);
+        var random = new java.util.Random(debug.wallSeed(futureSeed, completed.size()));
         futureSeed += SEED_STEP;
         var tiles = new ArrayList<>(stock); Collections.shuffle(tiles,random);
         var dice = List.of(random.nextInt(6)+1,random.nextInt(6)+1,random.nextInt(6)+1);
@@ -134,12 +132,16 @@ public final class TaiwanSession extends TableSession {
         confirmed = 0; resetClock(true);
     }
     @Override protected void clearMatch() {
-        if (replay != null && !replay.complete() && replay.handCount() > 0) archiveQueue.add(replay);
+        if (replay != null && !replay.complete() && replay.handCount() > 0) queueReplay();
         game = null; replay = null; recorder = null; completed.clear(); clocks.clear(); confirmed = age = 0; futureSeed = 0;
     }
     private void finishReplay() {
         replay = replay.appendTaiwan(recorder.finish(game),matchEnded()); recorder = null;
-        if (replay.complete()) archiveQueue.add(replay);
+        queueReplay();
+    }
+    private void queueReplay() {
+        archiveQueue.removeIf(match -> match.id().equals(replay.id()));
+        archiveQueue.add(replay);
     }
     public List<ReplayMatch> pendingReplays() { return List.copyOf(archiveQueue); }
     public void acknowledgeReplay(UUID id) { archiveQueue.removeIf(match -> match.id().equals(id)); }
@@ -185,6 +187,7 @@ public final class TaiwanSession extends TableSession {
         changed(false); return true;
     }
     private void confirmBots() {
+        if (botOnlyMatch()) return;
         for (int seat = 0; seat < 4; seat++) if (participants[seat].bot) confirmed |= 1 << seat;
     }
     private void nextHand() {
@@ -227,11 +230,12 @@ public final class TaiwanSession extends TableSession {
     @Override public void tick() {
         if (!tickRoom()) return;
         if (game == null) { tickLobbyBots(); return; }
-        if (lifecycle != Lifecycle.PLAYING) return;
+        if (lifecycle == Lifecycle.FINISHED && !automatedMatchResult()) return;
         age = Math.min(14_400,age + 1);
+        if (lifecycle == Lifecycle.FINISHED) { tickFinishedMatch(age, READING_TICKS); return; }
         if (game.getPhase() == TaiwanGame.Phase.FINISHED) {
             confirmBots();
-            if (confirmed == 15 || age >= READING_TICKS) nextHand();
+            if (age >= debug.resultTicks(READING_TICKS)) nextHand();
             else if (age % 10 == 0) changed(false);
             return;
         }
@@ -247,6 +251,7 @@ public final class TaiwanSession extends TableSession {
     public State save() { return new State(State.FORMAT,saveRoom(),rules,stock,control,clocks,age,confirmed,futureSeed,completed,
         game == null ? null : game.save(),replay,recorder == null ? null : recorder.save(),archiveQueue,manualTimeout); }
     public static TaiwanSession restore(State state) {
+        ReplayCodec.validateHistory(state.room().tableId(), MahjongVariant.TAIWAN, state.replay(), state.archiveQueue());
         var session = new TaiwanSession(state.room().tableId(),state.room().seed(),state.rules().restore());
         session.restoreRoom(state.room()); session.stock = state.stock(); session.control = state.control();
         session.manualTimeout = state.manualTimeout();
@@ -271,7 +276,6 @@ public final class TaiwanSession extends TableSession {
         }
         session.replay = state.replay();
         if (state.replay() != null) {
-            ReplayCodec.validate(state.replay());
             for (int i = 0; i < state.replay().handCount(); i++) {
                 var proof = i < state.completed().size() ? state.completed().get(i) : state.game();
                 if (!TaiwanReplayPlayback.samePosition(state.replay().taiwan().hands().get(i).finalState(),proof))
@@ -283,7 +287,6 @@ public final class TaiwanSession extends TableSession {
                 throw new IllegalArgumentException("Taiwan recorder disagrees with saved game");
             session.recorder = new TaiwanReplayRecorder(state.recorder());
         }
-        for (var archived : state.archiveQueue()) ReplayCodec.validate(archived);
         session.archiveQueue.addAll(state.archiveQueue());
         return session;
     }
@@ -293,8 +296,8 @@ public final class TaiwanSession extends TableSession {
     }
     private static void validateRoster(List<TableParticipant> roster) {
         if (roster.size() != 4 || roster.stream().anyMatch(p -> p.id() == null || p.entityBot() || p.externalBotId() != null || p.bot() && (!p.ready() || p.difficulty() != BotDifficulty.EASY))
-            || roster.stream().allMatch(TableParticipant::bot) || roster.stream().map(TableParticipant::id).distinct().count() != 4)
-            throw new IllegalArgumentException("Taiwan requires four participants including a human and only built-in bots");
+            || roster.stream().map(TableParticipant::id).distinct().count() != 4)
+            throw new IllegalArgumentException("Taiwan requires four distinct participants");
     }
     public record State(int format, TableSession.State room, TaiwanGameState.Rules rules, List<Integer> stock,
                         TimeControl control, List<TimeControl.Clock> clocks, int age, int confirmed, long futureSeed,
@@ -312,10 +315,7 @@ public final class TaiwanSession extends TableSession {
                 || replay != null && (game.settlement() == null) != (recorder != null)
                 || recorder != null && (replay == null || recorder.number() != completed.size()+1 || !recorder.rules().equals(rules)
                     || !recorder.opening().equals(game.opening()) || recorder.roundWind() != game.roundWind() || recorder.continuation() != game.continuation()
-                    || !recorder.initialScores().equals(replay.handCount() == 0 ? List.of(0L,0L,0L,0L) : replay.taiwan().hands().get(replay.handCount()-1).finalScores()))
-                || archiveQueue.stream().map(ReplayMatch::id).distinct().count() != archiveQueue.size()
-                || archiveQueue.stream().anyMatch(m -> m.variant() != MahjongVariant.TAIWAN || m.handCount() == 0 || !m.tableId().equals(room.tableId())
-                    || replay != null && m.id().equals(replay.id()) && (!replay.complete() || !m.equals(replay))))
+                    || !recorder.initialScores().equals(replay.handCount() == 0 ? List.of(0L,0L,0L,0L) : replay.taiwan().hands().get(replay.handCount()-1).finalScores())))
                 throw new IllegalArgumentException("Invalid Taiwan replay session state");
             if (format != FORMAT || room.variant() != MahjongVariant.TAIWAN || room.capacity() != 4 || manualTimeout && !room.manual()
                 || game != null && (game.manual() != null) != room.manual()
@@ -323,7 +323,7 @@ public final class TaiwanSession extends TableSession {
                 || (room.lifecycle() == Lifecycle.LOBBY) != (game == null) || age < 0 || age > 14_400
                 || confirmed < 0 || confirmed >= 15 || confirmed != 0 && (game == null || game.phase() != TaiwanGame.Phase.FINISHED || room.lifecycle() != Lifecycle.PLAYING)
                 || clocks.size() != (game == null ? 0 : 4) || game == null && (!completed.isEmpty() || age != 0 || futureSeed != 0)
-                || game != null && (!validStock(stock,rules) || game.phase() == TaiwanGame.Phase.FINISHED && age >= READING_TICKS)
+                || game != null && !validStock(stock,rules)
                 || clocks.stream().anyMatch(c -> c.active() || c.moveTicks() < 0 || c.reserveTicks() < 0 || c.moveTicks() > control.moveSeconds()*20 || c.reserveTicks() > control.reserveSeconds()*20))
                 throw new IllegalArgumentException("Invalid Taiwan session state");
         }
@@ -334,8 +334,10 @@ public final class TaiwanSession extends TableSession {
         boolean stopped = paused() || exitVote != null;
         TimeControl.Clock visible = null;
         if (game != null && seat >= 0) { var c = clocks.get(seat); visible = new TimeControl.Clock(c.moveTicks(),c.reserveTicks(),active(seat)); }
+        int visibleAge = game != null && game.getPhase() == TaiwanGame.Phase.FINISHED
+            ? Math.min(READING_TICKS, age + READING_TICKS - debug.resultTicks(READING_TICKS)) : age;
         return new View(tableId,incarnation,revision,decision,lifecycle,seat,host(),participants(),seated(),rules,control,equipped(),stopped,
-            seat < 0 ? List.of() : roomActions(recipient),exitVote,leaveDecision(recipient),confirmed,age,
+            seat < 0 ? List.of() : roomActions(recipient),exitVote,leaveDecision(recipient),confirmed,visibleAge,
             visible,completed.size()+1,scores(),game == null ? null : game.view(seat,!stopped));
     }
     public record View(UUID tableId, UUID incarnation, long revision, long roomDecision, Lifecycle lifecycle, int recipient, int host,

@@ -5,7 +5,7 @@ import net.minecraft.network.chat.Component;
 
 /** Shared native focus target and hand-hint mark. */
 abstract class TableHintsButton extends MahjongButton {
-    protected int scale = 1;
+    protected float scale = 1;
 
     TableHintsButton() {
         super(0, 0, 20, 16, Component.translatable("hints.mchjong.button"), ignored -> {});

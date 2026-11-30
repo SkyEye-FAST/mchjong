@@ -13,16 +13,18 @@ import top.skyeyefast.mchjong.world.TableGeometry;
 /** One geometric description drives both the 3D meshes and the interaction anchors. */
 public final class RiichiTableScene {
     public static final TileDimensions DIMENSIONS = TileDimensions.SMALL;
-    public static final double HAND_Z = TableGeometry.FELT_HALF_WIDTH - 0.09;
+    public static final double HAND_Z = TableGeometry.FELT_HALF_WIDTH - DIMENSIONS.height() / 2.0 - .015;
     public static final double HAND_STEP = DIMENSIONS.width();
     public static final double DRAW_GAP = 0.035;
     public static final double MELD_RIGHT = TableGeometry.FELT_HALF_WIDTH - 1.0 / 16.0;
-    public static final double HAND_MELD_GAP = 0.15;
-    public static final double WALL_Z = 0.91;
+    public static final double HAND_MELD_GAP = 0.75 * DIMENSIONS.width();
     public static final double RIVER_STEP = DIMENSIONS.width();
     public static final double RIVER_ROW = DIMENSIONS.height();
-    public static final double RIVER_Z = 0.355;
+    public static final double RIVER_Z = Math.max(TableIndicator.HALF_WIDTH, 2 * DIMENSIONS.width() + DIMENSIONS.height())
+        + DIMENSIONS.height() / 2.0 + .01;
     public static final double WALL_STEP = RIVER_STEP;
+    public static final double WALL_Z = Math.max(RIVER_Z + 3 * DIMENSIONS.height() + .02,
+        9 * WALL_STEP + DIMENSIONS.height() / 2.0 + .015);
     private static final double FLAT_CENTER = DIMENSIONS.depth() / 2.0;
     public enum Area { HAND, WALL, RIVER, MELD, NORTH, LOOSE }
     public record Piece(int tile, int seat, Area area, int index, Vec3 position, float yaw, boolean flat, boolean back) {}
@@ -116,9 +118,9 @@ public final class RiichiTableScene {
                 Piece old = result.get(i);
                 if (old.area() == Area.WALL || !view.seats().get(old.seat()).ready()) continue;
                 int index = collected[old.seat()]++;
-                Vec3 position = TableGeometry.orient((index % 6 - 2.5) * .09,
+                Vec3 position = TableGeometry.orient((index % 6 - 2.5) * (DIMENSIONS.width() + .004),
                     top + (FLAT_CENTER + index / 18 * DIMENSIONS.depth()),
-                    .15 + index / 6 % 3 * .14, old.seat());
+                    .15 + index / 6 % 3 * (DIMENSIONS.height() + .01), old.seat());
                 result.set(i, new Piece(old.tile(), old.seat(), old.area(), old.index(), position,
                     old.yaw(), true, true));
             }
@@ -156,7 +158,7 @@ public final class RiichiTableScene {
         // Live draws advance from the front; replacements and indicators count from the back.
         // Visibility must not change layers (in particular when both dora and ura are shown).
         boolean upper = mate != Tile.ABSENT && index % 2 == (index < size - 14 ? 0 : 1);
-        return piece(tile, seat, Area.WALL, index, (column - (stacksPerSide - 1) / 2.0) * WALL_STEP - 0.08,
+        return piece(tile, seat, Area.WALL, index, (column - (stacksPerSide - 1) / 2.0) * WALL_STEP,
             TableGeometry.FELT_Y + (FLAT_CENTER + (upper ? DIMENSIONS.depth() : 0)), WALL_Z, 0, true, tile < 0);
     }
 }

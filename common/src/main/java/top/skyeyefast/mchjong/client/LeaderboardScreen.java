@@ -1,0 +1,153 @@
+package top.skyeyefast.mchjong.client;
+
+import java.util.List;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Util;
+import top.skyeyefast.mchjong.engine.MahjongVariant;
+import top.skyeyefast.mchjong.engine.stats.LeaderboardView;
+import top.skyeyefast.mchjong.text.CountedText;
+
+/**
+ * Server-wide rankings for one variant and player count. Categories switch locally; another variant is requested
+ * from the server. The viewer's own position stays visible below the list.
+ */
+public final class LeaderboardScreen extends Screen {
+    private record Group(MahjongVariant variant, int players) {}
+    private static final List<Group> GROUPS = List.of(new Group(MahjongVariant.RIICHI, 4), new Group(MahjongVariant.RIICHI, 3),
+        new Group(MahjongVariant.MCR, 4), new Group(MahjongVariant.SICHUAN, 4), new Group(MahjongVariant.TAIWAN, 4));
+    private static final int ROW = 24;
+    private final Screen parent;
+    private final LeaderboardView view;
+    private int board;
+    private int page;
+    private long changed = Util.getMillis();
+    private int left, top, span, panelHeight, listTop, rows;
+
+    public LeaderboardScreen(Screen parent, LeaderboardView view) {
+        super(Component.translatable("leaderboard.mchjong.title"));
+        this.parent = parent;
+        this.view = view;
+    }
+
+    public Screen parent() { return parent; }
+    @Override public boolean isPauseScreen() { return false; }
+    /** The panel draws its own dim backdrop; the vanilla blur would blur the panel drawn before the widgets. */
+    @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {}
+    @Override public void onClose() { minecraft.setScreen(minecraft.level == null ? null : parent); }
+
+    private LeaderboardView.Board current() { return view.boards().isEmpty() ? null : view.boards().get(Math.clamp(board, 0, view.boards().size() - 1)); }
+
+    private void select(Runnable change) { change.run(); changed = Util.getMillis(); rebuildWidgets(); }
+
+    @Override protected void init() {
+        span = Math.min(520, width - 24);
+        panelHeight = Math.min(height - 16, 360);
+        left = (width - span) / 2;
+        top = (height - panelHeight) / 2;
+        int x = left, y = top + 34;
+        int groupWidth = (span - 4 * (GROUPS.size() - 1)) / GROUPS.size();
+        for (var group : GROUPS) {
+            boolean selected = group.variant() == view.variant() && group.players() == view.players();
+            addRenderableWidget(MahjongButton.create(StatisticsLabels.variantName(group.variant(), group.players()),
+                    ignored -> ClientStatistics.leaderboard(group.variant(), group.players()))
+                .bounds(x, y, groupWidth, 18).build().navigation().selected(selected));
+            x += groupWidth + 4;
+        }
+        int count = Math.max(1, view.boards().size()), categoryWidth = (span - 4 * (count - 1)) / count;
+        for (int i = 0; i < view.boards().size(); i++) {
+            int index = i;
+            var category = view.boards().get(i).category();
+            addRenderableWidget(MahjongButton.create(StatisticsLabels.category(category, view.variant()), ignored -> select(() -> { board = index; page = 0; }))
+                .bounds(left + i * (categoryWidth + 4), y + 22, categoryWidth, 18).build().selected(index == board));
+        }
+        listTop = y + 50;
+        int listBottom = top + panelHeight - 30 - ROW - 6;
+        rows = Math.max(1, (listBottom - listTop) / ROW);
+        var current = current();
+        int entries = current == null ? 0 : current.entries().size(), pages = Math.max(1, (entries + rows - 1) / rows);
+        page = Math.clamp(page, 0, pages - 1);
+        int footerY = top + panelHeight - 24;
+        if (pages > 1) {
+            var previous = addRenderableWidget(MahjongButton.create(Component.literal("<"), ignored -> select(() -> page--))
+                .bounds(left, footerY, 24, 20).tooltip(Tooltip.create(Component.translatable("ui.mchjong.previous_page"))).build());
+            previous.active = page > 0;
+            var next = addRenderableWidget(MahjongButton.create(Component.literal(">"), ignored -> select(() -> page++))
+                .bounds(left + 28, footerY, 24, 20).tooltip(Tooltip.create(Component.translatable("ui.mchjong.next_page"))).build());
+            next.active = page + 1 < pages;
+        }
+        addRenderableWidget(MahjongButton.create(Component.translatable("gui.back"), ignored -> onClose())
+            .bounds(left + span - 100, footerY, 100, 20).build());
+    }
+
+    @Override public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        if (super.mouseClicked(event, doubleClick)) return true;
+        double x = event.x(), y = event.y(); int button = event.button();
+        var current = current();
+        if (button != 0 || current == null) return false;
+        if (x >= left && x < left + span && y >= listTop && y < listTop + rows * ROW) {
+            int index = page * rows + (int) ((y - listTop) / ROW);
+            if (index < current.entries().size()) { ClientStatistics.profile(current.entries().get(index).name()); return true; }
+        }
+        int ownY = listTop + rows * ROW + 6;
+        if (current.own() != null && x >= left && x < left + span && y >= ownY && y < ownY + ROW) {
+            ClientStatistics.profile(current.own().name());
+            return true;
+        }
+        return false;
+    }
+
+    @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        g.fill(0, 0, width, height, MahjongUi.BACKDROP);
+        MahjongUi.panel(g, left - 6, top, span + 12, panelHeight);
+        if (MahjongUi.big(null, font, title, 0, 0, MahjongUi.TEXT, 2, -1) <= span / 2 - 8)
+            MahjongUi.big(g, font, title, left + 2, top + 8, MahjongUi.TEXT, 2, -1);
+        else MahjongUi.text(g, font, title, left + 2, top + 10, span / 2 - 8, MahjongUi.TEXT, false, true);
+        var current = current();
+        if (current != null) {
+            var requirement = StatisticsLabels.requirement(current.category(), view.variant());
+            MahjongUi.text(g, font, requirement, left + span / 2, top + 12, span / 2 - 12, MahjongUi.MUTED, false, true);
+            if (current.entries().isEmpty())
+                MahjongUi.text(g, font, Component.translatable("leaderboard.mchjong.empty"), left, listTop + 12, span, MahjongUi.MUTED, true);
+            for (int row = 0; row < rows && page * rows + row < current.entries().size(); row++) {
+                var entry = current.entries().get(page * rows + row);
+                float enter = UiMotion.progress(UiMotion.stagger(changed, row, 45), UiMotion.SLIDE);
+                int y = listTop + row * ROW;
+                boolean hovered = mouseX >= left && mouseX < left + span && mouseY >= y && mouseY < y + ROW;
+                entry(g, entry, current.category(), left + UiMotion.slide(enter, 28), y, hovered, false);
+            }
+            if (current.own() != null) {
+                int y = listTop + rows * ROW + 6;
+                entry(g, current.own(), current.category(), left, y, mouseY >= y && mouseY < y + ROW && mouseX >= left && mouseX < left + span, true);
+            }
+        }
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
+    }
+
+    /**
+     * One ranking row on its own groove, the viewer's red: the place, large and in its medal color for the first three,
+     * the name, the qualifying matches and the value.
+     */
+    private void entry(GuiGraphicsExtractor g, LeaderboardView.Entry entry, LeaderboardView.Category category, int x, int y, boolean hovered, boolean own) {
+        int position = entry.position(), height = ROW - 4;
+        if (own) MahjongUi.ownGroove(g, x, y, span, height);
+        else MahjongUi.groove(g, x, y, span, height);
+        if (hovered && !own) g.fill(x + 1, y + 1, x + span - 1, y + height - 1, MahjongUi.HOVER);
+        var place = Component.literal(Integer.toString(position));
+        if (position <= 3) MahjongUi.big(g, font, place, x + 15, y + (height - 16) / 2, MahjongUi.rankColor(position), 2, 0);
+        else MahjongUi.big(g, font, place, x + 15, y + (height - 8) / 2, MahjongUi.MUTED, 1, 0);
+        int face = height - 6;
+        PlayerPortrait.draw(g, false, false, entry.name(), x + 32, y + 3, face);
+        String value = StatisticsLabels.value(category, entry.value());
+        int valueWidth = MahjongUi.big(g, font, Component.literal(value), x + span - 10, y + (height - 16) / 2,
+            position == 1 ? MahjongUi.ACCENT : MahjongUi.TEXT, 2, 1);
+        Component matches = CountedText.of("profile.mchjong.matches", 0, entry.matches());
+        int matchesWidth = font.width(matches);
+        MahjongUi.text(g, font, matches, x + span - 22 - valueWidth - matchesWidth, y + (height - 8) / 2, matchesWidth, MahjongUi.MUTED, false, true);
+        int nameX = x + 40 + face;
+        MahjongUi.text(g, font, Component.literal(entry.name()), nameX, y + (height - 8) / 2, x + span - 30 - valueWidth - matchesWidth - nameX,
+            MahjongUi.TEXT, false, true);
+    }
+}

@@ -22,7 +22,6 @@ public final class MahjongTableScreen extends AbstractContainerScreen<MahjongTab
 
     private void extractPanel(GuiGraphicsExtractor graphics, float partialTick, int mouseX, int mouseY) {
         MahjongUi.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
-        graphics.fill(leftPos + 1, topPos + 1, leftPos + imageWidth - 1, topPos + 3, MahjongUi.ACCENT);
         for (var slot : menu.slots) MahjongUi.slot(graphics, leftPos + slot.x, topPos + slot.y, false);
     }
 

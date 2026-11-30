@@ -82,7 +82,7 @@ public final class TaiwanRulesScreen extends Screen implements TableChildScreen 
             int selected = i;
             var name = Component.translatable(i == 0 ? "rules.mchjong.group.basic" : "taiwan.mchjong.payment_rules");
             addRenderableWidget(MahjongButton.create(name, ignored -> { category = selected; page = 0; init(); })
-                .bounds(layout.left(), layout.contentTop() + i * 22, layout.rail(), 20).tooltip(Tooltip.create(name)).build().navigation().selected(category == i));
+                .bounds(layout.left(), layout.contentTop() + i * 22, layout.rail(), 20).build().navigation().selected(category == i));
         }
         int rows = Math.max(1, (layout.paging() - layout.contentTop() - 14) / 24);
         pages = Math.max(1, (count + rows - 1) / rows); page = Math.clamp(page, 0, pages - 1);

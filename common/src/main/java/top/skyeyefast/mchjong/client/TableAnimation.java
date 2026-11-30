@@ -13,7 +13,12 @@ import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 /** Recipient-safe deal, draw and discard choreography on the shared table canvas. */
 final class TableAnimation implements TableDeal {
     private static final Map<MahjongTableBlockEntity, TableAnimation> TABLES = new WeakHashMap<>();
-    static TableAnimation of(MahjongTableBlockEntity table) { return TABLES.computeIfAbsent(table, ignored -> new TableAnimation()); }
+    static TableAnimation of(MahjongTableBlockEntity table) {
+        var animation = TABLES.computeIfAbsent(table, ignored -> new TableAnimation());
+        animation.position = table.getBlockPos();
+        return animation;
+    }
+    private net.minecraft.core.BlockPos position;
     private TableBoardState previous;
     private UUID table, incarnation;
     private long revision = -1, dealStarted = -10000;
@@ -49,11 +54,19 @@ final class TableAnimation implements TableDeal {
         return TaiwanTableScene.build(view).stream().map(TableAnimation::world).toList();
     }
     private static WorldTile world(TaiwanTableScene.Piece p) { return new WorldTile(p.tile(), p.seat(), p.area().name(), p.index(), p.position(), p.yaw(), p.flat() ? p.back() ? 90 : -90 : 0, p.back()); }
-    Pose worldPose(TaiwanTableScene.Piece piece, long now) { return worldPose(world(piece), now); }
+    Pose worldPose(TaiwanTableScene.Piece piece, long now) { return seated(world(piece), piece.dimensions(), now); }
     private static WorldTile world(McrTableScene.Piece p) { return new WorldTile(p.tile(), p.seat(), p.area().name(), p.index(), p.position(), p.yaw(), p.flat() ? p.back() ? 90 : -90 : 0, p.back()); }
     private static WorldTile world(SichuanTableScene.Piece p) { return new WorldTile(p.tile(), p.seat(), p.area().name(), p.index(), p.position(), p.yaw(), p.flat() ? p.back() ? 90 : -90 : 0, p.back()); }
-    Pose worldPose(McrTableScene.Piece piece, long now) { return worldPose(world(piece), now); }
-    Pose worldPose(SichuanTableScene.Piece piece, long now) { return worldPose(world(piece), now); }
+    Pose worldPose(McrTableScene.Piece piece, long now) { return seated(world(piece), piece.dimensions(), now); }
+    Pose worldPose(SichuanTableScene.Piece piece, long now) { return seated(world(piece), piece.dimensions(), now); }
+
+    /** The rendered and picked pose: the viewer's standing hand leans toward the seated camera (see {@link SeatedLean}). */
+    private Pose seated(WorldTile tile, TileDimensions dimensions, long now) {
+        var pose = worldPose(tile, now);
+        float lean = previous == null ? 0 : SeatedLean.degrees(position);
+        if (lean <= 0 || tile.seat() != previous.viewerSeat() || !tile.area().equals("HAND") || pose.pitch() != 0) return pose;
+        return new Pose(SeatedLean.position(pose.position(), pose.yaw(), lean, dimensions.height()), pose.yaw(), -lean, pose.tile(), pose.back());
+    }
     private Pose worldPose(WorldTile tile, long now) {
         var motion = worldMotions.get(key(tile));
         return !TableSettings.get().animations || motion == null || !motion.to().equals(pose(tile)) ? pose(tile) : motion.sample(now);

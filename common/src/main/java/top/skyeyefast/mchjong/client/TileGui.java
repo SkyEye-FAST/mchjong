@@ -89,10 +89,10 @@ public final class TileGui {
                 1, 1, 0, 0, width - 2, height - 2, TileMesh.TILE_WIDTH, TileMesh.TILE_HEIGHT, TileMesh.TILE_WIDTH, TileMesh.TILE_HEIGHT);
         } else {
             graphics.fill(0, 0, width, height, 0xfff4eedb);
-            int face = artwork;
+            float[] region = TileMesh.artworkRegion(artwork, (height - 2) / (float) Math.max(1, width - 2));
             graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, TileMesh.atlas(preset), 1, 1,
-                face % 8 * TileMesh.TILE_WIDTH, face / 8 * TileMesh.TILE_HEIGHT, width - 2, height - 2,
-                TileMesh.TILE_WIDTH, TileMesh.TILE_HEIGHT, TileMesh.ATLAS_WIDTH, TileMesh.ATLAS_HEIGHT);
+                region[0], region[1], width - 2, height - 2, Math.round(region[2]), Math.round(region[3]),
+                TileMesh.ATLAS_WIDTH, TileMesh.ATLAS_HEIGHT);
         }
         if (depth > 0 && !dimmed) {
             graphics.fill(1, 1, width - 1, 2, 0x55ffffff);

@@ -116,7 +116,7 @@ data class ReplayHand(
         require(decisions.all { it.seat < players && it.eventCursor <= events.size }) { "Invalid replay decision position" }
         for (seat in finalSeats) {
             require(
-                seat.name().length <= 128 && seat.hand().size <= 14 && seat.melds().size <= 4 &&
+                seat.name().length <= ReplayMatch.NAME_LIMIT && seat.hand().size <= 14 && seat.melds().size <= 4 &&
                     seat.river().size <= 100 && seat.norths().size <= 4 && seat.drawn() >= Tile.ABSENT,
             ) { "Invalid replay seat contents" }
             seat.hand().forEach(Tile::kind)

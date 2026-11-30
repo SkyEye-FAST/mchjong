@@ -29,7 +29,7 @@ public final class ReplayBrowserScreen extends Screen {
     @Override public boolean isPauseScreen() { return false; }
     @Override public void extractBackground(GuiGraphicsExtractor graphics, int x, int y, float partialTick) {}
     @Override protected void init() {
-        int span = Math.min(650, width - 20), left = (width - span) / 2;
+        int span = width - 32, left = 16;
         String text = search == null ? index.search() : search.getValue();
         search = addRenderableWidget(new MahjongEditBox(font, left, 42, span - 140, 20,
             Component.translatable("replay.mchjong.search")));
@@ -42,27 +42,28 @@ public final class ReplayBrowserScreen extends Screen {
                 ? "replay.mchjong.oldest" : "replay.mchjong.newest"), ignored -> refresh(0, !index.oldestFirst()))
             .bounds(left + span - 74, 42, 74, 20).build());
         selected = Math.clamp(selected, 0, Math.max(0, index.matches().size() - 1));
-        matches = addRenderableWidget(new MatchList(left, 68, span, height - 132));
+        matches = addRenderableWidget(new MatchList(left, 68, span, height - 136));
         matches.move(0);
         setInitialFocus(matches);
         var open = addRenderableWidget(MahjongButton.create(Component.translatable("replay.mchjong.open"), ignored -> matches.activate())
-            .bounds(left, height - 58, (span - 6) / 2, 20).build());
+            .bounds(left, height - 62, (span - 6) / 2, 22).build());
         var delete = addRenderableWidget(MahjongButton.create(Component.translatable("replay.mchjong.delete"), ignored -> confirmDelete())
-            .bounds(left + (span + 6) / 2, height - 58, (span - 6) / 2, 20).build());
+            .bounds(left + (span + 6) / 2, height - 62, (span - 6) / 2, 22).build().danger());
         open.active = delete.active = !index.matches().isEmpty();
         var previous = addRenderableWidget(MahjongButton.create(Component.literal("<"), ignored -> refresh(index.page() - 1, index.oldestFirst()))
-            .bounds(left, height - 30, 35, 20).build());
+            .bounds(left, height - 36, 35, 22).build());
         previous.active = index.page() > 0;
         var next = addRenderableWidget(MahjongButton.create(Component.literal(">"), ignored -> refresh(index.page() + 1, index.oldestFirst()))
-            .bounds(left + span - 35, height - 30, 35, 20).build());
+            .bounds(left + span - 35, height - 36, 35, 22).build());
         next.active = index.more();
         addRenderableWidget(MahjongButton.create(Component.translatable("gui.done"), ignored -> onClose())
-            .bounds(width / 2 - 55, height - 30, 110, 20).build());
+            .bounds(width / 2 - 55, height - 36, 110, 22).build());
     }
     @Override public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y, float partialTick) {
-        MahjongUi.backdrop(graphics, width, height, 650);
-        MahjongUi.text(graphics, font, title, matches.getX(), 11, matches.getWidth(), MahjongUi.TEXT, false);
-        graphics.centeredText(font, Component.translatable("replay.mchjong.archive_note", index.page() + 1), width / 2, 25, MahjongUi.MUTED);
+        graphics.fill(0, 0, width, height, MahjongUi.BACKDROP);
+        MahjongUi.panel(graphics, 6, 6, width - 12, height - 12);
+        int titleWidth = MahjongUi.big(graphics, font, title, 16, 16, MahjongUi.TEXT, 2, -1);
+        graphics.text(font, Component.translatable("replay.mchjong.archive_note", index.page() + 1), 16 + titleWidth + 10, 23, MahjongUi.MUTED, true);
         super.extractRenderState(graphics, x, y, partialTick);
     }
     @Override public void onClose() { minecraft.setScreen(minecraft.level == null ? null : parent); }
@@ -91,7 +92,7 @@ public final class ReplayBrowserScreen extends Screen {
         MatchList(int x, int y, int width, int height) { super(x, y, width, height, title); }
         private Component label(int entry) {
             var match = index.matches().get(entry);
-            return Component.literal(String.join("  ", match.names()));
+            return RoomMembers.names(match.names());
         }
         private Component standings(ReplayMatch.Header match) {
             if (match.finalRanks().isEmpty()) return Component.empty();
@@ -101,10 +102,10 @@ public final class ReplayBrowserScreen extends Screen {
             for (int i = 0; i < seats.size(); i++) {
                 int seat = seats.get(i);
                 if (i > 0) text.append("  ");
-                text.append(Component.literal(match.finalRanks().get(seat) + ". " + match.names().get(seat) + " "
-                    + (match.variant() == top.skyeyefast.mchjong.engine.MahjongVariant.TAIWAN
+                text.append(Component.literal(match.finalRanks().get(seat) + ". ")).append(RoomMembers.name(match.names().get(seat)))
+                    .append(" " + (match.variant() == top.skyeyefast.mchjong.engine.MahjongVariant.TAIWAN
                         ? String.format(java.util.Locale.ROOT, "%+d", match.taiwanScores().get(seat))
-                        : String.format(java.util.Locale.ROOT, "%+.1f", match.finalScores().get(seat)))));
+                        : String.format(java.util.Locale.ROOT, "%+.1f", match.finalScores().get(seat))));
             }
             return text;
         }
@@ -114,7 +115,7 @@ public final class ReplayBrowserScreen extends Screen {
         }
         private void activate() { if (!index.matches().isEmpty()) ClientReplays.open(index.matches().get(selected).id()); }
         @Override protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-            MahjongUi.panel(graphics, getX(), getY(), width, height);
+            MahjongUi.groove(graphics, getX(), getY(), width, height);
             graphics.enableScissor(getX(), getY(), getX() + width, getY() + height);
             if (index.matches().isEmpty()) graphics.centeredText(font, Component.translatable("replay.mchjong.empty"),
                 getX() + width / 2, getY() + 18, MahjongUi.MUTED);
@@ -122,8 +123,12 @@ public final class ReplayBrowserScreen extends Screen {
                 int y = getY() + i * ROW - scroll;
                 if (y + ROW < getY() || y > getY() + height) continue;
                 var match = index.matches().get(i);
-                graphics.fill(getX() + 3, y + 2, getX() + width - 3, y + ROW - 2, i == selected ? MahjongUi.SELECTED : MahjongUi.SURFACE);
-                if (isFocused() && i == selected) graphics.outline(getX() + 3, y + 2, width - 6, ROW - 4, MahjongUi.ACCENT);
+                // Rows are split by fine lines; the selected match is framed in brass.
+                if (i > 0) graphics.fill(getX() + 6, y, getX() + width - 6, y + 1, MahjongUi.INPUT);
+                if (i == selected) {
+                    graphics.fill(getX() + 2, y + 2, getX() + width - 2, y + ROW - 2, MahjongUi.HOVER);
+                    graphics.outline(getX() + 2, y + 2, width - 4, ROW - 4, MahjongUi.BRASS);
+                }
                 MahjongUi.text(graphics, font, label(i), getX() + 9, y + 7, width - 22, MahjongUi.TEXT, false);
                 String date = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm").withZone(ZoneId.systemDefault())
                     .format(Instant.ofEpochMilli(match.startedAt()));

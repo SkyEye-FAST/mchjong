@@ -40,6 +40,7 @@ public final class MchjongNeoForgeClient {
         top.skyeyefast.mchjong.client.RiichiAudio.tick();
         top.skyeyefast.mchjong.client.SeatedCamera.tick();
         top.skyeyefast.mchjong.client.ClientReplays.tick();
+        top.skyeyefast.mchjong.client.ClientStatistics.tick();
         top.skyeyefast.mchjong.client.TileFacePresets.tick();
     }
     @SubscribeEvent public static void close(net.neoforged.neoforge.event.GameShuttingDownEvent event) {

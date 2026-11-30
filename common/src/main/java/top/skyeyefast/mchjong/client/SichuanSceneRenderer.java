@@ -57,7 +57,7 @@ public final class SichuanSceneRenderer {
                     case BODY -> TileMesh.drawBody(pose, vertices, light, deck.material(), deck.back());
                     case FACE -> {
                         if (frame.tile() >= 0 && !frame.back())
-                            TileMesh.drawArtwork(pose, vertices, TileMesh.artwork(deck.tile(frame.tile())), light);
+                            TileMesh.drawArtwork(pose, vertices, TileMesh.artwork(deck.tile(frame.tile())), light, piece.dimensions());
                         else TileMesh.drawFace(pose, vertices, -1, true, light);
                     }
                     case PATTERN -> TileMesh.drawBackPattern(pose, vertices, faceDown, light);

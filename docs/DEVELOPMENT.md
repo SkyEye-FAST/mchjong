@@ -96,6 +96,29 @@ under `fabric/build/smoke/run/logs`. Inspect the current result and report which
 checks completed. For appearance and interaction changes, use the relevant
 loader's `runClient` task and inspect the affected screen directly.
 
+To compare a mahjong table layout without playing to the same state by hand,
+run the interface preview. It places an automatic table in an isolated world,
+seats the player against computer players and captures the table screen in the
+seated and immersive views at several window sizes:
+
+```sh
+./gradlew :fabric:runUiPreview --warning-mode fail
+```
+
+The screenshots are written to `fabric/build/preview/screens`, named after the
+GUI size and view, for example `480x270-immersive.png`. Optional Gradle
+properties select what is captured:
+
+| Property | Effect |
+| --- | --- |
+| `previewVariant` | `riichi` (default), `mcr`, `sichuan` or `taiwan` |
+| `previewScene` | `table` (default) stops on the player's first turn; `results` plays a rigged Riichi mahjong win and captures its settlement; `replay` ends that match and captures its replay in the middle and at the end of the hand |
+| `previewSizes` | Comma-separated windows as `width`x`height`@`GUI scale`; the default covers 480 x 270, 640 x 360, 427 x 240, 480 x 300 and 640 x 270 GUI sizes |
+| `previewLanguage` | Client language, `zh_cn` by default |
+| `previewPreset` | Rule preset of the table scene, as accepted by `/mchjong debug start` |
+| `previewSettleTicks` | Client ticks to wait before the first capture |
+| `previewStay` | `true` keeps the client open after the captures |
+
 `./gradlew buildAll --warning-mode fail` builds all current-profile loaders and
 runs the aggregate checks. The [snapshot workflow](../.github/workflows/snapshot.yml)
 currently invokes it on pushes and pull requests. That CI behavior does not make

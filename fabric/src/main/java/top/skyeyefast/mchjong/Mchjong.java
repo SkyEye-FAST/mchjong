@@ -47,9 +47,12 @@ public class Mchjong implements ModInitializer {
             top.skyeyefast.mchjong.config.ServerPresets::tick);
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTING.register(server -> {
             top.skyeyefast.mchjong.world.WorldSettings.of(server);
+            top.skyeyefast.mchjong.stats.StatisticsServer.start(server);
             top.skyeyefast.mchjong.config.ServerPresets.load(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
             top.skyeyefast.mchjong.world.BotServiceClient.load(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
         });
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(
+            top.skyeyefast.mchjong.stats.StatisticsServer::stop);
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             top.skyeyefast.mchjong.config.ServerPresets.send(handler.player);
             if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("patchouli"))
@@ -127,6 +130,7 @@ public class Mchjong implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(top.skyeyefast.mchjong.network.TaiwanViewPayload.TYPE,
             top.skyeyefast.mchjong.network.TaiwanViewPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(top.skyeyefast.mchjong.network.ReplayPayload.TYPE, top.skyeyefast.mchjong.network.ReplayPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(top.skyeyefast.mchjong.network.StatisticsPayload.TYPE, top.skyeyefast.mchjong.network.StatisticsPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(top.skyeyefast.mchjong.network.PresetBundlePayload.TYPE, top.skyeyefast.mchjong.network.PresetBundlePayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(top.skyeyefast.mchjong.network.StickAppearancePayload.TYPE, top.skyeyefast.mchjong.network.StickAppearancePayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(RiichiActionPayload.TYPE,

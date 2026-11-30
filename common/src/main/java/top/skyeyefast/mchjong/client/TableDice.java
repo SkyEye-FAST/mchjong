@@ -89,7 +89,7 @@ final class TableDice extends MahjongButton {
         int x = Math.max(4, Math.min(mouseX + 12, graphics.guiWidth() - width - 4));
         int y = Math.max(4, Math.min(mouseY - 28, graphics.guiHeight() - 28));
         graphics.nextStratum();
-        MahjongUi.panel(graphics, x, y, width, 24);
+        MahjongUi.groove(graphics, x, y, width, 24);
         for (int index = 0; index < faces.length; index++) {
             face(graphics, faces[index], x + 4 + 28 * index, y + 4);
             if (index > 0) graphics.text(font, "+", x + 28 * index - 5, y + 8, MahjongUi.TEXT, false);

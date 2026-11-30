@@ -374,25 +374,26 @@ public final class RiichiTableScreen extends Screen {
         boolean compactActions = immersive() && !TableResults.available(view);
         int columns, boxWidth, rows, startX, buttonHeight, buttonGap;
         if (compactActions) {
-            columns = Math.max(1, Math.min(3, count));
-            rows = Math.max(1, (count + columns - 1) / columns);
-            int maxStrip = 416;
-            boxWidth = Math.clamp((maxStrip - (columns - 1) * 8) / columns, 104, 168);
-            buttonHeight = 40;
-            buttonGap = 8;
+            // Immersive, the actions form one row in interface units above the right part of the hand.
+            float unit = TableCanvas.interfaceScale(true);
+            columns = Math.max(1, count);
+            rows = 1;
+            buttonGap = Math.round(4 * unit);
+            boxWidth = Math.clamp((layoutWidth * 3 / 5 - (columns - 1) * buttonGap) / columns, Math.round(40 * unit), Math.round(76 * unit));
+            buttonHeight = Math.round(18 * unit);
             int stripWidth = columns * boxWidth + (columns - 1) * buttonGap;
-            startX = layoutWidth - stripWidth - 32;
-            actionTop = (hand == null ? layoutHeight - 112 : hand.top() - 12) - rows * (buttonHeight + buttonGap);
+            startX = layoutWidth - stripWidth - Math.round(8 * unit);
+            actionTop = (hand == null ? layoutHeight - 112 : hand.top() - Math.round(4 * unit)) - buttonHeight;
         } else {
-            int scale = immersive() ? 2 : 1;
-            int actionWidth = layoutWidth - 20 * scale - (!immersive() && automation.available() ? automation.width(layoutWidth) + 8 : 0);
-            columns = Math.min(Math.max(1, count), Math.max(1, Math.min(3, actionWidth / (88 * scale))));
-            boxWidth = Math.min(132 * scale, (actionWidth - (columns - 1) * 4 * scale) / columns);
+            float scale = TableCanvas.interfaceScale(immersive());
+            int actionWidth = layoutWidth - Math.round(20 * scale) - (!immersive() && automation.available() ? automation.width(layoutWidth) + 8 : 0);
+            columns = Math.min(Math.max(1, count), Math.max(1, Math.min(3, actionWidth / (Math.round(88 * scale)))));
+            boxWidth = Math.min(Math.round(132 * scale), (actionWidth - (columns - 1) * Math.round(4 * scale)) / columns);
             rows = Math.max(1, (count + columns - 1) / columns);
-            buttonHeight = 26 * scale;
-            buttonGap = 4 * scale;
-            actionTop = (hand == null || TableResults.available(view) ? layoutHeight - 43 * scale : hand.top() - 34 * scale) - (rows - 1) * 30 * scale;
-            startX = layoutWidth - 10 * scale - columns * (boxWidth + buttonGap) + buttonGap;
+            buttonHeight = Math.round(26 * scale);
+            buttonGap = Math.round(4 * scale);
+            actionTop = (hand == null || TableResults.available(view) ? layoutHeight - Math.round(43 * scale) : hand.top() - Math.round(34 * scale)) - (rows - 1) * Math.round(30 * scale);
+            startX = layoutWidth - Math.round(10 * scale) - columns * (boxWidth + buttonGap) + buttonGap;
         }
         if (immersive()) board = new TableBoard(TableBoardState.live(view), 20, layoutWidth - 20, 68,
             hand == null ? layoutHeight - 112 : hand.top() - 24, layoutHeight, true);
@@ -401,7 +402,6 @@ public final class RiichiTableScreen extends Screen {
         if (riichi) {
             var button = MahjongButton.create(Component.translatable(choosingRiichi ? "ui.mchjong.cancel_riichi" : "action.mchjong.riichi"),
                 ignored -> toggleRiichi()).bounds(startX, actionTop, boxWidth, buttonHeight).build();
-            button.setTooltip(Tooltip.create(button.getMessage()));
             addRenderableWidget(button);
             decisionButtons.add(button);
             slot++;
@@ -413,43 +413,44 @@ public final class RiichiTableScreen extends Screen {
             CalloutButton button = new CalloutButton(startX + slot % columns * (boxWidth + buttonGap),
                 actionTop + slot / columns * (buttonHeight + buttonGap), boxWidth, buttonHeight, label, action,
                 () -> send(snapshot, index));
-            button.setTooltip(Tooltip.create(label));
             addRenderableWidget(button);
             callouts.add(button);
             decisionButtons.add(button);
             slot++;
         }
         if (TableResults.available(view) && TableSettings.get().show(TableSettings.Information.RESULTS)) {
-            int scale = immersive() ? 2 : 1;
+            float scale = TableCanvas.interfaceScale(immersive());
+            String viewKey = immersive() ? "ui.mchjong.view_seated" : "ui.mchjong.view_immersive";
+            int viewWidth = Math.round((font.width(Component.translatable(viewKey)) + 14) * scale);
+            var frame = new ResultFrame(layoutWidth, layoutHeight, scale, layoutWidth - Math.round(10 * scale) - viewWidth);
+            var tableButton = resultsExpanded ? frame.tableButton()
+                : new net.minecraft.client.gui.navigation.ScreenRectangle(Math.round(10 * scale), uiHeight() - Math.round(48 * scale), boxWidth, Math.round(20 * scale));
             addRenderableWidget(MahjongButton.create(Component.translatable(resultsExpanded ? "ui.mchjong.view_table" : "ui.mchjong.view_results"),
-                ignored -> { RiichiAudio.finishResult(); resultsExpanded = !resultsExpanded; rebuild(); }).bounds(10 * scale, uiHeight() - 48 * scale, boxWidth, 20 * scale).build());
+                ignored -> { RiichiAudio.finishResult(); resultsExpanded = !resultsExpanded; rebuild(); })
+                .bounds(tableButton.left(), tableButton.top(), tableButton.width(), tableButton.height()).build());
             if (resultsExpanded) {
                 int tabs = view.phase() == RiichiView.Phase.MATCH_END ? 3 : 2;
-                int panelWidth = Math.min(layoutWidth - 20 * scale, 520 * scale);
-                int panelLeft = (layoutWidth - panelWidth) / 2;
-                int tabWidth = panelWidth / tabs;
                 for (int i = 0; i < tabs; i++) {
                     var page = TableResults.Page.values()[i];
                     var button = MahjongButton.create(Component.translatable("ui.mchjong.result_page." + i), ignored -> {
                         RiichiAudio.finishResult();
                         resultPage = page; results = null; rebuild();
-                    }).bounds(panelLeft + i * tabWidth, 34 * scale, tabWidth - 3 * scale, 20 * scale).build();
+                    }).bounds(frame.tabX(i, tabs), frame.top(), frame.tabWidth(tabs), frame.tabHeight()).build();
                     button.selected(page == resultPage);
                     addRenderableWidget(button);
                 }
-                int panelTop = 58 * scale;
-                int panelHeight = layoutHeight - panelTop - 54 * scale;
-                if (resultPage != TableResults.Page.HAND) panelHeight = Math.min(panelHeight, (48 + view.seats().size() * 26) * scale);
+                var body = frame.body();
                 results = addRenderableWidget(new TableResults(font, view, facePreset(), tileMaterial(), tileBack(), tileBackPreset(),
-                    panelLeft, panelTop, panelWidth, panelHeight,
-                    selectedWinner, resultPage, resultStarted, immersive() ? 2 : 1).readout(RiichiAudio.result(view)));
+                    body.left(), body.top(), body.width(), body.height(),
+                    selectedWinner, resultPage, resultStarted, scale).readout(RiichiAudio.result(view)));
             }
         }
         addRenderableWidget(turnClock);
         addRenderableWidget(hints);
         addRenderableWidget(dice);
+        // Immersive, every caption is drawn in interface units like the controls around it.
         if (immersive()) for (var child : children())
-            if (child instanceof MahjongButton button && button.getHeight() >= 30) button.textScale(2);
+            if (child instanceof MahjongButton button) button.textScale(TableCanvas.interfaceScale(true));
         if (hintFocus && hints.visible) setFocused(hints);
     }
 
@@ -539,11 +540,11 @@ public final class RiichiTableScreen extends Screen {
             int seconds = (Math.max(0, ticks - (standings ? RiichiGame.SETTLEMENT_TICKS : 0)) + 19) / 20;
             String key = view.phase() == RiichiView.Phase.HAND_END ? "ui.mchjong.next_hand"
                 : standings ? "ui.mchjong.final_scores" : "ui.mchjong.lobby";
-            int scale = immersive() ? 2 : 1;
+            float scale = TableCanvas.interfaceScale(immersive());
             String viewKey = immersive() ? "ui.mchjong.view_seated" : "ui.mchjong.view_immersive";
-            int viewWidth = (font.width(Component.translatable(viewKey)) + 14) * scale;
+            int viewWidth = Math.round((font.width(Component.translatable(viewKey)) + 14) * scale);
             boolean drawer = view.handling() != null;
-            int countdownWidth = uiWidth() - 24 * scale - viewWidth - (drawer ? 76 * scale : 0);
+            int countdownWidth = uiWidth() - Math.round(24 * scale) - viewWidth - (drawer ? Math.round(76 * scale) : 0);
             var readout = RiichiAudio.result(view);
             boolean reading = !view.wins().isEmpty() && ticks - (standings ? RiichiGame.SETTLEMENT_TICKS : 0) > RiichiGame.SETTLEMENT_TICKS;
             Component caption = Component.translatable(key, seconds);
@@ -551,25 +552,31 @@ public final class RiichiTableScreen extends Screen {
                 ? "ui.mchjong.readout_waiting" : "action.mchjong.skip_settlement");
             if (skip >= 0 && !skipped && reading) help = help.copy().append("\n").append(Component.translatable(
                 readout != null && !readout.complete() ? "ui.mchjong.readout_active" : "ui.mchjong.readout_waiting"));
+            // With the settlement open the countdown is the frame's primary action; over the table it spans the top.
+            boolean framed = resultsExpanded && TableSettings.get().show(TableSettings.Information.RESULTS);
+            var frame = new ResultFrame(uiWidth(), uiHeight(), scale);
+            var bounds = framed ? frame.primary() : new net.minecraft.client.gui.navigation.ScreenRectangle(Math.round(10 * scale), Math.round(8 * scale), countdownWidth, Math.round(20 * scale));
             var countdown = MahjongButton.create(caption, ignored -> send(view, skip))
-                .bounds(10 * scale, 8 * scale, countdownWidth, 20 * scale)
+                .bounds(bounds.left(), bounds.top(), bounds.width(), bounds.height())
                 .tooltip(Tooltip.create(help)).build().textScale(scale).primary();
             countdown.active = skip >= 0 && !skipped;
             addRenderableWidget(countdown);
-            if (drawer) addRenderableWidget(drawerButton(view.viewerSeat(), 14 * scale + countdownWidth, scale));
+            if (drawer) addRenderableWidget(framed
+                ? TableToolbar.drawer(pos, view.viewerSeat(), frame.tableButton().right() + Math.round(5 * scale), frame.footer(), scale, this::cancelHandling)
+                : drawerButton(view.viewerSeat(), Math.round(14 * scale) + countdownWidth, scale));
             addRenderableWidget(MahjongButton.create(Component.translatable(viewKey), ignored -> toggleView())
-                .bounds(uiWidth() - 10 * scale - viewWidth, 8 * scale, viewWidth, 20 * scale)
-                .tooltip(Tooltip.create(Component.translatable(viewKey))).build().textScale(scale));
+                .bounds(uiWidth() - Math.round(10 * scale) - viewWidth, Math.round(8 * scale), viewWidth, Math.round(20 * scale))
+                .build().textScale(scale));
             return;
         }
         TableToolbar.build(this, pos, room(), uiWidth(), immersive(), this::toggleView)
             .forEach(this::addRenderableWidget);
         if (immersive() && view.handling() != null)
-            addRenderableWidget(drawerButton(view.viewerSeat(), 16, 2));
+            addRenderableWidget(drawerButton(view.viewerSeat(), TableCanvas.units(8, true), TableCanvas.interfaceScale(true)));
     }
 
-    private MahjongButton drawerButton(int side, int x, int scale) {
-        return TableToolbar.drawer(pos, side, x, 8 * scale, scale, this::cancelHandling);
+    private MahjongButton drawerButton(int side, int x, float scale) {
+        return TableToolbar.drawer(pos, side, x, Math.round(8 * scale), scale, this::cancelHandling);
     }
 
     void configureVisibility(top.skyeyefast.mchjong.engine.PlayerHandVisibility visibility) {
@@ -599,15 +606,15 @@ public final class RiichiTableScreen extends Screen {
         var vote = view.exitVote();
         if (vote == null) return;
         int layoutWidth = uiWidth(), layoutHeight = uiHeight();
-        int scale = immersive() ? 2 : 1;
-        int span = Math.min(360 * scale, layoutWidth - 24 * scale), left = (layoutWidth - span) / 2;
-        int y = layoutHeight / 2 + 30 * scale;
+        float scale = TableCanvas.interfaceScale(immersive());
+        int span = Math.min(Math.round(360 * scale), layoutWidth - Math.round(24 * scale)), left = (layoutWidth - span) / 2;
+        int y = layoutHeight / 2 + Math.round(30 * scale);
         var agree = MahjongButton.create(Component.translatable("ui.mchjong.exit_agree"), ignored ->
-            sessionControl(view.tableId(), TableSessionControlPayload.Operation.ANSWER_EXIT, vote.id(), true)).bounds(left, y, (span - 4 * scale) / 2, 20 * scale).build().textScale(scale);
+            sessionControl(view.tableId(), TableSessionControlPayload.Operation.ANSWER_EXIT, vote.id(), true)).bounds(left, y, (span - Math.round(4 * scale)) / 2, Math.round(20 * scale)).build().textScale(scale);
         agree.active = !vote.agreed().contains(view.viewerSeat());
         addRenderableWidget(agree);
         addRenderableWidget(MahjongButton.create(Component.translatable("ui.mchjong.exit_reject"), ignored ->
-            sessionControl(view.tableId(), TableSessionControlPayload.Operation.ANSWER_EXIT, vote.id(), false)).bounds(left + (span + 4 * scale) / 2, y, (span - 4 * scale) / 2, 20 * scale).build().textScale(scale));
+            sessionControl(view.tableId(), TableSessionControlPayload.Operation.ANSWER_EXIT, vote.id(), false)).bounds(left + (span + Math.round(4 * scale)) / 2, y, (span - Math.round(4 * scale)) / 2, Math.round(20 * scale)).build().textScale(scale));
     }
 
     private void buildLobby(TableRoomView room, RiichiRoomSettings settings) {
@@ -839,7 +846,7 @@ public final class RiichiTableScreen extends Screen {
                 }
             }
         }
-        int statusScale = immersive() ? 2 : 1;
+        float statusScale = TableCanvas.interfaceScale(immersive());
         if (hand != null && results == null) hand.render(graphics, selectedTile, hoveredTile, tile -> {
             for (var piece : scene) if (piece.area() == RiichiTableScene.Area.HAND && piece.seat() == view.viewerSeat() && piece.tile() == tile)
                 return highlight(pos, piece);
@@ -859,21 +866,16 @@ public final class RiichiTableScreen extends Screen {
         if (!TableResults.available(view)) information.renderFocus(font, graphics, view, layoutWidth, layoutHeight, immersive(),
             TableHud.exclusions(this, privateHandBounds, hints.popupBounds(), board), facePreset());
         informationTooltip = information.tooltip(drawMouseX, drawMouseY);
+        if (results != null) new ResultFrame(layoutWidth, layoutHeight, TableCanvas.interfaceScale(immersive())).paint(graphics);
         super.extractRenderState(graphics, drawMouseX, drawMouseY, partialTick);
         renderStatuses(graphics, view);
-        if (!turnClock.visible && settings.show(TableSettings.Information.HELP)) {
-            String helpKey = TableResults.available(view) ? "ui.mchjong.result_help"
-                : choosingRiichi ? "ui.mchjong.riichi_help" : "ui.mchjong.help." + settings.discardMode.name().toLowerCase(java.util.Locale.ROOT);
-            Component help = Component.translatable(helpKey);
-            renderFooter(graphics, help, 0xffe0deca);
-        }
         if (informationTooltip != null && !overWidget(drawMouseX, drawMouseY)) {
             graphics.pose().pushMatrix();
             graphics.pose().scale(statusScale, statusScale);
-            graphics.setTooltipForNextFrame(font, font.split(informationTooltip, Math.min(320, layoutWidth / statusScale - 24)),
+            graphics.setTooltipForNextFrame(font, font.split(informationTooltip, Math.min(320, (int) (layoutWidth / statusScale) - 24)),
                 (screenWidth, screenHeight, x, y, w, h) -> net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner.INSTANCE
-                    .positionTooltip(layoutWidth / statusScale, layoutHeight / statusScale, x, y, w, h),
-                drawMouseX / statusScale, drawMouseY / statusScale, true);
+                    .positionTooltip((int) (layoutWidth / statusScale), (int) (layoutHeight / statusScale), x, y, w, h),
+                (int) (drawMouseX / statusScale), (int) (drawMouseY / statusScale), true);
             graphics.pose().popMatrix();
         }
         hints.renderPopup(graphics, font, facePreset());
@@ -891,21 +893,24 @@ public final class RiichiTableScreen extends Screen {
 
     private void layoutTurnControls(RiichiView view) {
         if (TableResults.available(view)) return;
-        int scale = immersive() ? 2 : 1;
+        float scale = TableCanvas.interfaceScale(immersive());
         privateHandBounds = privateHandBounds(view);
-        int bottom = privateHandBounds.top() - 6 * scale;
+        int bottom = privateHandBounds.top() - Math.round(6 * scale);
         // Keep a stable clock lane even between turns, so controls never jump as time expires.
         if (!immersive() && bottom - 28 - actionHeight < information.bottom() + 4
             && privateHandBounds.bottom() + 6 + actionHeight + 28 <= uiHeight() - 24)
             bottom = uiHeight() - 24;
-        int top = bottom - 28 * scale - actionHeight;
+        // Immersive, the actions sit on the hand and the clock stands above them; seated, the clock lane is below.
+        int top = immersive() ? privateHandBounds.top() - Math.round(4 * scale) - actionHeight : bottom - Math.round(28 * scale) - actionHeight;
         int shift = top - actionTop;
         for (var button : decisionButtons) button.setY(button.getY() + shift);
         actionTop = top;
         if (view.viewerSeat() < view.clocks().size()) {
             var table = (MahjongTableBlockEntity) minecraft.level.getBlockEntity(pos);
+            // Immersive, the clock stands left of the action row, clear of the right hand.
+            int actionsLeft = decisionButtons.stream().mapToInt(net.minecraft.client.gui.components.AbstractWidget::getX).min().orElse(uiWidth() - Math.round(12 * scale));
             turnClock.update(view.clocks().get(view.viewerSeat()).after(table.clientViewAgeMillis()),
-                uiWidth() - 16 * scale, bottom, scale);
+                immersive() ? actionsLeft - Math.round(4 * scale) : uiWidth() - Math.round(16 * scale), immersive() ? privateHandBounds.top() - Math.round(4 * scale) : bottom, scale);
         }
     }
 
@@ -947,39 +952,36 @@ public final class RiichiTableScreen extends Screen {
     private void renderStatuses(GuiGraphicsExtractor graphics, RiichiView view) {
         if (TableResults.available(view)) return;
         var captions = new ArrayList<Component>();
-        if (choosingRiichi) captions.add(Component.translatable("ui.mchjong.choose_riichi"));
-        if (dealing()) captions.add(Component.translatable(immersive() ? "ui.mchjong.dealing.immersive" : "ui.mchjong.dealing"));
-        else if (TableSettings.get().animations && animation() != null) for (var cue : animation().cues(Util.getMillis()))
+        var calls = new ArrayList<Long>();
+        if (dealing()) { captions.add(Component.translatable(immersive() ? "ui.mchjong.dealing.immersive" : "ui.mchjong.dealing")); calls.add(-1L); }
+        else if (TableSettings.get().animations && animation() != null) for (var cue : animation().cues(Util.getMillis())) {
             captions.add(playerName(view, cue.seat()).copy().append("  ").append(Component.translatable(cue.key())));
+            calls.add(cue.started());
+        }
         if (captions.isEmpty()) return;
-        int scale = immersive() ? 2 : 1;
+        float scale = TableCanvas.interfaceScale(immersive());
         var occupied = TableHud.exclusions(this, privateHandBounds, hints.popupBounds(), board);
         occupied.addAll(information.bounds());
-        int textWidth = captions.stream().mapToInt(font::width).max().orElse(0) * scale;
+        int textWidth = (int) Math.ceil(captions.stream().mapToInt(font::width).max().orElse(0) * scale);
         var bounds = TableStatusLayout.of(uiWidth(), uiHeight(), textWidth,
-            ((captions.size() - 1) * 13 + font.lineHeight) * scale, 4 * scale, occupied);
+            Math.round(((captions.size() - 1) * 13 + font.lineHeight) * scale), Math.round(4 * scale), occupied);
         if (bounds == null) return;
         graphics.pose().pushMatrix();
         graphics.pose().translate(bounds.left(), bounds.top());
         graphics.pose().scale(scale, scale);
-        for (int line = 0; line < captions.size(); line++)
-            MahjongUi.text(graphics, font, captions.get(line), 0, line * 13,
-                bounds.width() / scale, MahjongUi.MUTED, true, true);
-        graphics.pose().popMatrix();
-    }
-
-    private void renderFooter(GuiGraphicsExtractor graphics, Component text, int color) {
-        int scale = immersive() ? 2 : 1;
-        int left = immersive() ? 208 : 10;
-        graphics.pose().pushMatrix();
-        graphics.pose().translate(left, uiHeight() - 13 * scale);
-        graphics.pose().scale(scale, scale);
-        int available = (uiWidth() - left - (hints.visible ? 48 * scale : 10)) / scale;
-        if (TableResults.available(view())) {
-            var lines = font.split(text, available);
-            for (int line = 0; line < lines.size(); line++)
-                graphics.text(font, lines.get(line), 0, (line - lines.size() + 1) * 11, color, true);
-        } else graphics.text(font, font.plainSubstrByWidth(text.getString(), available), 0, 0, color, true);
+        long now = Util.getMillis();
+        for (int line = 0; line < captions.size(); line++) {
+            long started = calls.get(line);
+            if (started >= 0) {
+                // A call slides in as brass words on their own, then fades before the cue expires.
+                float enter = UiMotion.progress(started, 200), leave = UiMotion.progress(started + 800, 300);
+                float alpha = UiMotion.alpha(enter) * (1 - leave);
+                int span = Math.round(bounds.width() / scale);
+                if (alpha > 0.03f) MahjongUi.text(graphics, font, captions.get(line), -UiMotion.slide(enter, 24), line * 13,
+                    span, MahjongUi.fade(MahjongUi.ACCENT, alpha), true, true);
+            } else MahjongUi.text(graphics, font, captions.get(line), 0, line * 13,
+                Math.round(bounds.width() / scale), MahjongUi.MUTED, true, true);
+        }
         graphics.pose().popMatrix();
     }
 
@@ -1005,15 +1007,15 @@ public final class RiichiTableScreen extends Screen {
             }
         }
         if (handLeft != Double.POSITIVE_INFINITY) hintCenter = (int) Math.round((handLeft + handRight) / 2);
-        int hintScale = immersive() ? 2 : 1;
-        int halfWidth = information.hintHalfWidth(hintCenter, hintBottom, Math.min(hintCenter - 8, layoutWidth - 8 - hintCenter), 57 * hintScale);
+        float hintScale = TableCanvas.interfaceScale(immersive());
+        int halfWidth = information.hintHalfWidth(hintCenter, hintBottom, Math.min(hintCenter - 8, layoutWidth - 8 - hintCenter), Math.round(57 * hintScale));
         for (var child : children()) if (child instanceof AbstractWidget widget && widget != hints && widget != dice
-            && widget.visible && widget.getY() < hintBottom && widget.getBottom() > hintBottom - 57 * hintScale) {
+            && widget.visible && widget.getY() < hintBottom && widget.getBottom() > hintBottom - Math.round(57 * hintScale)) {
             if (widget.getX() > hintCenter) halfWidth = Math.min(halfWidth, widget.getX() - hintCenter - 4);
             else if (widget.getRight() < hintCenter) halfWidth = Math.min(halfWidth, hintCenter - widget.getRight() - 4);
         }
         int hintLeft = hintCenter - halfWidth, hintRight = hintCenter + halfWidth;
-        hints.update(view, layoutWidth, board == null ? actionTop - 22 : layoutHeight - 16 * hintScale, hintLeft, hintRight,
+        hints.update(view, layoutWidth, board == null ? actionTop - 22 : layoutHeight - Math.round(16 * hintScale), hintLeft, hintRight,
             hintBottom, board == null ? information.bottom() + 4 : 38, hintScale);
     }
 
@@ -1037,10 +1039,10 @@ public final class RiichiTableScreen extends Screen {
 
     private void renderExitVote(GuiGraphicsExtractor graphics, RiichiView view) {
         var vote = view.exitVote();
-        int scale = immersive() ? 2 : 1;
+        float scale = TableCanvas.interfaceScale(immersive());
         graphics.pose().pushMatrix();
         graphics.pose().scale(scale, scale);
-        int layoutWidth = uiWidth() / scale, layoutHeight = uiHeight() / scale;
+        int layoutWidth = (int) (uiWidth() / scale), layoutHeight = (int) (uiHeight() / scale);
         int span = Math.min(360, layoutWidth - 24), left = (layoutWidth - span) / 2, top = layoutHeight / 2 - 64;
         graphics.fill(left - 6, top, left + span + 6, layoutHeight / 2 + 56, 0xf21a2a2e);
         graphics.outline(left - 6, top, span + 12, 120, 0xffc4a469);
@@ -1285,18 +1287,22 @@ public final class RiichiTableScreen extends Screen {
         @Override protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
             renderSurface(graphics);
             RiichiView view = view();
-            float scale = immersive() ? 2 : 1;
+            float scale = TableCanvas.interfaceScale(immersive());
             int icons = view != null && TableSettings.get().actionTiles ? Math.round(actionPreviewWidth(view, action) * scale) : 0;
-            boolean caption = icons == 0 || width >= icons + 36;
+            // The caption always shows; the tile preview joins it only where both fit.
+            if (width < icons + (font.width(getMessage()) + 16) * scale) icons = 0;
+            boolean caption = true;
             int captionWidth = Math.max(16, (int) ((width - icons - 16) / scale));
-            var lines = caption ? font.split(getMessage(), captionWidth).stream().limit(2).toList() : List.<net.minecraft.util.FormattedCharSequence>of();
+            var wrapped = font.split(getMessage(), captionWidth);
+            captionFits(wrapped.size() <= 2);
+            var lines = caption ? wrapped.stream().limit(2).toList() : List.<net.minecraft.util.FormattedCharSequence>of();
             graphics.pose().pushMatrix();
             graphics.pose().translate(getX() + 8, getY() + height / 2f);
             graphics.pose().scale(scale, scale);
             int y = -lines.size() * font.lineHeight / 2;
             for (var line : lines) {
                 graphics.text(font, line, (captionWidth - font.width(line)) / 2,
-                    y, captionColor(), false);
+                    y, style().caption(), false);
                 y += font.lineHeight;
             }
             graphics.pose().popMatrix();
@@ -1304,7 +1310,7 @@ public final class RiichiTableScreen extends Screen {
                 ActionPreview preview = ActionPreview.of(view, action);
                 int x = getX() + (caption ? width - icons + 3 : (width - icons) / 2 + 3);
                 graphics.pose().pushMatrix();
-                graphics.pose().translate(x, getY() + (height - 14 * scale) / 2);
+                graphics.pose().translate(x, getY() + (height - Math.round(14 * scale)) / 2f);
                 graphics.pose().scale(scale, scale);
                 if (preview.meld() != null) TileGui.meld(graphics, preview.meld(), view.viewerSeat(), 0, 0, 9, facePreset());
                 else for (int i = 0; i < preview.tiles().size(); i++)

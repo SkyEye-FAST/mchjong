@@ -34,6 +34,13 @@ public final class McrCodec {
 
     public static String saveSession(McrSession session) { return encode(session.save(), MAX_SESSION_CHARS); }
 
+    static Gson tableJson() { return JSON; }
+
+    static McrSession restoreTableState(JsonElement tree) {
+        requireFields(tree, McrSession.State.class);
+        return McrSession.restore(JSON.fromJson(tree, McrSession.State.class));
+    }
+
     public static McrSession restoreSession(String json) {
         try {
             return McrSession.restore(decode(json, McrSession.State.class, MAX_SESSION_CHARS));

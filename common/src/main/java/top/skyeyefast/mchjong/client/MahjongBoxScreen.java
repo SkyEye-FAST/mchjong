@@ -106,7 +106,6 @@ public final class MahjongBoxScreen extends AbstractContainerScreen<MahjongBoxMe
 
     private void extractPanel(GuiGraphicsExtractor graphics, float partialTick, int mouseX, int mouseY) {
         MahjongUi.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
-        graphics.fill(leftPos + 1, topPos + 1, leftPos + imageWidth - 1, topPos + 3, MahjongUi.ACCENT);
         graphics.fill(leftPos + 189, topPos + 16, leftPos + 190, topPos + 104, MahjongUi.EDGE);
         graphics.fill(leftPos + 189, topPos + 134, leftPos + 190, topPos + imageHeight - 8, MahjongUi.EDGE);
         graphics.fill(leftPos + 196, topPos + 112, leftPos + 290, topPos + 113, MahjongUi.EDGE);
