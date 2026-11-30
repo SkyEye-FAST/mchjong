@@ -42,6 +42,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Keep the replay's player names clear of the control bar and the export button.
 - Keep the replay controls on screen in small windows by giving the wall and hand controls a row of their own when one row does not fit.
 - Draw riichi and honba sticks in their real proportions with their counts beside them, instead of squeezing them into small blocks.
+- Keep quick toggles visible throughout active hands in every variant, and keep announcements, status messages, and turn controls clear of the seated player cards.
 
 ## [0.10.0] - 2026-10-17
 

@@ -108,6 +108,25 @@ final class TableHud {
         return occupied;
     }
 
+    static ScreenRectangle seatedHeaderAndCards(int width) {
+        return new ScreenRectangle(0, 0, width, RiichiHud.SEATED_CARD_BOTTOM);
+    }
+
+    static void status(Font font, GuiGraphics g, Component message, int color, int width, int height,
+                       boolean immersive, List<ScreenRectangle> occupied) {
+        if (immersive) {
+            float scale = TableCanvas.interfaceScale(true);
+            g.pose().pushPose(); g.pose().translate(0, 0, 400); g.pose().scale(scale, scale, 1);
+            g.drawCenteredString(font, message, (int) (width / scale) / 2, 183, color);
+            g.pose().popPose();
+            return;
+        }
+        var bounds = TableStatusLayout.of(width, height, font.width(message), font.lineHeight + 1, 4, occupied);
+        if (bounds == null) return;
+        MahjongUi.text(g, font, message, bounds.left(), bounds.top(), bounds.width(), color, true, true);
+        occupied.add(bounds);
+    }
+
     static void render(Font font, GuiGraphics g, TableBoardState state, TableRoomView room, List<Component> statuses,
                        int width, int height, boolean immersive, List<ScreenRectangle> occupied, TileFacePreset preset, TileMaterial material,
                        net.minecraft.world.item.DyeColor back, net.minecraft.resources.ResourceLocation backPreset,
@@ -173,6 +192,7 @@ final class TableHud {
                 g.renderTooltip(font, font.split(hover, 260), mouseX, mouseY);
             }
         }
+        if (!immersive) occupied.add(seatedHeaderAndCards(width));
         // Immersive, the river outlines the focused discard itself; the badge stands in only for a hidden river.
         if (room.exitVote() == null && state.focus() != null && (!immersive && settings.show(TableSettings.Information.FOCUS) || !settings.showRiver)) {
             float scale = TableCanvas.interfaceScale(immersive);
@@ -184,6 +204,7 @@ final class TableHud {
             if (bounds == null || bounds.width() < 22 * scale) return;
             int x = bounds.left(), y = bounds.top(), span = bounds.width();
             MahjongUi.groove(g, x, y, span, badge);
+            occupied.add(bounds);
             text(font, g, label, Math.round(x + 4 * scale), Math.round(y + 5 * scale), Math.round(span - 22 * scale), MahjongUi.ACCENT, scale);
             TileGui.tileArtwork(g, state.focus().tile(), Math.round(x + span - 15 * scale), Math.round(y + scale), Math.round(9 * scale), false, false, false, false, 0, preset, material, back, backPreset, artwork);
         }
