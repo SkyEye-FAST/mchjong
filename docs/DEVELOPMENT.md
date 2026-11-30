@@ -112,7 +112,7 @@ properties select what is captured:
 | Property | Effect |
 | --- | --- |
 | `previewVariant` | `riichi` (default), `mcr`, `sichuan` or `taiwan` |
-| `previewScene` | `table` (default) stops on the player's first turn; `results` plays a rigged Riichi mahjong win and captures its settlement |
+| `previewScene` | `table` (default) stops on the player's first turn; `results` plays a rigged Riichi mahjong win and captures its settlement; `replay` ends that match and captures its replay in the middle and at the end of the hand |
 | `previewSizes` | Comma-separated windows as `width`x`height`@`GUI scale`; the default covers 480 x 270, 640 x 360, 427 x 240, 480 x 300 and 640 x 270 GUI sizes |
 | `previewLanguage` | Client language, `zh_cn` by default |
 | `previewPreset` | Rule preset of the table scene, as accepted by `/mchjong debug start` |

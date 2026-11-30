@@ -37,8 +37,8 @@ import top.skyeyefast.mchjong.world.TableGeometry;
 /**
  * Captures a mahjong table screen in the seated and immersive views at several window sizes, so layout changes can be
  * compared without playing to the same state by hand. The table scene stops on the player's first turn in any variant;
- * the results scene plays a rigged Riichi mahjong self-drawn win and stops on its settlement. Started by
- * {@code runUiPreview}.
+ * the results scene plays a rigged Riichi mahjong self-drawn win and stops on its settlement; the replay scene ends
+ * that match and opens its replay in the middle and at the end of the hand. Started by {@code runUiPreview}.
  */
 public final class UiPreview implements ClientModInitializer {
     private static final Logger LOG = LoggerFactory.getLogger("mchjong-preview");
@@ -54,11 +54,12 @@ public final class UiPreview implements ClientModInitializer {
         }
     }
 
-    private enum Stage { TITLE, LANGUAGE, WORLD, SCREEN, RESULTS, SETTLE, RESIZE, SEATED, IMMERSIVE, DONE }
+    private enum Stage { TITLE, LANGUAGE, WORLD, SCREEN, RESULTS, REPLAY, SETTLE, RESIZE, SEATED, MIDDLE, IMMERSIVE, DONE }
 
     private Path output;
     private String language, preset, variant;
-    private boolean stay, results;
+    private boolean stay, results, replay;
+    private CompletableFuture<top.skyeyefast.mchjong.engine.ReplayMatch> replayMatch;
     private int settleTicks;
     private final List<Size> sizes = new ArrayList<>();
     private Stage stage = Stage.TITLE;
@@ -72,7 +73,9 @@ public final class UiPreview implements ClientModInitializer {
         preset = System.getProperty("mchjong.preview.preset", "");
         variant = System.getProperty("mchjong.preview.variant", "riichi");
         stay = Boolean.getBoolean("mchjong.preview.stay");
-        results = System.getProperty("mchjong.preview.scene", "table").equals("results");
+        String scene = System.getProperty("mchjong.preview.scene", "table");
+        replay = scene.equals("replay");
+        results = replay || scene.equals("results");
         if (results && !variant.equals("riichi")) throw new IllegalArgumentException("Rigged results need Riichi mahjong");
         // A settlement stays open only about ten seconds after its readout, so the results scene waits less.
         settleTicks = Integer.getInteger("mchjong.preview.settle", results ? 100 : 160);
@@ -136,7 +139,24 @@ public final class UiPreview implements ClientModInitializer {
                     var server = client.getSingleplayerServer();
                     var id = client.player.getUUID();
                     pending = server.submit(() -> command(server.getPlayerList().getPlayer(id), "mchjong debug autoplay false"));
+                    if (replay) {
+                        // Ending the match saves its replay; the newest one of the player is then opened.
+                        replayMatch = server.submit(() -> {
+                            endMatch(server.getPlayerList().getPlayer(id));
+                            return null;
+                        }).thenCompose(ignored -> server.submit(() -> newestReplay(server, id)));
+                        stage = Stage.REPLAY;
+                        return;
+                    }
                     wait = settleTicks;
+                    stage = Stage.SETTLE;
+                }
+                case REPLAY -> {
+                    if (!replayMatch.isDone()) return;
+                    var match = replayMatch.join();
+                    if (match == null) { replayMatch = client.getSingleplayerServer().submit(() -> newestReplay(client.getSingleplayerServer(), client.player.getUUID())); return; }
+                    client.setScreen(new top.skyeyefast.mchjong.client.ReplayScreen(null, match));
+                    wait = 20;
                     stage = Stage.SETTLE;
                 }
                 case SETTLE, RESIZE -> {
@@ -146,14 +166,28 @@ public final class UiPreview implements ClientModInitializer {
                     stage = Stage.SEATED;
                 }
                 case SEATED -> {
+                    if (replay) {
+                        // The replay is always on the canvas: the middle of the hand, then its end.
+                        press(client, "replay.mchjong.first_step");
+                        for (int step = 0; step < 6; step++) press(client, "replay.mchjong.next_step");
+                        wait = 10;
+                        stage = Stage.MIDDLE;
+                        return;
+                    }
                     if (press(client, "ui.mchjong.view_seated")) { wait = 10; return; }
                     capture(client, "seated");
                     press(client, "ui.mchjong.view_immersive");
                     wait = 15;
                     stage = Stage.IMMERSIVE;
                 }
+                case MIDDLE -> {
+                    capture(client, "middle");
+                    press(client, "replay.mchjong.last_step");
+                    wait = 10;
+                    stage = Stage.IMMERSIVE;
+                }
                 case IMMERSIVE -> {
-                    capture(client, "immersive");
+                    capture(client, replay ? "end" : "immersive");
                     size++;
                     stage = Stage.RESIZE;
                 }
@@ -223,6 +257,25 @@ public final class UiPreview implements ClientModInitializer {
         return null;
     }
 
+    /** Ends the single-player match as its exit button does, which saves the replay. */
+    private static void endMatch(ServerPlayer player) {
+        var table = (MahjongTableBlockEntity) player.serverLevel().getBlockEntity(CENTER);
+        var session = table.participantRoom(player);
+        table.sessionControl(player, new top.skyeyefast.mchjong.network.TableSessionControlPayload(CENTER, session.tableId(),
+            top.skyeyefast.mchjong.network.TableSessionControlPayload.Operation.REQUEST_EXIT, session.decision(), false));
+    }
+
+    private static top.skyeyefast.mchjong.engine.ReplayMatch newestReplay(net.minecraft.server.MinecraftServer server, java.util.UUID player) {
+        var store = new top.skyeyefast.mchjong.replay.ReplayStore(server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
+            .resolve("data/mchjong/replays"), top.skyeyefast.mchjong.network.TableNetworking.JSON);
+        try {
+            var index = store.list(player, 0, "", false);
+            return index.matches().isEmpty() ? null : store.load(player, index.matches().getFirst().id());
+        } catch (java.io.IOException failure) {
+            throw new IllegalStateException("Cannot read the preview replay", failure);
+        }
+    }
+
     private static Void command(ServerPlayer player, String command) {
         try {
             player.server.getCommands().getDispatcher().execute(command, player.createCommandSourceStack().withPermission(4));
@@ -233,7 +286,8 @@ public final class UiPreview implements ClientModInitializer {
     }
 
     private static boolean tableScreen(Minecraft client) {
-        return client.screen != null && TABLE_SCREENS.contains(client.screen.getClass().getSimpleName());
+        return client.screen != null && (TABLE_SCREENS.contains(client.screen.getClass().getSimpleName())
+            || client.screen instanceof top.skyeyefast.mchjong.client.ReplayScreen);
     }
 
     private static void resize(Minecraft client, Size size) {
@@ -265,7 +319,7 @@ public final class UiPreview implements ClientModInitializer {
     private void capture(Minecraft client, String view) throws java.io.IOException {
         if (!tableScreen(client)) throw new IllegalStateException("The table screen closed before the " + view + " capture");
         var window = client.getWindow();
-        String name = (results ? "results-" : variant.equals("riichi") ? "" : variant + "-") + window.getGuiScaledWidth() + "x" + window.getGuiScaledHeight() + "-" + view + ".png";
+        String name = (replay ? "replay-" : results ? "results-" : variant.equals("riichi") ? "" : variant + "-") + window.getGuiScaledWidth() + "x" + window.getGuiScaledHeight() + "-" + view + ".png";
         try (var image = Screenshot.takeScreenshot(client.getMainRenderTarget())) {
             image.writeToFile(output.resolve(name));
         }
@@ -274,7 +328,7 @@ public final class UiPreview implements ClientModInitializer {
     }
 
     private void finish(Minecraft client) throws java.io.IOException {
-        Files.writeString(output.resolve("DONE.txt"), "Captured " + sizes.size() * 2 + (results ? " result" : " table") + " screens.\n");
+        Files.writeString(output.resolve("DONE.txt"), "Captured " + sizes.size() * 2 + (replay ? " replay" : results ? " result" : " table") + " screens.\n");
         stage = Stage.DONE;
         if (!stay) client.stop();
     }
