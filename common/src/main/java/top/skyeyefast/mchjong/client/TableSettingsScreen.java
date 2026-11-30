@@ -38,7 +38,7 @@ public final class TableSettingsScreen extends Screen implements TableChildScree
         int count = switch (tab) {
             case 0 -> TableSettings.Information.values().length;
             case 1 -> 7;
-            case 2 -> 4;
+            case 2 -> 5;
             default -> 5;
         };
         layout = SettingsLayout.of(width, height, 4 * 22, count * 22);
@@ -73,6 +73,8 @@ public final class TableSettingsScreen extends Screen implements TableChildScree
             options.add(new CameraSlider(left, 0, span, false));
             addAction("settings.mchjong.reset_view", this::resetView);
             addToggle("settings.mchjong.river", settings.showRiver, () -> settings.showRiver = !settings.showRiver);
+            addChoice("settings.mchjong.panel_text", settings.panelText, value -> settings.panelText = value)
+                .setTooltip(Tooltip.create(Component.translatable("settings.mchjong.panel_text.help")));
         } else {
             options.add(new VolumeSlider(left, 0, span, false));
             addToggle("settings.mchjong.countdown", settings.countdownSounds, () -> settings.countdownSounds = !settings.countdownSounds);

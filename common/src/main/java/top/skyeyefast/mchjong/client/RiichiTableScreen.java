@@ -87,13 +87,12 @@ public final class RiichiTableScreen extends Screen {
 
     private List<TableAutomation.Toggle> automationOptions() {
         var current = view();
-        if (current == null || current.autoPlay() == null
-            || (current.phase() != RiichiView.Phase.TURN && current.phase() != RiichiView.Phase.REACTION)
+        if (current == null || current.autoPlay() == null || TableResults.available(current)
             || current.exitVote() != null) return List.of();
-        var choices = new ArrayList<TableAutomation.Toggle>();
-        choices.add(new TableAutomation.Toggle("ui.mchjong.auto_sort", current.autoPlay().sort(),
+        var choices = new ArrayList<>(TableAutomation.common(pos, room(), current.decision()));
+        if (choices.isEmpty()) return List.of();
+        choices.addFirst(new TableAutomation.Toggle("ui.mchjong.auto_sort", current.autoPlay().sort(),
             () -> control(current, RiichiControlPayload.Operation.AUTO_SORT, current.decision(), !current.autoPlay().sort())));
-        choices.addAll(TableAutomation.common(pos, room(), current.decision()));
         if (current.rules().sanma()) choices.add(new TableAutomation.Toggle("ui.mchjong.auto_kita", current.autoPlay().kita(),
             () -> control(current, RiichiControlPayload.Operation.AUTO_KITA, current.decision(), !current.autoPlay().kita())));
         return choices;
@@ -900,6 +899,7 @@ public final class RiichiTableScreen extends Screen {
         if (!immersive() && bottom - 28 - actionHeight < information.bottom() + 4
             && privateHandBounds.bottom() + 6 + actionHeight + 28 <= uiHeight() - 24)
             bottom = uiHeight() - 24;
+        if (!immersive()) bottom = Math.max(bottom, information.bottom() + 4 + actionHeight + 28);
         // Immersive, the actions sit on the hand and the clock stands above them; seated, the clock lane is below.
         int top = immersive() ? privateHandBounds.top() - Math.round(4 * scale) - actionHeight : bottom - Math.round(28 * scale) - actionHeight;
         int shift = top - actionTop;
@@ -963,6 +963,7 @@ public final class RiichiTableScreen extends Screen {
         var occupied = TableHud.exclusions(this, privateHandBounds, hints.popupBounds(), board);
         occupied.addAll(information.bounds());
         int textWidth = (int) Math.ceil(captions.stream().mapToInt(font::width).max().orElse(0) * scale);
+        if (!immersive()) occupied.add(TableHud.seatedHeaderAndCards(uiWidth()));
         var bounds = TableStatusLayout.of(uiWidth(), uiHeight(), textWidth,
             Math.round(((captions.size() - 1) * 13 + font.lineHeight) * scale), Math.round(4 * scale), occupied);
         if (bounds == null) return;
@@ -1015,7 +1016,8 @@ public final class RiichiTableScreen extends Screen {
             else if (widget.getRight() < hintCenter) halfWidth = Math.min(halfWidth, hintCenter - widget.getRight() - 4);
         }
         int hintLeft = hintCenter - halfWidth, hintRight = hintCenter + halfWidth;
-        hints.update(view, layoutWidth, board == null ? actionTop - 22 : layoutHeight - Math.round(16 * hintScale), hintLeft, hintRight,
+        hints.update(view, layoutWidth, board == null ? Math.max(information.bottom() + 4, actionTop - 22)
+            : layoutHeight - Math.round(16 * hintScale), hintLeft, hintRight,
             hintBottom, board == null ? information.bottom() + 4 : 38, hintScale);
     }
 

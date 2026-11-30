@@ -54,11 +54,11 @@ public final class UiPreview implements ClientModInitializer {
         }
     }
 
-    private enum Stage { TITLE, LANGUAGE, WORLD, SCREEN, RESULTS, REPLAY, SETTLE, RESIZE, SEATED, MIDDLE, IMMERSIVE, DONE }
+    private enum Stage { TITLE, LANGUAGE, WORLD, SCREEN, RESULTS, MIDHAND, REPLAY, SETTLE, RESIZE, SEATED, MIDDLE, IMMERSIVE, DONE }
 
     private Path output;
-    private String language, preset, variant;
-    private boolean stay, results, replay;
+    private String language, preset, variant, panel;
+    private boolean stay, results, replay, midhand;
     private CompletableFuture<top.skyeyefast.mchjong.engine.ReplayMatch> replayMatch;
     private int settleTicks;
     private final List<Size> sizes = new ArrayList<>();
@@ -76,6 +76,8 @@ public final class UiPreview implements ClientModInitializer {
         String scene = System.getProperty("mchjong.preview.scene", "table");
         replay = scene.equals("replay");
         results = replay || scene.equals("results");
+        midhand = scene.equals("midhand");
+        panel = System.getProperty("mchjong.preview.panel", "");
         if (results && !variant.equals("riichi")) throw new IllegalArgumentException("Rigged results need Riichi mahjong");
         // A settlement stays open only about ten seconds after its readout, so the results scene waits less.
         settleTicks = Integer.getInteger("mchjong.preview.settle", results ? 100 : 160);
@@ -108,6 +110,8 @@ public final class UiPreview implements ClientModInitializer {
                     }
                 }
                 case LANGUAGE -> {
+                    if (!panel.isBlank()) top.skyeyefast.mchjong.client.TableSettings.get().panelText =
+                        top.skyeyefast.mchjong.client.TableSettings.PanelText.valueOf(panel.toUpperCase(java.util.Locale.ROOT));
                     FabricSmoke.createWorld(client, "ui-preview-" + System.currentTimeMillis(), "MChjong interface preview");
                     stage = Stage.WORLD;
                 }
@@ -133,7 +137,15 @@ public final class UiPreview implements ClientModInitializer {
                     }
                     // The dealing animation and the computer players' first turns need time to settle.
                     wait = results ? 0 : settleTicks;
-                    stage = results ? Stage.RESULTS : Stage.SETTLE;
+                    stage = results ? Stage.RESULTS : midhand ? Stage.MIDHAND : Stage.SETTLE;
+                }
+                case MIDHAND -> {
+                    // Autoplay has filled the rivers; stopping it leaves the table waiting for the player.
+                    var server = client.getSingleplayerServer();
+                    var id = client.player.getUUID();
+                    pending = server.submit(() -> command(server.getPlayerList().getPlayer(id), "mchjong debug autoplay false"));
+                    wait = 60;
+                    stage = Stage.SETTLE;
                 }
                 case RESULTS -> {
                     // The rigged hand is played automatically up to its settlement, which then waits for the player.
@@ -255,7 +267,10 @@ public final class UiPreview implements ClientModInitializer {
         // Rigged walls need the Mahjong Soul four-player preset.
         if (results) commands.addAll(List.of("mchjong debug autoplay true", "mchjong debug rig " + pos + " riichi_tsumo",
             "mchjong debug start " + pos + " riichi mahjong_soul_4"));
-        else commands.add("mchjong debug start " + pos + " " + variant + (preset.isBlank() ? "" : " " + preset));
+        else {
+            if (midhand) commands.add("mchjong debug autoplay true");
+            commands.add("mchjong debug start " + pos + " " + variant + (preset.isBlank() ? "" : " " + preset));
+        }
         for (String command : commands) command(player, command);
         var session = table.participantRoom(player);
         if (session == null || session.lobby() || session.seatOf(player.getUUID()) < 0)
@@ -352,7 +367,7 @@ public final class UiPreview implements ClientModInitializer {
     private void capture(Minecraft client, String view) {
         if (!tableScreen(client)) throw new IllegalStateException("The table screen closed before the " + view + " capture");
         var window = client.getWindow();
-        String name = (replay ? "replay-" : results ? "results-" : variant.equals("riichi") ? "" : variant + "-") + window.getGuiScaledWidth() + "x" + window.getGuiScaledHeight() + "-" + view + ".png";
+        String name = (replay ? "replay-" : results ? "results-" : midhand ? "midhand-" : "") + (variant.equals("riichi") ? "" : variant + "-") + window.getGuiScaledWidth() + "x" + window.getGuiScaledHeight() + "-" + view + ".png";
         int width = window.getWidth(), height = window.getHeight(), scale = (int) window.getGuiScale();
         var done = new CompletableFuture<Void>();
         Screenshot.takeScreenshot(client.getMainRenderTarget(), image -> {

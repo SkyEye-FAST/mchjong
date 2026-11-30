@@ -20,6 +20,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Show maid companions with the face of their current model, and title the table's storage screen with the table's name.
 - Remove the instruction lines from the lobby, the table and the results, together with the personal setting that showed them.
 - Rework the immersive view: larger tiles, each seat as a small portrait with its name beside that player's hand and the opposite seat above the far wall, points along the console, the indicators and deposits in a corner box, the quick toggles on the left edge, and controls and results at exactly the seated size at every window size.
+- Add the Display Panel Text setting for the immersive table and replays. Facing You keeps the round and remaining tile count on the display panel and shows each seat's wind or status and points on its card, with a second line for the side seats.
 - Turn the viewer's own standing hand toward the camera in the seated view for every variant, while other players still see it upright.
 - Remove the tile counts and status lines such as the current turn from the seat tooltips, together with the display setting for the counts.
 - Show a button's label as its tooltip only while the label is shortened, and drop the long tooltips of the table menu and the round box.
@@ -39,7 +40,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Keep tile engravings in their drawn proportions on every tile size, both in the interface and on the table, instead of stretching them to the shape of the tile.
 - Stop tooltips from flickering while a table screen refreshes.
 - Keep the replay's player names clear of the control bar and the export button.
+- Keep the replay controls on screen in small windows by giving the wall and hand controls a row of their own when one row does not fit.
 - Draw riichi and honba sticks in their real proportions with their counts beside them, instead of squeezing them into small blocks.
+- Keep quick toggles visible throughout active hands in every variant, and keep announcements, status messages, and turn controls clear of the seated player cards.
 
 ## [0.10.0] - 2026-10-17
 

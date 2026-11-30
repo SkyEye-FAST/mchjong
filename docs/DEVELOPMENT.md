@@ -112,11 +112,12 @@ properties select what is captured:
 | Property | Effect |
 | --- | --- |
 | `previewVariant` | `riichi` (default), `mcr`, `sichuan` or `taiwan` |
-| `previewScene` | `table` (default) stops on the player's first turn; `results` plays a rigged Riichi mahjong win and captures its settlement; `replay` ends that match and captures its replay in the middle and at the end of the hand |
+| `previewScene` | `table` (default) stops on the player's first turn. `midhand` uses autoplay to fill the rivers, then stops autoplay before capture. `results` plays a rigged Riichi mahjong win and captures its settlement. `replay` ends that match and captures its replay in the middle and at the end of the hand. |
 | `previewSizes` | Comma-separated windows as `width`x`height`@`GUI scale`; the default covers 480 x 270, 640 x 360, 427 x 240, 480 x 300 and 640 x 270 GUI sizes |
 | `previewLanguage` | Client language, `zh_cn` by default |
-| `previewPreset` | Rule preset of the table scene, as accepted by `/mchjong debug start` |
-| `previewSettleTicks` | Client ticks to wait before the first capture |
+| `previewPreset` | Rule preset for `table` and `midhand`, as accepted by `/mchjong debug start` |
+| `previewPanelText` | Display Panel Text setting, `seats` (default) or `viewer` |
+| `previewSettleTicks` | Client ticks to wait before the first capture. In `midhand`, this sets how long autoplay runs. |
 | `previewStay` | `true` keeps the client open after the captures |
 
 `./gradlew buildAll --warning-mode fail` builds all current-profile loaders and

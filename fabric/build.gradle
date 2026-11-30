@@ -185,6 +185,7 @@ loom {
             property 'mchjong.preview.scene', providers.gradleProperty('previewScene').getOrElse('table')
             property 'mchjong.preview.variant', providers.gradleProperty('previewVariant').getOrElse('riichi')
             property 'mchjong.preview.preset', providers.gradleProperty('previewPreset').getOrElse('')
+            property 'mchjong.preview.panel', providers.gradleProperty('previewPanelText').getOrElse('')
             if (providers.gradleProperty('previewSettleTicks').isPresent())
                 property 'mchjong.preview.settle', providers.gradleProperty('previewSettleTicks').get()
             property 'mchjong.preview.stay', providers.gradleProperty('previewStay').getOrElse('false')

@@ -5,11 +5,13 @@ import java.util.List;
 import net.minecraft.util.Util;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 import top.skyeyefast.mchjong.engine.McrAction;
+import top.skyeyefast.mchjong.engine.McrGame;
 import top.skyeyefast.mchjong.engine.McrSession;
 import top.skyeyefast.mchjong.engine.Tile;
 import top.skyeyefast.mchjong.network.TableActionPayload;
@@ -40,8 +42,8 @@ public final class McrTableScreen extends Screen {
 
     private List<TableAutomation.Toggle> automationOptions() {
         var current = view();
-        if (current == null || (current.game().phase() != top.skyeyefast.mchjong.engine.McrGame.Phase.TURN
-            && current.game().phase() != top.skyeyefast.mchjong.engine.McrGame.Phase.REACTION)) return List.of();
+        if (current == null || current.game().phase() == McrGame.Phase.HAND_END
+            || current.game().phase() == McrGame.Phase.MATCH_END) return List.of();
         return TableAutomation.common(pos, table().clientTableRoom(), current.game().decision());
     }
     public void receivedControlReply() { automation.receivedControlReply(); }
@@ -241,8 +243,10 @@ public final class McrTableScreen extends Screen {
         if (turnClock != null) {
             var clock = view.clocks().get(view.game().viewerSeat()).after(table().clientViewAgeMillis());
             float s = contentScale(); int bottom = clockBottom();
+            int clockLane = clock.active() ? 28 : 0;
+            if (!immersive()) bottom = Math.max(bottom, RiichiHud.SEATED_CONTENT_TOP + actionHeight + clockLane);
             // Immersive, the actions sit on the hand and the clock stands above them; seated, the clock lane is below.
-            int nextTop = immersive() ? bottom + 12 - Math.round(4 * s) - actionHeight : bottom - (clock.active() ? Math.round(28 * contentScale()) : 0) - actionHeight;
+            int nextTop = immersive() ? bottom + 12 - Math.round(4 * s) - actionHeight : bottom - clockLane - actionHeight;
             for (var widget : decisionControls) widget.setY(widget.getY() + nextTop - actionTop);
             actionTop = nextTop;
             int actionsLeft = decisionControls.stream().mapToInt(net.minecraft.client.gui.components.AbstractWidget::getX).min().orElse(uiWidth() - Math.round(12 * s));
@@ -266,18 +270,17 @@ public final class McrTableScreen extends Screen {
             }
             hovered = transform.contains(mouseX, mouseY) ? pick(mx, my) : Tile.ABSENT;
             float s = contentScale();
-            g.pose().pushMatrix(); g.pose().translate(0, 0); g.pose().scale(s, s);
-            int w = (int) (uiWidth() / s);
-            if (view.paused()) g.centeredText(font, Component.translatable("mcr.mchjong.paused"), w / 2,
-                immersive() ? 183 : 43, MahjongUi.NEGATIVE);
-            else if (view.game().responded()) g.centeredText(font, Component.translatable("mcr.mchjong.responded"),
-                w / 2, immersive() ? 183 : 43, MahjongUi.MUTED);
-            else if (view.game().phase() == top.skyeyefast.mchjong.engine.McrGame.Phase.INITIAL_FLOWERS
-                || view.game().phase() == top.skyeyefast.mchjong.engine.McrGame.Phase.REPLACE_FLOWER)
-                g.centeredText(font, Component.translatable("mcr.mchjong.flower_replacement",
-                    view.participants().get(view.game().turn()).name()), w / 2, immersive() ? 183 : 43, MahjongUi.ACCENT);
-            g.pose().popMatrix();
-            renderSeats(g, view, mx, my);
+            if (table().clientTableRoom().exitVote() == null || immersive()) {
+                var occupied = TableHud.exclusions(this, privateHandBounds(), null, board);
+                renderSeats(g, view, mx, my, occupied);
+                if (view.paused()) TableHud.status(font, g, Component.translatable("mcr.mchjong.paused"),
+                    MahjongUi.NEGATIVE, uiWidth(), uiHeight(), immersive(), occupied);
+                else if (view.game().responded()) TableHud.status(font, g, Component.translatable("mcr.mchjong.responded"),
+                    MahjongUi.MUTED, uiWidth(), uiHeight(), immersive(), occupied);
+                else if (view.game().phase() == McrGame.Phase.INITIAL_FLOWERS || view.game().phase() == McrGame.Phase.REPLACE_FLOWER)
+                    TableHud.status(font, g, Component.translatable("mcr.mchjong.flower_replacement",
+                        view.participants().get(view.game().turn()).name()), MahjongUi.ACCENT, uiWidth(), uiHeight(), immersive(), occupied);
+            }
             if (hand != null) {
                 var deck = table().clientMcrDeck();
                 int focus = hovered;
@@ -305,14 +308,14 @@ public final class McrTableScreen extends Screen {
             g.pose().popMatrix();
         } finally { transform.end(g); }
     }
-    private void renderSeats(GuiGraphicsExtractor g, McrSession.View view, int mouseX, int mouseY) {
+    private void renderSeats(GuiGraphicsExtractor g, McrSession.View view, int mouseX, int mouseY, List<ScreenRectangle> occupied) {
         var deck = table().clientMcrDeck();
         TableHud.render(font, g, TableBoardState.live(view.game()), table().clientTableRoom(), java.util.stream.IntStream.range(0, 4).<Component>mapToObj(seat -> {
                 var player = view.game().seats().get(seat);
                 return Component.translatable("wind.mchjong." + new String[]{"east", "south", "west", "north"}[Math.floorMod(seat - view.game().dealer(), 4)])
                     .append(player.winForbidden() ? Component.literal("\n").append(Component.translatable("mcr.mchjong.win_forbidden")) : Component.empty());
             }).toList(),
-            uiWidth(), uiHeight(), immersive(), TableHud.exclusions(this, privateHandBounds(), null, board),
+            uiWidth(), uiHeight(), immersive(), occupied,
             deck.preset(), deck.material(), deck.back(), deck.backPreset(), mouseX, mouseY, tile -> TileMesh.artwork(deck.tile(tile)));
     }
     private int clockBottom() {
@@ -439,7 +442,7 @@ public final class McrTableScreen extends Screen {
 
     private Component actionLabel(McrAction action) {
         String name = action.type().name().toLowerCase(java.util.Locale.ROOT);
-        if (view().game().phase() == top.skyeyefast.mchjong.engine.McrGame.Phase.TURN) {
+        if (view().game().phase() == McrGame.Phase.TURN) {
             if (action.type() == McrAction.Type.WIN) name = "self_drawn";
             if (action.type() == McrAction.Type.MELDED_KONG) name = "added_kong";
         }

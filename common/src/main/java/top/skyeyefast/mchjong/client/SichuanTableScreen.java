@@ -5,11 +5,13 @@ import java.util.List;
 import net.minecraft.util.Util;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 import top.skyeyefast.mchjong.engine.SichuanAction;
+import top.skyeyefast.mchjong.engine.SichuanGame;
 import top.skyeyefast.mchjong.engine.SichuanSession;
 import top.skyeyefast.mchjong.engine.Tile;
 import top.skyeyefast.mchjong.network.TableActionPayload;
@@ -40,8 +42,8 @@ public final class SichuanTableScreen extends Screen {
 
     private List<TableAutomation.Toggle> automationOptions() {
         var current = view();
-        if (current == null || (current.game().phase() != top.skyeyefast.mchjong.engine.SichuanGame.Phase.TURN
-            && current.game().phase() != top.skyeyefast.mchjong.engine.SichuanGame.Phase.REACTION)) return List.of();
+        if (current == null || current.game().phase() == SichuanGame.Phase.HAND_END
+            || current.game().phase() == SichuanGame.Phase.MATCH_END) return List.of();
         return TableAutomation.common(pos, table().clientTableRoom(), current.game().decision());
     }
     public void receivedControlReply() { automation.receivedControlReply(); }
@@ -125,7 +127,7 @@ public final class SichuanTableScreen extends Screen {
         automation.build(uiWidth(), immersive() ? uiHeight() - 32 : uiHeight() - 17, immersive()).forEach(this::addRenderableWidget);
         automation.restoreFocus(automationFocus);
         var choices = new ArrayList<Integer>();
-        if (game.phase() == top.skyeyefast.mchjong.engine.SichuanGame.Phase.VOIDING && discardAction(selected) >= 0)
+        if (game.phase() == SichuanGame.Phase.VOIDING && discardAction(selected) >= 0)
             choices.add(discardAction(selected));
         for (int actionIndex = 0; actionIndex < game.actions().size(); actionIndex++)
             if (game.actions().get(actionIndex).type() != SichuanAction.Type.DISCARD
@@ -172,7 +174,7 @@ public final class SichuanTableScreen extends Screen {
         if (pending) return;
         int index = discardAction(tile);
         if (index < 0) return;
-        if (view().game().phase() == top.skyeyefast.mchjong.engine.SichuanGame.Phase.VOIDING) {
+        if (view().game().phase() == SichuanGame.Phase.VOIDING) {
             selected = tile;
             rebuild(); setFocused(null);
         } else {
@@ -260,8 +262,10 @@ public final class SichuanTableScreen extends Screen {
         if (turnClock != null) {
             var clock = view.clocks().get(view.game().viewerSeat()).after(table().clientViewAgeMillis());
             float textScale = contentScale(); int bottom = clockBottom();
+            int clockLane = clock.active() ? 28 : 0;
+            if (!immersive()) bottom = Math.max(bottom, RiichiHud.SEATED_CONTENT_TOP + actionHeight + clockLane);
             // Immersive, the actions sit on the hand and the clock stands above them; seated, the clock lane is below.
-            int nextTop = immersive() ? bottom + 12 - Math.round(4 * textScale) - actionHeight : bottom - (clock.active() ? Math.round(28 * contentScale()) : 0) - actionHeight;
+            int nextTop = immersive() ? bottom + 12 - Math.round(4 * textScale) - actionHeight : bottom - clockLane - actionHeight;
             for (var widget : decisionControls) widget.setY(widget.getY() + nextTop - actionTop);
             actionTop = nextTop;
             int actionsLeft = decisionControls.stream().mapToInt(net.minecraft.client.gui.components.AbstractWidget::getX).min().orElse(uiWidth() - Math.round(12 * textScale));
@@ -285,15 +289,15 @@ public final class SichuanTableScreen extends Screen {
             }
             hovered = transform.contains(mouseX, mouseY) ? pick(mx, my) : Tile.ABSENT;
             float textScale = contentScale();
-            graphics.pose().pushMatrix(); graphics.pose().translate(0, 0); graphics.pose().scale(textScale, textScale);
-            int canvasWidth = (int) (uiWidth() / textScale);
-            if (view.paused()) graphics.centeredText(font, Component.translatable("sichuan.mchjong.paused"), canvasWidth / 2,
-                immersive() ? 183 : 43, MahjongUi.NEGATIVE);
-            else if (view.game().submitted()) graphics.centeredText(font, Component.translatable("sichuan.mchjong.responded"),
-                canvasWidth / 2, immersive() ? 183 : 43, MahjongUi.MUTED);
-            graphics.pose().popMatrix();
-            renderSeats(graphics, view, mx, my);
-            renderClaims(graphics, view);
+            if (table().clientTableRoom().exitVote() == null || immersive()) {
+                var occupied = TableHud.exclusions(this, privateHandBounds(), null, board);
+                renderSeats(graphics, view, mx, my, occupied);
+                if (view.paused()) TableHud.status(font, graphics, Component.translatable("sichuan.mchjong.paused"),
+                    MahjongUi.NEGATIVE, uiWidth(), uiHeight(), immersive(), occupied);
+                else if (view.game().submitted()) TableHud.status(font, graphics, Component.translatable("sichuan.mchjong.responded"),
+                    MahjongUi.MUTED, uiWidth(), uiHeight(), immersive(), occupied);
+                renderClaims(graphics, view, occupied);
+            }
             if (hand != null) {
                 var deck = table().clientSichuanDeck();
                 int focus = hovered;
@@ -321,23 +325,30 @@ public final class SichuanTableScreen extends Screen {
             graphics.pose().popMatrix();
         } finally { transform.end(graphics); }
     }
-    private void renderSeats(GuiGraphicsExtractor g, SichuanSession.View view, int mouseX, int mouseY) {
+    private void renderSeats(GuiGraphicsExtractor g, SichuanSession.View view, int mouseX, int mouseY, List<ScreenRectangle> occupied) {
         var deck = table().clientSichuanDeck();
         TableHud.render(font, g, TableBoardState.live(view.game()), table().clientTableRoom(), view.game().seats().stream().map(SichuanTableScene::status).toList(),
-            uiWidth(), uiHeight(), immersive(), TableHud.exclusions(this, privateHandBounds(), null, board),
+            uiWidth(), uiHeight(), immersive(), occupied,
             deck.preset(), deck.material(), deck.back(), deck.backPreset(), mouseX, mouseY, tile -> TileMesh.artwork(deck.tile(tile)));
     }
-    private void renderClaims(GuiGraphicsExtractor graphics, SichuanSession.View view) {
+    private void renderClaims(GuiGraphicsExtractor graphics, SichuanSession.View view, List<ScreenRectangle> occupied) {
         var claims = SichuanTableScene.claims(view.game()).stream().filter(claim -> claim.winners().size() > 1).toList();
+        if (claims.isEmpty()) return;
         float scale = contentScale();
+        int left = (int) (uiWidth() / scale / 4), span = (int) (uiWidth() / scale / 2), top = 198;
+        if (!immersive()) {
+            var bounds = TableStatusLayout.of(uiWidth(), uiHeight(), span,
+                (claims.size() - 1) * 11 + font.lineHeight + 1, 4, occupied);
+            if (bounds == null) return;
+            left = bounds.left(); span = bounds.width(); top = bounds.top();
+        }
         graphics.pose().pushMatrix(); graphics.pose().scale(scale, scale);
-        int top = immersive() ? 198 : 40;
         for (var claim : claims) {
             String names = String.join(" / ", claim.winners().stream()
                 .map(seat -> table().clientTableRoom().seats().get(seat).participant().name()).toList());
             MahjongUi.text(graphics, font, Component.translatable("ui.mchjong.annotation",
                     Component.translatable("sichuan.mchjong.multiple_winners", names), tileLabel(claim.tile())),
-                (int) (uiWidth() / scale / 4), top, (int) (uiWidth() / scale / 2), MahjongUi.POSITIVE, true);
+                left, top, span, MahjongUi.POSITIVE, true);
             top += 11;
         }
         graphics.pose().popMatrix();
