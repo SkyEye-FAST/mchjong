@@ -40,7 +40,7 @@ shadowJar {
     relocate 'com.google.gson', 'top.skyeyefast.mchjong.internal.gson'
     exclude 'module-info.class', 'META-INF/versions/**/module-info.class'
     exclude 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA'
-    exclude 'org/jetbrains/annotations/**', 'org/intellij/lang/annotations/**'
+    exclude 'org/jetbrains/annotations/**', 'org/intellij/lang/annotations/**', 'com/google/errorprone/annotations/**'
     mergeServiceFiles()
     manifest.attributes 'Automatic-Module-Name': 'top.skyeyefast.mchjong.engine', 'FMLModType': 'LIBRARY'
 }

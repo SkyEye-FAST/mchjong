@@ -47,11 +47,11 @@
     "create": ">=${create_min_version}",
     "modmenu": "*",
     "patchouli": "*",
-    "ponder": ">=${ponder_version}",
-    "jei": ">=${jei_version}",
+    "ponder": ">=${ponder_min_version}",
+    "jei": ">=${jei_min_version}",
     "emi": ">=${emi_version}",
-    "roughlyenoughitems": ">=${rei_version}",
-    "touhou_little_maid": ">=${orihime_version}"
+    "roughlyenoughitems": ">=${rei_min_version}",
+    "touhou_little_maid": ">=${orihime_min_version}"
   },
   "depends": {
     "fabricloader": ">=${fabric_loader_min_version}",
