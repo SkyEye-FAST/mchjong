@@ -99,8 +99,8 @@ class TableStockTest {
     @Test void drawerSticksCannotSubstituteForMissingBoxStock(MinecraftServer server) {
         var table = new TableEquipment(() -> {});
         table.selectRules(RiichiPreset.MAHJONG_SOUL_4.config().with(RiichiRuleOption.BANKRUPTCY, 0));
-        var box = stock(15, 4);
-        var drawerStick = new ItemStack(MahjongContent.POINT_STICK);
+        var box = stock(11, 4);
+        var drawerStick = new ItemStack(MahjongContent.POINT_STICK, 5);
         drawerStick.set(MahjongComponents.POINTS, 1000);
         table.boxes().setItem(0, box);
         table.drawer(0).setItem(0, drawerStick);
