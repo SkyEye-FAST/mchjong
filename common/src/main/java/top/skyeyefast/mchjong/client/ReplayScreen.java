@@ -380,9 +380,10 @@ public final class ReplayScreen extends Screen {
             boolean shown = resultShown();
             if (!shown) {
                 if (!wallOpen) {
-                    board.render(graphics, frame().board().replay(viewer), PRESET, Tile.ABSENT, top.skyeyefast.mchjong.item.TileMaterial.BONE,
+                    var state = frame().board().replay(viewer);
+                    board.render(graphics, state, PRESET, Tile.ABSENT, top.skyeyefast.mchjong.item.TileMaterial.BONE,
                         null, TileBackPresets.DEFAULT, null, null, 0, this::artwork);
-                    renderPlayerPlates(graphics, tableX, tableY);
+                    renderPlayerPlates(graphics, state, tableX, tableY);
                 }
                 viewerHand.render(graphics, Tile.ABSENT, Tile.ABSENT, ignored -> 0, Tile.ABSENT, PRESET, top.skyeyefast.mchjong.item.TileMaterial.BONE,
                     null, TileBackPresets.DEFAULT, null, null, 0, this::artwork);
@@ -422,7 +423,7 @@ public final class ReplayScreen extends Screen {
 
     /**
      * A player's plate on the canvas, where the immersive table places that side's seat plate. The viewpoint's plate
-     * stands above the control bar, which covers the foot of the canvas, the right plate below the two button rows at
+     * stands above the control bar, which covers the foot of the canvas, the right plate below the buttons at
      * the top right, and the opposite plate between the round panel and those buttons.
      */
     private net.minecraft.client.gui.navigation.ScreenRectangle plate(int seat) {
@@ -431,7 +432,7 @@ public final class ReplayScreen extends Screen {
         return switch (side) {
             case 0 -> new net.minecraft.client.gui.navigation.ScreenRectangle(card.left(), Math.round((barY - 4) * ui) - card.height(),
                 card.width(), card.height());
-            case 1 -> new net.minecraft.client.gui.navigation.ScreenRectangle(card.left(), Math.round(60 * ui), card.width(), card.height());
+            case 1 -> TableCanvas.sideSeat(true, Math.round((TableCanvas.labelsOnCards() ? 44 : 60) * ui));
             // Between the round panel, at most half the width, and the export button.
             case 2 -> TableCanvas.oppositeSeat(Math.round((uiWidth / 2 - 50) * ui), Math.round((topButtonsLeft - 4) * ui));
             default -> card;
@@ -442,16 +443,22 @@ public final class ReplayScreen extends Screen {
         return x >= box.left() && x < box.right() && y >= box.top() && y < box.bottom();
     }
 
-    /** Each player's portrait and name on the canvas; the viewpoint's name strip is red, and a seat changes the viewpoint. */
-    private void renderPlayerPlates(GuiGraphics graphics, double mouseX, double mouseY) {
+    /** Player plates show the viewpoint in red and allow switching to another seat. */
+    private void renderPlayerPlates(GuiGraphics graphics, TableBoardState state, double mouseX, double mouseY) {
+        var settings = TableSettings.get();
+        boolean labelsOnCards = settings.panelText == TableSettings.PanelText.VIEWER;
         for (int seat = 0; seat < match.participants().size(); seat++) {
             var box = plate(seat);
             var participant = match.participants().get(seat);
             boolean own = seat == viewer, hover = contains(box, mouseX, mouseY);
-            boolean row = TableBoard.side(seat, viewer, match.participants().size()) == 2;
-            TableHud.immersiveSeat(graphics, font, box, RoomMembers.name(participant.name()), hover && !own ? MahjongUi.ACCENT : MahjongUi.TEXT,
-                own, false, row, (x, y, size) -> PlayerPortrait.draw(graphics, false, participant.bot(), participant.name(), x, y, size));
-            if (hover && !own) setTooltipForNextRenderPass(Component.translatable("replay.mchjong.view", RoomMembers.name(participant.name())));
+            boolean opposite = TableBoard.side(seat, viewer, match.participants().size()) == 2;
+            boolean turn = labelsOnCards && seat == state.turn() && settings.show(TableSettings.Information.TURN);
+            Component label = labelsOnCards ? TableBoard.panelSeatLabel(state, settings, seat) : Component.empty();
+            Component name = RoomMembers.name(participant.name());
+            boolean shortened = TableHud.immersiveSeat(graphics, font, box, name, label, hover && !own ? MahjongUi.ACCENT : MahjongUi.TEXT,
+                own, turn, opposite, (x, y, size) -> PlayerPortrait.draw(graphics, false, participant.bot(), participant.name(), x, y, size));
+            if (hover && !own) setTooltipForNextRenderPass(Component.translatable("replay.mchjong.view", name));
+            else if (hover && labelsOnCards && shortened) setTooltipForNextRenderPass(name);
         }
     }
 

@@ -20,7 +20,7 @@ final class TableImmersiveTable {
     private final double tileWidth;
     private final Map<Integer, ChineseTableLayout.PublicArea> publicAreas = new HashMap<>();
     private final Map<Integer, List<net.minecraft.world.phys.Vec3>> riverPositions = new HashMap<>();
-    private static final double WORLD_SCALE = 320;
+    static final double WORLD_SCALE = 320;
     /**
      * The drawn table keeps its size while public tiles grow by this factor, so rivers, melds and opponents' hands stay
      * readable on the fixed canvas. Every immersive layout derives from {@link #dimensions} and {@link #layout}.

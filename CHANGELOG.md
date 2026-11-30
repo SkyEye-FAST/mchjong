@@ -20,6 +20,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Show maid companions with the face of their current model, and title the table's storage screen with the table's name.
 - Remove the instruction lines from the lobby, the table and the results, together with the personal setting that showed them.
 - Rework the immersive view: larger tiles, each seat as a small portrait with its name beside that player's hand and the opposite seat above the far wall, points along the console, the indicators and deposits in a corner box, the quick toggles on the left edge, and controls and results at exactly the seated size at every window size.
+- Add the Display Panel Text setting for the immersive table and replays. Facing You keeps the round and remaining tile count on the display panel and shows each seat's wind or status and points on its card, with a second line for the side seats.
 - Turn the viewer's own standing hand toward the camera in the seated view for every variant, while other players still see it upright.
 - Remove the tile counts and status lines such as the current turn from the seat tooltips, together with the display setting for the counts.
 - Show a button's label as its tooltip only while the label is shortened, and drop the long tooltips of the table menu and the round box.

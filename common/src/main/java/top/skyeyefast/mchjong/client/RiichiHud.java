@@ -148,6 +148,7 @@ final class RiichiHud {
         boolean seatsVisible = settings.show(TableSettings.Information.NAMES) || settings.show(TableSettings.Information.WINDS)
             || settings.show(TableSettings.Information.POINTS) || settings.show(TableSettings.Information.RANKS)
             || settings.show(TableSettings.Information.STATUS) || settings.show(TableSettings.Information.MELDS);
+        boolean labelsOnCards = board != null && board.perspective() && settings.panelText == TableSettings.PanelText.VIEWER;
         for (int seat = 0; seatsVisible && seat < view.seats().size(); seat++) {
             var player = view.seats().get(seat);
             PlayerPresence presence = room != null && seat < room.seats().size() ? room.seats().get(seat).presence() : null;
@@ -171,7 +172,7 @@ final class RiichiHud {
                 hover = hover.copy().append("  ").append(wind);
             }
             if (settings.show(TableSettings.Information.POINTS)) {
-                shortLine = shortLine.copy().append(" " + player.points());
+                shortLine = shortLine.copy().append((labelsOnCards && shortLine.getString().isEmpty() ? "" : " ") + player.points());
                 hover = hover.copy().append("\n").append(CountedText.of("ui.mchjong.points", 0, player.points()));
             }
             if (settings.show(TableSettings.Information.RANKS)) {
@@ -204,7 +205,8 @@ final class RiichiHud {
             if (board != null) {
                 if (board.perspective()) {
                     var box = new net.minecraft.client.gui.navigation.ScreenRectangle(x, top, cardWidth, cardHeight);
-                    TableHud.immersiveSeat(graphics, font, box, name.getString().isEmpty() ? shortLine : name,
+                    TableHud.immersiveSeat(graphics, font, box, !labelsOnCards && name.getString().isEmpty() ? shortLine : name,
+                        labelsOnCards ? shortLine : Component.empty(),
                         disconnected ? MahjongUi.NEGATIVE : MahjongUi.TEXT, seat == view.viewerSeat(), turn,
                         TableBoard.side(seat, view.viewerSeat(), view.seats().size()) == 2,
                         (px, py, size) -> PlayerPortrait.draw(graphics, player, px, py, size));
