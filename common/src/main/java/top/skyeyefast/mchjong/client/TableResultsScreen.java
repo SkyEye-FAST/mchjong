@@ -68,7 +68,7 @@ abstract class TableResultsScreen extends Screen {
             addRenderableWidget(drawer);
         }
         boolean shown = TableSettings.get().show(TableSettings.Information.RESULTS);
-        var frame = new ResultFrame(w, h, s);
+        var frame = new ResultFrame(w, h, s, TableToolbar.left(w, immersive()));
         if (shown) {
             var tableButton = expanded ? frame.tableButton() : new net.minecraft.client.gui.navigation.ScreenRectangle(Math.round(10 * s), h - Math.round(48 * s), Math.round(100 * s), Math.round(20 * s));
             addRenderableWidget(new MahjongButton(tableButton.left(), tableButton.top(), tableButton.width(), tableButton.height(),

@@ -420,7 +420,9 @@ public final class RiichiTableScreen extends Screen {
         }
         if (TableResults.available(view) && TableSettings.get().show(TableSettings.Information.RESULTS)) {
             float scale = TableCanvas.interfaceScale(immersive());
-            var frame = new ResultFrame(layoutWidth, layoutHeight, scale);
+            String viewKey = immersive() ? "ui.mchjong.view_seated" : "ui.mchjong.view_immersive";
+            int viewWidth = Math.round((font.width(Component.translatable(viewKey)) + 14) * scale);
+            var frame = new ResultFrame(layoutWidth, layoutHeight, scale, layoutWidth - Math.round(10 * scale) - viewWidth);
             var tableButton = resultsExpanded ? frame.tableButton()
                 : new net.minecraft.client.gui.navigation.ScreenRectangle(Math.round(10 * scale), uiHeight() - Math.round(48 * scale), boxWidth, Math.round(20 * scale));
             addRenderableWidget(MahjongButton.create(Component.translatable(resultsExpanded ? "ui.mchjong.view_table" : "ui.mchjong.view_results"),

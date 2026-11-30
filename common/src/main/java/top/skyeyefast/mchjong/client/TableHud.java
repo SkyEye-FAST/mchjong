@@ -32,17 +32,22 @@ final class TableHud {
 
     /**
      * An immersive seat at {@link TableCanvas#card}: the portrait without a frame and the name on a dark strip, below
-     * the portrait or, in a box only as tall as the portrait, beside it. The strip is lacquered for the viewer and
-     * underlined in brass on that seat's turn. Points stand on the console instead.
+     * the portrait or, when {@code row} is true, beside it. The strip is lacquered for the viewer and underlined in
+     * brass on that seat's turn. Points stand on the console instead.
      */
     static void immersiveSeat(GuiGraphics g, Font font, ScreenRectangle box, Component name, int nameColor,
-                              boolean own, boolean turn, Portrait portrait) {
+                              boolean own, boolean turn, boolean row, Portrait portrait) {
         float unit = TableCanvas.interfaceScale(true);
         int size = Math.round(TableCanvas.PORTRAIT * unit), gap = Math.round(2 * unit);
         int stripHeight = Math.round(TableCanvas.NAME_STRIP * unit);
         int nameWidth = Math.round((font.width(name) + 6) * unit);
+        if (row && box.width() <= size) {
+            // Too narrow a canvas leaves only the portrait; the seat's tooltip names the player.
+            portrait.draw(box.left(), box.top(), size);
+            return;
+        }
         int stripX, stripY, stripWidth;
-        if (box.height() < size + gap + stripHeight) {
+        if (row) {
             portrait.draw(box.left(), box.top(), size);
             stripX = box.left() + size + gap;
             stripY = box.top() + (size - stripHeight) / 2;
@@ -103,7 +108,8 @@ final class TableHud {
             int meldWidth = settings.show(TableSettings.Information.MELDS) ? RiichiHud.summaryTileWidth(p.melds(), seat, w - 10) : 0;
             boolean summary = !p.melds().isEmpty() && settings.show(TableSettings.Information.MELDS);
             int h = RiichiHud.seatedCardHeight(summary, meldWidth);
-            if (immersive) { var rect = TableCanvas.card(TableBoard.side(seat, state.viewerSeat(), state.players()));
+            int side = TableBoard.side(seat, state.viewerSeat(), state.players());
+            if (immersive) { var rect = TableCanvas.card(side);
                 x = rect.left(); y = rect.top(); w = rect.width(); h = rect.height(); }
             boolean turn = seat == state.turn() && settings.show(TableSettings.Information.TURN);
             boolean disconnected = member.presence() == PlayerPresence.DISCONNECTED;
@@ -115,7 +121,7 @@ final class TableHud {
                     : RoomMembers.name(member.participant().name()) : Component.empty();
             if (immersive) {
                 immersiveSeat(g, font, new ScreenRectangle(x, y, w, h), name, disconnected ? MahjongUi.NEGATIVE : MahjongUi.TEXT,
-                    seat == state.viewerSeat(), turn, (px, py, size) -> PlayerPortrait.draw(g, member.participant(), px, py, size));
+                    seat == state.viewerSeat(), turn, side == 2, (px, py, size) -> PlayerPortrait.draw(g, member.participant(), px, py, size));
             } else {
             int inset = settings.show(TableSettings.Information.NAMES) ? PlayerPortrait.draw(g, member.participant(), x + 5, y + 2, 10) : 0;
             boolean badge = settings.show(p.variant() == top.skyeyefast.mchjong.engine.MahjongVariant.SICHUAN

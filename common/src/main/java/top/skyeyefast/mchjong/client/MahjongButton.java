@@ -42,6 +42,14 @@ public class MahjongButton extends Button {
         refreshTooltip();
     }
 
+    /** Restores the automatic tooltip shown only while the label or value is truncated. */
+    void clearTooltip() {
+        if (!tooltipSet) return;
+        tooltipSet = false;
+        explicitTooltip = null;
+        refreshTooltip();
+    }
+
     /**
      * Reports whether the whole label is visible. Buttons that draw their own caption call this from their rendering;
      * until then the label is assumed hidden, as on icon buttons.
@@ -92,7 +100,8 @@ public class MahjongButton extends Button {
         if (optionLabel != null) {
             int color = active ? MahjongUi.TEXT : MahjongUi.DISABLED;
             int valueWidth = checked != null ? 12 : Math.min(width / 2, font.width(optionValue));
-            captionFits(font.width(optionLabel) <= width - valueWidth - 24);
+            captionFits(font.width(optionLabel) <= width - valueWidth - 24
+                && (checked != null || font.width(optionValue) <= valueWidth));
             MahjongUi.text(g, font, optionLabel, getX() + 8, getY() + (height - 8) / 2, width - valueWidth - 24, color, false, true);
             if (checked != null) {
                 int cx = getX() + width - 18, cy = getY() + (height - 10) / 2;

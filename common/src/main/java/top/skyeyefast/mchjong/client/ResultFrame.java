@@ -8,7 +8,9 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
  * in the toolbar's row, the settlement in the middle, and along its foot the button back to the table at the left and
  * the primary action at the right. Units are canvas pixels; {@code scale} is {@link TableCanvas#interfaceScale}.
  */
-record ResultFrame(int width, int height, float scale) {
+record ResultFrame(int width, int height, float scale, int toolbarLeft) {
+    ResultFrame(int width, int height, float scale) { this(width, height, scale, width); }
+
     private int units(float value) { return Math.round(value * scale); }
 
     int left() { return units(14); }
@@ -17,8 +19,11 @@ record ResultFrame(int width, int height, float scale) {
     int top() { return units(8); }
     int tabHeight() { return units(20); }
 
-    /** Width of each of {@code tabs} page tabs; together they keep to the left half so the toolbar keeps the right. */
-    int tabWidth(int tabs) { return Math.min(units(84), ((width / 2 - left()) - (tabs - 1) * units(5)) / Math.max(1, tabs)); }
+    /** Width of each of {@code tabs} page tabs; together they stay left of the midpoint and the top-right toolbar. */
+    int tabWidth(int tabs) {
+        int tabRight = Math.min(width / 2, toolbarLeft - units(4));
+        return Math.max(1, Math.min(units(84), ((tabRight - left()) - (tabs - 1) * units(5)) / Math.max(1, tabs)));
+    }
     int tabX(int index, int tabs) { return left() + index * (tabWidth(tabs) + units(5)); }
 
     int footer() { return height - units(28); }

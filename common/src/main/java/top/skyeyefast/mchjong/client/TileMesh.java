@@ -100,7 +100,13 @@ public final class TileMesh {
      * drawn proportions, whatever the tile size.
      */
     static float[] artworkRegion(int face, float aspect) {
-        float width = Math.min(TILE_WIDTH, TILE_HEIGHT / aspect), height = width * aspect;
+        float width = aspect > 0 ? Math.min(TILE_WIDTH, TILE_HEIGHT / aspect) : TILE_WIDTH;
+        float height = aspect > 0 ? width * aspect : TILE_HEIGHT;
+        // Tiny GUI tiles can have an aspect narrower than the 240 x 320 engraving; keep the full engraving and its margins.
+        if (width < 240 || height < 320) {
+            width = TILE_WIDTH;
+            height = TILE_HEIGHT;
+        }
         return new float[]{face % 8 * TILE_WIDTH + (TILE_WIDTH - width) / 2, face / 8 * TILE_HEIGHT + (TILE_HEIGHT - height) / 2,
             width, height};
     }

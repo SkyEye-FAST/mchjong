@@ -206,6 +206,7 @@ final class RiichiHud {
                     var box = new net.minecraft.client.gui.navigation.ScreenRectangle(x, top, cardWidth, cardHeight);
                     TableHud.immersiveSeat(graphics, font, box, name.getString().isEmpty() ? shortLine : name,
                         disconnected ? MahjongUi.NEGATIVE : MahjongUi.TEXT, seat == view.viewerSeat(), turn,
+                        TableBoard.side(seat, view.viewerSeat(), view.seats().size()) == 2,
                         (px, py, size) -> PlayerPortrait.draw(graphics, player, px, py, size));
                     float unit = TableCanvas.interfaceScale(true);
                     int stickWidth = Math.round(24 * unit);

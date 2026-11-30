@@ -40,7 +40,8 @@ final class TileFaceImages {
                     if (face == 31 && blankWhiteDragon) continue;
                     // The engraving keeps its drawn proportions, centered in the 240 x 320 area.
                     double scale = Math.min(240.0 / source.getWidth(), 320.0 / source.getHeight());
-                    int width = (int) Math.round(source.getWidth() * scale), height = (int) Math.round(source.getHeight() * scale);
+                    int width = Math.max(1, (int) Math.round(source.getWidth() * scale));
+                    int height = Math.max(1, (int) Math.round(source.getHeight() * scale));
                     int left = (240 - width) / 2, top = (320 - height) / 2;
                     for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
                         int color = sample(source, (x + .5) / scale - .5, (y + .5) / scale - .5);

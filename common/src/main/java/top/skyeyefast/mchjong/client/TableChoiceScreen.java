@@ -76,7 +76,8 @@ final class TableChoiceScreen extends Screen implements TableChildScreen {
         for (int i = 0; i < buttons.size(); i++) {
             var reason = unavailable.apply(page * rows + i);
             buttons.get(i).active = reason == null;
-            buttons.get(i).setTooltip(Tooltip.create(reason == null ? choices.get(page * rows + i) : reason));
+            if (reason != null) buttons.get(i).setTooltip(Tooltip.create(reason));
+            else buttons.get(i).clearTooltip();
         }
     }
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {

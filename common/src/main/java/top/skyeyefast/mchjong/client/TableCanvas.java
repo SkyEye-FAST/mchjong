@@ -54,8 +54,8 @@ public record TableCanvas(int screenWidth, int screenHeight, boolean immersive) 
     /**
      * Where a seat's portrait and name stand on the canvas, by side relative to the viewpoint. Each keeps beside its
      * owner's hand on the zoomed table and clear of the corners where melds collect: the side seats outside their hands
-     * with the name below the portrait, the viewer's above the left end of the own hand, and the opposite seat as one
-     * row centered above the far wall, between the round box and the toolbar.
+     * with the name below the portrait, the viewer's above the left end of the own hand, and the opposite seat as
+     * {@link #oppositeSeat}.
      */
     static ScreenRectangle card(int side) {
         float unit = interfaceScale(true);
@@ -64,12 +64,24 @@ public record TableCanvas(int screenWidth, int screenHeight, boolean immersive) 
         return switch (side) {
             case 1 -> new ScreenRectangle(WIDTH - margin - width, Math.round(30 * unit), width, height);
             case 3 -> new ScreenRectangle(margin, 162, width, height);
-            case 2 -> {
-                int rowWidth = Math.round((PORTRAIT + 2 + SEAT_WIDTH) * unit);
-                yield new ScreenRectangle((WIDTH - rowWidth) / 2, margin, rowWidth, Math.round(PORTRAIT * unit));
-            }
+            // Clear of the Riichi mahjong corner box with the indicators and deposits, and of the toolbar.
+            case 2 -> oppositeSeat(Math.round(88 * unit), TableToolbar.left(WIDTH, true) - margin);
             default -> new ScreenRectangle(200, 632 - height, width, height);
         };
+    }
+
+    /**
+     * The opposite seat as one row centered above the far wall, kept between {@code left} and {@code right} canvas
+     * pixels: it shifts toward the left bound where it does not fit, and where it still does not, only the portrait
+     * stands against the right bound and the seat's tooltip names the player.
+     */
+    static ScreenRectangle oppositeSeat(int left, int right) {
+        float unit = interfaceScale(true);
+        int margin = Math.round(4 * unit), size = Math.round(PORTRAIT * unit);
+        int rowWidth = Math.round((PORTRAIT + 2 + SEAT_WIDTH) * unit);
+        int x = Math.max(left, Math.min((WIDTH - rowWidth) / 2, right - rowWidth));
+        if (x + rowWidth <= right) return new ScreenRectangle(x, margin, rowWidth, size);
+        return new ScreenRectangle(Math.max(left, right - size), margin, size, size);
     }
 
     /** The right edge of the left column holding the quick toggles; the own hand starts past it. */

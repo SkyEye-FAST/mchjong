@@ -257,11 +257,11 @@ public final class TableResults extends AbstractWidget {
             float reveal = readout == null ? 1 : UiMotion.progress(readout.rowShownAt(winner, i), 180);
             boolean help = RuleHelp.award(row.label()) != null;
             int valueWidth = font.width(value), labelSpan = receiptWidth - 24 - valueWidth - (help ? 10 : 0);
-            if (help) {
+            if (help && graphics != null) {
                 int rowIndex = awardHits.size();
                 awardHits.add(new Hit(Math.round(receiptX), Math.round(receiptY + (rowY - 2) * receiptScale),
                     Math.max(1, Math.round(receiptWidth * receiptScale)), Math.max(1, Math.round(rowHeight * receiptScale)), row.label()));
-                if (graphics != null && isFocused() && helpRow == rowIndex)
+                if (isFocused() && helpRow == rowIndex)
                     graphics.renderOutline(3, rowY - 3, receiptWidth - 6, rowHeight, MahjongUi.BRASS);
             }
             if (graphics != null && i < visible && reveal > 0.03f) {

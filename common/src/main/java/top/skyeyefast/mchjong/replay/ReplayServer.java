@@ -66,7 +66,8 @@ public final class ReplayServer {
     private static boolean seatedInMatch(ServerPlayer player) {
         return player.getVehicle() instanceof top.skyeyefast.mchjong.world.SeatEntity seat
             && player.serverLevel().getBlockEntity(seat.tablePos()) instanceof top.skyeyefast.mchjong.world.MahjongTableBlockEntity table
-            && table.participantRoom(player) instanceof TableSession session && !session.lobby() && session.seatOf(player.getUUID()) >= 0;
+            && table.participantRoom(player) instanceof TableSession session
+            && session.lifecycle() == TableSession.Lifecycle.PLAYING && session.seatOf(player.getUUID()) >= 0;
     }
 
     private static int send(ServerPlayer player, UUID match, boolean remove, int page, String search, boolean oldestFirst) {

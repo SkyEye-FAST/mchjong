@@ -27,6 +27,8 @@ public final class ReplayScreen extends Screen {
     /** The interface over the canvas, in units of {@link TableCanvas#interfaceScale} canvas pixels. */
     private float ui = 2;
     private int uiWidth = TableCanvas.WIDTH / 2, uiHeight = TableCanvas.HEIGHT / 2;
+    /** Left edge of export and back in interface units; the opposite plate stays left of it. */
+    private int topButtonsLeft;
     private final Screen parent;
     private final ReplayMatch match;
     private int handIndex;
@@ -92,6 +94,7 @@ public final class ReplayScreen extends Screen {
             .bounds(uiWidth - 8 - backWidth, 8, backWidth, 22).build());
         playbackControls.add(addRenderableWidget(MahjongButton.create(exportLabel, ignored -> export())
             .bounds(uiWidth - 12 - backWidth - exportWidth, 8, exportWidth, 22).build()));
+        topButtonsLeft = uiWidth - 12 - backWidth - exportWidth;
 
         // The control bar: wall | hand | decisions | steps and speed, laid out to fit the uiWidth.
         var wallLabel = Component.translatable("replay.mchjong.wall");
@@ -154,7 +157,7 @@ public final class ReplayScreen extends Screen {
         if (speed) playbackControls.add(addRenderableWidget(speedButton));
 
         // The settlement takes the same frame as at the table, with the next hand as its primary action.
-        var frame = new ResultFrame(uiWidth, uiHeight, 1);
+        var frame = new ResultFrame(uiWidth, uiHeight, 1, uiWidth - 8 - backWidth);
         var body = frame.body();
         result = addRenderableWidget(new TableResults(font, playback.result(), PRESET, top.skyeyefast.mchjong.item.TileMaterial.BONE,
             null, TileBackPresets.DEFAULT, body.left(), body.top(), body.width(), body.height(), 0, resultPage, 0, 1).artwork(this::artwork));
@@ -387,7 +390,8 @@ public final class ReplayScreen extends Screen {
         var dora = frame().dora();
         int tileWidth = 12, doraSpan = dora.isEmpty() ? 0 : dora.size() * (tileWidth + 1) + 6;
         Component round = roundLabel(handIndex), event = status.getString().isEmpty() ? eventName() : status;
-        int panelWidth = Math.clamp(Math.max(font.width(round), font.width(event)) + doraSpan + 24, 120, uiWidth / 2 - 60);
+        int maxPanel = Math.max(24, uiWidth / 2 - 60);
+        int panelWidth = Math.clamp(Math.max(font.width(round), font.width(event)) + doraSpan + 24, Math.min(120, maxPanel), maxPanel);
         MahjongUi.panel(graphics, 6, 4, panelWidth, 30);
         MahjongUi.text(graphics, font, round, 13, 10, panelWidth - 18 - doraSpan, MahjongUi.TEXT, false, true);
         MahjongUi.text(graphics, font, event, 13, 21, panelWidth - 18 - doraSpan, MahjongUi.ACCENT, false, true);
@@ -400,18 +404,20 @@ public final class ReplayScreen extends Screen {
 
     /**
      * A player's plate on the canvas, where the immersive table places that side's seat plate. The viewpoint's plate
-     * stands above the control bar, which covers the foot of the canvas, and the right plate below the two button rows
-     * at the top right.
+     * stands above the control bar, which covers the foot of the canvas, the right plate below the two button rows at
+     * the top right, and the opposite plate between the round panel and those buttons.
      */
     private net.minecraft.client.gui.navigation.ScreenRectangle plate(int seat) {
         int side = TableBoard.side(seat, viewer, match.participants().size());
         var card = TableCanvas.card(side);
-        int top = switch (side) {
-            case 0 -> Math.round((barY - 4) * ui) - card.height();
-            case 1 -> Math.round(60 * ui);
-            default -> card.top();
+        return switch (side) {
+            case 0 -> new net.minecraft.client.gui.navigation.ScreenRectangle(card.left(), Math.round((barY - 4) * ui) - card.height(),
+                card.width(), card.height());
+            case 1 -> new net.minecraft.client.gui.navigation.ScreenRectangle(card.left(), Math.round(60 * ui), card.width(), card.height());
+            // Between the round panel, at most half the width, and the export button.
+            case 2 -> TableCanvas.oppositeSeat(Math.round((uiWidth / 2 - 50) * ui), Math.round((topButtonsLeft - 4) * ui));
+            default -> card;
         };
-        return new net.minecraft.client.gui.navigation.ScreenRectangle(card.left(), top, card.width(), card.height());
     }
 
     private static boolean contains(net.minecraft.client.gui.navigation.ScreenRectangle box, double x, double y) {
@@ -424,8 +430,9 @@ public final class ReplayScreen extends Screen {
             var box = plate(seat);
             var participant = match.participants().get(seat);
             boolean own = seat == viewer, hover = contains(box, mouseX, mouseY);
+            boolean row = TableBoard.side(seat, viewer, match.participants().size()) == 2;
             TableHud.immersiveSeat(graphics, font, box, RoomMembers.name(participant.name()), hover && !own ? MahjongUi.ACCENT : MahjongUi.TEXT,
-                own, false, (x, y, size) -> PlayerPortrait.draw(graphics, false, participant.bot(), participant.name(), x, y, size));
+                own, false, row, (x, y, size) -> PlayerPortrait.draw(graphics, false, participant.bot(), participant.name(), x, y, size));
             if (hover && !own) setTooltipForNextRenderPass(Component.translatable("replay.mchjong.view", RoomMembers.name(participant.name())));
         }
     }

@@ -86,7 +86,7 @@ public final class SichuanRulesScreen extends Screen implements TableChildScreen
         for (var category : SichuanRuleOption.Group.values()) {
             var text = Component.translatable(category.translationKey());
             addRenderableWidget(MahjongButton.create(text, ignored -> { group = category; page = 0; init(); })
-                .bounds(layout.left(), layout.contentTop() + category.ordinal() * 22, layout.rail(), 20).tooltip(Tooltip.create(text)).build().navigation().selected(group == category));
+                .bounds(layout.left(), layout.contentTop() + category.ordinal() * 22, layout.rail(), 20).build().navigation().selected(group == category));
         }
         int extras = group == SichuanRuleOption.Group.BASIC ? 2 : 0;
         int rows = Math.max(1, (layout.paging() - layout.contentTop() - 14) / 24);
