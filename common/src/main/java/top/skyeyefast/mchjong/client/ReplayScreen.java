@@ -11,7 +11,6 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
-import top.skyeyefast.mchjong.engine.ReplayDecisionAnalysis;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
 import top.skyeyefast.mchjong.engine.Tile;
 import top.skyeyefast.mchjong.item.TileFacePreset;
@@ -52,7 +51,6 @@ public final class ReplayScreen extends Screen {
     private boolean resultExpanded = true;
     private final java.util.List<AbstractWidget> resultControls = new ArrayList<>();
     private ReplayWallPanel wallPanel;
-    private ReplayDecisionPanel decisionPanel;
     private final java.util.List<AbstractWidget> playbackControls = new ArrayList<>();
     private Component status = Component.empty();
     /** The control bar's groove and the step counter inside it. */
@@ -181,13 +179,11 @@ public final class ReplayScreen extends Screen {
         // Over the table at a settled step, one button brings the settlement back.
         var resultsLabel = Component.translatable("ui.mchjong.view_results");
         int resultsWidth = font.width(resultsLabel) + 20;
+        // Below export and back, so the opposite seat keeps the top middle.
         var showResults = addRenderableWidget(MahjongButton.create(resultsLabel, ignored -> { resultExpanded = true; rebuildWidgets(); })
-            .bounds(uiWidth - 16 - backWidth - exportWidth - resultsWidth, 8, resultsWidth, 22).build());
+            .bounds(uiWidth - 8 - resultsWidth, 34, resultsWidth, 22).build());
         playbackControls.add(showResults);
 
-        int decisionPanelWidth = Math.min(200, Math.max(130, uiWidth / 3));
-        decisionPanel = addRenderableWidget(new ReplayDecisionPanel(font, match, uiWidth - decisionPanelWidth - 8, 36,
-            decisionPanelWidth, Math.min(126, Math.max(70, barY - 44))));
         wallPanel = addRenderableWidget(new ReplayWallPanel(font, match, playback, PRESET, 8, 36, uiWidth - 16, Math.max(96, barY - 40)));
         int listWidth = Math.min(200, uiWidth - 28);
         int listHeight = Math.min(190, Math.max(70, barY - 40));
@@ -223,10 +219,6 @@ public final class ReplayScreen extends Screen {
         result.visible = result.active = shown;
         result.setViewer(viewer);
         for (var control : resultControls) control.visible = control.active = shown;
-        var decision = currentDecision();
-        decisionPanel.show(decision, decision == null || match.variant() != top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI ? java.util.List.of()
-            : ReplayDecisionAnalysis.analyze(match, handIndex, match.riichi().hands().get(handIndex).decisions().get(decision.index())));
-        decisionPanel.visible = decisionPanel.active = decision != null && !wallOpen && !roundsOpen && !frame.settled();
         wallPanel.show(frame);
         wallPanel.visible = wallPanel.active = wallOpen;
     }
@@ -247,12 +239,6 @@ public final class ReplayScreen extends Screen {
 
     private boolean reviewable(ReplayPresentation.Decision decision) { return decision.seat() == viewer; }
     private int decisionCursor(ReplayPresentation.Decision decision) { return decision.cursor(); }
-
-    private ReplayPresentation.Decision currentDecision() {
-        for (var decision : playback.decisions())
-            if (reviewable(decision) && decisionCursor(decision) == cursor) return decision;
-        return null;
-    }
 
     private boolean hasDecision(int direction) {
         for (var decision : playback.decisions()) if (reviewable(decision)) {
@@ -412,9 +398,20 @@ public final class ReplayScreen extends Screen {
         }
     }
 
-    /** A player's plate on the canvas, where the immersive table places that side's seat plate. */
+    /**
+     * A player's plate on the canvas, where the immersive table places that side's seat plate. The viewpoint's plate
+     * stands above the control bar, which covers the foot of the canvas, and the right plate below the two button rows
+     * at the top right.
+     */
     private net.minecraft.client.gui.navigation.ScreenRectangle plate(int seat) {
-        return TableCanvas.card(TableBoard.side(seat, viewer, match.participants().size()));
+        int side = TableBoard.side(seat, viewer, match.participants().size());
+        var card = TableCanvas.card(side);
+        int top = switch (side) {
+            case 0 -> Math.round((barY - 4) * ui) - card.height();
+            case 1 -> Math.round(60 * ui);
+            default -> card.top();
+        };
+        return new net.minecraft.client.gui.navigation.ScreenRectangle(card.left(), top, card.width(), card.height());
     }
 
     private static boolean contains(net.minecraft.client.gui.navigation.ScreenRectangle box, double x, double y) {

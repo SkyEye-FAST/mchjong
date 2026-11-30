@@ -23,12 +23,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Turn the viewer's own standing hand toward the camera in the seated view for every variant, while other players still see it upright.
 - Remove the tile counts and status lines such as the current turn from the seat tooltips, together with the display setting for the counts.
 
+### Removed
+
+- Remove the candidate analysis shown for the viewer's decisions in Riichi mahjong replays; replays only play back what happened.
+
 ### Fixed
 
 - Keep the replay browser usable when an index entry is unreadable by skipping the affected entry.
 - Count the point sticks and scoring cards already in the stick drawers when checking whether the mahjong boxes can supply a new match, as the drawers are only topped up to the starting kit.
 - Show maid companions by their translated names in the room roster, the seat cards and replays, instead of raw translation keys.
 - Keep tile engravings in their drawn proportions on every tile size, both in the interface and on the table, instead of stretching them to the shape of the tile.
+- Keep the replay's player names clear of the control bar and the export button.
 - Draw riichi and honba sticks in their real proportions with their counts beside them, instead of squeezing them into small blocks.
 
 ## [0.10.0] - 2026-10-17

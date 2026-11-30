@@ -11,7 +11,8 @@ record ReplayPresentation(List<Frame> frames, List<Decision> decisions, TableRes
                           List<Integer> wall, List<List<Integer>> wallSlots, int deadStart,
                           List<Integer> doraSlots, List<Integer> uraSlots, List<Integer> wallDrawOrder) {
     record Frame(TableBoardState board, Component caption, boolean settled, List<Integer> dora, int rawCursor, int replacements) {}
-    record Decision(int index, int cursor, int seat, int selected, List<Component> options) {}
+    /** A choice the {@code seat} made, shown at frame {@code cursor}. */
+    record Decision(int cursor, int seat) {}
     static List<TableParticipant> participants(ReplayMatch match) {
         return match.participants().stream().map(p -> new TableParticipant(p.id(), p.name(), p.bot(), false, BotDifficulty.EASY, null, false)).toList();
     }
@@ -42,11 +43,6 @@ record ReplayPresentation(List<Frame> frames, List<Decision> decisions, TableRes
     }
     private static Component caption(ReplayMatch match, int seat, String key) {
         return seat < 0 ? Component.translatable(key) : Component.translatable("replay.mchjong.player_action", RoomMembers.name(match.participants().get(seat).name()), Component.translatable(key));
-    }
-    private static Component action(String key, List<Integer> tiles) {
-        var label = Component.translatable(key);
-        for (int tile : tiles) label.append(" ").append(Tile.notation(Tile.kind(tile)));
-        return label;
     }
     private static List<List<Integer>> slots(int size, int players, int breakOffset) {
         var sides = new ArrayList<List<Integer>>();
@@ -81,7 +77,7 @@ record ReplayPresentation(List<Frame> frames, List<Decision> decisions, TableRes
             var d = h.decisions().get(i); int cursor = 0;
             for (int n = 0; n < frames.size() && frames.get(n).rawCursor() <= d.eventCursor(); n++) cursor = n;
             if (d.options().size() > 1 || d.options().get(d.selected()).type() != RiichiAction.Type.DISCARD && d.options().get(d.selected()).type() != RiichiAction.Type.PASS)
-                decisions.add(new Decision(i, cursor, d.seat(), d.selected(), d.options().stream().map(a -> action(a.translationKey(), a.tiles())).toList()));
+                decisions.add(new Decision(cursor, d.seat()));
         }
         return new ReplayPresentation(frames, List.copyOf(decisions), TableResultState.replay(match, h, 0), h.wall().tiles(),
             slots(h.wall().tiles().size(), match.participants().size(), h.wall().breakOffset()), h.wall().tiles().size() - 14, h.wall().dora(), h.wall().ura(),
@@ -112,8 +108,7 @@ record ReplayPresentation(List<Frame> frames, List<Decision> decisions, TableRes
         }).toList();
         var cursors = frames.stream().map(Frame::rawCursor).toList(); var decisions = new ArrayList<Decision>();
         for (int i = 0; i < h.decisions().size(); i++) { var d = h.decisions().get(i);
-            if (d.options().size() > 1 || switch (d.options().get(d.selected()).type()) { case DRAW, DISCARD, REPLACE_FLOWER, PASS -> false; default -> true; }) decisions.add(new Decision(i, beforeAction(cursors, i + 1), d.seat(), d.selected(), d.options().stream()
-                .map(a -> action("mcr.mchjong.action." + a.type().name().toLowerCase(Locale.ROOT), a.tiles())).toList())); }
+            if (d.options().size() > 1 || switch (d.options().get(d.selected()).type()) { case DRAW, DISCARD, REPLACE_FLOWER, PASS -> false; default -> true; }) decisions.add(new Decision(beforeAction(cursors, i + 1), d.seat())); }
         var sides = new ArrayList<List<Integer>>();
         for (int seat = 0; seat < 4; seat++) { var side = new ArrayList<Integer>();
             for (var layer : McrWallLayout.Layer.values()) for (int stack = 0; stack < 18; stack++) side.add(McrWallLayout.slot(McrWallLayout.stack(seat, stack), layer));
@@ -145,9 +140,7 @@ record ReplayPresentation(List<Frame> frames, List<Decision> decisions, TableRes
         }).toList();
         var cursors = frames.stream().map(Frame::rawCursor).toList(); var decisions = new ArrayList<Decision>();
         for (int i = 0; i < h.decisions().size(); i++) { var d = h.decisions().get(i);
-            if (!d.adjudication() && (d.options().size() > 1 || switch (d.options().get(d.selected()).type()) { case DRAW, DISCARD, PASS -> false; default -> true; })) decisions.add(new Decision(i, beforeAction(cursors, i + 1), d.seat(), d.selected(), d.options().stream()
-                .map(a -> action(a.type() == SichuanAction.Type.VOID_SUIT ? "sichuan.mchjong.suit." + a.suit()
-                    : "sichuan.mchjong.action." + a.type().name().toLowerCase(Locale.ROOT), a.tiles())).toList())); }
+            if (!d.adjudication() && (d.options().size() > 1 || switch (d.options().get(d.selected()).type()) { case DRAW, DISCARD, PASS -> false; default -> true; })) decisions.add(new Decision(beforeAction(cursors, i + 1), d.seat())); }
         var sides = new ArrayList<List<Integer>>();
         for (int seat = 0; seat < 4; seat++) { var side = new ArrayList<Integer>();
             for (int layer = 0; layer < 2; layer++) for (int stack = 0; stack < SichuanWallLayout.stacks(seat, h.opening().eastWestLongWall()); stack++)
@@ -186,8 +179,7 @@ record ReplayPresentation(List<Frame> frames, List<Decision> decisions, TableRes
         var cursors = frames.stream().map(Frame::rawCursor).toList(); var decisions = new ArrayList<Decision>();
         for (int i = 0; i < hand.decisions().size(); i++) {
             var decision = hand.decisions().get(i);
-            decisions.add(new Decision(i,beforeAction(cursors,i+1),decision.seat(),decision.selected(),decision.options().stream()
-                .map(a -> action("taiwan.mchjong.action."+a.type().name().toLowerCase(Locale.ROOT),a.tiles())).toList()));
+            decisions.add(new Decision(beforeAction(cursors,i+1),decision.seat()));
         }
         var sides = new ArrayList<List<Integer>>(); int size = initial.wall().size();
         for (int side = 0; side < 4; side++) {
