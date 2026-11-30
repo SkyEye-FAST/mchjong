@@ -23,6 +23,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Turn the viewer's own standing hand toward the camera in the seated view for every variant, while other players still see it upright.
 - Remove the tile counts and status lines such as the current turn from the seat tooltips, together with the display setting for the counts.
 - Show a button's label as its tooltip only while the label is shortened, and drop the long tooltips of the table menu and the round box.
+- Shorten messages and descriptions that listed conditions, defaults and consequences beyond what the controls show, such as the table placement message and the end-match confirmation.
 - Keep the replays closed while the player is seated in a match in progress, and drop the replay button from the table menu.
 - Show the hand on the result page with the tiles' body below their faces, in the middle of a taller result frame.
 

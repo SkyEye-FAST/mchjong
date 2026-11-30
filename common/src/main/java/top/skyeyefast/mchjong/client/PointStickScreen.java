@@ -91,11 +91,9 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
             lines.add(Component.translatable(menu.cards() ? "cards.mchjong.debt_reserve" : "sticks.mchjong.bust_reserve"));
             graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
         } else if (row(mouseX, mouseY) >= 0) {
-            // What the figures mean and how to choose the receiving row, where the rows are.
-            var lines = new java.util.ArrayList<net.minecraft.util.FormattedCharSequence>();
-            lines.addAll(font.split(Component.translatable(menu.cards() ? "cards.mchjong.balance" : "sticks.mchjong.balance"), 200));
-            lines.addAll(font.split(Component.translatable(menu.cards() ? "cards.mchjong.deliver" : "sticks.mchjong.deliver"), 200));
-            graphics.renderTooltip(font, lines, mouseX, mouseY);
+            // What the figures of the rows mean.
+            graphics.renderTooltip(font, font.split(Component.translatable(menu.cards() ? "cards.mchjong.balance" : "sticks.mchjong.balance"), 200),
+                mouseX, mouseY);
         } else renderTooltip(graphics, mouseX, mouseY);
     }
 
