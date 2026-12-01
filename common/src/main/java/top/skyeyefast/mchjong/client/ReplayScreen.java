@@ -464,8 +464,7 @@ public final class ReplayScreen extends Screen {
     }
 
     private int artwork(int tile) {
-        return match.variant() == top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI ? TileMesh.face(tile)
-            : Tile.isFlower(tile) ? 37 + tile - 136 : Tile.kind(tile);
+        return ClientVariantDefinitions.get(match.variant()).replayArtwork(tile);
     }
 
     // Pointer events reach the interface in its own coordinates and the plates in canvas coordinates.

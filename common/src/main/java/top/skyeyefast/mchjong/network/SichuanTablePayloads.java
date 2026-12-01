@@ -3,7 +3,6 @@ package top.skyeyefast.mchjong.network;
 import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import top.skyeyefast.mchjong.client.ClientSichuanNetworking;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.SichuanCodec;
 import top.skyeyefast.mchjong.engine.SichuanRoomSettings;
@@ -47,10 +46,6 @@ public final class SichuanTablePayloads implements TablePayloadVariants.Variant 
         writeBaseRules(buffer, view.settings().rules());
         TablePayloadCodecs.writeClock(buffer, view.settings().timeControl());
         buffer.writeBoolean(view.settings().rulesEditable());
-    }
-
-    @Override public void receive(TableViewPayload payload) {
-        ClientSichuanNetworking.receive(payload, (View) payload.body());
     }
 
     @Override public Rules readRules(RegistryFriendlyByteBuf buffer) { return new Rules(readBaseRules(buffer)); }

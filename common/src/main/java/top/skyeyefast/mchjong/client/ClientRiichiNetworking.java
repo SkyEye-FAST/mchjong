@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.Util;
 import top.skyeyefast.mchjong.network.PayloadPackets;
 import top.skyeyefast.mchjong.engine.RiichiView;
+import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.RoomSeating;
 import top.skyeyefast.mchjong.engine.TableSession;
 import top.skyeyefast.mchjong.network.TableNetworking;
@@ -21,19 +22,13 @@ public final class ClientRiichiNetworking {
         if (client.level == null || !(client.level.getBlockEntity(payload.pos()) instanceof MahjongTableBlockEntity table)) return;
         var room = payload.room();
         RiichiView view = payload.view().isEmpty() ? null : TableNetworking.JSON.fromJson(payload.view(), RiichiView.class);
-        if (room == null || payload.settings() == null
+        if (room == null || payload.variant() != MahjongVariant.RIICHI || room.variant() != payload.variant() || payload.settings() == null
             || (room.lifecycle() == TableSession.Lifecycle.LOBBY) != (view == null)
             || view != null && (view.rules() == null || view.seats().size() != view.rules().players()
                 || view.viewerSeat() < -1 || view.viewerSeat() >= view.rules().players())) return;
         var previousRoom = table.clientRoom();
-        if (previousRoom != null && previousRoom.tableId().equals(room.tableId())
-            && previousRoom.incarnation().equals(room.incarnation()) && room.revision() < previousRoom.revision()) return;
-        table.acceptView(view);
-        if (view != null && table.clientView() != view) return;
-        table.acceptVariant(payload.variant());
+        if (!table.acceptClientState(room, new RiichiClientDefinition.Snapshot(view, payload.settings()))) return;
         table.acceptRedOptions(payload.redOptions());
-        table.acceptRoom(room);
-        table.acceptRiichiSettings(payload.settings());
         table.acceptBotService(payload.botService());
         table.acceptWorldPolicy(payload.world());
         boolean assigned = room.seating() == RoomSeating.Stage.POSITIONING
@@ -50,7 +45,7 @@ public final class ClientRiichiNetworking {
         }
         if (client.screen instanceof TableLeaveScreen leave && leave.matches(payload.pos(), room.tableId()))
             client.setScreen(null);
-        var rootScreen = TableChildScreen.root(client.screen);
+        var definition = ClientVariantDefinitions.get(room.variant());
         RiichiTableScreen active = RiichiTableScreen.active(client.screen);
         if (!room.lobby() && room.viewerSeat() < 0) {
             if (active != null && active.tablePos().equals(payload.pos())) client.setScreen(null);
@@ -70,14 +65,12 @@ public final class ClientRiichiNetworking {
             if (active != null && active.tablePos().equals(payload.pos())) {
                 if (client.screen != active) client.setScreen(active);
             } else {
-                RiichiTableScreen screen = new RiichiTableScreen(payload.pos());
+                var screen = room.lobby() ? definition.lobbyScreen(payload.pos()) : definition.tableScreen(payload.pos(), false);
                 client.setScreen(screen);
-                screen.resetView();
+                if (screen instanceof TableScreen tableScreen) tableScreen.resetView();
             }
-        } else if (rootScreen instanceof McrLobbyScreen lobby && lobby.tablePos().equals(payload.pos())
-            || rootScreen instanceof SichuanLobbyScreen screen && screen.tablePos().equals(payload.pos())
-            || rootScreen instanceof TaiwanLobbyScreen screen && screen.tablePos().equals(payload.pos())) {
-            client.setScreen(new RiichiTableScreen(payload.pos()));
+        } else if (ClientVariantDefinitions.otherLobbyShowing(client.screen, payload.pos(), room.variant())) {
+            client.setScreen(room.lobby() ? definition.lobbyScreen(payload.pos()) : definition.tableScreen(payload.pos(), false));
         }
     }
 

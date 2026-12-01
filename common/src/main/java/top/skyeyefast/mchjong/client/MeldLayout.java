@@ -2,6 +2,7 @@ package top.skyeyefast.mchjong.client;
 
 import java.util.ArrayList;
 import java.util.List;
+import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.Meld;
 import top.skyeyefast.mchjong.engine.Tile;
 
@@ -16,24 +17,20 @@ public record MeldLayout(List<Part> parts, double width, TileDimensions dimensio
     }
     public MeldLayout { parts = List.copyOf(parts); }
 
-    public static MeldLayout of(Meld meld, int owner, top.skyeyefast.mchjong.engine.MahjongVariant variant, boolean reveal) {
-        if (variant == top.skyeyefast.mchjong.engine.MahjongVariant.TAIWAN) {
-            var layout = ChineseMeldLayout.of(meld, owner, !meld.tiles().contains(Tile.HIDDEN), TileDimensions.of(variant));
-            return new MeldLayout(layout.parts().stream().map(p -> new Part(p.tile(), p.x(), p.z(), p.sideways(), p.back())).toList(), layout.width(), TileDimensions.of(variant));
-        }
-        if (variant != top.skyeyefast.mchjong.engine.MahjongVariant.MCR) {
-            var layout = nativeMeld(meld, owner, TileDimensions.of(variant));
-            if (variant != top.skyeyefast.mchjong.engine.MahjongVariant.SICHUAN || !reveal) return layout;
-            return new MeldLayout(layout.parts().stream().map(part -> new Part(part.tile(), part.x(), part.z(), part.sideways(), false)).toList(), layout.width(), TileDimensions.of(variant));
-        }
-        var nativeLayout = ChineseMeldLayout.of(meld, owner, reveal, TileDimensions.of(variant));
-        return new MeldLayout(nativeLayout.parts().stream().map(part -> new Part(part.tile(), part.x(), part.z(), part.sideways(), part.back())).toList(), nativeLayout.width(), TileDimensions.of(variant));
+    public static MeldLayout of(Meld meld, int owner, MahjongVariant variant, boolean reveal) {
+        return ClientVariantDefinitions.get(variant).meldLayout(meld, owner, reveal);
     }
     public static MeldLayout of(Meld meld, int owner) {
-        return nativeMeld(meld, owner, TileDimensions.SMALL);
+        return nativeMeld(meld, owner, TileDimensions.SMALL, false);
     }
 
-    private static MeldLayout nativeMeld(Meld meld, int owner, TileDimensions dimensions) {
+    static MeldLayout chinese(Meld meld, int owner, boolean reveal, TileDimensions dimensions) {
+        var layout = ChineseMeldLayout.of(meld, owner, reveal, dimensions);
+        return new MeldLayout(layout.parts().stream().map(p -> new Part(p.tile(), p.x(), p.z(), p.sideways(), p.back())).toList(),
+            layout.width(), dimensions);
+    }
+
+    static MeldLayout nativeMeld(Meld meld, int owner, TileDimensions dimensions, boolean reveal) {
         var tiles = new ArrayList<>(meld.tiles());
         Integer added = meld.type() == Meld.Type.ADDED_QUAD ? tiles.removeLast() : null;
         if (!meld.closed()) tiles.remove(Integer.valueOf(meld.calledTile()));
@@ -51,7 +48,7 @@ public record MeldLayout(List<Part> parts, double width, TileDimensions dimensio
             double width = sideways ? dimensions.height() : dimensions.width();
             double z = sideways ? ((double) dimensions.height() - dimensions.width()) / 2 : 0;
             parts.add(new Part(tiles.get(i), x + width / 2, z, sideways,
-                meld.closed() && (i == 0 || i == tiles.size() - 1)));
+                !reveal && meld.closed() && (i == 0 || i == tiles.size() - 1)));
             x += width;
         }
         if (added != null) {

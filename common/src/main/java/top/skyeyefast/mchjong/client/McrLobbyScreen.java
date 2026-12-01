@@ -11,7 +11,7 @@ import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 import top.skyeyefast.mchjong.world.SeatEntity;
 
 /** Rule-specific snapshot adapter for the shared preparation interface. */
-public final class McrLobbyScreen extends Screen {
+public final class McrLobbyScreen extends Screen implements TableScreens.Lobby {
     private final BlockPos pos;
     private final RoomLobby lobby;
     public McrLobbyScreen(BlockPos pos) {
@@ -19,8 +19,8 @@ public final class McrLobbyScreen extends Screen {
         this.pos = pos.immutable();
         lobby = new RoomLobby(this, this.pos, this::rebuild);
     }
-    public BlockPos tablePos() { return pos; }
-    public TableRoomView room() { return table() == null ? null : table().clientTableRoom(); }
+    @Override public BlockPos tablePos() { return pos; }
+    public TableRoomView room() { return table() == null ? null : table().clientRoom(); }
     private MahjongTableBlockEntity table() {
         return minecraft.level != null && minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table ? table : null;
     }

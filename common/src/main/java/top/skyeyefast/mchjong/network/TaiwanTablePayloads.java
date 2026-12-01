@@ -4,7 +4,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import top.skyeyefast.mchjong.client.ClientTaiwanNetworking;
 import top.skyeyefast.mchjong.config.YakuSets;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.TableSession;
@@ -69,10 +68,6 @@ public final class TaiwanTablePayloads implements TablePayloadVariants.Variant {
         TablePayloadCodecs.writeClock(buffer, view.settings().timeControl());
         buffer.writeBoolean(view.settings().rulesEditable());
         buffer.writeBoolean(view.flowers());
-    }
-
-    @Override public void receive(TableViewPayload payload) {
-        ClientTaiwanNetworking.receive(payload, (View) payload.body());
     }
 
     @Override public Rules readRules(RegistryFriendlyByteBuf buffer) {

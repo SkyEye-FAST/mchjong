@@ -29,7 +29,7 @@ import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 import top.skyeyefast.mchjong.world.TableGeometry;
 
 /** Non-pausing table controls with seated world interaction and an independent immersive play surface. */
-public final class RiichiTableScreen extends Screen {
+public final class RiichiTableScreen extends Screen implements TableScreen {
     private final RoomLobby lobby;
     private final TableViewController presentation = new TableViewController();
     private static final String[] WINDS = {"east", "south", "west", "north"};
@@ -98,7 +98,13 @@ public final class RiichiTableScreen extends Screen {
         return choices;
     }
 
-    public RiichiTableScreen(BlockPos pos) { super(Component.translatable("ui.mchjong.title")); this.pos = pos.immutable(); lobby = new RoomLobby(this, this.pos, this::rebuild); }
+    public RiichiTableScreen(BlockPos pos) { this(pos, false); }
+    RiichiTableScreen(BlockPos pos, boolean immersive) {
+        super(Component.translatable("ui.mchjong.title"));
+        this.pos = pos.immutable();
+        presentation.immersive(immersive);
+        lobby = new RoomLobby(this, this.pos, this::rebuild);
+    }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {}
     @Override public void removed() {
@@ -109,8 +115,8 @@ public final class RiichiTableScreen extends Screen {
             VoicePresets.stop();
         }
     }
-    public BlockPos tablePos() { return pos; }
-    public boolean immersive() { return presentation.immersive(); }
+    @Override public BlockPos tablePos() { return pos; }
+    @Override public boolean immersive() { return presentation.immersive(); }
     private int uiWidth() { return canvas().width(); }
     private int uiHeight() { return canvas().height(); }
     private TableCanvas canvas() { return presentation.canvas(width, height); }
@@ -134,7 +140,7 @@ public final class RiichiTableScreen extends Screen {
         return null;
     }
 
-    public void resetView() {
+    @Override public void resetView() {
         RiichiView view = view();
         if (minecraft == null || minecraft.player == null || view == null) return;
         presentation.reset();
@@ -142,7 +148,7 @@ public final class RiichiTableScreen extends Screen {
 
     RiichiView view() {
         return minecraft != null && minecraft.level != null && minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table
-            ? table.clientView() : null;
+            ? RiichiClientDefinition.view(table) : null;
     }
 
     top.skyeyefast.mchjong.engine.TableRoomView room() {
@@ -152,7 +158,7 @@ public final class RiichiTableScreen extends Screen {
 
     RiichiRoomSettings roomSettings() {
         return minecraft != null && minecraft.level != null && minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table
-            ? table.clientRiichiSettings() : null;
+            ? RiichiClientDefinition.settings(table) : null;
     }
 
     top.skyeyefast.mchjong.world.BotServiceState botService() {
@@ -193,7 +199,7 @@ public final class RiichiTableScreen extends Screen {
     private RiichiAnimation animation() {
         if (minecraft == null || minecraft.level == null || !(minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table)) return null;
         RiichiAnimation animation = RiichiAnimation.of(table);
-        animation.accept(table.clientView(), Util.getMillis());
+        animation.accept(RiichiClientDefinition.view(table), Util.getMillis());
         return animation;
     }
 
@@ -625,11 +631,6 @@ public final class RiichiTableScreen extends Screen {
 
     boolean automatic() {
         return minecraft.level != null && minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table && table.automatic();
-    }
-
-    top.skyeyefast.mchjong.engine.MahjongVariant variant() {
-        return minecraft.level != null && minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table
-            ? table.clientVariant() : top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI;
     }
 
     void send(RiichiView snapshot, int index) {

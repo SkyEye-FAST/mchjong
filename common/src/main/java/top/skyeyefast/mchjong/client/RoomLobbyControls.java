@@ -6,7 +6,6 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.RoomAction;
-import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.RoomSeating;
 import top.skyeyefast.mchjong.engine.TableRoomView;
 import top.skyeyefast.mchjong.network.PayloadPackets;
@@ -29,9 +28,10 @@ final class RoomLobbyControls {
         return Math.max(minimum, Minecraft.getInstance().font.width(label) + 12);
     }
 
-    static MahjongButton variantButton(BlockPos pos, TableRoomView room, MahjongVariant choice,
+    static MahjongButton variantButton(BlockPos pos, TableRoomView room, ClientVariantDefinition definition,
                                        int x, int y, int width, Runnable sent) {
-        var label = Component.translatable("variant.mchjong." + choice.name().toLowerCase(java.util.Locale.ROOT));
+        var choice = definition.variant();
+        var label = definition.name();
         var button = button(label, x, y, width, () -> {
             var connection = Minecraft.getInstance().getConnection();
             if (connection != null && room.variant() != choice) {

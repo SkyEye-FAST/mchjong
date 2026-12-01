@@ -18,7 +18,7 @@ import top.skyeyefast.mchjong.network.PayloadPackets;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 /** Seated world interaction and the fixed immersive canvas share server-issued Taiwan decisions. */
-public final class TaiwanTableScreen extends Screen {
+public final class TaiwanTableScreen extends Screen implements TableScreen {
     private final BlockPos pos;
     private long shownRevision = -1, decision = -1, lastClickAt;
     private int selected = Tile.ABSENT, hovered = Tile.ABSENT, lastClicked = Tile.ABSENT;
@@ -42,7 +42,7 @@ public final class TaiwanTableScreen extends Screen {
     private List<TableAutomation.Toggle> automationOptions() {
         var current = view();
         if (current == null || current.game().result() != null) return List.of();
-        return TableAutomation.common(pos, table().clientTableRoom(), current.game().decision());
+        return TableAutomation.common(pos, table().clientRoom(), current.game().decision());
     }
     public void receivedControlReply() { automation.receivedControlReply(); }
 
@@ -51,16 +51,12 @@ public final class TaiwanTableScreen extends Screen {
         super(Component.translatable("taiwan.mchjong.title"));
         this.pos = pos.immutable(); presentation.immersive(immersive);
     }
-    public BlockPos tablePos() { return pos; }
+    @Override public BlockPos tablePos() { return pos; }
     public static TaiwanTableScreen active(Screen screen) {
         screen = TableChildScreen.root(screen);
         return screen instanceof TaiwanTableScreen table ? table : null;
     }
-    public static boolean isOpen(Screen screen) {
-        screen = TableChildScreen.root(screen);
-        return active(screen) != null || screen instanceof TaiwanResultsScreen || screen instanceof TaiwanLobbyScreen;
-    }
-    public boolean immersive() { return presentation.immersive(); }
+    @Override public boolean immersive() { return presentation.immersive(); }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void renderBackground(GuiGraphics g, int x, int y, float partialTick) {}
     @Override public void removed() { presentation.clearInput(); }
@@ -74,7 +70,8 @@ public final class TaiwanTableScreen extends Screen {
         return minecraft != null && minecraft.level != null
             && minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table ? table : null;
     }
-    private TaiwanSession.View view() { return table() == null ? null : table().clientTaiwanView(); }
+    private TaiwanSession.View view() { return TaiwanClientDefinition.view(table()); }
+    private TaiwanClientDefinition.Snapshot state() { return TaiwanClientDefinition.state(table()); }
     public void receivedView() { pending = false; rebuild(); }
     @Override protected void init() { rebuild(); }
 
@@ -84,8 +81,8 @@ public final class TaiwanTableScreen extends Screen {
         turnClock = null;
         decisionControls.clear();
         var view = view();
-        if (view == null || table().clientTableRoom() == null) return;
-        var room = table().clientTableRoom(); var game = view.game();
+        if (view == null || table().clientRoom() == null) return;
+        var room = table().clientRoom(); var game = view.game();
         if (shownRevision != view.revision()) pending = false;
         shownRevision = view.revision();
         if (decision != game.decision()) {
@@ -136,7 +133,7 @@ public final class TaiwanTableScreen extends Screen {
         if (pending || current == null || snapshot == null || current.paused() || minecraft.getConnection() == null
             || !snapshot.tableId().equals(current.tableId()) || !snapshot.incarnation().equals(current.incarnation())
             || snapshot.game().decision() != current.game().decision() || index < 0 || index >= current.game().actions().size()
-            || table().clientTableRoom().exitVote() != null) return;
+            || table().clientRoom().exitVote() != null) return;
         pending = true;
         minecraft.getConnection().send(PayloadPackets.serverbound(new TableActionPayload(pos, current.tableId(),
             current.incarnation(), current.game().decision(), index)));
@@ -164,8 +161,8 @@ public final class TaiwanTableScreen extends Screen {
         }
     }
     private Component tileLabel(int tile) {
-        return table().clientTaiwanDeck().tile(tile).label(TableSettings.get().tileLabels == TableSettings.TileLabels.MPSZ,
-            table().clientTaiwanDeck().preset());
+        var deck = state().deck();
+        return deck.tile(tile).label(TableSettings.get().tileLabels == TableSettings.TileLabels.MPSZ, deck.preset());
     }
     public boolean selected(TaiwanTableScene.Piece piece) { return !immersive() && ownHand(piece) && piece.tile() == selected; }
     private boolean ownHand(TaiwanTableScene.Piece piece) {
@@ -219,7 +216,7 @@ public final class TaiwanTableScreen extends Screen {
     }
     private int pick(double x, double y) {
         var view = view();
-        if (view == null || table().clientTableRoom().exitVote() != null || overWidget(x, y)) return Tile.ABSENT;
+        if (view == null || table().clientRoom().exitVote() != null || overWidget(x, y)) return Tile.ABSENT;
         if (hand != null) return hand.pick(x, y, selected);
         if (immersive()) return Tile.ABSENT;
         var pointer = projection().pointer(x, y);
@@ -233,7 +230,7 @@ public final class TaiwanTableScreen extends Screen {
 
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         framePartial = partialTick;
-        var view = view(); if (view == null || table().clientTaiwanDeck() == null) return;
+        var view = view(); if (view == null || state().deck() == null) return;
         if (view.revision() != shownRevision) rebuild();
         if (turnClock != null) {
             var clock = view.clock().after(table().clientViewAgeMillis());
@@ -259,13 +256,13 @@ public final class TaiwanTableScreen extends Screen {
                 projection().project(TableHandling.context(view.game()).destination(), .01), width, mx, my);
             if (immersive()) {
                 g.fill(0, 0, TableCanvas.WIDTH, TableCanvas.HEIGHT, MahjongUi.INPUT);
-                var deck = table().clientTaiwanDeck(); var animation = TableAnimation.of(table()); long now = Util.getMillis();
+                var deck = state().deck(); var animation = TableAnimation.of(table()); long now = Util.getMillis();
                 board.render(g, TableBoardState.live(view), deck.preset(), animation.riverSuppressed(now), deck.material(), deck.back(), deck.backPreset(),
-                    table().clientTaiwanCloth(), animation, now, tile -> TileMesh.artwork(deck.tile(tile)));
+                    state().cloth(), animation, now, tile -> TileMesh.artwork(deck.tile(tile)));
             }
             hovered = transform.contains(mouseX, mouseY) ? pick(mx, my) : Tile.ABSENT;
             float s = contentScale();
-            if (table().clientTableRoom().exitVote() == null || immersive()) {
+            if (table().clientRoom().exitVote() == null || immersive()) {
                 var occupied = TableHud.exclusions(this, privateHandBounds(), null, board);
                 renderSeats(g, view, mx, my, occupied);
                 if (view.paused()) TableHud.status(font, g, Component.translatable("taiwan.mchjong.paused"),
@@ -274,20 +271,20 @@ public final class TaiwanTableScreen extends Screen {
                     MahjongUi.MUTED, uiWidth(), uiHeight(), immersive(), occupied);
             }
             if (hand != null) {
-                var deck = table().clientTaiwanDeck();
+                var deck = state().deck();
                 int focus = hovered;
                 hand.render(g, selected, focus, tile -> tile == selected ? MahjongUi.ACCENT : 0, TableAnimation.of(table()).handSuppressed(Util.getMillis()),
                     deck.preset(), deck.material(), deck.back(), deck.backPreset(), TableAnimation.of(table()), board.drawSource(), Util.getMillis(), tile -> TileMesh.artwork(deck.tile(tile)));
             }
             if (board != null) {
-                var deck = table().clientTaiwanDeck();
+                var deck = state().deck();
                 TableAnimation.of(table()).render(g, board, hand, TableCanvas.HEIGHT - 60, Util.getMillis(),
                     deck.preset(), deck.material(), deck.back(), deck.backPreset(), tile -> TileMesh.artwork(deck.tile(tile)));
             }
             g.pose().pushPose(); g.pose().translate(0, 0, 600);
-            TableExitControls.renderVote(g, font, table().clientTableRoom(), uiWidth(), uiHeight(), s);
+            TableExitControls.renderVote(g, font, table().clientRoom(), uiWidth(), uiHeight(), s);
             super.render(g, mx, my, partialTick);
-            if (table().clientTableRoom().exitVote() == null && (turnClock == null || !turnClock.visible)
+            if (table().clientRoom().exitVote() == null && (turnClock == null || !turnClock.visible)
                 && view.game().handling() != null && TableHandling.context(view.game()).action() >= 0) {
                 var help = Component.translatable(TableHandling.context(view.game()).help());
                 g.pose().pushPose(); g.pose().scale(s, s, 1);
@@ -295,14 +292,14 @@ public final class TaiwanTableScreen extends Screen {
                     (int) (uiWidth() / s) - (immersive() ? 118 : 16), MahjongUi.MUTED, false);
                 g.pose().popPose();
             }
-            if (hovered >= 0 && table().clientTableRoom().exitVote() == null) g.renderTooltip(font, tileLabel(hovered), mx, my);
+            if (hovered >= 0 && table().clientRoom().exitVote() == null) g.renderTooltip(font, tileLabel(hovered), mx, my);
             dice.renderTooltip(g, mx, my);
             g.pose().popPose();
         } finally { transform.end(g); }
     }
     private void renderSeats(GuiGraphics g, TaiwanSession.View view, int mouseX, int mouseY, List<ScreenRectangle> occupied) {
-        var deck = table().clientTaiwanDeck();
-        TableHud.render(font, g, TableBoardState.live(view), table().clientTableRoom(), java.util.stream.IntStream.range(0, 4).<Component>mapToObj(seat -> {
+        var deck = state().deck();
+        TableHud.render(font, g, TableBoardState.live(view), table().clientRoom(), java.util.stream.IntStream.range(0, 4).<Component>mapToObj(seat -> {
                 var player = view.game().seats().get(seat);
                 return Component.translatable("wind.mchjong." + new String[]{"east", "south", "west", "north"}[Math.floorMod(seat - view.game().dealer(), 4)])
                     .append(player.ready() == top.skyeyefast.mchjong.engine.TaiwanWinContext.Ready.NONE ? Component.empty() : Component.literal("\n").append(Component.translatable("taiwan.mchjong.ready")));
@@ -357,7 +354,7 @@ public final class TaiwanTableScreen extends Screen {
             (int) Math.min(width, Math.ceil(right)) - x, (int) Math.min(height, Math.ceil(bottom)) - y);
     }
     private void toggleView() { handlingDrag.clear(); presentation.toggle(); rebuild(); }
-    public void resetView() { presentation.reset(); }
+    @Override public void resetView() { presentation.reset(); }
     @Override public void tick() { presentation.tick(); }
     private void cancelSelection() { selected = lastClicked = Tile.ABSENT; rebuild(); }
     @Override public boolean mouseClicked(double x, double y, int button) {
@@ -425,7 +422,7 @@ public final class TaiwanTableScreen extends Screen {
             int textWidth = (int) (width / scale) - icons - 8;
             MahjongUi.text(g, font, getMessage(), 0, -4, textWidth, style().caption(), false);
             setTooltip(font.width(getMessage()) <= textWidth && (icons > 0 || action.tiles().isEmpty()) ? null : details);
-            var deck = table().clientTaiwanDeck();
+            var deck = state().deck();
             int iconWidth = 9;
             int iconHeight = Math.round(iconWidth * TileDimensions.LARGE.ratio());
             g.pose().translate(0, -iconHeight / 2f, 0);

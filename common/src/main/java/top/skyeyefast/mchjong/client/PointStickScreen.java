@@ -14,15 +14,10 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
     private final net.minecraft.core.BlockPos tablePos;
     public PointStickScreen(PointStickMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
-        var screen = net.minecraft.client.Minecraft.getInstance().screen;
-        var riichi = RiichiTableScreen.active(screen);
-        var mcr = McrTableScreen.active(screen);
-        var sichuan = SichuanTableScreen.active(screen);
-        var taiwan = TaiwanTableScreen.active(screen);
-        var results = TableChildScreen.root(screen) instanceof TableResultsScreen result ? result : null;
-        parent = riichi != null ? riichi : mcr != null ? mcr : sichuan != null ? sichuan : taiwan != null ? taiwan : results;
-        tablePos = riichi != null ? riichi.tablePos() : mcr != null ? mcr.tablePos()
-            : sichuan != null ? sichuan.tablePos() : taiwan != null ? taiwan.tablePos() : results != null ? results.tablePos() : null;
+        var root = TableChildScreen.root(net.minecraft.client.Minecraft.getInstance().screen);
+        tablePos = root instanceof TableScreen table ? table.tablePos()
+            : root instanceof TableResultsScreen results ? results.tablePos() : null;
+        parent = tablePos == null ? null : root;
         imageWidth = 304;
         imageHeight = 216;
     }
@@ -112,19 +107,7 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
         if (parent != null && minecraft.player != null && minecraft.player.isAlive()
             && minecraft.player.getVehicle() instanceof top.skyeyefast.mchjong.world.SeatEntity seat
             && seat.tablePos().equals(tablePos)) {
-            var next = parent;
-            if (parent instanceof TableResultsScreen results && minecraft.level != null
-                && minecraft.level.getBlockEntity(tablePos) instanceof top.skyeyefast.mchjong.world.MahjongTableBlockEntity table) {
-                if (results instanceof McrResultsScreen && table.clientMcrView() != null && table.clientMcrView().game().result() == null)
-                    next = new McrTableScreen(tablePos, results.immersive());
-                else if (results instanceof SichuanResultsScreen && table.clientSichuanView() != null
-                    && table.clientSichuanView().game().result() == null)
-                    next = new SichuanTableScreen(tablePos, results.immersive());
-                else if (results instanceof TaiwanResultsScreen && table.clientTaiwanView() != null
-                    && table.clientTaiwanView().game().result() == null)
-                    next = new TaiwanTableScreen(tablePos, results.immersive());
-            }
-            minecraft.setScreen(next);
+            minecraft.setScreen(parent instanceof TableResultsScreen results ? results.afterDrawer() : parent);
         }
     }
 }

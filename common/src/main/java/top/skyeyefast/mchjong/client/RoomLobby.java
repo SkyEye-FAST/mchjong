@@ -14,7 +14,6 @@ import top.skyeyefast.mchjong.engine.PlayerPresence;
 import top.skyeyefast.mchjong.engine.RoomAction;
 import top.skyeyefast.mchjong.engine.RoomSeating;
 import top.skyeyefast.mchjong.engine.TableRoomView;
-import top.skyeyefast.mchjong.network.RiichiControlPayload;
 import top.skyeyefast.mchjong.network.TableSessionControlPayload;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
@@ -116,15 +115,16 @@ final class RoomLobby {
 
         // Left column: the rules stand as tiles, the chosen one face up; the links below are rows of one list.
         var variants = new ArrayList<MahjongButton>();
-        for (var variant : MahjongVariant.values()) {
-            var button = RoomLobbyControls.variantButton(pos, room, variant, 0, 0, side,
-                () -> { pending = true; rebuild.run(); }).navigation().selected(room.variant() == variant);
+        var definitions = ClientVariantDefinitions.all();
+        for (var definition : definitions) {
+            var button = RoomLobbyControls.variantButton(pos, room, definition, 0, 0, side,
+                () -> { pending = true; rebuild.run(); }).navigation();
             button.active &= !pending;
             variants.add(button);
         }
         var variantList = new RoomVariantList(left, layout.contentTop(), side, layout.linksTop() - 8 - layout.contentTop(),
             variants, variantScroll, value -> variantScroll = value);
-        if (selectedVariant != room.variant()) variantList.reveal(room.variant().ordinal());
+        if (selectedVariant != room.variant()) variantList.reveal(definitions.indexOf(ClientVariantDefinitions.get(room.variant())));
         selectedVariant = room.variant();
         buttons.add(variantList);
         buttons.addAll(variants);
@@ -260,7 +260,7 @@ final class RoomLobby {
         boolean help = !room.equipmentProblems().isEmpty();
         var primary = RoomLobbyControls.button(Component.translatable(key), x, y, span, 24, () -> {
             if (help) Minecraft.getInstance().setScreen(new TableHelpScreen(parent, Component.translatable("room.mchjong.equipment.title"),
-                () -> table() == null ? List.of() : table().clientTableRoom().equipmentProblems().stream().map(p -> (Component) Component.translatable(p.translationKey())
+                () -> table() == null ? List.of() : table().clientRoom().equipmentProblems().stream().map(p -> (Component) Component.translatable(p.translationKey())
                     .append("\n").append(Component.translatable(p.translationKey() + ".description"))).toList()));
             else send(room, index);
         }).primary();
@@ -286,8 +286,7 @@ final class RoomLobby {
     private record BotChoice(Component label, int action) {}
 
     private List<BotChoice> botChoices(TableRoomView room, int seat) {
-        var settings = table().clientRiichiSettings();
-        var external = settings == null ? List.<top.skyeyefast.mchjong.engine.ExternalBot>of() : settings.externalBots();
+        var external = RoomMembers.externalBots(table());
         var difficulties = top.skyeyefast.mchjong.engine.BotDifficulty.values();
         var choices = new ArrayList<BotChoice>();
         for (int index = 0; index < room.actions().size(); index++) {
@@ -312,8 +311,7 @@ final class RoomLobby {
     }
 
     private Component botName(TableRoomView room, int seat) {
-        var settings = table().clientRiichiSettings();
-        return RoomMembers.botName(room, settings == null ? List.of() : settings.externalBots(), seat);
+        return RoomMembers.botName(room, RoomMembers.externalBots(table()), seat);
     }
 
     static boolean host(TableRoomView room) { return room.viewerSeat() >= 0 && room.viewerSeat() == room.host() && room.exitVote() == null; }
@@ -322,32 +320,11 @@ final class RoomLobby {
         var client = Minecraft.getInstance();
         var options = new ArrayList<Option>();
         if (client.level == null || !(client.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table)) return options;
-        var root = TableChildScreen.root(parent);
-        if (root instanceof RiichiTableScreen riichi) {
-            var settings = riichi.roomSettings();
-            options.add(new Option(Component.translatable("rules.mchjong.title"),
-                Component.translatable("rules.mchjong.summary", Component.translatable(settings.rules().preset().presetKey()),
-                    settings.rules().players(), Component.translatable("rules.mchjong.option.match_length." + settings.rules().matchLength())), null, true, null,
-                () -> client.setScreen(new RiichiRulesScreen(parent, room, settings))));
-            options.add(new Option(Component.translatable("settings.mchjong.hand_display"), Component.literal("›"), null, true, null,
-                () -> client.setScreen(new TableHandDisplayScreen(parent, riichi))));
-        } else if (room.variant() == MahjongVariant.SICHUAN) {
-            var settings = table.clientSichuanSettings();
-            options.add(new Option(Component.translatable("rules.mchjong.title"), Component.translatable(settings.presetKey()), null, true, null,
-                () -> client.setScreen(new SichuanRulesScreen(parent, pos, room, settings))));
-        }
-        if (room.variant() == MahjongVariant.TAIWAN) {
-            var settings = table.clientTaiwanSettings();
-            options.add(new Option(Component.translatable("rules.mchjong.title"), Component.translatable(settings.presetKey()), null, true, null,
-                () -> client.setScreen(new TaiwanRulesScreen(parent, pos))));
-        }
-        if (room.variant() == MahjongVariant.MCR) options.add(new Option(Component.translatable("rules.mchjong.title"), Component.literal("›"), null, true, null,
-            () -> client.setScreen(new McrRulesScreen(parent))));
+        var state = table.clientState();
+        options.addAll(ClientVariantDefinitions.get(room.variant()).rulesOptions(parent, table, room));
         if (!room.lobby()) options.add(new Option(Component.translatable("room.mchjong.participants"), Component.literal("›"), null, true, null,
             () -> client.setScreen(new TableParticipantsScreen(parent, pos))));
-        var time = room.variant() == MahjongVariant.RIICHI ? table.clientRiichiSettings().timeControl()
-            : room.variant() == MahjongVariant.MCR ? table.clientMcrTimeControl()
-            : room.variant() == MahjongVariant.TAIWAN ? table.clientTaiwanSettings().timeControl() : table.clientSichuanSettings().timeControl();
+        var time = state.snapshot().timeControl();
         options.add(new Option(Component.translatable("ui.mchjong.clock_settings"), Component.translatable("lobby.mchjong.clock_summary", time.moveSeconds(), time.reserveSeconds()), null, host(room) && room.lobby(), null,
             () -> client.setScreen(new TableClockScreen(parent, pos, time))));
         if (room.manual()) {
@@ -356,7 +333,7 @@ final class RoomLobby {
                 Component.translatable("settings.mchjong.manual_timeout.description"),
                 () -> TableExitControls.send(pos, room, TableSessionControlPayload.Operation.MANUAL_TIMEOUT, room.decision(), !enabled)));
         }
-        if (room.variant() == MahjongVariant.RIICHI) options.add(new Option(Component.translatable("settings.mchjong.convenience_hints"), Component.empty(), room.convenienceHints(), host(room) && room.lobby() && room.allowConvenienceHints(), null,
+        if (room.supportsConvenienceHints()) options.add(new Option(Component.translatable("settings.mchjong.convenience_hints"), Component.empty(), room.convenienceHints(), host(room) && room.lobby() && room.allowConvenienceHints(), null,
             () -> TableExitControls.send(pos, room, TableSessionControlPayload.Operation.CONVENIENCE_HINTS, room.decision(), !room.convenienceHints())));
         return options;
     }
@@ -381,8 +358,7 @@ final class RoomLobby {
         MahjongUi.groove(graphics, l.left(), l.linksTop(), l.sidebarWidth(), 4 * Layout.LINK);
         if (tab == 0) {
             int count = room.seats().size(), rowHeight = l.rowHeight(count);
-            var settings = table().clientRiichiSettings();
-            var bots = settings == null ? List.<top.skyeyefast.mchjong.engine.ExternalBot>of() : settings.externalBots();
+            var bots = RoomMembers.externalBots(table());
             for (int seat = 0; seat < count; seat++) {
                 var state = room.seats().get(seat); var player = state.participant();
                 int y = l.rowTop(count, seat);
@@ -454,14 +430,7 @@ final class RoomLobby {
     private Component subtitle(TableRoomView room) {
         var table = table();
         if (table == null) return Component.empty();
-        return switch (room.variant()) {
-            case RIICHI -> TableChildScreen.root(parent) instanceof RiichiTableScreen riichi
-                ? Component.translatable("ui.mchjong.annotation", Component.translatable(riichi.roomSettings().rules().preset().presetKey()),
-                    Component.translatable("ui.mchjong.players." + riichi.roomSettings().rules().players())) : Component.empty();
-            case SICHUAN -> Component.translatable(table.clientSichuanSettings().presetKey());
-            case TAIWAN -> Component.translatable(table.clientTaiwanSettings().presetKey());
-            case MCR -> Component.empty();
-        };
+        return ClientVariantDefinitions.get(room.variant()).presetSubtitle(parent, table);
     }
 
     /** Draws a status word when it fits before {@code right} and returns where the next word starts. */

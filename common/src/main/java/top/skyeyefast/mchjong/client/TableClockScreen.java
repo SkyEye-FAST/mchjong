@@ -27,10 +27,9 @@ public final class TableClockScreen extends Screen implements TableChildScreen {
         this.pos = pos;
         this.initial = initial;
     }
-    public RiichiTableScreen tableScreen() { return TableChildScreen.root(parent) instanceof RiichiTableScreen table ? table : null; }
-    public McrLobbyScreen mcrLobby() { return TableChildScreen.root(parent) instanceof McrLobbyScreen lobby ? lobby : null; }
-    public SichuanLobbyScreen sichuanScreen() { return TableChildScreen.root(parent) instanceof SichuanLobbyScreen screen ? screen : null; }
-    public TaiwanLobbyScreen taiwanLobby() { return TableChildScreen.root(parent) instanceof TaiwanLobbyScreen lobby ? lobby : null; }
+    boolean showing(BlockPos tablePos, ClientVariantDefinition definition) {
+        return definition.lobbyShowing(TableChildScreen.root(parent), tablePos);
+    }
     @Override public Screen parent() { return parent; }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {}
@@ -46,7 +45,7 @@ public final class TableClockScreen extends Screen implements TableChildScreen {
             TimeControl control = control();
             if (control != null && minecraft.getConnection() != null && minecraft.level != null
                 && minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table) {
-                var room = table.clientTableRoom();
+                var room = table.clientRoom();
                 if (room == null) return;
                 minecraft.getConnection().send(PayloadPackets.serverbound(new TableClockPayload(pos, room.tableId(),
                     room.incarnation(), room.decision(), room.variant(), control)));
