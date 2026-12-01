@@ -13,6 +13,8 @@ import net.minecraft.network.chat.Component;
  * visible, so a readable caption is never repeated.
  */
 public class MahjongButton extends Button {
+    static final int CAPTION_PADDING = 8;
+
     private boolean choice;
     private boolean selected;
     private boolean primary;
@@ -123,7 +125,7 @@ public class MahjongButton extends Button {
         g.pose().pushPose();
         g.pose().translate(getX() + (width - mark) / 2f, captionY + 4, 0);
         g.pose().scale(textScale, textScale, 1);
-        int captionWidth = (int) ((width - 8 - mark) / textScale);
+        int captionWidth = (int) ((width - CAPTION_PADDING - mark) / textScale);
         captionFits(font.width(getMessage()) <= captionWidth);
         MahjongUi.text(g, font, caption(captionWidth), -captionWidth / 2, -4, captionWidth, style.caption(), true, style.shadow());
         g.pose().popPose();

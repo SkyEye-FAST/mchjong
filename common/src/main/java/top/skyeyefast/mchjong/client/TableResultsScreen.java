@@ -79,9 +79,10 @@ abstract class TableResultsScreen extends Screen {
                 pages.add(TableResults.Page.HAND); pages.add(TableResults.Page.POINTS);
                 if (p.finished()) pages.add(TableResults.Page.MATCH);
                 if (!p.result().payments().isEmpty()) pages.add(TableResults.Page.PAYMENTS);
+                int tabWidth = frame.tabWidth(font, pages, s);
                 for (int i = 0; i < pages.size(); i++) { var tab = pages.get(i);
-                    addRenderableWidget(new MahjongButton(frame.tabX(i, pages.size()), frame.top(), frame.tabWidth(pages.size()), frame.tabHeight(),
-                        Component.translatable("ui.mchjong.result_page." + tab.ordinal()), ignored -> {
+                    addRenderableWidget(new MahjongButton(frame.tabX(i, tabWidth), frame.top(), tabWidth, frame.tabHeight(),
+                        ResultFrame.tabLabel(tab), ignored -> {
                             if (readout != null) readout.finish(Util.getMillis()); page = tab; rebuild(); }).selected(tab == page).textScale(s));
                 }
                 if (readout == null) { readout = new ResultReadout(p.result(), started); if (!TableSettings.get().animations) readout.finish(started); }

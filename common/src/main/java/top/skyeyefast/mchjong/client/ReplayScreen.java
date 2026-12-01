@@ -177,10 +177,11 @@ public final class ReplayScreen extends Screen {
         pages.add(TableResults.Page.HAND); pages.add(TableResults.Page.POINTS);
         if (handIndex + 1 == match.handCount()) pages.add(TableResults.Page.MATCH);
         if (!playback.result().payments().isEmpty()) pages.add(TableResults.Page.PAYMENTS);
+        int tabWidth = frame.tabWidth(font, pages, 1);
         for (int i = 0; i < pages.size(); i++) { var page = pages.get(i);
-            resultControls.add(addRenderableWidget(MahjongButton.create(Component.translatable("ui.mchjong.result_page." + page.ordinal()), ignored -> {
+            resultControls.add(addRenderableWidget(MahjongButton.create(ResultFrame.tabLabel(page), ignored -> {
                 resultPage = page; resultExpanded = true; rebuildWidgets();
-            }).bounds(frame.tabX(i, pages.size()), frame.top(), frame.tabWidth(pages.size()), frame.tabHeight()).build().selected(page == resultPage)));
+            }).bounds(frame.tabX(i, tabWidth), frame.top(), tabWidth, frame.tabHeight()).build().selected(page == resultPage)));
         }
         var tableButton = frame.tableButton();
         resultControls.add(addRenderableWidget(MahjongButton.create(Component.translatable("ui.mchjong.view_table"), ignored -> {
