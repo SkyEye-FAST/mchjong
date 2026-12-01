@@ -22,12 +22,13 @@ public record TableRoomView(UUID tableId, UUID incarnation, long revision, long 
         seats = List.copyOf(seats);
         actions = List.copyOf(actions);
         equipmentProblems = List.copyOf(equipmentProblems);
-        if (revision < 1 || decision < 1 || seats.size() < 3 || seats.size() > 4
+        var definition = VariantDefinitions.get(variant);
+        if (revision < 1 || decision < 1 || !definition.seatCounts().contains(seats.size())
             || host < -1 || host >= seats.size() || viewerSeat < -1 || viewerSeat >= seats.size()
             || viewerSeat < 0 && (!actions.isEmpty() || leaveDecision || automation != null)
             || automation != null && (manual || lifecycle == TableSession.Lifecycle.LOBBY || seats.get(viewerSeat).participant().bot())
             || convenienceHints && !allowConvenienceHints || manualTimeout && !manual
-            || variant != MahjongVariant.RIICHI && (seats.size() != 4 || convenienceHints || allowConvenienceHints))
+            || (convenienceHints || allowConvenienceHints) && !definition.supportsConvenienceHints())
             throw new IllegalArgumentException("Invalid room view");
     }
 

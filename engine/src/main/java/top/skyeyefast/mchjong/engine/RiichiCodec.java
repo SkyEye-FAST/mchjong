@@ -30,6 +30,7 @@ final class RiichiCodec {
 
     private static void requireFields(JsonElement value, Type type) {
         if (value.isJsonNull()) return;
+        if (ReplayJson.requireFields(value, type, RiichiCodec::requireFields)) return;
         if (type instanceof ParameterizedType parameterized) {
             if (parameterized.getRawType() == java.util.List.class) {
                 for (var item : value.getAsJsonArray()) requireFields(item, parameterized.getActualTypeArguments()[0]);

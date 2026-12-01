@@ -2,6 +2,9 @@ package top.skyeyefast.mchjong.engine;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -9,6 +12,30 @@ import static top.skyeyefast.mchjong.engine.McrAction.Type.*;
 import static top.skyeyefast.mchjong.engine.McrGameTest.*;
 
 class McrPersistenceTest {
+    @Test void readsLegacyReplayAndTableDocuments() throws IOException {
+        var replay = ReplayCodec.decode(legacyFixture("replay"), ReplayMatch.class);
+        var header = ReplayCodec.decode(legacyFixture("header"), ReplayMatch.Header.class);
+        ReplayCodec.validate(replay);
+        assertEquals(1, replay.handCount());
+        assertEquals(header, replay.header());
+
+        for (var variant : List.of(MahjongVariant.RIICHI, MahjongVariant.MCR, MahjongVariant.SICHUAN, MahjongVariant.TAIWAN)) {
+            String saved = legacyFixture(variant.name().toLowerCase(java.util.Locale.ROOT) + "-table");
+            var restored = TableSessionCodec.restore(saved);
+            assertEquals(variant, restored.variant());
+            if (restored instanceof TaiwanSession taiwan) assertEquals(1, taiwan.save().completed().size());
+            var roundTripped = TableSessionCodec.restore(TableSessionCodec.save(restored));
+            assertEquals(variant, roundTripped.variant());
+            if (roundTripped instanceof TaiwanSession taiwan) assertEquals(1, taiwan.save().completed().size());
+        }
+    }
+
+    private static String legacyFixture(String name) throws IOException {
+        try (var input = McrPersistenceTest.class.getResourceAsStream("/legacy-replays/" + name + ".json")) {
+            return new String(java.util.Objects.requireNonNull(input).readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
     @Test void partialResponsesSurviveAndOldActionTokensDoNot() {
         var game = fixed(4, new Fixture().hand(0, "279m147p258s2345z5m")
             .hand(1, "123456789p11s46m").hand(2, "123456789s22p46m")

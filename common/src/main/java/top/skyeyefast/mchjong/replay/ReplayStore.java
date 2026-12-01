@@ -1,6 +1,5 @@
 package top.skyeyefast.mchjong.replay;
 
-import com.google.gson.Gson;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -21,9 +20,7 @@ public final class ReplayStore {
     private static final int PAGE_SIZE = 12;
     private static final Logger LOGGER = LoggerFactory.getLogger("mchjong");
     private final Path root;
-    private final Gson json;
-
-    public ReplayStore(Path root, Gson json) { this.root = root; this.json = json.newBuilder().serializeNulls().create(); }
+    public ReplayStore(Path root) { this.root = root; }
 
     public static final class Oversized extends IOException {
         private Oversized() { super("Replay exceeds the archive size limit"); }
@@ -37,10 +34,10 @@ public final class ReplayStore {
             Files.deleteIfExists(root.resolve(match.id() + ".json"));
             return;
         }
-        byte[] contents = json.toJson(match).getBytes(StandardCharsets.UTF_8);
+        byte[] contents = ReplayCodec.encode(match).getBytes(StandardCharsets.UTF_8);
         if (contents.length > MAX_BYTES) throw new Oversized();
         atomicWrite(root.resolve(match.id() + ".json"), contents);
-        byte[] header = json.toJson(match.header()).getBytes(StandardCharsets.UTF_8);
+        byte[] header = ReplayCodec.encode(match.header()).getBytes(StandardCharsets.UTF_8);
         for (var player : match.participants()) if (!player.bot() && !Files.exists(deleted(player.id(), match.id())))
             atomicWrite(index(player.id()).resolve(match.id() + ".json"), header);
     }

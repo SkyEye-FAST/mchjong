@@ -111,7 +111,7 @@ public final class TaiwanSession extends TableSession {
         long now = System.currentTimeMillis();
         replay = new ReplayMatch(UUID.randomUUID(),tableId,now,now,
             participants().stream().map(p -> new ReplayMatch.Participant(p.id(),p.name(),p.bot())).toList(),
-            MahjongVariant.TAIWAN,false,null,null,null,new TaiwanReplay(rules,List.of()));
+            MahjongVariant.TAIWAN,false,new TaiwanReplay(rules,List.of()));
         deal(0,Tile.EAST,0);
         lifecycle = Lifecycle.PLAYING; renewIncarnation(); updateEnd();
     }
@@ -136,7 +136,7 @@ public final class TaiwanSession extends TableSession {
         game = null; replay = null; recorder = null; completed.clear(); clocks.clear(); confirmed = age = 0; futureSeed = 0;
     }
     private void finishReplay() {
-        replay = replay.appendTaiwan(recorder.finish(game),matchEnded()); recorder = null;
+        replay = replay.append(recorder.finish(game),matchEnded()); recorder = null;
         queueReplay();
     }
     private void queueReplay() {
@@ -278,7 +278,7 @@ public final class TaiwanSession extends TableSession {
         if (state.replay() != null) {
             for (int i = 0; i < state.replay().handCount(); i++) {
                 var proof = i < state.completed().size() ? state.completed().get(i) : state.game();
-                if (!TaiwanReplayPlayback.samePosition(state.replay().taiwan().hands().get(i).finalState(),proof))
+                if (!TaiwanReplayPlayback.samePosition(state.replay().payload(TaiwanReplay.class).hands().get(i).finalState(),proof))
                     throw new IllegalArgumentException("Taiwan replay history disagrees with match");
             }
         }
@@ -309,13 +309,13 @@ public final class TaiwanSession extends TableSession {
             stock = List.copyOf(stock); clocks = List.copyOf(clocks); completed = List.copyOf(completed);
             archiveQueue = List.copyOf(archiveQueue);
             if (replay != null && (game == null || replay.variant() != MahjongVariant.TAIWAN || !replay.tableId().equals(room.tableId())
-                || !replay.taiwan().rules().equals(rules) || replay.handCount() != completed.size()+(game.settlement() == null ? 0 : 1)
+                || !replay.payload(TaiwanReplay.class).rules().equals(rules) || replay.handCount() != completed.size()+(game.settlement() == null ? 0 : 1)
                 || replay.complete() != (room.lifecycle() == Lifecycle.FINISHED)
                 || !replay.participants().equals(room.participants().stream().map(p -> new ReplayMatch.Participant(p.id(),p.name(),p.bot())).toList()))
                 || replay != null && (game.settlement() == null) != (recorder != null)
                 || recorder != null && (replay == null || recorder.number() != completed.size()+1 || !recorder.rules().equals(rules)
                     || !recorder.opening().equals(game.opening()) || recorder.roundWind() != game.roundWind() || recorder.continuation() != game.continuation()
-                    || !recorder.initialScores().equals(replay.handCount() == 0 ? List.of(0L,0L,0L,0L) : replay.taiwan().hands().get(replay.handCount()-1).finalScores())))
+                    || !recorder.initialScores().equals(replay.handCount() == 0 ? List.of(0L,0L,0L,0L) : replay.payload(TaiwanReplay.class).hands().get(replay.handCount()-1).finalScores())))
                 throw new IllegalArgumentException("Invalid Taiwan replay session state");
             if (format != FORMAT || room.variant() != MahjongVariant.TAIWAN || room.capacity() != 4 || manualTimeout && !room.manual()
                 || game != null && (game.manual() != null) != room.manual()

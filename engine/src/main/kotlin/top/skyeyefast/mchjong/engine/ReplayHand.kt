@@ -22,7 +22,7 @@ data class ReplayHand(
     val ura: List<Int>,
     val finalScores: List<Double>,
     val finalRanks: List<Int>,
-) {
+) : ReplayPayload.Hand {
     enum class Kind { DRAW, DISCARD, MELD, NUKI, RIICHI, DORA }
 
     @JvmRecord

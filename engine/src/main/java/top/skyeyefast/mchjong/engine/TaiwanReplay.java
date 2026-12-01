@@ -1,9 +1,10 @@
 package top.skyeyefast.mchjong.engine;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-public record TaiwanReplay(TaiwanGameState.Rules rules, List<TaiwanReplayHand> hands) {
+public record TaiwanReplay(TaiwanGameState.Rules rules, List<TaiwanReplayHand> hands) implements ReplayPayload {
     public TaiwanReplay {
         Objects.requireNonNull(rules); hands = List.copyOf(hands);
         if (hands.size() > 1024) throw new IllegalArgumentException("Too many Taiwan hands");
@@ -25,5 +26,19 @@ public record TaiwanReplay(TaiwanGameState.Rules rules, List<TaiwanReplayHand> h
     }
     public boolean complete() {
         return hands.stream().filter(h -> h.settlement().nextDealer() != h.recording().opening().dealer()).count() == 16;
+    }
+
+    @Override public int handCount() { return hands.size(); }
+    @Override public int players() { return 4; }
+    @Override public TaiwanGameState.Rules headerRules() { return rules; }
+    @Override public void validateCompletion(boolean complete) {
+        if (complete != complete()) throw new IllegalArgumentException("Taiwan completion disagrees with dealer chain");
+    }
+    @Override public Standings finalStandings() { return Standings.fromExactPoints(hands.get(hands.size() - 1).finalScores()); }
+
+    @Override public TaiwanReplay append(Hand hand) {
+        var appended = new ArrayList<>(hands);
+        appended.add((TaiwanReplayHand) hand);
+        return new TaiwanReplay(rules, appended);
     }
 }

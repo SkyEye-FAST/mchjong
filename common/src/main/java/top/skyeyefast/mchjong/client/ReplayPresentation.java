@@ -19,15 +19,15 @@ record ReplayPresentation(List<Frame> frames, List<Decision> decisions, TableRes
     static Component roundLabel(ReplayMatch match, int index) {
         return switch (match.variant()) {
             case RIICHI -> {
-                var h = match.riichi().hands().get(index); int players = match.participants().size();
+                var h = match.payload(RiichiReplay.class).hands().get(index); int players = match.participants().size();
                 yield Component.translatable("ui.mchjong.round", Component.translatable("wind.mchjong."
                     + new String[]{"east", "south", "west", "north"}[Math.min(3, h.round() / players)]), h.round() % players + 1, h.honba());
             }
             case MCR -> Component.translatable("mcr.mchjong.indicator_round", Component.translatable("wind.mchjong."
                 + new String[]{"east", "south", "west", "north"}[index / 4] + ".short"), index + 1);
-            case SICHUAN -> Component.translatable("sichuan.mchjong.indicator_round", index + 1, match.sichuan().rules().matchHands());
+            case SICHUAN -> Component.translatable("sichuan.mchjong.indicator_round", index + 1, match.payload(SichuanReplay.class).rules().matchHands());
             case TAIWAN -> {
-                var h = match.taiwan().hands().get(index).recording();
+                var h = match.payload(TaiwanReplay.class).hands().get(index).recording();
                 yield Component.translatable("taiwan.mchjong.round",Component.translatable("wind.mchjong."
                     + new String[]{"east","south","west","north"}[h.roundWind()-Tile.EAST]+".short"),h.opening().dealer()+1,h.continuation());
             }
@@ -59,7 +59,7 @@ record ReplayPresentation(List<Frame> frames, List<Decision> decisions, TableRes
         return List.copyOf(sides);
     }
     private static ReplayPresentation riichi(ReplayMatch match, int index) {
-        var h = match.riichi().hands().get(index); var timeline = ReplayPlayback.timeline(match, index);
+        var h = match.payload(RiichiReplay.class).hands().get(index); var timeline = ReplayPlayback.timeline(match, index);
         var frames = timeline.frames().stream().map(f -> {
             var e = f.event(); String key = e == null ? "replay.mchjong.initial" : switch (e.kind()) {
                 case DRAW -> "replay.mchjong.draw";
@@ -88,7 +88,7 @@ record ReplayPresentation(List<Frame> frames, List<Decision> decisions, TableRes
         return cursors.size() - 1;
     }
     private static ReplayPresentation mcr(ReplayMatch match, int index) {
-        var h = match.mcr().hands().get(index); var timeline = McrReplayPlayback.timeline(match, index);
+        var h = match.payload(McrReplay.class).hands().get(index); var timeline = McrReplayPlayback.timeline(match, index);
         var frames = timeline.frames().stream().map(f -> {
             var e = f.event(); String key = e == null ? "replay.mchjong.initial" : switch (e.kind()) {
                 case DRAW -> "mcr.mchjong.action.draw";
@@ -117,7 +117,7 @@ record ReplayPresentation(List<Frame> frames, List<Decision> decisions, TableRes
             h.wall(), List.copyOf(sides), h.wall().size(), List.of(), List.of(),java.util.stream.IntStream.range(0,h.wall().size()).boxed().toList());
     }
     private static ReplayPresentation sichuan(ReplayMatch match, int index) {
-        var h = match.sichuan().hands().get(index); var timeline = SichuanReplayPlayback.timeline(match, index);
+        var h = match.payload(SichuanReplay.class).hands().get(index); var timeline = SichuanReplayPlayback.timeline(match, index);
         var frames = timeline.frames().stream().map(f -> {
             var e = f.event(); String key = e == null ? "replay.mchjong.initial" : switch (e.kind()) {
                 case VOID_SUIT, VOID_SUITS -> "sichuan.mchjong.action.void_suit";
@@ -147,11 +147,11 @@ record ReplayPresentation(List<Frame> frames, List<Decision> decisions, TableRes
                 side.add(SichuanWallLayout.slot(seat, stack, layer, h.opening().eastWestLongWall()));
             sides.add(List.copyOf(side)); }
         var last = timeline.frames().get(timeline.frames().size() - 1);
-        return new ReplayPresentation(frames, List.copyOf(decisions), TableResultState.sichuan(match.sichuan().rules(), h.result(), last.seats(), h.finalPoints(), 0,
+        return new ReplayPresentation(frames, List.copyOf(decisions), TableResultState.sichuan(match.payload(SichuanReplay.class).rules(), h.result(), last.seats(), h.finalPoints(), 0,
             participants(match)), h.opening().slots(), List.copyOf(sides), 108, List.of(), List.of(),java.util.stream.IntStream.range(0,108).boxed().toList());
     }
     private static ReplayPresentation taiwan(ReplayMatch match, int index) {
-        var hand = match.taiwan().hands().get(index); var initial = hand.recording();
+        var hand = match.payload(TaiwanReplay.class).hands().get(index); var initial = hand.recording();
         var timeline = TaiwanReplayPlayback.timeline(match,index);
         var frames = timeline.frames().stream().map(f -> {
             var event = f.event();
@@ -192,7 +192,7 @@ record ReplayPresentation(List<Frame> frames, List<Decision> decisions, TableRes
         var publicResult = new TaiwanView.Result(result.winner(),result.supplier(),score == null ? List.of() : score.awards(),
             flower == null ? null : flower.award(),flower != null ? flower.rawTai() : score == null ? 0 : score.rawTai(),
             flower != null ? flower.tai() : score == null ? 0 : score.tai(),result.transfers(),result.deltas(),result.nextDealer(),result.nextContinuation());
-        return new ReplayPresentation(frames,List.copyOf(decisions),TableResultState.taiwan(frames.get(frames.size() - 1).board(),publicResult,participants(match),match.taiwan().rules().yakuSelection()),
+        return new ReplayPresentation(frames,List.copyOf(decisions),TableResultState.taiwan(frames.get(frames.size() - 1).board(),publicResult,participants(match),match.payload(TaiwanReplay.class).rules().yakuSelection()),
             initial.wall(),List.copyOf(sides),size,List.of(),List.of(),java.util.stream.IntStream.range(0,size)
                 .mapToObj(i -> TaiwanWallLayout.drawSlot(size,initial.opening().restore(),i)).toList());
     }

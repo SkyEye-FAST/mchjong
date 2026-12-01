@@ -97,7 +97,7 @@ class McrReplayTest {
         driveToEnd(game, secondRecorder);
         var second = secondRecorder.finish(game);
         assertEquals(first.finalPoints(), second.initialPoints());
-        var archived = match(first).appendMcr(second, false);
+        var archived = match(first).append(second, false);
         var timeline = McrReplayPlayback.timeline(archived, 1);
         assertEquals(2, timeline.frames().getFirst().view().handNumber());
         assertEquals(1, timeline.frames().getFirst().view().dealer());
@@ -152,7 +152,7 @@ class McrReplayTest {
         var players = new ArrayList<ReplayMatch.Participant>();
         for (int seat = 0; seat < 4; seat++) players.add(new ReplayMatch.Participant(id(seat), "Seat " + seat, seat == 3));
         return new ReplayMatch(UUID.randomUUID(), TABLE, 1, 2, players, MahjongVariant.MCR, false,
-            null, new McrReplay(List.of(hand)), null, null);
+            new McrReplay(List.of(hand)));
     }
 
     private static void choose(McrGame game, McrReplayRecorder recorder, int seat, McrAction.Type type) {

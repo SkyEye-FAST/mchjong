@@ -136,7 +136,7 @@ class StatisticsFlushTest {
         Files.createDirectory(statistics.resolve(first.participants().get(1).id() + ".json"));
         persistence.drain();
 
-        var replays = new ReplayStore(directory.resolve("replays"), json);
+        var replays = new ReplayStore(directory.resolve("replays"));
         assertFalse(persistence.flush(session, replays));
         assertEquals(first, replays.load(owner, first.id()));
         assertEquals(later, replays.load(owner, later.id()));
@@ -147,7 +147,7 @@ class StatisticsFlushTest {
         var match = pendingSession().pendingReplays().getFirst();
         UUID owner = match.participants().getFirst().id();
         Path replays = directory.resolve("replays");
-        new ReplayStore(replays, json).save(match);
+        new ReplayStore(replays).save(match);
         UUID malformed = UUID.randomUUID();
         Files.writeString(replays.resolve("by-player").resolve(owner.toString()).resolve(malformed + ".json"), "");
         Files.write(replays.resolve(malformed + ".json"), new byte[]{(byte) 0xFF});

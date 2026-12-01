@@ -13,7 +13,7 @@ import top.skyeyefast.mchjong.engine.stats.MatchSummary
 class TaiwanReplayTest {
     private val players = (0..3).map { ReplayMatch.Participant(UUID(71,it.toLong()),"Player $it",it != 0) }
     private fun match(hand: TaiwanReplayHand) = ReplayMatch(UUID.randomUUID(),UUID(72,1),1,2,players,
-        MahjongVariant.TAIWAN,false,null,null,null,TaiwanReplay(hand.recording().rules(),listOf(hand)))
+        MahjongVariant.TAIWAN,false,TaiwanReplay(hand.recording().rules(),listOf(hand)))
     private inner class Run(var game: TaiwanGame) {
         var recorder = TaiwanReplayRecorder(1,List(4) { 0L },game)
         fun act(seat: Int, type: Type, kind: Int? = null) {
@@ -26,7 +26,7 @@ class TaiwanReplayTest {
         }
         fun pass() { game.decisions().toList().forEach { act(it.seat,Type.PASS) } }
         fun restore() {
-            val recording = SichuanCodec.decode(ReplayCodec.encode(recorder.save()),TaiwanReplayRecorder.State::class.java,8*1024*1024)
+            val recording = StrictJson.decode(ReplayCodec.encode(recorder.save()),TaiwanReplayRecorder.State::class.java,8*1024*1024)
             game = TaiwanCodec.restore(TaiwanCodec.save(game)); recorder = TaiwanReplayRecorder(recording)
             assertTrue(TaiwanReplayPlayback.samePosition(TaiwanReplayPlayback.reconstruct(recording).save(),game.save()))
         }
@@ -164,7 +164,7 @@ class TaiwanReplayTest {
     }
     @Test fun headerKeepsAdjacentLongScoresDistinctAboveDoubleIntegerPrecision() {
         val scores=listOf(9_007_199_254_740_993L,9_007_199_254_740_992L,-9_007_199_254_740_992L,-9_007_199_254_740_993L)
-        val header=ReplayMatch.Header(UUID(72,2),1,2,MahjongVariant.TAIWAN,null,null,TaiwanGameState.Rules.of(TaiwanFixtures.pocket),
+        val header=ReplayMatch.Header(UUID(72,2),1,2,MahjongVariant.TAIWAN,TaiwanGameState.Rules.of(TaiwanFixtures.pocket),
             16,true,players.map { it.name },emptyList(),listOf(1,2,3,4),scores)
         assertEquals(header,ReplayCodec.decode(ReplayCodec.encode(header),ReplayMatch.Header::class.java))
         assertThrows(IllegalArgumentException::class.java) {
@@ -192,7 +192,7 @@ class TaiwanReplayTest {
         }
         assertTrue(restores >= 15)
         val archive=room.pendingReplays().single()
-        assertTrue(archive.complete); assertEquals(room.scores(),archive.header().taiwanScores)
+        assertTrue(archive.complete); assertEquals(room.scores(),archive.header().exactScores)
         assertEquals(room.scores().map { s -> 1+room.scores().count { it>s } },archive.header().finalRanks)
         assertEquals(3,archive.participants.count { it.bot }); assertTrue(archive.permits(players[0].id))
         assertFalse(archive.permits(players[1].id)); assertFalse(archive.permits(UUID.randomUUID()))

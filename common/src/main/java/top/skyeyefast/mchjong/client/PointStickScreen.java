@@ -17,9 +17,12 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
         var screen = net.minecraft.client.Minecraft.getInstance().screen;
         var riichi = RiichiTableScreen.active(screen);
         var mcr = McrTableScreen.active(screen);
+        var sichuan = SichuanTableScreen.active(screen);
+        var taiwan = TaiwanTableScreen.active(screen);
         var results = TableChildScreen.root(screen) instanceof TableResultsScreen result ? result : null;
-        parent = riichi != null ? riichi : mcr != null ? mcr : results;
-        tablePos = riichi != null ? riichi.tablePos() : mcr != null ? mcr.tablePos() : results != null ? results.tablePos() : null;
+        parent = riichi != null ? riichi : mcr != null ? mcr : sichuan != null ? sichuan : taiwan != null ? taiwan : results;
+        tablePos = riichi != null ? riichi.tablePos() : mcr != null ? mcr.tablePos()
+            : sichuan != null ? sichuan.tablePos() : taiwan != null ? taiwan.tablePos() : results != null ? results.tablePos() : null;
         imageWidth = 304;
         imageHeight = 216;
     }
@@ -108,11 +111,19 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
         if (parent != null && minecraft.player != null && minecraft.player.isAlive()
             && minecraft.player.getVehicle() instanceof top.skyeyefast.mchjong.world.SeatEntity seat
             && seat.tablePos().equals(tablePos)) {
-            if (parent instanceof McrResultsScreen results && minecraft.level != null
-                && minecraft.level.getBlockEntity(tablePos) instanceof top.skyeyefast.mchjong.world.MahjongTableBlockEntity table
-                && table.clientMcrView() != null && table.clientMcrView().game().result() == null)
-                minecraft.setScreen(new McrTableScreen(tablePos, results.immersive()));
-            else minecraft.setScreen(parent);
+            var next = parent;
+            if (parent instanceof TableResultsScreen results && minecraft.level != null
+                && minecraft.level.getBlockEntity(tablePos) instanceof top.skyeyefast.mchjong.world.MahjongTableBlockEntity table) {
+                if (results instanceof McrResultsScreen && table.clientMcrView() != null && table.clientMcrView().game().result() == null)
+                    next = new McrTableScreen(tablePos, results.immersive());
+                else if (results instanceof SichuanResultsScreen && table.clientSichuanView() != null
+                    && table.clientSichuanView().game().result() == null)
+                    next = new SichuanTableScreen(tablePos, results.immersive());
+                else if (results instanceof TaiwanResultsScreen && table.clientTaiwanView() != null
+                    && table.clientTaiwanView().game().result() == null)
+                    next = new TaiwanTableScreen(tablePos, results.immersive());
+            }
+            minecraft.setScreen(next);
         }
     }
 }

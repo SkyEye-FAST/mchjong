@@ -122,7 +122,7 @@ public final class RiichiGame {
         if (recorder == null) return;
         if (replay == null) { recorder = null; return; }
         var completed = recorder.finish(this);
-        replay = replay.appendRiichi(completed, phase == Phase.MATCH_END);
+        replay = replay.append(completed, phase == Phase.MATCH_END);
         session.archiveQueue.removeIf(match -> match.id().equals(replay.id()));
         session.archiveQueue.add(replay);
         recorder = null;
@@ -310,7 +310,7 @@ public final class RiichiGame {
         replay = new ReplayMatch(UUID.randomUUID(), tableId, now, now,
             Arrays.stream(players).limit(rules.players()).map(player -> new ReplayMatch.Participant(
                 player.member.id, ReplayMatch.recordedName(player.member.name), player.member.bot)).toList(),
-            MahjongVariant.RIICHI, false, new RiichiReplay(rules, initialDealer, RedFives.of(suppliedTiles), List.of()), null, null, null);
+            MahjongVariant.RIICHI, false, new RiichiReplay(rules, initialDealer, RedFives.of(suppliedTiles), List.of()));
         startHand();
     }
 

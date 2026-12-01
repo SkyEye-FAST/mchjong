@@ -25,7 +25,7 @@ public final class SichuanReplayPlayback {
     }
     public static Timeline timeline(ReplayMatch match, int handIndex) {
         if (match.variant() != MahjongVariant.SICHUAN) throw new IllegalArgumentException("Not a Sichuan replay");
-        var replay = match.sichuan();
+        var replay = match.payload(SichuanReplay.class);
         var hand = replay.hands().get(handIndex);
         var previous = replay.hands().subList(0, handIndex).stream()
             .map(item -> new SichuanGame.Hand(item.number(), item.opening().dealer(), item.result())).toList();

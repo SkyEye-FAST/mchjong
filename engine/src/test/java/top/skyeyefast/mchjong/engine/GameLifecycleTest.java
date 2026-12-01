@@ -327,7 +327,7 @@ class GameLifecycleTest {
         game.players[child].river.add(new RiichiDiscard(Tile.id(Tile.SOUTH, 1, false), false, false, false));
         RiichiSettlement.exhaustive(game);
         var match = ReplayCodec.decode(ReplayCodec.encode(game.replay), ReplayMatch.class);
-        var hand = match.riichi().hands().getFirst();
+        var hand = match.payload(RiichiReplay.class).hands().getFirst();
         assertEquals("nagashi", hand.result());
         assertEquals(8000, hand.deltas().get(dealer));
         assertEquals(4000, hand.deltas().get(child));
@@ -377,11 +377,11 @@ class GameLifecycleTest {
                 assertEquals(2, summary.patterns().get("Richi"));
                 assertEquals(TenhouReplay.export(game.replay), TenhouReplay.export(restored));
                 assertFalse(JSON.toJson(restored).contains("\"seed\""), "Sealed replays must not retain RNG seeds");
-                var replayChoices = restored.riichi().hands().stream().flatMap(recorded -> recorded.decisions().stream())
+                var replayChoices = restored.payload(RiichiReplay.class).hands().stream().flatMap(recorded -> recorded.decisions().stream())
                     .map(decision -> decision.options().get(decision.selected())).toList();
                 assertEquals(chosenActions, replayChoices, "Replay decisions must preserve the server-issued choice");
                 for (int hand = 0; hand < restored.handCount(); hand++) {
-                    ReplayHand recorded = restored.riichi().hands().get(hand);
+                    ReplayHand recorded = restored.payload(RiichiReplay.class).hands().get(hand);
                     assertTrue(Tile.validSet(recorded.wall().tiles()), "Replay wall must retain one complete physical set");
                     assertTrue(recorded.initialHands().stream().flatMap(List::stream).allMatch(recorded.wall().tiles()::contains));
                     var replayed = ReplayPlayback.at(restored, hand, recorded.events().size());

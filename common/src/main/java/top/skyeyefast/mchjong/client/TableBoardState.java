@@ -131,8 +131,8 @@ record TableBoardState(int viewerSeat, int players, int dealer, int round, int h
     }
     static TableBoardState replay(ReplayMatch match, ReplayHand hand, ReplayPlayback.Frame frame, int viewerSeat) {
         var event = frame.event();
-        return new TableBoardState(viewerSeat, match.riichi().rules().players(), hand.dealer(), hand.round(), hand.honba(), hand.sticks(),
+        return new TableBoardState(viewerSeat, match.payload(RiichiReplay.class).rules().players(), hand.dealer(), hand.round(), hand.honba(), hand.sticks(),
             event != null ? event.seat() : -1, -1, frame.seats().stream().map(TableBoardState::seat).toList(),
-            event != null && event.tile() >= 0 ? new Focus(event.tile()) : null, true, true, true, round(hand.round(), match.riichi().rules().players()), null);
+            event != null && event.tile() >= 0 ? new Focus(event.tile()) : null, true, true, true, round(hand.round(), match.payload(RiichiReplay.class).rules().players()), null);
     }
 }
