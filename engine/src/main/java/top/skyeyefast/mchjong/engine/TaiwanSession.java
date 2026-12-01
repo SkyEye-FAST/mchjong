@@ -63,9 +63,8 @@ public final class TaiwanSession extends TableSession {
         manualTimeout = enabled; resetReadiness(); changed(true); return true;
     }
     public TaiwanRoomSettings roomSettings() { return new TaiwanRoomSettings(rules, control, worldPolicy.allowCustomRules()); }
-    public boolean configureRules(UUID actor, long token, TaiwanRules value) {
-        if (token != decision) return false;
-        return configureRules(actor, value);
+    @Override public boolean configureRules(UUID actor, long token, TableRules value) {
+        return token == decision && value instanceof TaiwanGameState.Rules proposed && configureRules(actor, proposed.restore());
     }
     public boolean configureRules(UUID actor, TaiwanRules value) {
         if (!lobby() || exitVote != null || !isHost(actor)) return false;
@@ -75,6 +74,8 @@ public final class TaiwanSession extends TableSession {
         rules = proposed; resetReadiness(); changed(true); return true;
     }
     @Override public boolean equipped() { return validStock(stock,rules); }
+    public boolean usesFlowers() { return rules.flowers() != TaiwanRules.Flowers.NONE; }
+    @Override public List<Integer> requiredTiles() { return usesFlowers() ? Tile.standard144Set() : super.requiredTiles(); }
     private static boolean validStock(List<Integer> tiles, TaiwanGameState.Rules rules) {
         var expected = rules.flowers() == TaiwanRules.Flowers.NONE ? Tile.set(false,RedFives.NONE) : Tile.standard144Set();
         return tiles.size() == expected.size() && new java.util.HashSet<>(tiles).equals(new java.util.HashSet<>(expected));
@@ -158,8 +159,11 @@ public final class TaiwanSession extends TableSession {
         if (game != null && game.getSettlement() != null) for (int s = 0; s < 4; s++) totals[s] = Math.addExact(totals[s],game.getSettlement().getDeltas().get(s));
         return List.of(totals[0],totals[1],totals[2],totals[3]);
     }
+    @Override public int paymentBalance(int seat) {
+        return game == null ? startingPaymentBalance() : Math.toIntExact(startingPaymentBalance() + scores().get(seat));
+    }
     private void updateEnd() { if (matchEnded()) lifecycle = Lifecycle.FINISHED; }
-    public boolean act(UUID actor, UUID table, UUID incarnation, long token, int index) {
+    @Override public boolean act(UUID actor, UUID table, UUID incarnation, long token, int index) {
         if (game == null || lifecycle != Lifecycle.PLAYING || paused() || exitVote != null) return false;
         int seat = authorize(actor,table,incarnation,token,game.getDecision());
         return seat >= 0 && apply(seat,token,index);
@@ -177,7 +181,7 @@ public final class TaiwanSession extends TableSession {
         if (game.getDecision() != token || game.getPhase() == TaiwanGame.Phase.FINISHED) resetClock(false);
         updateEnd(); changed(false); return true;
     }
-    public boolean confirmNextHand(UUID actor, UUID table, UUID incarnation, long token) {
+    @Override public boolean confirmNextHand(UUID actor, UUID table, UUID incarnation, long token) {
         if (game == null || paused() || exitVote != null || lifecycle != Lifecycle.PLAYING || game.getPhase() != TaiwanGame.Phase.FINISHED) return false;
         int seat = authorize(actor,table,incarnation,token,game.getDecision());
         if (seat < 0 || participants[seat].bot || (confirmed & 1 << seat) != 0) return false;
@@ -329,6 +333,8 @@ public final class TaiwanSession extends TableSession {
         }
     }
     /** Recipient-safe match projection; common preparation uses TableRoomView. */
+    public View matchView(UUID recipient) { return lobby() ? null : view(recipient); }
+
     public View view(UUID recipient) {
         int seat = lobby() ? seatOf(recipient) : viewerSeat(recipient);
         boolean stopped = paused() || exitVote != null;

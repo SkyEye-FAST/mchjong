@@ -56,6 +56,8 @@ public final class SichuanSession extends TableSession {
     }
     protected boolean canReturnToLobby(int seat) { return seat == host(); }
     public boolean equipped() { return Tile.validSichuanSet(stock); }
+    @Override public List<Integer> requiredTiles() { return Tile.sichuanSet(); }
+    @Override public int paymentBalance(int seat) { return startingPaymentBalance() + (game == null ? 0 : game.scores().get(seat)); }
     public boolean configureEquipment(boolean manual, List<Integer> tiles) {
         Objects.requireNonNull(tiles);
         if (!lobby() || exitVote != null) return false;
@@ -77,9 +79,10 @@ public final class SichuanSession extends TableSession {
         if (!lobby() || exitVote != null || !isHost(actor)) return false;
         timeControl = Objects.requireNonNull(control); resetReadiness(); changed(true); return true;
     }
-    public boolean configureRules(UUID actor, long expectedDecision, SichuanRules rules) {
-        if (!lobby() || exitVote != null || !isHost(actor) || expectedDecision != decision || !worldPolicy.allowCustomRules()) return false;
-        this.rules = Objects.requireNonNull(rules); resetReadiness(); changed(true); return true;
+    @Override public boolean configureRules(UUID actor, long expectedDecision, TableRules rules) {
+        if (!lobby() || exitVote != null || !isHost(actor) || expectedDecision != decision || !worldPolicy.allowCustomRules()
+            || !(rules instanceof SichuanRules proposed)) return false;
+        this.rules = proposed; resetReadiness(); changed(true); return true;
     }
     protected void startMatch() {
         resetAutomation();
@@ -99,7 +102,7 @@ public final class SichuanSession extends TableSession {
         game = null; replay = null; recorder = null; clocks.clear(); age = 0; confirmed = 0;
         configureWorld(worldPolicy);
     }
-    public boolean confirmNextHand(UUID actor, UUID expectedTable, UUID expectedIncarnation, long expectedDecision) {
+    @Override public boolean confirmNextHand(UUID actor, UUID expectedTable, UUID expectedIncarnation, long expectedDecision) {
         if (game == null || paused() || exitVote != null || game.phase() != SichuanGame.Phase.HAND_END) return false;
         int seat = authorize(actor, expectedTable, expectedIncarnation, expectedDecision, game.decision());
         if (seat < 0 || (confirmed & (1 << seat)) != 0) return false;
@@ -116,7 +119,7 @@ public final class SichuanSession extends TableSession {
             new TimeControl.Clock(timeControl.moveSeconds() * 20, timeControl.reserveSeconds() * 20, false));
         changed(false);
     }
-    public boolean act(UUID actor, UUID expectedTable, UUID expectedIncarnation, long expectedDecision, int index) {
+    @Override public boolean act(UUID actor, UUID expectedTable, UUID expectedIncarnation, long expectedDecision, int index) {
         if (game == null || paused() || exitVote != null) return false;
         int seat = authorize(actor, expectedTable, expectedIncarnation, expectedDecision, game.decision());
         return seat >= 0 && apply(seat, expectedDecision, index);

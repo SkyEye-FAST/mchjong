@@ -23,6 +23,7 @@ import net.minecraft.world.level.storage.LevelResource;
 import org.slf4j.LoggerFactory;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.TableSession;
+import top.skyeyefast.mchjong.engine.VariantDefinitions;
 import top.skyeyefast.mchjong.network.PayloadPackets;
 import top.skyeyefast.mchjong.network.StatisticsPayload;
 import top.skyeyefast.mchjong.network.TableNetworking;
@@ -94,18 +95,17 @@ public final class StatisticsServer {
         var leaderboard = Commands.literal("leaderboard").executes(context ->
             leaderboard(context.getSource().getPlayerOrException(), MahjongVariant.RIICHI, 4));
         for (var variant : MahjongVariant.values()) {
-            var counts = minimumPlayers(variant) == 3 ? new String[] {"3", "4"} : new String[] {"4"};
+            var counts = VariantDefinitions.seatCounts(variant);
+            int largest = counts.get(counts.size() - 1);
             leaderboard.then(Commands.literal(variant.name().toLowerCase(Locale.ROOT))
-                .executes(context -> leaderboard(context.getSource().getPlayerOrException(), variant, 4))
-                .then(Commands.argument("players", IntegerArgumentType.integer(minimumPlayers(variant), 4))
-                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(counts, builder))
+                .executes(context -> leaderboard(context.getSource().getPlayerOrException(), variant, largest))
+                .then(Commands.argument("players", IntegerArgumentType.integer(counts.get(0), largest))
+                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(counts.stream().map(Object::toString), builder))
                     .executes(context -> leaderboard(context.getSource().getPlayerOrException(), variant,
                         IntegerArgumentType.getInteger(context, "players")))));
         }
         dispatcher.register(Commands.literal("mchjong").then(profile).then(leaderboard));
     }
-
-    static int minimumPlayers(MahjongVariant variant) { return variant == MahjongVariant.RIICHI ? 3 : 4; }
 
     private static int profile(ServerPlayer viewer, String target) {
         State state = STATES.get(viewer.server);

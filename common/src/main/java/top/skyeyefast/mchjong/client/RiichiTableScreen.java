@@ -429,13 +429,16 @@ public final class RiichiTableScreen extends Screen {
                 ignored -> { RiichiAudio.finishResult(); resultsExpanded = !resultsExpanded; rebuild(); })
                 .bounds(tableButton.left(), tableButton.top(), tableButton.width(), tableButton.height()).build());
             if (resultsExpanded) {
-                int tabs = view.phase() == RiichiView.Phase.MATCH_END ? 3 : 2;
-                for (int i = 0; i < tabs; i++) {
-                    var page = TableResults.Page.values()[i];
-                    var button = MahjongButton.create(Component.translatable("ui.mchjong.result_page." + i), ignored -> {
+                var pages = view.phase() == RiichiView.Phase.MATCH_END
+                    ? List.of(TableResults.Page.HAND, TableResults.Page.POINTS, TableResults.Page.MATCH)
+                    : List.of(TableResults.Page.HAND, TableResults.Page.POINTS);
+                int tabWidth = frame.tabWidth(font, pages, scale);
+                for (int i = 0; i < pages.size(); i++) {
+                    var page = pages.get(i);
+                    var button = MahjongButton.create(ResultFrame.tabLabel(page), ignored -> {
                         RiichiAudio.finishResult();
                         resultPage = page; results = null; rebuild();
-                    }).bounds(frame.tabX(i, tabs), frame.top(), frame.tabWidth(tabs), frame.tabHeight()).build();
+                    }).bounds(frame.tabX(i, tabWidth), frame.top(), tabWidth, frame.tabHeight()).build();
                     button.selected(page == resultPage);
                     addRenderableWidget(button);
                 }

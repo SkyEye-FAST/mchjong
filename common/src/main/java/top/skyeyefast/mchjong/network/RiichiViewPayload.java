@@ -17,12 +17,13 @@ public record RiichiViewPayload(BlockPos pos, String view, boolean open, boolean
     }
     public static final ResourceLocation TYPE = MahjongContent.id("riichi_view");
     public static RiichiViewPayload decode(FriendlyByteBuf buffer) {
-        return new RiichiViewPayload(buffer.readBlockPos(), buffer.readUtf(TableNetworking.VIEW_LIMIT), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(), buffer.readUnsignedByte(),
+        var payload = new RiichiViewPayload(buffer.readBlockPos(), buffer.readUtf(TableNetworking.VIEW_LIMIT), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(), buffer.readUnsignedByte(),
             TableNetworking.JSON.fromJson(buffer.readUtf(8192), top.skyeyefast.mchjong.engine.TableRoomView.class),
             TableNetworking.JSON.fromJson(buffer.readUtf(262144), top.skyeyefast.mchjong.engine.RiichiRoomSettings.class),
             TableNetworking.JSON.fromJson(buffer.readUtf(2048), top.skyeyefast.mchjong.world.BotServiceState.class),
             TableNetworking.JSON.fromJson(buffer.readUtf(8192), top.skyeyefast.mchjong.world.WorldSettings.Policy.class),
-            buffer.readEnum(MahjongVariant.class));
+            TablePayloadCodecs.readVariant(buffer));
+        return TablePayloadCodecs.requireEnd(buffer, payload);
     }
     @Override public void write(FriendlyByteBuf buffer) {
         buffer.writeBlockPos(this.pos()); buffer.writeUtf(this.view(), TableNetworking.VIEW_LIMIT); buffer.writeBoolean(this.open());
@@ -33,7 +34,7 @@ public record RiichiViewPayload(BlockPos pos, String view, boolean open, boolean
         buffer.writeUtf(TableNetworking.JSON.toJson(this.settings()), 262144);
         buffer.writeUtf(TableNetworking.JSON.toJson(this.botService()), 2048);
         buffer.writeUtf(TableNetworking.JSON.toJson(this.world()), 8192);
-        buffer.writeEnum(this.variant());
+        TablePayloadCodecs.writeVariant(buffer, this.variant());
     }
     @Override public ResourceLocation id() { return TYPE; }
 }

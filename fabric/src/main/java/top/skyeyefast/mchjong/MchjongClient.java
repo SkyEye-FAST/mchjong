@@ -8,6 +8,8 @@ import top.skyeyefast.mchjong.client.ClientRiichiNetworking;
 import top.skyeyefast.mchjong.client.MahjongTableRenderer;
 import top.skyeyefast.mchjong.client.SeatRenderer;
 import top.skyeyefast.mchjong.network.RiichiViewPayload;
+import top.skyeyefast.mchjong.network.TablePayloadVariants;
+import top.skyeyefast.mchjong.network.TableViewPayload;
 import top.skyeyefast.mchjong.world.MahjongContent;
 
 public final class MchjongClient implements ClientModInitializer {
@@ -54,21 +56,13 @@ public final class MchjongClient implements ClientModInitializer {
             var payload = top.skyeyefast.mchjong.network.YakuSetsPayload.decode(buffer);
             client.execute(() -> top.skyeyefast.mchjong.client.ClientYakuSets.receive(payload));
         });
-        ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.TaiwanViewPayload.TYPE, (client, handler, buffer, sender) -> {
-            var payload = top.skyeyefast.mchjong.network.TaiwanViewPayload.decode(buffer);
-            client.execute(() -> top.skyeyefast.mchjong.client.ClientTaiwanNetworking.receive(payload));
-        });
         ClientPlayNetworking.registerGlobalReceiver(RiichiViewPayload.TYPE, (client, handler, buffer, sender) -> {
             var payload = RiichiViewPayload.decode(buffer);
             client.execute(() -> ClientRiichiNetworking.receive(payload));
         });
-        ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.McrViewPayload.TYPE, (client, handler, buffer, sender) -> {
-            var payload = top.skyeyefast.mchjong.network.McrViewPayload.decode(buffer);
-            client.execute(() -> top.skyeyefast.mchjong.client.ClientMcrNetworking.receive(payload));
-        });
-        ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.SichuanViewPayload.TYPE, (client, handler, buffer, sender) -> {
-            var payload = top.skyeyefast.mchjong.network.SichuanViewPayload.decode(buffer);
-            client.execute(() -> top.skyeyefast.mchjong.client.ClientSichuanNetworking.receive(payload));
+        ClientPlayNetworking.registerGlobalReceiver(TableViewPayload.TYPE, (client, handler, buffer, sender) -> {
+            var payload = TableViewPayload.decode(buffer);
+            client.execute(() -> TablePayloadVariants.receive(payload));
         });
         ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.VoiceAppearancePayload.TYPE, (client, handler, buffer, sender) -> {
             var payload = top.skyeyefast.mchjong.network.VoiceAppearancePayload.decode(buffer);

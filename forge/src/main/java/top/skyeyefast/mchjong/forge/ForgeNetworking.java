@@ -10,7 +10,7 @@ final class ForgeNetworking {
 
     static void register() {
         var channel = NetworkRegistry.ChannelBuilder.named(ResourceIds.of("mchjong", "play"))
-            .networkProtocolVersion(() -> "22").clientAcceptedVersions("22"::equals).serverAcceptedVersions("22"::equals).simpleChannel();
+            .networkProtocolVersion(() -> "23").clientAcceptedVersions("23"::equals).serverAcceptedVersions("23"::equals).simpleChannel();
         channel.messageBuilder(VoiceChoicePayload.class, 0, NetworkDirection.PLAY_TO_SERVER)
             .encoder(VoiceChoicePayload::write).decoder(VoiceChoicePayload::decode).consumerMainThread((payload, context) -> {
                 if (context.get().getSender() != null) payload.handle(context.get().getSender());
@@ -67,8 +67,8 @@ final class ForgeNetworking {
             .encoder(RiichiRulesPayload::write).decoder(RiichiRulesPayload::decode).consumerMainThread((payload, context) -> {
                 if (context.get().getSender() != null) TableNetworking.receive(context.get().getSender(), payload);
             }).add();
-        channel.messageBuilder(SichuanRulesPayload.class, 16, NetworkDirection.PLAY_TO_SERVER)
-            .encoder(SichuanRulesPayload::write).decoder(SichuanRulesPayload::decode).consumerMainThread((payload, context) -> {
+        channel.messageBuilder(TableRulesPayload.class, 16, NetworkDirection.PLAY_TO_SERVER)
+            .encoder(TableRulesPayload::write).decoder(TableRulesPayload::decode).consumerMainThread((payload, context) -> {
                 if (context.get().getSender() != null) TableNetworking.receive(context.get().getSender(), payload);
             }).add();
         channel.messageBuilder(RiichiVisibilityPayload.class, 17, NetworkDirection.PLAY_TO_SERVER)
@@ -81,12 +81,9 @@ final class ForgeNetworking {
         channel.messageBuilder(RiichiViewPayload.class, 19, NetworkDirection.PLAY_TO_CLIENT)
             .encoder(RiichiViewPayload::write).decoder(RiichiViewPayload::decode)
             .consumerMainThread((payload, context) -> top.skyeyefast.mchjong.client.ClientRiichiNetworking.receive(payload)).add();
-        channel.messageBuilder(McrViewPayload.class, 20, NetworkDirection.PLAY_TO_CLIENT)
-            .encoder(McrViewPayload::write).decoder(McrViewPayload::decode)
-            .consumerMainThread((payload, context) -> top.skyeyefast.mchjong.client.ClientMcrNetworking.receive(payload)).add();
-        channel.messageBuilder(SichuanViewPayload.class, 21, NetworkDirection.PLAY_TO_CLIENT)
-            .encoder(SichuanViewPayload::write).decoder(SichuanViewPayload::decode)
-            .consumerMainThread((payload, context) -> top.skyeyefast.mchjong.client.ClientSichuanNetworking.receive(payload)).add();
+        channel.messageBuilder(TableViewPayload.class, 20, NetworkDirection.PLAY_TO_CLIENT)
+            .encoder(TableViewPayload::write).decoder(TableViewPayload::decode)
+            .consumerMainThread((payload, context) -> TablePayloadVariants.receive(payload)).add();
         channel.messageBuilder(ReplayPayload.class, 22, NetworkDirection.PLAY_TO_CLIENT)
             .encoder(ReplayPayload::write).decoder(ReplayPayload::decode)
             .consumerMainThread((payload, context) -> top.skyeyefast.mchjong.client.ClientReplays.receive(payload)).add();
@@ -96,17 +93,10 @@ final class ForgeNetworking {
         channel.messageBuilder(StickAppearancePayload.class, 24, NetworkDirection.PLAY_TO_CLIENT)
             .encoder(StickAppearancePayload::write).decoder(StickAppearancePayload::decode)
             .consumerMainThread((payload, context) -> top.skyeyefast.mchjong.client.RiichiStickPresets.receive(payload)).add();
-        channel.messageBuilder(TaiwanRulesPayload.class, 27, NetworkDirection.PLAY_TO_SERVER)
-            .encoder(TaiwanRulesPayload::write).decoder(TaiwanRulesPayload::decode).consumerMainThread((payload, context) -> {
+        channel.messageBuilder(TableClockPayload.class, 28, NetworkDirection.PLAY_TO_SERVER)
+            .encoder(TableClockPayload::write).decoder(TableClockPayload::decode).consumerMainThread((payload, context) -> {
                 if (context.get().getSender() != null) TableNetworking.receive(context.get().getSender(), payload);
             }).add();
-        channel.messageBuilder(TaiwanClockPayload.class, 28, NetworkDirection.PLAY_TO_SERVER)
-            .encoder(TaiwanClockPayload::write).decoder(TaiwanClockPayload::decode).consumerMainThread((payload, context) -> {
-                if (context.get().getSender() != null) TableNetworking.receive(context.get().getSender(), payload);
-            }).add();
-        channel.messageBuilder(TaiwanViewPayload.class, 29, NetworkDirection.PLAY_TO_CLIENT)
-            .encoder(TaiwanViewPayload::write).decoder(TaiwanViewPayload::decode)
-            .consumerMainThread((payload, context) -> top.skyeyefast.mchjong.client.ClientTaiwanNetworking.receive(payload)).add();
         channel.messageBuilder(YakuSetsPayload.class, 30, NetworkDirection.PLAY_TO_CLIENT)
             .encoder(YakuSetsPayload::write).decoder(YakuSetsPayload::decode)
             .consumerMainThread((payload, context) -> top.skyeyefast.mchjong.client.ClientYakuSets.receive(payload)).add();

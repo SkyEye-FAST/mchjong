@@ -14,7 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import top.skyeyefast.mchjong.engine.*;
 import top.skyeyefast.mchjong.network.RiichiRulesPayload;
-import top.skyeyefast.mchjong.network.TaiwanRulesPayload;
+import top.skyeyefast.mchjong.network.TableRulesPayload;
+import top.skyeyefast.mchjong.network.TaiwanTablePayloads;
 import top.skyeyefast.mchjong.network.YakuSetsPayload;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -82,14 +83,15 @@ class YakuSetsTest {
             var taiwan = YakuSetCodec.parse("house:taiwan", definition(2).replace("\"riichi\"", "\"taiwan\"")
                 .replace("\"han\",\"closed\":2,\"open\":1", "\"tai\",\"value\":3"));
             var taiwanRules = TaiwanGameState.Rules.of(TaiwanPreset.POCKET_COMMON.rules()).withYakuSelection(YakuSelection.of(taiwan));
-            var taiwanSelection = new TaiwanRulesPayload(BlockPos.ZERO, UUID.randomUUID(), UUID.randomUUID(), 7, taiwanRules);
+            var taiwanSelection = new TaiwanTablePayloads.Rules(taiwanRules);
+            var taiwanProposal = new TableRulesPayload(BlockPos.ZERO, UUID.randomUUID(), UUID.randomUUID(), 7, taiwanSelection);
             assertTrue(taiwanSelection.baseRules().yakuSelection().isDefault());
             assertEquals(taiwanRules, taiwanSelection.rules(YakuSelection.of(taiwan)));
             buffer.clear();
-            taiwanSelection.write(buffer);
-            assertEquals(taiwanSelection, TaiwanRulesPayload.decode(buffer));
-            assertThrows(IllegalArgumentException.class, () -> new TaiwanRulesPayload(BlockPos.ZERO, UUID.randomUUID(), UUID.randomUUID(),
-                7, taiwanRules, top.skyeyefast.mchjong.network.YakuSelectionRequest.of(YakuSelection.of(taiwan))));
+            taiwanProposal.write(buffer);
+            assertEquals(taiwanProposal, TableRulesPayload.decode(buffer));
+            assertThrows(IllegalArgumentException.class, () -> new TaiwanTablePayloads.Rules(taiwanRules,
+                top.skyeyefast.mchjong.network.YakuSelectionRequest.of(YakuSelection.of(taiwan))));
             var mixed = YakuSelection.of(set).withSet(BuiltinYakuSets.MAHJONG_SOUL_ANCIENT, true).withNative(YakuCatalog.awardId("Tanyao"), false);
             var request = top.skyeyefast.mchjong.network.YakuSelectionRequest.of(mixed);
             assertEquals(mixed, request.resolve(MahjongVariant.RIICHI, id -> id.equals(set.id()) ? set : BuiltinYakuSets.MAHJONG_SOUL_ANCIENT));
@@ -122,10 +124,10 @@ class YakuSetsTest {
             catalog.write(buffer);
             assertTrue(buffer.readableBytes() > 150000);
             assertEquals(catalog, YakuSetsPayload.decode(buffer)); buffer.clear();
-            var proposal = new TaiwanRulesPayload(BlockPos.ZERO, UUID.randomUUID(), UUID.randomUUID(), 1, rules);
+            var proposal = new TableRulesPayload(BlockPos.ZERO, UUID.randomUUID(), UUID.randomUUID(), 1, new TaiwanTablePayloads.Rules(rules));
             proposal.write(buffer);
             assertTrue(buffer.readableBytes() < 32767);
-            assertEquals(proposal, TaiwanRulesPayload.decode(buffer)); buffer.clear();
+            assertEquals(proposal, TableRulesPayload.decode(buffer)); buffer.clear();
             var players = java.util.stream.IntStream.range(0, 4).mapToObj(i -> new TableParticipant(new UUID(44, i), "Player " + i,
                 false, false, BotDifficulty.EASY, null, true)).toList();
             var session = TaiwanSession.start(UUID.randomUUID(), players, 55, Tile.standard144Set(), rules.restore());

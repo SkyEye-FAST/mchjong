@@ -33,22 +33,16 @@ public final class TableNetworking {
             table.confirmNextHand(player, payload);
     }
 
-    public static void receive(ServerPlayer player, SichuanRulesPayload payload) {
+    public static void receive(ServerPlayer player, TableRulesPayload payload) {
         if (!canReach(player, payload.pos())) return;
         if (player.serverLevel().getBlockEntity(payload.pos()) instanceof MahjongTableBlockEntity table)
-            table.configureSichuanRules(player, payload);
+            table.configureRules(player, payload.variant(), payload.tableId(), payload.incarnation(), payload.decision(), payload.proposal()::resolve);
     }
 
-    public static void receive(ServerPlayer player, TaiwanRulesPayload payload) {
+    public static void receive(ServerPlayer player, TableClockPayload payload) {
         if (!canReach(player, payload.pos())) return;
         if (player.serverLevel().getBlockEntity(payload.pos()) instanceof MahjongTableBlockEntity table)
-            table.configureTaiwanRules(player, payload);
-    }
-
-    public static void receive(ServerPlayer player, TaiwanClockPayload payload) {
-        if (!canReach(player, payload.pos())) return;
-        if (player.serverLevel().getBlockEntity(payload.pos()) instanceof MahjongTableBlockEntity table)
-            table.configureTaiwanClock(player, payload);
+            table.configureClock(player, payload.variant(), payload.tableId(), payload.incarnation(), payload.decision(), payload.control());
     }
 
     public static void receive(ServerPlayer player, TableRoomActionPayload payload) {

@@ -16,11 +16,13 @@ public record TableVariantPayload(BlockPos pos, UUID tableId, UUID incarnation, 
     }
     public static final ResourceLocation TYPE = MahjongContent.id("table_variant");
     public static TableVariantPayload decode(FriendlyByteBuf buffer) {
-        return new TableVariantPayload(buffer.readBlockPos(), buffer.readUUID(), buffer.readUUID(), buffer.readVarLong(), buffer.readEnum(MahjongVariant.class));
+        var payload = new TableVariantPayload(buffer.readBlockPos(), buffer.readUUID(), buffer.readUUID(),
+            buffer.readVarLong(), TablePayloadCodecs.readVariant(buffer));
+        return TablePayloadCodecs.requireEnd(buffer, payload);
     }
     @Override public void write(FriendlyByteBuf buffer) {
         buffer.writeBlockPos(this.pos()); buffer.writeUUID(this.tableId()); buffer.writeUUID(this.incarnation());
-        buffer.writeVarLong(this.decision()); buffer.writeEnum(this.variant());
+        buffer.writeVarLong(this.decision()); TablePayloadCodecs.writeVariant(buffer, this.variant());
     }
     @Override public ResourceLocation id() { return TYPE; }
 }

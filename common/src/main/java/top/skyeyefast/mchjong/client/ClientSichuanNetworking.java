@@ -3,22 +3,26 @@ package top.skyeyefast.mchjong.client;
 import net.minecraft.client.Minecraft;
 import top.skyeyefast.mchjong.engine.SichuanCodec;
 import top.skyeyefast.mchjong.engine.TableSession;
-import top.skyeyefast.mchjong.network.SichuanViewPayload;
+import top.skyeyefast.mchjong.item.SichuanDeck;
+import top.skyeyefast.mchjong.network.SichuanTablePayloads;
+import top.skyeyefast.mchjong.network.TableViewPayload;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 public final class ClientSichuanNetworking {
     private ClientSichuanNetworking() {}
-    public static void receive(SichuanViewPayload payload) {
+    public static void receive(TableViewPayload payload, SichuanTablePayloads.View body) {
         var client = Minecraft.getInstance();
         if (client.level == null || !(client.level.getBlockEntity(payload.pos()) instanceof MahjongTableBlockEntity table)) return;
-        var view = payload.view().isEmpty() ? null : SichuanCodec.decodeSessionView(payload.view());
+        var view = body.view().isEmpty() ? null : SichuanCodec.decodeSessionView(body.view());
         var room = payload.room();
         if ((room.lifecycle() == TableSession.Lifecycle.LOBBY) != (view == null)
             || view != null && (!view.tableId().equals(room.tableId()) || !view.incarnation().equals(room.incarnation())
-                || view.game().viewerSeat() != room.viewerSeat() || !view.game().rules().equals(payload.settings().rules()))) return;
+                || view.game().viewerSeat() != room.viewerSeat() || !view.game().rules().equals(body.settings().rules()))) return;
         var previous = table.clientSichuanView();
         var previousRoom = table.clientRoom();
-        table.acceptSichuanView(view, room, payload.deck(), payload.cloth(), payload.settings());
+        var deck = payload.deck();
+        table.acceptSichuanView(view, room, deck == null ? null : new SichuanDeck(deck.material(), deck.back(), deck.face(), deck.backPreset()),
+            payload.cloth(), body.settings());
         if (table.clientTableRoom() != room) return;
         table.acceptWorldPolicy(payload.world());
         boolean opening = view != null && previousRoom != null && previousRoom.lobby()

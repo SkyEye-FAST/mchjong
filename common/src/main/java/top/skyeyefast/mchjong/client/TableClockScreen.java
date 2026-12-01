@@ -4,23 +4,27 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.TimeControl;
 import top.skyeyefast.mchjong.network.PayloadPackets;
-import top.skyeyefast.mchjong.network.TaiwanClockPayload;
+import top.skyeyefast.mchjong.network.TableClockPayload;
+import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 /** The host edits server-owned lobby settings, not a client-side timeout. */
 public final class TableClockScreen extends Screen implements TableChildScreen {
     private final Screen parent;
+    private final BlockPos pos;
     private final TimeControl initial;
     private EditBox reserve;
     private EditBox move;
     private Button apply;
     private int top;
 
-    public TableClockScreen(Screen parent, TimeControl initial) {
+    public TableClockScreen(Screen parent, BlockPos pos, TimeControl initial) {
         super(Component.translatable("ui.mchjong.clock_settings"));
         this.parent = parent;
+        this.pos = pos;
         this.initial = initial;
     }
     public RiichiTableScreen tableScreen() { return TableChildScreen.root(parent) instanceof RiichiTableScreen table ? table : null; }
@@ -40,11 +44,12 @@ public final class TableClockScreen extends Screen implements TableChildScreen {
         move = field(left, top + 94, "ui.mchjong.move_time", moveValue);
         apply = addRenderableWidget(MahjongButton.create(Component.translatable("gui.done"), ignored -> {
             TimeControl control = control();
-            if (control != null && minecraft.getConnection() != null) {
-                if (taiwanLobby() != null) {
-                    var lobby = taiwanLobby(); var room = lobby.room();
-                    minecraft.getConnection().send(PayloadPackets.serverbound(new TaiwanClockPayload(lobby.tablePos(), room.tableId(), room.incarnation(), room.decision(), control)));
-                } else minecraft.getConnection().sendCommand("mchjong clock " + control.reserveSeconds() + " " + control.moveSeconds());
+            if (control != null && minecraft.getConnection() != null && minecraft.level != null
+                && minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table) {
+                var room = table.clientTableRoom();
+                if (room == null) return;
+                minecraft.getConnection().send(PayloadPackets.serverbound(new TableClockPayload(pos, room.tableId(),
+                    room.incarnation(), room.decision(), room.variant(), control)));
                 onClose();
             }
         }).bounds(left, top + 148, 96, 20).build().primary());

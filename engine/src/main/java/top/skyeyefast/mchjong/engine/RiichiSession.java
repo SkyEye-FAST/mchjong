@@ -25,6 +25,23 @@ public final class RiichiSession extends TableSession {
         this(tableId, preset.config(), seed);
     }
 
+    public static RiichiRules initialRules() {
+        return RiichiPreset.MAHJONG_SOUL_4.config().with(RiichiRuleOption.RED_FIVES, RedFives.NONE.ordinal());
+    }
+
+    @Override public boolean permitsDebugPreset(WorldPolicy policy) {
+        return policy.forcedPreset() == null || policy.forcedPreset() == rules.preset();
+    }
+
+    @Override public boolean queueDebugRig(String scenario) {
+        for (var rig : RiichiRig.values()) if (rig.name().equals(scenario)) return queueRig(rig);
+        return false;
+    }
+
+    @Override public void inheritDebugRig(TableSession previous) {
+        if (previous instanceof RiichiSession riichi && riichi.pendingRig() != null) queueRig(riichi.pendingRig());
+    }
+
     public RiichiRig pendingRig() { return nextRig; }
 
     public boolean queueRig(RiichiRig scenario) {
@@ -81,7 +98,7 @@ public final class RiichiSession extends TableSession {
         if (lobby()) changed(true);
     }
 
-    @Override protected boolean allowsCompanionPlayers() { return worldPolicy.allowCompanionPlayers(); }
+    @Override public boolean allowsCompanionPlayers() { return worldPolicy.allowCompanionPlayers(); }
     @Override protected boolean allowsBots() { return worldPolicy.allowBots(); }
 
     @Override protected void addBotChoices(List<RoomAction> actions, int target, Participant member) {
@@ -113,6 +130,12 @@ public final class RiichiSession extends TableSession {
     @Override public boolean equipped() {
         return suppliedTiles.size() == (rules.sanma() ? 108 : 136) && rules.allows(RedFives.of(suppliedTiles));
     }
+
+    @Override public List<Integer> requiredTiles() { return Tile.set(rules.sanma(), rules.redFives()); }
+    @Override public int startingPaymentBalance() { return rules.startingPoints(); }
+    @Override public boolean requiresPaymentReserve() { return !rules.bankruptcy(); }
+    @Override public int paymentBalance(int seat) { return game == null || seat >= capacity ? 0 : game.points(seat); }
+    @Override public int paymentDeposits() { return game == null ? 0 : game.riichiSticks(); }
 
     @Override public boolean configureEquipment(boolean manual, List<Integer> tiles) {
         Objects.requireNonNull(tiles);
@@ -236,7 +259,7 @@ public final class RiichiSession extends TableSession {
 
     public List<ReplayMatch> pendingReplays() { return List.copyOf(archiveQueue); }
     public void acknowledgeReplay(UUID id) { archiveQueue.removeIf(match -> match.id().equals(id)); }
-    public Map<UUID, Integer> pendingExperience() { return Map.copyOf(pendingExperience); }
+    @Override public Map<UUID, Integer> pendingExperience() { return Map.copyOf(pendingExperience); }
     @Override public boolean hasPendingSideEffects() {
         return super.hasPendingSideEffects() || !pendingExperience.isEmpty();
     }
@@ -244,7 +267,7 @@ public final class RiichiSession extends TableSession {
         validateRoom();
         if (game != null) game.validate();
     }
-    public int takeExperience(UUID player) {
+    @Override public int takeExperience(UUID player) {
         Integer amount = pendingExperience.remove(player);
         return amount == null ? 0 : worldPolicy.limitExperienceChange(amount);
     }

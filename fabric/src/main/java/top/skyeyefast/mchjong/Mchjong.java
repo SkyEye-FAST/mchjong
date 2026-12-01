@@ -20,7 +20,9 @@ import top.skyeyefast.mchjong.item.TileData;
 import top.skyeyefast.mchjong.item.TileMaterial;
 import top.skyeyefast.mchjong.network.RiichiActionPayload;
 import top.skyeyefast.mchjong.network.RiichiControlPayload;
+import top.skyeyefast.mchjong.network.TableClockPayload;
 import top.skyeyefast.mchjong.network.TableNetworking;
+import top.skyeyefast.mchjong.network.TableRulesPayload;
 import top.skyeyefast.mchjong.network.TableSeatPayload;
 import top.skyeyefast.mchjong.world.MahjongContent;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
@@ -143,20 +145,16 @@ public class Mchjong implements ModInitializer {
             var payload = top.skyeyefast.mchjong.network.RiichiRulesPayload.decode(buffer);
             server.execute(() -> TableNetworking.receive(player, payload));
         });
-        ServerPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.SichuanRulesPayload.TYPE, (server, player, handler, buffer, sender) -> {
-            var payload = top.skyeyefast.mchjong.network.SichuanRulesPayload.decode(buffer);
+        ServerPlayNetworking.registerGlobalReceiver(TableRulesPayload.TYPE, (server, player, handler, buffer, sender) -> {
+            var payload = TableRulesPayload.decode(buffer);
             server.execute(() -> TableNetworking.receive(player, payload));
         });
         ServerPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.RiichiVisibilityPayload.TYPE, (server, player, handler, buffer, sender) -> {
             var payload = top.skyeyefast.mchjong.network.RiichiVisibilityPayload.decode(buffer);
             server.execute(() -> TableNetworking.receive(player, payload));
         });
-        ServerPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.TaiwanRulesPayload.TYPE, (server, player, handler, buffer, sender) -> {
-            var payload = top.skyeyefast.mchjong.network.TaiwanRulesPayload.decode(buffer);
-            server.execute(() -> TableNetworking.receive(player, payload));
-        });
-        ServerPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.TaiwanClockPayload.TYPE, (server, player, handler, buffer, sender) -> {
-            var payload = top.skyeyefast.mchjong.network.TaiwanClockPayload.decode(buffer);
+        ServerPlayNetworking.registerGlobalReceiver(TableClockPayload.TYPE, (server, player, handler, buffer, sender) -> {
+            var payload = TableClockPayload.decode(buffer);
             server.execute(() -> TableNetworking.receive(player, payload));
         });
         LOGGER.info("Initializing {} for Fabric", MOD_ID);

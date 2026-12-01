@@ -13,6 +13,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import top.skyeyefast.mchjong.engine.PaymentMedium;
 import top.skyeyefast.mchjong.item.PointStickMenu;
 import top.skyeyefast.mchjong.world.MahjongContent;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
@@ -215,7 +216,7 @@ final class PointStickMenuSmoke {
             material, color);
         var items = top.skyeyefast.mchjong.item.MahjongSupplies.contents(box);
         int slot = top.skyeyefast.mchjong.item.MahjongSupplies.TILE_SLOTS;
-        for (var entry : TableEquipment.startingKit(35000).entrySet())
+        for (var entry : PaymentMedium.POINT_STICKS.startingKit(35000, false).entrySet())
             items.set(slot++, stick(entry.getKey(), entry.getValue() * 4));
         items.set(slot, stick(-10000, 4));
         top.skyeyefast.mchjong.item.MahjongSupplies.setContents(box, items);
@@ -232,7 +233,7 @@ final class PointStickMenuSmoke {
         if (table.automatic()) return;
         for (int seat = 0; seat < 4; seat++) {
             int slot = 3;
-            for (var entry : TableEquipment.startingKit(35000).entrySet()) {
+            for (var entry : PaymentMedium.POINT_STICKS.startingKit(35000, false).entrySet()) {
                 var stack = stick(entry.getKey(), entry.getValue());
                 stack.setHoverName(net.minecraft.network.chat.Component.literal("Starting stock"));
                 table.equipment().drawer(seat).setItem(slot++, stack);
