@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
-import com.google.gson.Strictness;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import java.io.IOException;
@@ -29,7 +28,7 @@ final class StrictJson {
         try {
             validateDocument(json);
             try (var reader = new JsonReader(new StringReader(json))) {
-                reader.setStrictness(Strictness.LEGACY_STRICT);
+                reader.setLenient(false);
                 JsonElement tree = JSON.getAdapter(JsonElement.class).read(reader);
                 if (tree == null || !tree.isJsonObject() || reader.peek() != JsonToken.END_DOCUMENT)
                     throw new JsonParseException("Expected one JSON object");
@@ -43,7 +42,7 @@ final class StrictJson {
 
     private static void validateDocument(String json) throws IOException {
         try (var reader = new JsonReader(new StringReader(json))) {
-            reader.setStrictness(Strictness.LEGACY_STRICT);
+            reader.setLenient(false);
             if (reader.peek() != JsonToken.BEGIN_OBJECT) throw new JsonParseException("Expected JSON object");
             var names = new ArrayDeque<Set<String>>();
             while (reader.peek() != JsonToken.END_DOCUMENT) {

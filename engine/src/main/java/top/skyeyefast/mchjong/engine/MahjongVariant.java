@@ -1,4 +1,66 @@
 package top.skyeyefast.mchjong.engine;
 
-/** The table's top-level game choice; Riichi presets remain in RiichiPreset. */
-public enum MahjongVariant { RIICHI, MCR, SICHUAN, TAIWAN }
+import com.google.gson.JsonSyntaxException;
+import com.google.gson.TypeAdapter;
+import com.google.gson.annotations.JsonAdapter;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
+import com.google.gson.stream.JsonWriter;
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/** Canonical identity of a mahjong variant. */
+@JsonAdapter(MahjongVariant.NameAdapter.class)
+public final class MahjongVariant {
+    private static final Map<String, MahjongVariant> DECLARED = new HashMap<>();
+
+    public static final MahjongVariant RIICHI = declare("RIICHI");
+    public static final MahjongVariant MCR = declare("MCR");
+    public static final MahjongVariant SICHUAN = declare("SICHUAN");
+    public static final MahjongVariant TAIWAN = declare("TAIWAN");
+
+    private final String name;
+    private final String key;
+
+    private MahjongVariant(String name) {
+        this.name = name;
+        this.key = name.toLowerCase(Locale.ROOT);
+    }
+
+    /** Declares an identity for an engine definition to register. */
+    static synchronized MahjongVariant declare(String name) {
+        if (!name.matches("[A-Z][A-Z0-9_]*")) throw new IllegalArgumentException("Invalid variant name: " + name);
+        return DECLARED.computeIfAbsent(name, MahjongVariant::new);
+    }
+
+    public String name() { return name; }
+    public String key() { return key; }
+    @Override public String toString() { return name; }
+
+    /** Returns the registered identities in engine definition order. */
+    public static List<MahjongVariant> values() { return VariantDefinitions.variants(); }
+
+    /** Resolves an exact persisted name among the registered definitions. */
+    public static MahjongVariant valueOf(String name) {
+        for (var variant : values()) if (variant.name.equals(name)) return variant;
+        throw new IllegalArgumentException("Unknown mahjong variant: " + name);
+    }
+
+    static final class NameAdapter extends TypeAdapter<MahjongVariant> {
+        @Override public void write(JsonWriter out, MahjongVariant variant) throws IOException {
+            out.value(variant.name());
+        }
+
+        @Override public MahjongVariant read(JsonReader in) throws IOException {
+            if (in.peek() != JsonToken.STRING) throw new JsonSyntaxException("Expected a mahjong variant name");
+            try {
+                return valueOf(in.nextString());
+            } catch (IllegalArgumentException invalid) {
+                throw new JsonSyntaxException(invalid);
+            }
+        }
+    }
+}

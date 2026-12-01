@@ -5,7 +5,6 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
-import com.google.gson.Strictness;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import java.io.IOException;
@@ -91,7 +90,7 @@ public final class TaiwanCodec {
         if (json == null || json.length() > limit) throw new IllegalArgumentException("Invalid Taiwan data size");
         validateDocument(json);
         try (var reader = new JsonReader(new StringReader(json))) {
-            reader.setStrictness(Strictness.LEGACY_STRICT);
+            reader.setLenient(false);
             JsonElement tree = JSON.getAdapter(JsonElement.class).read(reader);
             if (tree == null || tree.isJsonNull() || reader.peek() != JsonToken.END_DOCUMENT)
                 throw new JsonParseException("Expected exactly one Taiwan object");
@@ -105,7 +104,7 @@ public final class TaiwanCodec {
     /** Bound nesting and reject duplicate keys before materializing any JSON tree. */
     private static void validateDocument(String json) {
         try (var reader = new JsonReader(new StringReader(json))) {
-            reader.setStrictness(Strictness.LEGACY_STRICT);
+            reader.setLenient(false);
             if (reader.peek() != JsonToken.BEGIN_OBJECT) throw new JsonParseException("Expected an Taiwan object");
             var names = new ArrayDeque<Set<String>>();
             while (reader.peek() != JsonToken.END_DOCUMENT) {

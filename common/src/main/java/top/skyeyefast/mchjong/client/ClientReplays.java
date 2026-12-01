@@ -9,8 +9,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.slf4j.LoggerFactory;
-import top.skyeyefast.mchjong.engine.ReplayMatch;
 import top.skyeyefast.mchjong.engine.ReplayCodec;
+import top.skyeyefast.mchjong.engine.ReplayMatch;
 import top.skyeyefast.mchjong.engine.TenhouReplay;
 import top.skyeyefast.mchjong.network.ReplayPayload;
 import top.skyeyefast.mchjong.network.TableNetworking;
@@ -76,8 +76,8 @@ public final class ClientReplays {
 
     public static Path export(ReplayMatch match) throws IOException {
         Path path = Minecraft.getInstance().gameDirectory.toPath().resolve("replays/mchjong").resolve(match.id() + ".json");
-        byte[] contents = TableNetworking.JSON.toJson(TenhouReplay.supports(match) ? TenhouReplay.export(match) : match).getBytes(StandardCharsets.UTF_8);
-        ReplayStore.atomicWrite(path, contents);
+        String json = TenhouReplay.supports(match) ? TableNetworking.JSON.toJson(TenhouReplay.export(match)) : ReplayCodec.encode(match);
+        ReplayStore.atomicWrite(path, json.getBytes(StandardCharsets.UTF_8));
         return path.toAbsolutePath();
     }
 }

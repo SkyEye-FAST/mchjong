@@ -2,7 +2,6 @@ package top.skyeyefast.mchjong.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.List;
-import java.util.Locale;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
@@ -24,7 +23,7 @@ interface ClientVariantDefinition {
         throw new IllegalArgumentException("Unsupported client table view variant: " + payload.variant());
     }
 
-    default String key() { return variant().name().toLowerCase(Locale.ROOT); }
+    default String key() { return variant().key(); }
     default Component name() { return Component.translatable("variant.mchjong." + key()); }
     Screen tableScreen(BlockPos pos, boolean immersive);
     Screen lobbyScreen(BlockPos pos);

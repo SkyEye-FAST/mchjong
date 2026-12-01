@@ -15,6 +15,14 @@ public final class TablePayloadVariants {
         MahjongVariant.TAIWAN, new TaiwanTablePayloads()
     );
 
+    static {
+        for (var variant : MahjongVariant.values()) {
+            // Riichi uses its dedicated view and rules packets.
+            if (variant != MahjongVariant.RIICHI && !VARIANTS.containsKey(variant))
+                throw new IllegalStateException("Missing table payload variant: " + variant);
+        }
+    }
+
     private TablePayloadVariants() {}
 
     static Variant get(MahjongVariant variant) {

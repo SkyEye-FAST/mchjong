@@ -1,6 +1,6 @@
 package top.skyeyefast.mchjong.client;
 
-import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -17,15 +17,16 @@ public final class ClientVariantDefinitions {
         new SichuanClientDefinition(),
         new TaiwanClientDefinition()
     );
-    private static final Map<MahjongVariant, ClientVariantDefinition> BY_VARIANT = new EnumMap<>(MahjongVariant.class);
+    private static final Map<MahjongVariant, ClientVariantDefinition> BY_VARIANT = new HashMap<>();
 
     static {
         for (var definition : ALL) {
-            if (BY_VARIANT.putIfAbsent(definition.variant(), definition) != null)
-                throw new IllegalStateException("Duplicate client variant definition: " + definition.variant());
+            var variant = Objects.requireNonNull(definition.variant(), "Missing client variant identity");
+            if (BY_VARIANT.putIfAbsent(variant, definition) != null)
+                throw new IllegalStateException("Duplicate client variant definition: " + variant);
         }
-        if (BY_VARIANT.size() != MahjongVariant.values().length)
-            throw new IllegalStateException("Missing client variant definition");
+        for (var variant : MahjongVariant.values())
+            if (!BY_VARIANT.containsKey(variant)) throw new IllegalStateException("Missing client variant definition: " + variant);
     }
 
     private ClientVariantDefinitions() {}

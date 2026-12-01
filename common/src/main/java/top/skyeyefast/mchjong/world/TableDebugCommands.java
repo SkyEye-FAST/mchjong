@@ -7,7 +7,6 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -85,14 +84,14 @@ public final class TableDebugCommands {
             .then(Commands.literal("start").then(Commands.argument("pos", BlockPosArgument.blockPos())
                 .executes(context -> start(context, MahjongVariant.RIICHI, null))
                 .then(Commands.argument("variant", StringArgumentType.word())
-                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(names(MahjongVariant.values()), builder))
+                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(variantKeys(), builder))
                     .executes(context -> start(context, variant(context), null))
                     .then(Commands.argument("preset", StringArgumentType.word())
                         .suggests((context, builder) -> SharedSuggestionProvider.suggest(presets(variant(context), true), builder))
                         .executes(context -> start(context, variant(context), StringArgumentType.getString(context, "preset")))))))
             .then(Commands.literal("botmatch").then(Commands.argument("pos", BlockPosArgument.blockPos())
                 .then(Commands.argument("variant", StringArgumentType.word())
-                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(names(MahjongVariant.values()), builder))
+                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(variantKeys(), builder))
                     .executes(context -> botmatch(context, null))
                     .then(Commands.argument("preset", StringArgumentType.word())
                         .suggests((context, builder) -> SharedSuggestionProvider.suggest(presets(variant(context), false), builder))
@@ -233,7 +232,7 @@ public final class TableDebugCommands {
 
     private static String upper(String name) { return name.toUpperCase(Locale.ROOT); }
 
-    private static List<String> names(Enum<?>[] values) {
-        return Arrays.stream(values).map(value -> value.name().toLowerCase(Locale.ROOT)).toList();
+    private static List<String> variantKeys() {
+        return MahjongVariant.values().stream().map(MahjongVariant::key).toList();
     }
 }

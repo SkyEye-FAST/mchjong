@@ -1,6 +1,6 @@
 package top.skyeyefast.mchjong.engine;
 
-import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -14,15 +14,16 @@ public final class VariantDefinitions {
         new SichuanDefinition(),
         new TaiwanDefinition()
     );
-    private static final Map<MahjongVariant, VariantDefinition> BY_VARIANT = new EnumMap<>(MahjongVariant.class);
+    private static final Map<MahjongVariant, VariantDefinition> BY_VARIANT = new HashMap<>();
+    private static final List<MahjongVariant> VARIANTS;
 
     static {
         for (var definition : ALL) {
-            if (BY_VARIANT.putIfAbsent(definition.variant(), definition) != null)
-                throw new IllegalStateException("Duplicate variant definition: " + definition.variant());
+            var variant = Objects.requireNonNull(definition.variant(), "Missing variant identity");
+            if (BY_VARIANT.putIfAbsent(variant, definition) != null)
+                throw new IllegalStateException("Duplicate variant definition: " + variant);
         }
-        if (BY_VARIANT.size() != MahjongVariant.values().length)
-            throw new IllegalStateException("Missing variant definition");
+        VARIANTS = ALL.stream().map(VariantDefinition::variant).toList();
     }
 
     private VariantDefinitions() {}
@@ -32,6 +33,7 @@ public final class VariantDefinitions {
     }
 
     static List<VariantDefinition> all() { return ALL; }
+    static List<MahjongVariant> variants() { return VARIANTS; }
 
     public static TableSession createDefaultSession(UUID tableId, long seed) {
         return new RiichiSession(tableId, RiichiSession.initialRules(), seed);
