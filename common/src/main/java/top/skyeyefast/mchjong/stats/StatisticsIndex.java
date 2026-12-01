@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
+import top.skyeyefast.mchjong.engine.VariantDefinitions;
 import top.skyeyefast.mchjong.engine.stats.LeaderboardView;
 import top.skyeyefast.mchjong.engine.stats.LeaderboardView.Board;
 import top.skyeyefast.mchjong.engine.stats.LeaderboardView.Category;
@@ -81,7 +82,7 @@ final class StatisticsIndex {
         var history = archive.matches();
         var entries = new ArrayList<ProfileView.Entry>();
         for (var variant : MahjongVariant.values()) {
-            for (int count = StatisticsServer.minimumPlayers(variant); count <= 4; count++) {
+            for (int count : VariantDefinitions.seatCounts(variant)) {
                 var all = PlayerStatistics.of(history, variant, count, Window.ALL);
                 if (all.matches() == 0) continue;
                 entries.add(new ProfileView.Entry(variant, count, Window.ALL, all));

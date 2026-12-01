@@ -25,6 +25,9 @@ import top.skyeyefast.mchjong.network.RiichiControlPayload;
 import top.skyeyefast.mchjong.network.TableNetworking;
 import top.skyeyefast.mchjong.network.TableSeatPayload;
 import top.skyeyefast.mchjong.network.RiichiViewPayload;
+import top.skyeyefast.mchjong.network.TableClockPayload;
+import top.skyeyefast.mchjong.network.TableRulesPayload;
+import top.skyeyefast.mchjong.network.TableViewPayload;
 import top.skyeyefast.mchjong.world.MahjongContent;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 import top.skyeyefast.mchjong.world.SeatEntity;
@@ -117,18 +120,12 @@ public class Mchjong implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.StickChoicePayload.TYPE,
             (payload, context) -> context.server().execute(() -> payload.handle(context.player())));
         PayloadTypeRegistry.serverboundPlay().register(top.skyeyefast.mchjong.network.RiichiRulesPayload.TYPE, top.skyeyefast.mchjong.network.RiichiRulesPayload.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(top.skyeyefast.mchjong.network.SichuanRulesPayload.TYPE, top.skyeyefast.mchjong.network.SichuanRulesPayload.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(top.skyeyefast.mchjong.network.TaiwanRulesPayload.TYPE, top.skyeyefast.mchjong.network.TaiwanRulesPayload.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(top.skyeyefast.mchjong.network.TaiwanClockPayload.TYPE, top.skyeyefast.mchjong.network.TaiwanClockPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(TableRulesPayload.TYPE, TableRulesPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(TableClockPayload.TYPE, TableClockPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(top.skyeyefast.mchjong.network.RiichiVisibilityPayload.TYPE, top.skyeyefast.mchjong.network.RiichiVisibilityPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(RiichiViewPayload.TYPE, RiichiViewPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(top.skyeyefast.mchjong.network.YakuSetsPayload.TYPE, top.skyeyefast.mchjong.network.YakuSetsPayload.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(top.skyeyefast.mchjong.network.McrViewPayload.TYPE,
-            top.skyeyefast.mchjong.network.McrViewPayload.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(top.skyeyefast.mchjong.network.SichuanViewPayload.TYPE,
-            top.skyeyefast.mchjong.network.SichuanViewPayload.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(top.skyeyefast.mchjong.network.TaiwanViewPayload.TYPE,
-            top.skyeyefast.mchjong.network.TaiwanViewPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(TableViewPayload.TYPE, TableViewPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(top.skyeyefast.mchjong.network.ReplayPayload.TYPE, top.skyeyefast.mchjong.network.ReplayPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(top.skyeyefast.mchjong.network.StatisticsPayload.TYPE, top.skyeyefast.mchjong.network.StatisticsPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(top.skyeyefast.mchjong.network.PresetBundlePayload.TYPE, top.skyeyefast.mchjong.network.PresetBundlePayload.CODEC);
@@ -155,11 +152,9 @@ public class Mchjong implements ModInitializer {
             (payload, context) -> context.server().execute(() -> TableNetworking.receive(context.player(), payload)));
         ServerPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.RiichiRulesPayload.TYPE,
             (payload, context) -> context.server().execute(() -> TableNetworking.receive(context.player(), payload)));
-        ServerPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.SichuanRulesPayload.TYPE,
+        ServerPlayNetworking.registerGlobalReceiver(TableRulesPayload.TYPE,
             (payload, context) -> context.server().execute(() -> TableNetworking.receive(context.player(), payload)));
-        ServerPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.TaiwanRulesPayload.TYPE,
-            (payload, context) -> context.server().execute(() -> TableNetworking.receive(context.player(), payload)));
-        ServerPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.TaiwanClockPayload.TYPE,
+        ServerPlayNetworking.registerGlobalReceiver(TableClockPayload.TYPE,
             (payload, context) -> context.server().execute(() -> TableNetworking.receive(context.player(), payload)));
         ServerPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.RiichiVisibilityPayload.TYPE,
             (payload, context) -> context.server().execute(() -> TableNetworking.receive(context.player(), payload)));

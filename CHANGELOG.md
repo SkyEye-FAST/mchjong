@@ -42,6 +42,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Stop tooltips from flickering while a table screen refreshes.
 - Keep the replay's player names clear of the control bar and the export button.
 - Keep the replay controls on screen in small windows by giving the wall and hand controls a row of their own when one row does not fit.
+- Give result page tabs enough room for their full labels when space permits, both at the table and in replays.
 - Draw riichi and honba sticks in their real proportions with their counts beside them, instead of squeezing them into small blocks.
 - Keep quick toggles visible throughout active hands in every variant, and keep announcements, status messages, and turn controls clear of the seated player cards.
 - Fix invitations in MCR, Sichuan mahjong, and Taiwanese mahjong rooms. Show player names in the scoring-card drawer at Sichuan mahjong and Taiwanese mahjong tables and return players to the table when they close it during play.

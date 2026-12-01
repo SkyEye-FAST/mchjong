@@ -1,5 +1,6 @@
 package top.skyeyefast.mchjong.world;
 
+import java.util.List;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.DyeColor;
@@ -9,8 +10,15 @@ import net.minecraft.world.level.storage.ValueOutput;
 import top.skyeyefast.mchjong.item.MahjongSupplies;
 import top.skyeyefast.mchjong.item.TileMaterial;
 import top.skyeyefast.mchjong.item.TileFacePreset;
+import top.skyeyefast.mchjong.item.TileData;
 import top.skyeyefast.mchjong.item.DeckAdmission;
+import top.skyeyefast.mchjong.engine.FlowerTile;
+import top.skyeyefast.mchjong.engine.PaymentMedium;
 import top.skyeyefast.mchjong.engine.PreparationProblem;
+import top.skyeyefast.mchjong.engine.RiichiRules;
+import top.skyeyefast.mchjong.engine.RiichiSession;
+import top.skyeyefast.mchjong.engine.TableSession;
+import top.skyeyefast.mchjong.engine.Tile;
 
 /** Removable physical equipment and a strictly public appearance projection. Never holds game state. */
 public final class TableEquipment {
@@ -21,14 +29,31 @@ public final class TableEquipment {
     private final SimpleContainer[] drawers = new SimpleContainer[4];
     private ItemStack cloth = ItemStack.EMPTY;
     private MahjongSupplies.Deck deck;
-    private top.skyeyefast.mchjong.engine.RiichiRules rules = top.skyeyefast.mchjong.engine.RiichiPreset.MAHJONG_SOUL_4.config()
-        .with(top.skyeyefast.mchjong.engine.RiichiRuleOption.RED_FIVES, top.skyeyefast.mchjong.engine.RedFives.NONE.ordinal());
+    private RiichiRules rules = RiichiSession.initialRules();
     private int activeBox = -1;
-    private top.skyeyefast.mchjong.engine.MahjongVariant variant = top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI;
-    public void selectVariant(top.skyeyefast.mchjong.engine.MahjongVariant variant) { this.variant = variant; }
-    public boolean cards() { return variant != top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI; }
+    private PaymentMedium paymentMedium = PaymentMedium.POINT_STICKS;
+    private int startingBalance = rules.startingPoints();
+    private boolean paymentReserve = !rules.bankruptcy();
+    private int paymentSeats = rules.players();
+    private int diceCount = 2;
+
+    /** Selects equipment requirements and reports changes to the public Riichi appearance. */
+    public boolean selectSession(TableSession session) {
+        selectSupplies(session);
+        return session instanceof RiichiSession riichi && selectRules(riichi.rules());
+    }
+
+    private void selectSupplies(TableSession session) {
+        paymentMedium = session.paymentMedium();
+        startingBalance = session.startingPaymentBalance();
+        paymentReserve = session.requiresPaymentReserve();
+        paymentSeats = session.capacity();
+        diceCount = session.diceCount();
+    }
+
+    public boolean cards() { return paymentMedium == PaymentMedium.SCORING_CARDS; }
     public net.minecraft.world.item.Item paymentItem() { return cards() ? MahjongContent.SCORING_CARD : MahjongContent.POINT_STICK; }
-    public int reserveValue() { return cards() ? -500 : -10000; }
+    public int reserveValue() { return paymentMedium.reserveValue(); }
     private boolean loading;
     private java.util.List<ItemStack> matchSticks = java.util.List.of();
     private java.util.List<ItemStack> riichiPot = java.util.List.of();
@@ -68,35 +93,15 @@ public final class TableEquipment {
     public MahjongSupplies.Deck deck() { return deck; }
     public int activeBox() { return activeBox; }
 
-    /** Inspect each case independently; this does not change the selected Riichi deck or appearance. */
-    public McrStock mcrStock() {
-        for (int slot = 0; slot < BOX_SLOTS; slot++) {
-            var candidate = top.skyeyefast.mchjong.item.McrDeck.select(boxes.getItem(slot));
-            if (candidate != null) return new McrStock(slot, candidate);
-        }
-        return null;
-    }
+    public record Stock(int boxSlot, List<Integer> tiles, DeckAdmission.Appearance appearance) {}
+    private record CaseCheck(int slot, DeckAdmission.Check check) {}
 
-    public record McrStock(int boxSlot, top.skyeyefast.mchjong.item.McrDeck deck) {
-        public McrStock {
-            if (boxSlot < 0 || boxSlot >= BOX_SLOTS) throw new IllegalArgumentException("Invalid MCR case slot");
-            java.util.Objects.requireNonNull(deck);
-        }
-    }
-    public top.skyeyefast.mchjong.item.SichuanDeck sichuanStock() {
-        for (int slot = 0; slot < BOX_SLOTS; slot++) {
-            var candidate = top.skyeyefast.mchjong.item.SichuanDeck.select(boxes.getItem(slot));
-            if (candidate != null) return candidate;
-        }
-        return null;
-    }
-    public top.skyeyefast.mchjong.item.TaiwanDeck taiwanStock(top.skyeyefast.mchjong.engine.TaiwanRules rules) {
-        boolean flowers = rules.getFlowers() != top.skyeyefast.mchjong.engine.TaiwanRules.Flowers.NONE;
-        for (int slot = 0; slot < BOX_SLOTS; slot++) {
-            var candidate = top.skyeyefast.mchjong.item.TaiwanDeck.select(boxes.getItem(slot), flowers);
-            if (candidate != null) return candidate;
-        }
-        return null;
+    /** Selects the required uniform set from one case without changing either case. */
+    public Stock stock(TableSession session) {
+        var tiles = session.requiredTiles();
+        var selected = inspectCases(tiles);
+        return selected.check().appearance() == null ? null
+            : new Stock(selected.slot(), List.copyOf(tiles), selected.check().appearance());
     }
     public boolean matchActive() { return !matchSticks.isEmpty(); }
 
@@ -173,7 +178,7 @@ public final class TableEquipment {
 
     private boolean takePayment(java.util.List<ItemStack> pool, java.util.List<ItemStack> row, int remaining) {
         if (remaining == 0) return true;
-        int unit = cards() ? 1 : 100;
+        int unit = paymentMedium.unit();
         if (remaining % unit != 0) return false;
         int total = pool.stream().mapToInt(stack -> denomination(stack) * stack.getCount()).sum();
         if (remaining > total) return false;
@@ -224,26 +229,31 @@ public final class TableEquipment {
         return preparedSupplies().problems().isEmpty();
     }
 
-    public java.util.List<PreparationProblem> preparationProblems(top.skyeyefast.mchjong.engine.TableSession session, boolean automatic) {
-        selectVariant(session.variant());
+    public List<PreparationProblem> preparationProblems(TableSession session, boolean automatic) {
+        selectSupplies(session);
         var problems = new java.util.ArrayList<PreparationProblem>();
         if (!hasCloth()) problems.add(PreparationProblem.CLOTH);
-        var riichi = session instanceof top.skyeyefast.mchjong.engine.RiichiSession r ? r : null;
-        boolean flowers = session.variant() == top.skyeyefast.mchjong.engine.MahjongVariant.MCR
-            || session instanceof top.skyeyefast.mchjong.engine.TaiwanSession t && t.rules().getFlowers() != top.skyeyefast.mchjong.engine.TaiwanRules.Flowers.NONE;
-        var required = DeckAdmission.requirements(riichi != null && riichi.rules().sanma(),
-            riichi == null ? top.skyeyefast.mchjong.engine.RedFives.NONE : riichi.rules().redFives(),
-            session.variant() == top.skyeyefast.mchjong.engine.MahjongVariant.SICHUAN, flowers);
-        DeckAdmission.Check best = null;
-        for (int slot = 0; slot < BOX_SLOTS; slot++) {
-            var check = DeckAdmission.inspect(boxes.getItem(slot), required);
-            if (best == null || check.missing() < best.missing()
-                || check.missing() == best.missing() && !boxes.getItem(slot).isEmpty()) best = check;
-            if (check.appearance() != null) { best = check; break; }
-        }
-        problems.addAll(best.problems());
+        problems.addAll(inspectCases(session.requiredTiles()).check().problems());
         if (!automatic) problems.addAll(preparedSupplies().problems());
-        return java.util.List.copyOf(problems);
+        return List.copyOf(problems);
+    }
+
+    private CaseCheck inspectCases(List<Integer> tiles) {
+        var required = new int[2 * (TileData.FIRST_FLOWER + TileData.FLOWER_COUNT)];
+        for (int tile : tiles) {
+            var flower = FlowerTile.of(tile);
+            int face = flower == null ? Tile.kind(tile) : TileData.FIRST_FLOWER + flower.ordinal();
+            required[2 * face + (Tile.red(tile) ? 1 : 0)]++;
+        }
+        CaseCheck best = null;
+        for (int slot = 0; slot < BOX_SLOTS; slot++) {
+            var box = boxes.getItem(slot);
+            var check = DeckAdmission.inspect(box, required);
+            if (check.appearance() != null) return new CaseCheck(slot, check);
+            if (best == null || check.missing() < best.check().missing()
+                || check.missing() == best.check().missing() && !box.isEmpty()) best = new CaseCheck(slot, check);
+        }
+        return best;
     }
 
     public boolean prepareMatch() {
@@ -257,22 +267,6 @@ public final class TableEquipment {
         } finally { loading = false; }
         beginMatch();
         return true;
-    }
-
-    /** Fixed starting kit, retaining small payment denominations before larger sticks. */
-    public static java.util.Map<Integer, Integer> startingKit(int points) {
-        var kit = new java.util.LinkedHashMap<Integer, Integer>();
-        for (int denomination : new int[]{100, 1000, 5000}) {
-            int count = Math.min(denomination == 100 ? 10 : denomination == 1000 ? 4 : 2, points / denomination);
-            kit.put(denomination, count);
-            points -= count * denomination;
-        }
-        for (int denomination : new int[]{10000, 5000, 1000, 100}) {
-            int count = points / denomination;
-            kit.merge(denomination, count, Integer::sum);
-            points -= count * denomination;
-        }
-        return java.util.Collections.unmodifiableMap(kit);
     }
 
     private record Supplies(java.util.List<ItemStack> boxes, java.util.List<java.util.List<ItemStack>> drawers, java.util.List<PreparationProblem> problems) {
@@ -291,7 +285,7 @@ public final class TableEquipment {
             contents.add(items);
             if (!items.isEmpty()) dice += items.get(MahjongSupplies.DICE_SLOT).getCount();
         }
-        if (dice < (variant == top.skyeyefast.mchjong.engine.MahjongVariant.TAIWAN ? 3 : 2)) problems.add(PreparationProblem.DICE);
+        if (dice < diceCount) problems.add(PreparationProblem.DICE);
         var copies = new java.util.ArrayList<java.util.List<ItemStack>>();
         for (int seat = 0; seat < 4; seat++) {
             var row = new java.util.ArrayList<ItemStack>();
@@ -303,18 +297,11 @@ public final class TableEquipment {
             }
             copies.add(row);
         }
-        var kit = new java.util.LinkedHashMap<Integer, Integer>();
-        if (cards()) {
-            kit.put(100, 1); kit.put(50, 4); kit.put(10, 10); kit.put(8, 10); kit.put(1, 20); kit.put(-500, 1);
-        } else {
-            kit.putAll(startingKit(rules.startingPoints()));
-            if (!rules.bankruptcy()) kit.put(-10000, 1);
-        }
-        int seats = cards() ? 4 : rules.players();
+        var kit = paymentMedium.startingKit(startingBalance, paymentReserve);
         for (var entry : kit.entrySet()) {
             int needed = 0;
             int start = entry.getKey() < 0 ? BUST_SLOT : 0, end = entry.getKey() < 0 ? STICK_SLOTS : BUST_SLOT;
-            for (int seat = 0; seat < seats; seat++) {
+            for (int seat = 0; seat < paymentSeats; seat++) {
                 int present = 0;
                 for (int slot = start; slot < end; slot++) {
                     var stack = copies.get(seat).get(slot);
@@ -332,7 +319,7 @@ public final class TableEquipment {
             }
         }
         if (!problems.isEmpty()) return Supplies.rejected(problems);
-        for (int seat = 0; seat < seats; seat++) {
+        for (int seat = 0; seat < paymentSeats; seat++) {
             var row = copies.get(seat);
             for (var entry : kit.entrySet()) {
                 int denomination = entry.getKey(), missing = entry.getValue();
@@ -385,7 +372,7 @@ public final class TableEquipment {
         return mask;
     }
 
-    public boolean selectRules(top.skyeyefast.mchjong.engine.RiichiRules rules) {
+    private boolean selectRules(RiichiRules rules) {
         if (this.rules.equals(rules)) return false;
         this.rules = rules;
         var previous = deck;

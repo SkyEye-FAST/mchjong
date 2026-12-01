@@ -4,6 +4,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import top.skyeyefast.mchjong.engine.stats.MatchSummary;
 
 public final class VariantDefinitions {
@@ -31,6 +32,26 @@ public final class VariantDefinitions {
     }
 
     static List<VariantDefinition> all() { return ALL; }
+
+    public static TableSession createDefaultSession(UUID tableId, long seed) {
+        return new RiichiSession(tableId, RiichiSession.initialRules(), seed);
+    }
+
+    public static TableSession createDebugSession(UUID tableId, long seed, MahjongVariant variant, String preset) {
+        return get(variant).createDebugSession(tableId, seed, preset);
+    }
+
+    public static List<String> debugPresets(MahjongVariant variant, boolean includeThreePlayer) {
+        return get(variant).debugPresets(includeThreePlayer);
+    }
+
+    public static List<String> debugRigs() {
+        return ALL.stream().flatMap(definition -> definition.debugRigs().stream()).distinct().toList();
+    }
+
+    public static List<Integer> seatCounts(MahjongVariant variant) {
+        return get(variant).seatCounts().stream().sorted().toList();
+    }
 
     public static boolean supportsSeatCount(MahjongVariant variant, int seats) { return get(variant).seatCounts().contains(seats); }
 

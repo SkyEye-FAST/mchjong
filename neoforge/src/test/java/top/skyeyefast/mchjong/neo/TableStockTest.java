@@ -1,6 +1,7 @@
 package top.skyeyefast.mchjong.neo;
 
 import java.util.Map;
+import java.util.UUID;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.DyeColor;
@@ -11,6 +12,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import top.skyeyefast.mchjong.engine.RiichiRuleOption;
 import top.skyeyefast.mchjong.engine.RiichiPreset;
+import top.skyeyefast.mchjong.engine.RiichiSession;
+import top.skyeyefast.mchjong.engine.PaymentMedium;
 import top.skyeyefast.mchjong.item.MahjongComponents;
 import top.skyeyefast.mchjong.item.MahjongSupplies;
 import top.skyeyefast.mchjong.item.TileMaterial;
@@ -56,11 +59,11 @@ class TableStockTest {
     }
 
     @Test void fixedKitsTopUpAtomicallyAndRestoreToDrawers(MinecraftServer server) {
-        assertEquals(Map.of(100, 10, 1000, 4, 5000, 2, 10000, 1), TableEquipment.startingKit(25000));
-        assertEquals(Map.of(100, 10, 1000, 4, 5000, 3, 10000, 1), TableEquipment.startingKit(30000));
-        assertEquals(Map.of(100, 10, 1000, 4, 5000, 2, 10000, 2), TableEquipment.startingKit(35000));
+        assertEquals(Map.of(100, 10, 1000, 4, 5000, 2, 10000, 1), PaymentMedium.POINT_STICKS.startingKit(25000, false));
+        assertEquals(Map.of(100, 10, 1000, 4, 5000, 3, 10000, 1), PaymentMedium.POINT_STICKS.startingKit(30000, false));
+        assertEquals(Map.of(100, 10, 1000, 4, 5000, 2, 10000, 2), PaymentMedium.POINT_STICKS.startingKit(35000, false));
         var table = new TableEquipment(() -> {});
-        table.selectRules(RiichiPreset.MAHJONG_SOUL_4.config().with(RiichiRuleOption.BANKRUPTCY, 0));
+        table.selectSession(riichi(false));
         var box = stock(15, 4);
         table.boxes().setItem(0, box);
         assertFalse(table.prepareMatch(), "Extra large sticks cannot replace missing thousand-point sticks");
@@ -71,7 +74,7 @@ class TableStockTest {
         assertTrue(table.prepareMatch());
         for (int seat = 0; seat < 4; seat++) {
             var row = table.drawer(seat);
-            for (var entry : TableEquipment.startingKit(25000).entrySet()) {
+            for (var entry : PaymentMedium.POINT_STICKS.startingKit(25000, false).entrySet()) {
                 int count = 0;
                 for (int slot = 0; slot < TableEquipment.BUST_SLOT; slot++)
                     if (row.getItem(slot).getOrDefault(MahjongComponents.POINTS, 0).equals(entry.getKey())) count += row.getItem(slot).getCount();
@@ -90,15 +93,15 @@ class TableStockTest {
     @Test void onlyRulesWithoutBankruptcyRequireBustReserves(MinecraftServer server) {
         var table = new TableEquipment(() -> {});
         table.boxes().setItem(0, stock(16, 0));
-        table.selectRules(RiichiPreset.MAHJONG_SOUL_4.config().with(RiichiRuleOption.BANKRUPTCY, 1));
+        table.selectSession(riichi(true));
         assertTrue(table.manualSuppliesReady());
-        table.selectRules(RiichiPreset.MAHJONG_SOUL_4.config().with(RiichiRuleOption.BANKRUPTCY, 0));
+        table.selectSession(riichi(false));
         assertFalse(table.manualSuppliesReady());
     }
 
     @Test void drawerSticksCannotSubstituteForMissingBoxStock(MinecraftServer server) {
         var table = new TableEquipment(() -> {});
-        table.selectRules(RiichiPreset.MAHJONG_SOUL_4.config().with(RiichiRuleOption.BANKRUPTCY, 0));
+        table.selectSession(riichi(false));
         var box = stock(11, 4);
         var drawerStick = new ItemStack(MahjongContent.POINT_STICK, 5);
         drawerStick.set(MahjongComponents.POINTS, 1000);
@@ -109,6 +112,11 @@ class TableStockTest {
         assertFalse(table.prepareMatch());
         assertTrue(ItemStack.matches(box, table.boxes().getItem(0)));
         assertTrue(ItemStack.matches(drawerStick, table.drawer(0).getItem(0)));
+    }
+
+    private static RiichiSession riichi(boolean bankruptcy) {
+        return new RiichiSession(UUID.randomUUID(),
+            RiichiPreset.MAHJONG_SOUL_4.config().with(RiichiRuleOption.BANKRUPTCY, bankruptcy ? 1 : 0), 1);
     }
 
     private static ItemStack stock(int thousands, int busts) {

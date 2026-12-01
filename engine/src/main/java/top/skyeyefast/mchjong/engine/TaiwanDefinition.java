@@ -5,6 +5,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -16,6 +17,14 @@ import top.skyeyefast.mchjong.engine.stats.TaiwanStatistics;
 final class TaiwanDefinition implements VariantDefinition {
     @Override public MahjongVariant variant() { return MahjongVariant.TAIWAN; }
     @Override public TableSession createSession(UUID tableId, long seed) { return new TaiwanSession(tableId, seed); }
+    @Override public TableSession createDebugSession(UUID tableId, long seed, String preset) {
+        return preset == null ? createSession(tableId, seed)
+            : new TaiwanSession(tableId, seed, TaiwanPreset.valueOf(preset).rules());
+    }
+    @Override public List<String> debugPresets(boolean includeThreePlayer) {
+        return Arrays.stream(TaiwanPreset.values()).map(Enum::name).toList();
+    }
+    @Override public int diceCount() { return 3; }
 
     @Override public JsonObject saveTable(TableSession session, Gson json) {
         var state = json.toJsonTree(((TaiwanSession) session).save()).getAsJsonObject();

@@ -73,6 +73,9 @@ public abstract class TableSession {
     public boolean lobby() { return lifecycle == Lifecycle.LOBBY; }
     public boolean manual() { return manual; }
     public final void configureDebug(TableDebugSettings settings) { debug = Objects.requireNonNull(settings); }
+    public boolean permitsDebugPreset(WorldPolicy policy) { return true; }
+    public boolean queueDebugRig(String scenario) { return false; }
+    public void inheritDebugRig(TableSession previous) {}
 
     /** Starts a fully equipped empty room using the ordinary wind lottery and start checks. */
     public final boolean startBotMatch() {
@@ -283,6 +286,7 @@ public abstract class TableSession {
 
     public abstract TimeControl timeControl();
     public abstract boolean configureClock(UUID actor, TimeControl control);
+    public boolean configureRules(UUID actor, long expectedDecision, TableRules rules) { return false; }
     public boolean manualTimeout() { return false; }
     public boolean configureManualTimeout(UUID actor, long expectedDecision, boolean enabled) { return false; }
 
@@ -355,6 +359,18 @@ public abstract class TableSession {
 
     public abstract boolean equipped();
     public abstract boolean configureEquipment(boolean manual, List<Integer> tiles);
+    /** Physical tile identities needed from one uniform case, in the variant's stock order. */
+    public List<Integer> requiredTiles() { return Tile.set(false, RedFives.NONE); }
+    public final PaymentMedium paymentMedium() { return VariantDefinitions.get(variant).paymentMedium(); }
+    public final int diceCount() { return VariantDefinitions.get(variant).diceCount(); }
+    public int startingPaymentBalance() { return 500; }
+    public boolean requiresPaymentReserve() { return true; }
+    public abstract int paymentBalance(int seat);
+    public int paymentDeposits() { return 0; }
+    public Map<UUID, Integer> pendingExperience() { return Map.of(); }
+    public int takeExperience(UUID player) { return 0; }
+    public boolean act(UUID actor, UUID table, UUID incarnation, long decision, int actionIndex) { return false; }
+    public boolean confirmNextHand(UUID actor, UUID table, UUID incarnation, long decision) { return false; }
     public abstract void tick();
     public abstract List<ReplayMatch> pendingReplays();
     public abstract void acknowledgeReplay(UUID id);
@@ -365,7 +381,7 @@ public abstract class TableSession {
     /** Rebind rule-only seat state after a roster replacement or permutation. */
     protected void rosterChanged() {}
     protected boolean canStartMatch() { return true; }
-    protected boolean allowsCompanionPlayers() { return false; }
+    public boolean allowsCompanionPlayers() { return false; }
     protected boolean allowsBots() { return false; }
     protected void addBotChoices(List<RoomAction> actions, int target, Participant member) {}
     protected boolean canReturnToLobby(int seat) { return false; }

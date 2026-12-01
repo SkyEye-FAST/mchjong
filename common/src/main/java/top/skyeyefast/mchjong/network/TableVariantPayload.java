@@ -18,11 +18,13 @@ public record TableVariantPayload(BlockPos pos, UUID tableId, UUID incarnation, 
     public static final Type<TableVariantPayload> TYPE = new Type<>(MahjongContent.id("table_variant"));
     public static final StreamCodec<RegistryFriendlyByteBuf, TableVariantPayload> CODEC = new StreamCodec<>() {
         @Override public TableVariantPayload decode(RegistryFriendlyByteBuf buffer) {
-            return new TableVariantPayload(buffer.readBlockPos(), buffer.readUUID(), buffer.readUUID(), buffer.readVarLong(), buffer.readEnum(MahjongVariant.class));
+            var payload = new TableVariantPayload(buffer.readBlockPos(), buffer.readUUID(), buffer.readUUID(),
+                buffer.readVarLong(), TablePayloadCodecs.readVariant(buffer));
+            return TablePayloadCodecs.requireEnd(buffer, payload);
         }
         @Override public void encode(RegistryFriendlyByteBuf buffer, TableVariantPayload value) {
             buffer.writeBlockPos(value.pos()); buffer.writeUUID(value.tableId()); buffer.writeUUID(value.incarnation());
-            buffer.writeVarLong(value.decision()); buffer.writeEnum(value.variant());
+            buffer.writeVarLong(value.decision()); TablePayloadCodecs.writeVariant(buffer, value.variant());
         }
     };
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }

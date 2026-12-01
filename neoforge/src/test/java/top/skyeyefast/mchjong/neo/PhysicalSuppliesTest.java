@@ -4,6 +4,7 @@ import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -28,6 +29,10 @@ import net.neoforged.neoforge.network.connection.ConnectionType;
 import net.neoforged.testframework.junit.EphemeralTestServerProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import top.skyeyefast.mchjong.engine.McrSession;
+import top.skyeyefast.mchjong.engine.RiichiPreset;
+import top.skyeyefast.mchjong.engine.RiichiSession;
+import top.skyeyefast.mchjong.engine.SichuanSession;
 import top.skyeyefast.mchjong.item.FurnitureWood;
 import top.skyeyefast.mchjong.item.MahjongComponents;
 import top.skyeyefast.mchjong.item.MahjongSupplies;
@@ -259,9 +264,9 @@ class PhysicalSuppliesTest {
             assertEquals(converted, deck.tiles().stream().filter(top.skyeyefast.mchjong.engine.Tile::red).count());
             assertEquals(136, new java.util.HashSet<>(deck.tiles()).size());
             equipment.boxes().setItem(1, updated);
-            equipment.selectRules(top.skyeyefast.mchjong.engine.RiichiPreset.M_LEAGUE.config());
+            equipment.selectSession(new RiichiSession(UUID.randomUUID(), RiichiPreset.M_LEAGUE, 1));
             assertEquals(converted == 3 ? 1 : -1, equipment.activeBox());
-            equipment.selectRules(top.skyeyefast.mchjong.engine.RiichiPreset.WRC.config());
+            equipment.selectSession(new RiichiSession(UUID.randomUUID(), RiichiPreset.WRC, 1));
             assertEquals(0, equipment.activeBox());
             if (converted == 4) {
                 assertEquals(top.skyeyefast.mchjong.engine.RedFives.FOUR, MahjongSupplies.deck(printed).redFives());
@@ -336,9 +341,10 @@ class PhysicalSuppliesTest {
             if (!complement.get(slot).isEmpty() && MahjongSupplies.tile(complement.get(slot)).face() != 1) complement.set(slot, ItemStack.EMPTY);
         var partial = original.copy(); MahjongSupplies.setContents(partial, complement);
         equipment.boxes().setItem(1, partial);
-        assertNull(equipment.sichuanStock());
+        var session = new SichuanSession(UUID.randomUUID(), 1);
+        assertNull(equipment.stock(session));
         equipment.boxes().setItem(1, original);
-        assertNotNull(equipment.sichuanStock());
+        assertNotNull(equipment.stock(session));
     }
 
     @Test void mcrStockSelectsOneUniform144TileSetWithoutChangingEitherCase() {
@@ -351,11 +357,12 @@ class PhysicalSuppliesTest {
         equipment.boxes().setItem(1, complete);
         int riichiBox = equipment.activeBox();
         var riichiDeck = equipment.deck();
-        var selected = equipment.mcrStock();
+        var session = new McrSession(UUID.randomUUID(), 1);
+        var selected = equipment.stock(session);
         assertNotNull(selected);
         assertEquals(1, selected.boxSlot());
-        assertEquals(144, selected.deck().tiles().size());
-        assertTrue(top.skyeyefast.mchjong.engine.Tile.validStandard144Set(selected.deck().tiles()));
+        assertEquals(144, selected.tiles().size());
+        assertTrue(top.skyeyefast.mchjong.engine.Tile.validStandard144Set(selected.tiles()));
         assertTrue(ItemStack.matches(original, complete));
         assertEquals(riichiBox, equipment.activeBox());
         assertEquals(riichiDeck, equipment.deck(), "Inspecting MCR stock cannot change the selected Riichi appearance");
@@ -391,7 +398,7 @@ class PhysicalSuppliesTest {
         var flowers = new ArrayList<ItemStack>();
         for (int face = 34; face < 42; face++) flowers.add(MahjongSupplies.tile(new TileData(face, TileMaterial.BONE, false), 1));
         equipment.boxes().setItem(1, box(flowers));
-        assertNull(equipment.mcrStock(), "Ordinary tiles in one box cannot be pooled with flowers from the other");
+        assertNull(equipment.stock(session), "Ordinary tiles in one box cannot be pooled with flowers from the other");
         assertNotNull(equipment.deck());
         assertTrue(ItemStack.matches(original, complete));
     }

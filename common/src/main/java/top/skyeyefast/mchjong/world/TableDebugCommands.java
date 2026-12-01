@@ -25,11 +25,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
-import top.skyeyefast.mchjong.engine.RiichiPreset;
-import top.skyeyefast.mchjong.engine.RiichiRig;
-import top.skyeyefast.mchjong.engine.SichuanPreset;
 import top.skyeyefast.mchjong.engine.TableDebugSettings;
-import top.skyeyefast.mchjong.engine.TaiwanPreset;
+import top.skyeyefast.mchjong.engine.VariantDefinitions;
 
 /** Operator controls scoped to the running Minecraft server. */
 public final class TableDebugCommands {
@@ -102,7 +99,8 @@ public final class TableDebugCommands {
                         .executes(context -> botmatch(context, StringArgumentType.getString(context, "preset")))))))
             .then(Commands.literal("rig").then(Commands.argument("pos", BlockPosArgument.blockPos())
                 .then(Commands.argument("scenario", StringArgumentType.word())
-                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(names(RiichiRig.values()), builder))
+                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(VariantDefinitions.debugRigs().stream()
+                        .map(name -> name.toLowerCase(Locale.ROOT)), builder))
                     .executes(TableDebugCommands::rig))));
     }
 
@@ -158,13 +156,8 @@ public final class TableDebugCommands {
     }
 
     private static List<String> presets(MahjongVariant variant, boolean includeSanma) {
-        return switch (variant) {
-            case RIICHI -> names(Arrays.stream(RiichiPreset.values())
-                .filter(preset -> includeSanma || !preset.sanma()).toArray(RiichiPreset[]::new));
-            case MCR -> List.of();
-            case SICHUAN -> names(SichuanPreset.values());
-            case TAIWAN -> names(TaiwanPreset.values());
-        };
+        return VariantDefinitions.debugPresets(variant, includeSanma).stream()
+            .map(name -> name.toLowerCase(Locale.ROOT)).toList();
     }
 
     private static int botmatch(CommandContext<CommandSourceStack> context, String preset) throws CommandSyntaxException {
@@ -226,16 +219,13 @@ public final class TableDebugCommands {
     }
 
     private static int rig(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        RiichiRig scenario;
-        try {
-            scenario = RiichiRig.valueOf(upper(StringArgumentType.getString(context, "scenario")));
-        } catch (IllegalArgumentException invalid) {
+        String scenario = upper(StringArgumentType.getString(context, "scenario"));
+        if (!VariantDefinitions.debugRigs().contains(scenario))
             throw TableCommands.error("message.mchjong.debug_scenario");
-        }
         var table = table(context);
         if (!table.queueDebugRig(scenario)) throw TableCommands.error("message.mchjong.debug_rig_rules");
         var pos = table.getBlockPos();
-        var name = scenario.name().toLowerCase(Locale.ROOT);
+        var name = scenario.toLowerCase(Locale.ROOT);
         context.getSource().sendSuccess(() -> Component.translatable("message.mchjong.debug_rig",
             name, pos.getX(), pos.getY(), pos.getZ()), true);
         return 1;

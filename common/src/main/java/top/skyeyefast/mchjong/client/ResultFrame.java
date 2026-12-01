@@ -1,7 +1,10 @@
 package top.skyeyefast.mchjong.client;
 
+import java.util.List;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.network.chat.Component;
 
 /**
  * Where an expanded settlement goes, for every variant: one wooden panel over the table, the page tabs at its top left
@@ -19,12 +22,19 @@ record ResultFrame(int width, int height, float scale, int toolbarLeft) {
     int top() { return units(8); }
     int tabHeight() { return units(20); }
 
-    /** Width of each of {@code tabs} page tabs; together they stay left of the midpoint and the top-right toolbar. */
-    int tabWidth(int tabs) {
-        int tabRight = Math.min(width / 2, toolbarLeft - units(4));
-        return Math.max(1, Math.min(units(84), ((tabRight - left()) - (tabs - 1) * units(5)) / Math.max(1, tabs)));
+    static Component tabLabel(TableResults.Page page) {
+        return Component.translatable("ui.mchjong.result_page." + page.ordinal());
     }
-    int tabX(int index, int tabs) { return left() + index * (tabWidth(tabs) + units(5)); }
+
+    /** The nonempty set of page tabs shares one width, fitted to the captions and limited by the toolbar. */
+    int tabWidth(Font font, List<TableResults.Page> pages, float textScale) {
+        int widest = 0;
+        for (var page : pages) widest = Math.max(widest, font.width(tabLabel(page)));
+        int preferred = (int) Math.ceil(widest * textScale) + MahjongButton.CAPTION_PADDING + units(2);
+        int available = toolbarLeft - units(4) - left() - (pages.size() - 1) * units(5);
+        return Math.max(1, Math.min(preferred, available / pages.size()));
+    }
+    int tabX(int index, int tabWidth) { return left() + index * (tabWidth + units(5)); }
 
     int footer() { return height - units(28); }
     int footerHeight() { return units(20); }

@@ -355,7 +355,7 @@ final class RoomLobby {
             : room.variant() == MahjongVariant.MCR ? table.clientMcrTimeControl()
             : room.variant() == MahjongVariant.TAIWAN ? table.clientTaiwanSettings().timeControl() : table.clientSichuanSettings().timeControl();
         options.add(new Option(Component.translatable("ui.mchjong.clock_settings"), Component.translatable("lobby.mchjong.clock_summary", time.moveSeconds(), time.reserveSeconds()), null, host(room) && room.lobby(), null,
-            () -> client.setScreen(new TableClockScreen(parent, time))));
+            () -> client.setScreen(new TableClockScreen(parent, pos, time))));
         if (room.manual()) {
             boolean enabled = room.manualTimeout();
             options.add(new Option(Component.translatable("settings.mchjong.manual_timeout"), Component.empty(), enabled, host(room) && room.lobby(),
