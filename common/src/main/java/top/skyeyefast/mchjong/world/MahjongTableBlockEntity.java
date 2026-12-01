@@ -964,7 +964,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
                                Supplier<? extends TableRules> proposal) {
         var session = serverSession();
         if (session == null || session.variant() != variant || !authorizedPlayer(player)) return;
-        if (session.tableId().equals(tableId) && session.incarnation().equals(incarnation)) {
+        if (session.tableId().equals(tableId) && session.incarnation().equals(incarnation) && decision == session.decision()) {
             var rules = proposal.get();
             if (rules != null && session.configureRules(player.getUUID(), decision, rules)) roomConfigurationChanged();
         }

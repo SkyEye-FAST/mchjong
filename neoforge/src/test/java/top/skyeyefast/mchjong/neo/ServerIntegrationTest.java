@@ -19,6 +19,10 @@ import top.skyeyefast.mchjong.network.RiichiActionPayload;
 import top.skyeyefast.mchjong.network.RiichiControlPayload;
 import top.skyeyefast.mchjong.network.TableNetworking;
 import top.skyeyefast.mchjong.network.RiichiViewPayload;
+import top.skyeyefast.mchjong.network.McrTablePayloads;
+import top.skyeyefast.mchjong.network.SichuanTablePayloads;
+import top.skyeyefast.mchjong.network.TableRulesPayload;
+import top.skyeyefast.mchjong.network.TableViewPayload;
 import top.skyeyefast.mchjong.world.MahjongContent;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 import static org.junit.jupiter.api.Assertions.*;
@@ -195,41 +199,44 @@ class ServerIntegrationTest {
             top.skyeyefast.mchjong.network.NextHandPayload.CODEC.encode(buffer, lifecycle);
             assertEquals(lifecycle, top.skyeyefast.mchjong.network.NextHandPayload.CODEC.decode(buffer));
             var sichuanRoom = new top.skyeyefast.mchjong.engine.SichuanSession(request.tableId(), 7);
-            var sichuanView = new top.skyeyefast.mchjong.network.SichuanViewPayload(request.pos(), "", sichuanRoom.roomView(null),
-                new top.skyeyefast.mchjong.item.SichuanDeck(top.skyeyefast.mchjong.item.TileMaterial.BONE,
+            var sichuanView = new TableViewPayload(request.pos(), sichuanRoom.roomView(null),
+                new top.skyeyefast.mchjong.item.DeckAdmission.Appearance(top.skyeyefast.mchjong.item.TileMaterial.BONE,
                     net.minecraft.world.item.DyeColor.BLUE, top.skyeyefast.mchjong.item.TileFacePreset.SICHUAN,
                     net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mchjong", "default")),
-                net.minecraft.world.item.DyeColor.CYAN, true, true, false, sichuanRoom.roomSettings(), top.skyeyefast.mchjong.world.WorldSettings.Policy.DEFAULT);
-            top.skyeyefast.mchjong.network.SichuanViewPayload.CODEC.encode(buffer, sichuanView);
-            assertEquals(sichuanView, top.skyeyefast.mchjong.network.SichuanViewPayload.CODEC.decode(buffer));
+                net.minecraft.world.item.DyeColor.CYAN, true, true, false, top.skyeyefast.mchjong.world.WorldSettings.Policy.DEFAULT,
+                new SichuanTablePayloads.View("", sichuanRoom.roomSettings()));
+            TableViewPayload.CODEC.encode(buffer, sichuanView);
+            assertEquals(sichuanView, TableViewPayload.CODEC.decode(buffer));
             for (boolean maximum : new boolean[]{false, true}) {
                 var rules = top.skyeyefast.mchjong.engine.SichuanPreset.SBR_2025.config();
                 for (var option : top.skyeyefast.mchjong.engine.SichuanRuleOption.values())
                     rules = option.with(rules, maximum ? option.max() : option.min());
-                var proposal = new top.skyeyefast.mchjong.network.SichuanRulesPayload(request.pos(), request.tableId(),
-                    sichuanRoom.incarnation(), Long.MAX_VALUE, rules);
-                top.skyeyefast.mchjong.network.SichuanRulesPayload.CODEC.encode(buffer, proposal);
-                assertEquals(proposal, top.skyeyefast.mchjong.network.SichuanRulesPayload.CODEC.decode(buffer));
-                var customView = new top.skyeyefast.mchjong.network.SichuanViewPayload(request.pos(), "", sichuanRoom.roomView(null),
-                    null, net.minecraft.world.item.DyeColor.CYAN, false, false, false,
-                    new top.skyeyefast.mchjong.engine.SichuanRoomSettings(rules, new top.skyeyefast.mchjong.engine.TimeControl(0, 1), false), top.skyeyefast.mchjong.world.WorldSettings.Policy.DEFAULT);
-                top.skyeyefast.mchjong.network.SichuanViewPayload.CODEC.encode(buffer, customView);
-                assertEquals(customView, top.skyeyefast.mchjong.network.SichuanViewPayload.CODEC.decode(buffer));
+                var proposal = new TableRulesPayload(request.pos(), request.tableId(),
+                    sichuanRoom.incarnation(), Long.MAX_VALUE, new SichuanTablePayloads.Rules(rules));
+                TableRulesPayload.CODEC.encode(buffer, proposal);
+                assertEquals(proposal, TableRulesPayload.CODEC.decode(buffer));
+                var customView = new TableViewPayload(request.pos(), sichuanRoom.roomView(null),
+                    null, net.minecraft.world.item.DyeColor.CYAN, false, false, false, top.skyeyefast.mchjong.world.WorldSettings.Policy.DEFAULT,
+                    new SichuanTablePayloads.View("", new top.skyeyefast.mchjong.engine.SichuanRoomSettings(rules,
+                        new top.skyeyefast.mchjong.engine.TimeControl(0, 1), false)));
+                TableViewPayload.CODEC.encode(buffer, customView);
+                assertEquals(customView, TableViewPayload.CODEC.decode(buffer));
             }
-            assertThrows(IllegalArgumentException.class, () -> new top.skyeyefast.mchjong.network.SichuanRulesPayload(
-                request.pos(), request.tableId(), sichuanRoom.incarnation(), 0, sichuanRoom.rules()));
+            assertThrows(IllegalArgumentException.class, () -> new TableRulesPayload(
+                request.pos(), request.tableId(), sichuanRoom.incarnation(), 0, new SichuanTablePayloads.Rules(sichuanRoom.rules())));
             for (var option : top.skyeyefast.mchjong.engine.SichuanRuleOption.values()) {
                 if (option.toggle()) continue;
                 for (int invalid : new int[]{option.min() - 1, option.max() + 1}) {
                     buffer.clear();
                     buffer.writeBlockPos(request.pos()); buffer.writeUUID(request.tableId()); buffer.writeUUID(sichuanRoom.incarnation());
                     buffer.writeVarLong(1);
+                    buffer.writeUtf(sichuanRoom.variant().name(), 64);
                     var rules = sichuanRoom.rules();
                     for (var field : top.skyeyefast.mchjong.engine.SichuanRuleOption.values()) {
                         if (field.toggle()) buffer.writeBoolean(field.get(rules) != 0);
                         else buffer.writeVarInt(field == option ? invalid : field.get(rules));
                     }
-                    assertThrows(IllegalArgumentException.class, () -> top.skyeyefast.mchjong.network.SichuanRulesPayload.CODEC.decode(buffer));
+                    assertThrows(IllegalArgumentException.class, () -> TableRulesPayload.CODEC.decode(buffer));
                 }
             }
             buffer.clear();
@@ -238,17 +245,16 @@ class ServerIntegrationTest {
             var session = top.skyeyefast.mchjong.engine.McrSession.start(request.tableId(), roster, 7,
                 top.skyeyefast.mchjong.engine.Tile.standard144Set());
             var spectator = session.view(UUID.randomUUID());
-            var mcrView = new top.skyeyefast.mchjong.network.McrViewPayload(request.pos(),
-                top.skyeyefast.mchjong.engine.McrCodec.encodeSessionView(spectator),
-                session.roomView(UUID.randomUUID()),
-                new top.skyeyefast.mchjong.item.McrDeck(top.skyeyefast.mchjong.item.TileMaterial.BONE,
+            var mcrBody = new McrTablePayloads.View(top.skyeyefast.mchjong.engine.McrCodec.encodeSessionView(spectator), session.timeControl());
+            var mcrView = new TableViewPayload(request.pos(), session.roomView(UUID.randomUUID()),
+                new top.skyeyefast.mchjong.item.DeckAdmission.Appearance(top.skyeyefast.mchjong.item.TileMaterial.BONE,
                     net.minecraft.world.item.DyeColor.BLUE, top.skyeyefast.mchjong.item.TileFacePreset.KANSAI,
                     net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mchjong", "default")),
-                net.minecraft.world.item.DyeColor.CYAN, true, false, false, session.timeControl(), top.skyeyefast.mchjong.world.WorldSettings.Policy.DEFAULT);
-            top.skyeyefast.mchjong.network.McrViewPayload.CODEC.encode(buffer, mcrView);
-            assertEquals(mcrView, top.skyeyefast.mchjong.network.McrViewPayload.CODEC.decode(buffer));
-            assertTrue(top.skyeyefast.mchjong.engine.McrCodec.decodeSessionView(mcrView.view()).game().actions().isEmpty());
-            assertFalse(mcrView.view().contains("seed"));
+                net.minecraft.world.item.DyeColor.CYAN, true, false, false, top.skyeyefast.mchjong.world.WorldSettings.Policy.DEFAULT, mcrBody);
+            TableViewPayload.CODEC.encode(buffer, mcrView);
+            assertEquals(mcrView, TableViewPayload.CODEC.decode(buffer));
+            assertTrue(top.skyeyefast.mchjong.engine.McrCodec.decodeSessionView(mcrBody.view()).game().actions().isEmpty());
+            assertFalse(mcrBody.view().contains("seed"));
             for (var chunk : top.skyeyefast.mchjong.network.ReplayPayload.split(
                     top.skyeyefast.mchjong.network.ReplayPayload.Kind.MATCH, "牌譜🀄".repeat(10_000))) {
                 top.skyeyefast.mchjong.network.ReplayPayload.CODEC.encode(buffer, chunk);

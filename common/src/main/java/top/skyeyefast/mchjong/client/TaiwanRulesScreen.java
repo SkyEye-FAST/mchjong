@@ -175,7 +175,8 @@ public final class TaiwanRulesScreen extends Screen implements TableChildScreen 
     private void submit() {
         updateControls(); if (!apply.active) return;
         pending = draft; pendingTicks = 0;
-        minecraft.getConnection().send(PayloadPackets.serverbound(new TaiwanRulesPayload(pos, baseline.tableId(), baseline.incarnation(), baseline.decision(), pending)));
+        minecraft.getConnection().send(PayloadPackets.serverbound(new TableRulesPayload(pos, baseline.tableId(),
+            baseline.incarnation(), baseline.decision(), new TaiwanTablePayloads.Rules(pending))));
         updateControls();
     }
     @Override public void tick() {

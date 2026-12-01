@@ -3,20 +3,24 @@ package top.skyeyefast.mchjong.client;
 import net.minecraft.client.Minecraft;
 import top.skyeyefast.mchjong.engine.McrCodec;
 import top.skyeyefast.mchjong.engine.McrGame;
-import top.skyeyefast.mchjong.network.McrViewPayload;
+import top.skyeyefast.mchjong.item.McrDeck;
+import top.skyeyefast.mchjong.network.McrTablePayloads;
+import top.skyeyefast.mchjong.network.TableViewPayload;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 /** Decode the session's already-redacted projection before opening MCR screens. */
 public final class ClientMcrNetworking {
     private ClientMcrNetworking() {}
 
-    public static void receive(McrViewPayload payload) {
+    public static void receive(TableViewPayload payload, McrTablePayloads.View body) {
         var client = Minecraft.getInstance();
         if (client.level == null || !(client.level.getBlockEntity(payload.pos()) instanceof MahjongTableBlockEntity table)) return;
-        var view = payload.view().isEmpty() ? null : McrCodec.decodeSessionView(payload.view());
+        var view = body.view().isEmpty() ? null : McrCodec.decodeSessionView(body.view());
         var previous = table.clientMcrView();
         var previousRoom = table.clientRoom();
-        table.acceptMcrView(view, payload.room(), payload.deck(), payload.cloth(), payload.timeControl());
+        var deck = payload.deck();
+        table.acceptMcrView(view, payload.room(), deck == null ? null : new McrDeck(deck.material(), deck.back(), deck.face(), deck.backPreset()),
+            payload.cloth(), body.timeControl());
         if (table.clientTableRoom() != payload.room()) return;
         table.acceptWorldPolicy(payload.world());
         boolean opening = view != null && previousRoom != null && previousRoom.lobby()

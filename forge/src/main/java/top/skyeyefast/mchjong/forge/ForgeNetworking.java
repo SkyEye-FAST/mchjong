@@ -9,7 +9,7 @@ final class ForgeNetworking {
     private ForgeNetworking() {}
 
     static void register() {
-        var channel = ChannelBuilder.named("mchjong:play").networkProtocolVersion(22)
+        var channel = ChannelBuilder.named("mchjong:play").networkProtocolVersion(23)
             .payloadChannel().protocol(NetworkProtocol.PLAY)
             .serverbound()
             .addMain(VoiceChoicePayload.TYPE, VoiceChoicePayload.CODEC, (payload, context) -> {
@@ -54,13 +54,10 @@ final class ForgeNetworking {
             .addMain(RiichiRulesPayload.TYPE, RiichiRulesPayload.CODEC, (payload, context) -> {
                 if (context.getSender() != null) TableNetworking.receive(context.getSender(), payload);
             })
-            .addMain(SichuanRulesPayload.TYPE, SichuanRulesPayload.CODEC, (payload, context) -> {
+            .addMain(TableRulesPayload.TYPE, TableRulesPayload.CODEC, (payload, context) -> {
                 if (context.getSender() != null) TableNetworking.receive(context.getSender(), payload);
             })
-            .addMain(TaiwanRulesPayload.TYPE, TaiwanRulesPayload.CODEC, (payload, context) -> {
-                if (context.getSender() != null) TableNetworking.receive(context.getSender(), payload);
-            })
-            .addMain(TaiwanClockPayload.TYPE, TaiwanClockPayload.CODEC, (payload, context) -> {
+            .addMain(TableClockPayload.TYPE, TableClockPayload.CODEC, (payload, context) -> {
                 if (context.getSender() != null) TableNetworking.receive(context.getSender(), payload);
             })
             .addMain(RiichiVisibilityPayload.TYPE, RiichiVisibilityPayload.CODEC, (payload, context) -> {
@@ -73,12 +70,8 @@ final class ForgeNetworking {
                 (payload, context) -> top.skyeyefast.mchjong.client.VoicePresets.receive(payload))
             .addMain(RiichiViewPayload.TYPE, RiichiViewPayload.CODEC,
                 (payload, context) -> top.skyeyefast.mchjong.client.ClientRiichiNetworking.receive(payload))
-            .addMain(McrViewPayload.TYPE, McrViewPayload.CODEC,
-                (payload, context) -> top.skyeyefast.mchjong.client.ClientMcrNetworking.receive(payload))
-            .addMain(SichuanViewPayload.TYPE, SichuanViewPayload.CODEC,
-                (payload, context) -> top.skyeyefast.mchjong.client.ClientSichuanNetworking.receive(payload))
-            .addMain(TaiwanViewPayload.TYPE, TaiwanViewPayload.CODEC,
-                (payload, context) -> top.skyeyefast.mchjong.client.ClientTaiwanNetworking.receive(payload))
+            .addMain(TableViewPayload.TYPE, TableViewPayload.CODEC,
+                (payload, context) -> TablePayloadVariants.receive(payload))
             .addMain(ReplayPayload.TYPE, ReplayPayload.CODEC,
                 (payload, context) -> top.skyeyefast.mchjong.client.ClientReplays.receive(payload))
             .addMain(StatisticsPayload.TYPE, StatisticsPayload.CODEC,

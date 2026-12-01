@@ -49,20 +49,23 @@ class TaiwanIntegrationTest {
         UUID id = UUID.randomUUID(), incarnation = UUID.randomUUID();
         var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), server.registryAccess(), ConnectionType.NEOFORGE);
         try {
-            var clock = new TaiwanClockPayload(BlockPos.ZERO, id, incarnation, 9, new TimeControl(120, 30));
-            TaiwanClockPayload.CODEC.encode(buffer, clock); assertEquals(clock, TaiwanClockPayload.CODEC.decode(buffer));
+            var clock = new TableClockPayload(BlockPos.ZERO, id, incarnation, 9, MahjongVariant.TAIWAN, new TimeControl(120, 30));
+            TableClockPayload.CODEC.encode(buffer, clock); assertEquals(clock, TableClockPayload.CODEC.decode(buffer));
             for (var preset : TaiwanPreset.values()) {
-                var rules = new TaiwanRulesPayload(BlockPos.ZERO, id, incarnation, 9, TaiwanGameState.Rules.of(preset.rules()));
-                TaiwanRulesPayload.CODEC.encode(buffer, rules); assertEquals(rules, TaiwanRulesPayload.CODEC.decode(buffer));
+                var rules = new TableRulesPayload(BlockPos.ZERO, id, incarnation, 9,
+                    new TaiwanTablePayloads.Rules(TaiwanGameState.Rules.of(preset.rules())));
+                TableRulesPayload.CODEC.encode(buffer, rules); assertEquals(rules, TableRulesPayload.CODEC.decode(buffer));
                 var roster = java.util.stream.IntStream.range(0, 4).mapToObj(s -> new TableParticipant(UUID.randomUUID(), "Player " + s)).toList();
                 var deck = TaiwanDeck.select(MahjongSupplies.stockedBox(RedFives.NONE), preset.rules().getFlowers() != TaiwanRules.Flowers.NONE);
                 var session = TaiwanSession.start(id, roster, 4, deck.tiles(), preset.rules());
                 var spectator = session.view(null);
-                var payload = new TaiwanViewPayload(BlockPos.ZERO, TaiwanCodec.encodeSessionView(spectator), session.roomView(null), deck,
-                    DyeColor.CYAN, true, false, false, session.roomSettings(), WorldSettings.Policy.DEFAULT);
-                TaiwanViewPayload.CODEC.encode(buffer, payload); assertEquals(payload, TaiwanViewPayload.CODEC.decode(buffer));
+                var body = new TaiwanTablePayloads.View(TaiwanCodec.encodeSessionView(spectator), session.roomSettings(), deck.flowers());
+                var payload = new TableViewPayload(BlockPos.ZERO, session.roomView(null),
+                    new DeckAdmission.Appearance(deck.material(), deck.back(), deck.preset(), deck.backPreset()),
+                    DyeColor.CYAN, true, false, false, WorldSettings.Policy.DEFAULT, body);
+                TableViewPayload.CODEC.encode(buffer, payload); assertEquals(payload, TableViewPayload.CODEC.decode(buffer));
                 assertTrue(spectator.game().seats().stream().allMatch(s -> s.concealed().isEmpty()));
-                assertFalse(payload.view().contains("seed"));
+                assertFalse(body.view().contains("seed"));
                 var source = new MahjongTableBlockEntity(BlockPos.ZERO, MahjongContent.AUTO_TABLE.defaultBlockState());
                 source.equipment().boxes().setItem(0, MahjongSupplies.stockedBox(RedFives.NONE)); source.equipment().installCloth(new ItemStack(MahjongContent.CLOTH_ITEM));
                 var nbt = source.saveWithoutMetadata(server.registryAccess());

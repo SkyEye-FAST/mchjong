@@ -3,8 +3,6 @@ package top.skyeyefast.mchjong.network;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import net.minecraft.server.level.ServerPlayer;
-import top.skyeyefast.mchjong.config.YakuSets;
-import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 /**
@@ -35,25 +33,16 @@ public final class TableNetworking {
             table.confirmNextHand(player, payload);
     }
 
-    public static void receive(ServerPlayer player, SichuanRulesPayload payload) {
+    public static void receive(ServerPlayer player, TableRulesPayload payload) {
         if (!canReach(player, payload.pos())) return;
         if (player.serverLevel().getBlockEntity(payload.pos()) instanceof MahjongTableBlockEntity table)
-            table.configureRules(player, MahjongVariant.SICHUAN, payload.tableId(), payload.incarnation(), payload.decision(), payload::rules);
+            table.configureRules(player, payload.variant(), payload.tableId(), payload.incarnation(), payload.decision(), payload.proposal()::resolve);
     }
 
-    public static void receive(ServerPlayer player, TaiwanRulesPayload payload) {
+    public static void receive(ServerPlayer player, TableClockPayload payload) {
         if (!canReach(player, payload.pos())) return;
         if (player.serverLevel().getBlockEntity(payload.pos()) instanceof MahjongTableBlockEntity table)
-            table.configureRules(player, MahjongVariant.TAIWAN, payload.tableId(), payload.incarnation(), payload.decision(), () -> {
-                var selection = payload.selection().resolve(MahjongVariant.TAIWAN, id -> YakuSets.find(id, MahjongVariant.TAIWAN));
-                return selection == null ? null : payload.rules(selection);
-            });
-    }
-
-    public static void receive(ServerPlayer player, TaiwanClockPayload payload) {
-        if (!canReach(player, payload.pos())) return;
-        if (player.serverLevel().getBlockEntity(payload.pos()) instanceof MahjongTableBlockEntity table)
-            table.configureClock(player, MahjongVariant.TAIWAN, payload.tableId(), payload.incarnation(), payload.decision(), payload.control());
+            table.configureClock(player, payload.variant(), payload.tableId(), payload.incarnation(), payload.decision(), payload.control());
     }
 
     public static void receive(ServerPlayer player, TableRoomActionPayload payload) {

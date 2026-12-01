@@ -18,7 +18,8 @@ import top.skyeyefast.mchjong.engine.SichuanRuleOption;
 import top.skyeyefast.mchjong.engine.SichuanRules;
 import top.skyeyefast.mchjong.engine.TableRoomView;
 import top.skyeyefast.mchjong.network.PayloadPackets;
-import top.skyeyefast.mchjong.network.SichuanRulesPayload;
+import top.skyeyefast.mchjong.network.SichuanTablePayloads;
+import top.skyeyefast.mchjong.network.TableRulesPayload;
 
 public final class SichuanRulesScreen extends Screen implements TableChildScreen {
     private final Screen parent;
@@ -169,8 +170,8 @@ public final class SichuanRulesScreen extends Screen implements TableChildScreen
         updateControls();
         if (apply == null || !apply.active || minecraft.getConnection() == null) return;
         pending = draft; pendingTicks = 0;
-        minecraft.getConnection().send(PayloadPackets.serverbound(new SichuanRulesPayload(tablePos(), baseline.tableId(),
-            baseline.incarnation(), baseline.decision(), pending)));
+        minecraft.getConnection().send(PayloadPackets.serverbound(new TableRulesPayload(tablePos(), baseline.tableId(),
+            baseline.incarnation(), baseline.decision(), new SichuanTablePayloads.Rules(pending))));
         updateControls();
     }
     public void receivedView(boolean reply) {
