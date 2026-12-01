@@ -26,14 +26,16 @@ class TaiwanIntegrationTest {
         for (int i = 0; i < MahjongSupplies.TILE_SLOTS; i++) if (!contents.get(i).isEmpty() && MahjongSupplies.tile(contents.get(i)).face() >= 34) contents.set(i, ItemStack.EMPTY);
         var ordinary = complete.copy(); MahjongSupplies.setContents(ordinary, contents);
         var equipment = new TableEquipment(() -> {}); equipment.boxes().setItem(0, ordinary);
-        assertEquals(136, equipment.taiwanStock(TaiwanPreset.SOUTHERN_COMMON.rules()).tiles().size());
-        assertNull(equipment.taiwanStock(TaiwanPreset.POCKET_COMMON.rules()));
+        var southern = new TaiwanSession(UUID.randomUUID(), 1, TaiwanPreset.SOUTHERN_COMMON.rules());
+        var pocket = new TaiwanSession(UUID.randomUUID(), 1, TaiwanPreset.POCKET_COMMON.rules());
+        assertEquals(136, equipment.stock(southern).tiles().size());
+        assertNull(equipment.stock(pocket));
         var flowers = MahjongSupplies.contents(complete);
         for (int i = 0; i < MahjongSupplies.TILE_SLOTS; i++) if (!flowers.get(i).isEmpty() && MahjongSupplies.tile(flowers.get(i)).face() < 34) flowers.set(i, ItemStack.EMPTY);
         var flowerBox = complete.copy(); MahjongSupplies.setContents(flowerBox, flowers); equipment.boxes().setItem(1, flowerBox);
-        assertNull(equipment.taiwanStock(TaiwanPreset.POCKET_COMMON.rules()), "Cases cannot pool their tiles");
+        assertNull(equipment.stock(pocket), "Cases cannot pool their tiles");
         equipment.boxes().setItem(1, complete);
-        assertEquals(144, equipment.taiwanStock(TaiwanPreset.POCKET_COMMON.rules()).tiles().size());
+        assertEquals(144, equipment.stock(pocket).tiles().size());
         assertTrue(ItemStack.matches(original, complete));
         assertNull(TaiwanDeck.select(MahjongSupplies.stockedBox(RedFives.THREE), false));
         var mismatched = MahjongSupplies.contents(complete); mismatched.get(0).set(DataComponents.BASE_COLOR, DyeColor.RED);
@@ -70,7 +72,7 @@ class TaiwanIntegrationTest {
                 assertEquals(MahjongVariant.TAIWAN, restored.variant()); assertNotEquals(session.incarnation(), restored.incarnation());
                 assertEquals(session.scores(), restored.scores()); assertEquals(session.view(null).game().seats(), restored.view(null).game().seats());
                 var appearance = table.getUpdateTag(server.registryAccess()); assertFalse(appearance.contains("session"));
-                assertEquals(deck.tiles().size(), table.equipment().taiwanStock(preset.rules()).tiles().size());
+                assertEquals(deck.tiles().size(), table.equipment().stock(restored).tiles().size());
             }
         } finally { buffer.release(); }
     }

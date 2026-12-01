@@ -27,7 +27,8 @@ public record TaiwanGameState(int format, Rules rules, Opening opening, int roun
                         Map<TaiwanRules.Pattern, Set<TaiwanRules.Pattern>> exclusions,
                         Map<TaiwanRules.Pattern, TaiwanRules.Source> sources, TaiwanRules.Flowers flowers,
                         TaiwanRules.FlowerSets flowerSets, TaiwanRules.Pinfu pinfu, TaiwanRules.Replacements replacements,
-                        Integer taiLimit, TaiwanRules.Reserve reserve, TaiwanRules.Payment payment, YakuSelection yakuSelection) {
+                        Integer taiLimit, TaiwanRules.Reserve reserve, TaiwanRules.Payment payment, YakuSelection yakuSelection)
+        implements TableRules {
         public Rules {
             values = Map.copyOf(values); sources = Map.copyOf(sources);
             exclusions = exclusions.entrySet().stream().collect(java.util.stream.Collectors.toUnmodifiableMap(Map.Entry::getKey, e -> java.util.Collections.unmodifiableSet(e.getValue().stream().sorted().collect(java.util.stream.Collectors.toCollection(() -> new java.util.LinkedHashSet<TaiwanRules.Pattern>())))));

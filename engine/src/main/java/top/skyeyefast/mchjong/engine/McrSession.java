@@ -68,7 +68,7 @@ public final class McrSession extends TableSession {
     }
 
     /** Authenticated sender only; no seat number or tile identity is accepted from the request. */
-    public boolean act(UUID actor, UUID expectedTable, UUID expectedIncarnation, long decision, int actionIndex) {
+    @Override public boolean act(UUID actor, UUID expectedTable, UUID expectedIncarnation, long decision, int actionIndex) {
         if (game == null || paused() || exitVote != null) return false;
         int seat = authorize(actor, expectedTable, expectedIncarnation, decision, game.decision());
         return seat >= 0 && apply(seat, decision, actionIndex);
@@ -93,7 +93,7 @@ public final class McrSession extends TableSession {
     }
 
     /** Explicit confirmations may finish the server-timed reading period early. */
-    public boolean confirmNextHand(UUID actor, UUID expectedTable, UUID expectedIncarnation, long decision) {
+    @Override public boolean confirmNextHand(UUID actor, UUID expectedTable, UUID expectedIncarnation, long decision) {
         if (game == null || paused() || exitVote != null) return false;
         int seat = authorize(actor, expectedTable, expectedIncarnation, decision, game.decision());
         if (seat < 0 || game.phase() != McrGame.Phase.HAND_END || (confirmed & (1 << seat)) != 0) return false;
@@ -104,6 +104,9 @@ public final class McrSession extends TableSession {
     }
 
     public boolean equipped() { return Tile.validStandard144Set(stock); }
+
+    @Override public List<Integer> requiredTiles() { return Tile.standard144Set(); }
+    @Override public int paymentBalance(int seat) { return startingPaymentBalance() + (game == null ? 0 : game.points(seat)); }
 
     public TimeControl timeControl() { return timeControl; }
 

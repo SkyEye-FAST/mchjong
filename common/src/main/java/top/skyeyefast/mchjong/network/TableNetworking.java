@@ -3,6 +3,8 @@ package top.skyeyefast.mchjong.network;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import net.minecraft.server.level.ServerPlayer;
+import top.skyeyefast.mchjong.config.YakuSets;
+import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 /**
@@ -36,19 +38,22 @@ public final class TableNetworking {
     public static void receive(ServerPlayer player, SichuanRulesPayload payload) {
         if (!canReach(player, payload.pos())) return;
         if (player.serverLevel().getBlockEntity(payload.pos()) instanceof MahjongTableBlockEntity table)
-            table.configureSichuanRules(player, payload);
+            table.configureRules(player, MahjongVariant.SICHUAN, payload.tableId(), payload.incarnation(), payload.decision(), payload::rules);
     }
 
     public static void receive(ServerPlayer player, TaiwanRulesPayload payload) {
         if (!canReach(player, payload.pos())) return;
         if (player.serverLevel().getBlockEntity(payload.pos()) instanceof MahjongTableBlockEntity table)
-            table.configureTaiwanRules(player, payload);
+            table.configureRules(player, MahjongVariant.TAIWAN, payload.tableId(), payload.incarnation(), payload.decision(), () -> {
+                var selection = payload.selection().resolve(MahjongVariant.TAIWAN, id -> YakuSets.find(id, MahjongVariant.TAIWAN));
+                return selection == null ? null : payload.rules(selection);
+            });
     }
 
     public static void receive(ServerPlayer player, TaiwanClockPayload payload) {
         if (!canReach(player, payload.pos())) return;
         if (player.serverLevel().getBlockEntity(payload.pos()) instanceof MahjongTableBlockEntity table)
-            table.configureTaiwanClock(player, payload);
+            table.configureClock(player, MahjongVariant.TAIWAN, payload.tableId(), payload.incarnation(), payload.decision(), payload.control());
     }
 
     public static void receive(ServerPlayer player, TableRoomActionPayload payload) {

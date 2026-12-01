@@ -266,7 +266,7 @@ class ServerIntegrationTest {
         var roster = java.util.stream.IntStream.range(0, 4).mapToObj(seat ->
             new top.skyeyefast.mchjong.engine.TableParticipant(UUID.randomUUID(), "Player " + seat)).toList();
         var session = top.skyeyefast.mchjong.engine.McrSession.start(tableId, roster, 7,
-            source.equipment().mcrStock().deck().tiles());
+            source.equipment().stock(new top.skyeyefast.mchjong.engine.McrSession(tableId, 7)).tiles());
         var privateTag = source.saveWithoutMetadata(server.registryAccess());
         privateTag.putByteArray("session", top.skyeyefast.mchjong.engine.TableSessionCodec.save(session).getBytes(StandardCharsets.UTF_8));
         var table = new MahjongTableBlockEntity(BlockPos.ZERO, MahjongContent.AUTO_TABLE.defaultBlockState());
@@ -275,7 +275,7 @@ class ServerIntegrationTest {
         assertEquals(top.skyeyefast.mchjong.engine.MahjongVariant.MCR,
             top.skyeyefast.mchjong.engine.TableSessionCodec.restore(new String(saved.getByteArray("session"), StandardCharsets.UTF_8)).variant());
         assertFalse(java.util.Arrays.equals(privateTag.getByteArray("session"), saved.getByteArray("session")));
-        assertEquals(144, table.equipment().mcrStock().deck().tiles().size());
+        assertEquals(144, table.equipment().stock(session).tiles().size());
         var appearance = table.getUpdateTag(server.registryAccess());
         assertFalse(appearance.contains("session"));
         table.loadWithComponents(appearance, server.registryAccess());

@@ -4,7 +4,7 @@ public record SichuanRules(int fanCap, int selfDrawBonus, int concealedKongPayme
                            int discardKongPayment, int addedKongPayment, int activeFlowerPigPenalty,
                            boolean transferKongOnShoot, boolean refundKongWhenNotReady, int matchHands,
                            boolean separateKongFan, boolean selectFirstDiscard, boolean addedKongAfterKongIsShoot,
-                           boolean eastWestLongWall) {
+                           boolean eastWestLongWall) implements TableRules {
     public SichuanRules {
         if (!SichuanRuleOption.FAN_CAP.valid(fanCap) || !SichuanRuleOption.SELF_DRAW_BONUS.valid(selfDrawBonus)
             || !SichuanRuleOption.CONCEALED_KONG_PAYMENT.valid(concealedKongPayment)
