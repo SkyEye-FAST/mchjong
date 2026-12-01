@@ -36,8 +36,8 @@ class TableStockTest {
         assertTrue(table.preparationProblems(riichi, true).isEmpty());
         assertEquals(java.util.List.of(top.skyeyefast.mchjong.engine.PreparationProblem.FLOWERS), table.preparationProblems(mcr, true));
         assertTrue(table.preparationProblems(sichuan, true).isEmpty());
-        assertNotNull(top.skyeyefast.mchjong.item.SichuanDeck.select(box));
-        assertNull(top.skyeyefast.mchjong.item.McrDeck.select(box));
+        assertNotNull(top.skyeyefast.mchjong.item.ChineseDeck.select(box, top.skyeyefast.mchjong.item.ChineseDeck.Composition.SUITED_ONLY));
+        assertNull(top.skyeyefast.mchjong.item.ChineseDeck.select(box, top.skyeyefast.mchjong.item.ChineseDeck.Composition.WITH_FLOWERS));
         var contents = MahjongSupplies.contents(box);
         contents.getFirst().set(DataComponents.BASE_COLOR, DyeColor.RED);
         MahjongSupplies.setContents(box, contents);

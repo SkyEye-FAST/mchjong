@@ -25,7 +25,7 @@ final class WallGeometryAssertions {
         return true;
     }
 
-    static Solid solid(McrTableScene.Piece piece) {
+    static Solid solid(ChineseTableScene.Piece piece) {
         return new Solid(piece.position(), piece.yaw(), TileDimensions.LARGE.width(),
             (piece.flat() ? TileDimensions.LARGE.depth() : TileDimensions.LARGE.height()),
             (piece.flat() ? TileDimensions.LARGE.height() : TileDimensions.LARGE.depth()));

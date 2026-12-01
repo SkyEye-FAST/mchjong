@@ -66,7 +66,7 @@ public final class SichuanTableScreen extends Screen implements TableScreen {
         var room = current == null ? null : table().clientRoom();
         if (current != null && current.game() != null && room != null) for (int seat = 0; seat < 4; seat++)
             message.append("\n").append(room.seats().get(seat).participant().name())
-                .append(" ").append(SichuanTableScene.status(current.game().seats().get(seat)));
+                .append(" ").append(SichuanTableAdapter.status(current.game().seats().get(seat)));
         return message;
     }
     @Override public boolean isPauseScreen() { return false; }
@@ -102,7 +102,7 @@ public final class SichuanTableScreen extends Screen implements TableScreen {
             decision = game.decision(); selected = hovered = lastClicked = Tile.ABSENT;
         }
         hand = null;
-        board = immersive() ? new TableBoard(TableBoardState.live(game), 20, 1260, 68, 620, 800, true) : null;
+        board = immersive() ? new TableBoard(state().model().board(), 20, 1260, 68, 620, 800, true) : null;
         if (immersive()) {
             var player = game.seats().get(game.viewerSeat());
             var tiles = new ArrayList<>(player.hand());
@@ -187,14 +187,14 @@ public final class SichuanTableScreen extends Screen implements TableScreen {
         var deck = state().deck();
         return deck.tile(tile).label(TableSettings.get().tileLabels == TableSettings.TileLabels.MPSZ, deck.preset());
     }
-    public boolean selected(SichuanTableScene.Piece piece) { return !immersive() && ownHand(piece) && piece.tile() == selected; }
-    private boolean ownHand(SichuanTableScene.Piece piece) {
-        return view() != null && piece.area() == SichuanTableScene.Area.HAND && piece.seat() == view().game().viewerSeat();
+    public boolean selected(ChineseTableScene.Piece piece) { return !immersive() && ownHand(piece) && piece.tile() == selected; }
+    private boolean ownHand(ChineseTableScene.Piece piece) {
+        return view() != null && piece.area() == ChineseTableScene.Area.HAND && piece.seat() == view().game().viewerSeat();
     }
-    public int highlight(SichuanTableScene.Piece piece) {
+    public int highlight(ChineseTableScene.Piece piece) {
         if (!immersive() && view() != null && TableSettings.get().highlightTiles) {
             if (handlingDrag.active()) return handlingOffset(piece).lengthSqr() > 0 ? MahjongUi.POSITIVE : 0;
-            if (TableHandling.context(view().game()).source(piece.area().name(), piece.seat(), piece.index(), piece.tile())) return MahjongUi.ACCENT;
+            if (TableHandling.context(state().model()).source(piece)) return MahjongUi.ACCENT;
         }
         if (immersive() || !TableSettings.get().highlightTiles || !ownHand(piece)) return 0;
         int focus = hovered;
@@ -206,8 +206,8 @@ public final class SichuanTableScreen extends Screen implements TableScreen {
                 && positionX >= widget.getX() && positionX < widget.getRight() && positionY >= widget.getY() && positionY < widget.getBottom());
     }
     private SeatedTableProjection projection() { return SeatedTableProjection.capture(pos, width, height, framePartial); }
-    public net.minecraft.world.phys.Vec3 handlingOffset(SichuanTableScene.Piece piece) {
-        return handlingDrag.offset(piece.area().name(), piece.seat(), piece.index(), piece.tile(), piece.position());
+    public net.minecraft.world.phys.Vec3 handlingOffset(ChineseTableScene.Piece piece) {
+        return handlingDrag.offset(piece);
     }
     private net.minecraft.world.phys.Vec3 tablePoint(double x, double y) {
         var pointer = projection().pointer(x, y);
@@ -216,21 +216,21 @@ public final class SichuanTableScreen extends Screen implements TableScreen {
     }
     private boolean beginHandling(double x, double y) {
         if (immersive() || pending || view() == null || view().paused() || overWidget(x, y)) return false;
-        var context = TableHandling.context(view().game());
+        var context = TableHandling.context(state().model());
         if (context.action() < 0) return false;
         var pointer = projection().pointer(x, y);
         double nearest = Double.POSITIVE_INFINITY;
-        SichuanTableScene.Piece picked = null;
-        var scene = SichuanTableScene.build(view().game());
+        ChineseTableScene.Piece picked = null;
+        var scene = ChineseTableScene.build(state().model());
         for (var piece : scene) {
-            double distance = TilePicking.distanceSquared(TableAnimation.of(table()).worldPose(piece, Util.getMillis()), piece.dimensions(), pointer.origin(), pointer.ray(), false);
+            double distance = TilePicking.distanceSquared(piece, TableAnimation.of(table()), Util.getMillis(), pointer.origin(), pointer.ray(), false);
             if (distance < nearest) { nearest = distance; picked = piece; }
         }
         if (picked == null) return false;
         var hit = picked;
         // A lone lower tile can hide behind the next full stack, so that neighbouring stack also starts the drag.
-        if (!context.source(hit.area().name(), hit.seat(), hit.index(), hit.tile()) && (hit.area() != SichuanTableScene.Area.WALL
-            || scene.stream().noneMatch(piece -> context.source(piece.area().name(), piece.seat(), piece.index(), piece.tile())
+        if (!context.source(hit) && (hit.area() != ChineseTableScene.Area.WALL
+            || scene.stream().noneMatch(piece -> context.source(piece)
                 && piece.position().distanceToSqr(hit.position()) < .03))) return false;
         handlingDecision = view().game().decision();
         handlingDrag.begin(context, tablePoint(x, y));
@@ -244,8 +244,8 @@ public final class SichuanTableScreen extends Screen implements TableScreen {
         if (immersive()) return Tile.ABSENT;
         var pointer = projection().pointer(positionX, positionY);
         double closest = Double.POSITIVE_INFINITY; int tile = Tile.ABSENT;
-        for (var piece : SichuanTableScene.build(view.game())) if (ownHand(piece)) {
-            double distance = TilePicking.distanceSquared(TableAnimation.of(table()).worldPose(piece, Util.getMillis()), piece.dimensions(), pointer.origin(), pointer.ray(), selected(piece));
+        for (var piece : ChineseTableScene.build(state().model())) if (ownHand(piece)) {
+            double distance = TilePicking.distanceSquared(piece, TableAnimation.of(table()), Util.getMillis(), pointer.origin(), pointer.ray(), selected(piece));
             if (distance < closest) { closest = distance; tile = piece.tile(); }
         }
         return tile;
@@ -273,14 +273,14 @@ public final class SichuanTableScreen extends Screen implements TableScreen {
         try {
             var dicePoint = immersive() ? null : projection().project(new net.minecraft.world.phys.Vec3(0, top.skyeyefast.mchjong.world.TableGeometry.FELT_Y + .075, -.06), .01);
             int diceWidth = dicePoint == null ? 24 : Math.max(24, (int) (dicePoint.scale() * .24));
-            dice.update(view.game(), dicePoint == null ? -100 : (int) dicePoint.x() - diceWidth / 2,
+            dice.update(state().model(), dicePoint == null ? -100 : (int) dicePoint.x() - diceWidth / 2,
                 dicePoint == null ? -100 : (int) dicePoint.y() - 10, diceWidth, 20, !immersive(), pending);
             if (!immersive() && handlingDrag.active()) TableHandling.renderTarget(graphics,
-                projection().project(TableHandling.context(view.game()).destination(), .01), width, mx, my);
+                projection().project(TableHandling.context(state().model()).destination(), .01), width, mx, my);
             if (immersive()) {
                 graphics.fill(0, 0, TableCanvas.WIDTH, TableCanvas.HEIGHT, MahjongUi.INPUT);
                 var deck = state().deck(); var animation = TableAnimation.of(table()); long now = Util.getMillis();
-                board.render(graphics, TableBoardState.live(view.game()), deck.preset(), animation.riverSuppressed(now), deck.material(), deck.back(), deck.backPreset(),
+                board.render(graphics, state().model().board(), deck.preset(), animation.riverSuppressed(now), deck.material(), deck.back(), deck.backPreset(),
                     state().cloth(), animation, now, tile -> TileMesh.artwork(deck.tile(tile)));
             }
             hovered = transform.contains(mouseX, mouseY) ? pick(mx, my) : Tile.ABSENT;
@@ -309,8 +309,8 @@ public final class SichuanTableScreen extends Screen implements TableScreen {
             TableExitControls.renderVote(graphics, font, table().clientRoom(), uiWidth(), uiHeight(), textScale);
             super.render(graphics, mx, my, partialTick);
             if (table().clientRoom().exitVote() == null && (turnClock == null || !turnClock.visible)
-                && view.game().handling() != null && TableHandling.context(view.game()).action() >= 0) {
-                var help = Component.translatable(TableHandling.context(view.game()).help());
+                && view.game().handling() != null && TableHandling.context(state().model()).action() >= 0) {
+                var help = Component.translatable(TableHandling.context(state().model()).help());
                 graphics.pose().pushPose(); graphics.pose().scale(textScale, textScale, 1);
                 MahjongUi.text(graphics, font, help, immersive() ? 106 : 8, (int) (uiHeight() / textScale) - 11,
                     (int) (uiWidth() / textScale) - (immersive() ? 118 : 16), MahjongUi.MUTED, false);
@@ -323,12 +323,12 @@ public final class SichuanTableScreen extends Screen implements TableScreen {
     }
     private void renderSeats(GuiGraphics g, SichuanSession.View view, int mouseX, int mouseY, List<ScreenRectangle> occupied) {
         var deck = state().deck();
-        TableHud.render(font, g, TableBoardState.live(view.game()), table().clientRoom(), view.game().seats().stream().map(SichuanTableScene::status).toList(),
+        TableHud.render(font, g, state().model().board(), table().clientRoom(), view.game().seats().stream().map(SichuanTableAdapter::status).toList(),
             uiWidth(), uiHeight(), immersive(), occupied,
             deck.preset(), deck.material(), deck.back(), deck.backPreset(), mouseX, mouseY, tile -> TileMesh.artwork(deck.tile(tile)));
     }
     private void renderClaims(GuiGraphics graphics, SichuanSession.View view, List<ScreenRectangle> occupied) {
-        var claims = SichuanTableScene.claims(view.game()).stream().filter(claim -> claim.winners().size() > 1).toList();
+        var claims = SichuanTableAdapter.claims(view.game()).stream().filter(claim -> claim.winners().size() > 1).toList();
         if (claims.isEmpty()) return;
         float scale = contentScale();
         int left = (int) (uiWidth() / scale / 4), span = (int) (uiWidth() / scale / 2), top = 198;
@@ -354,7 +354,7 @@ public final class SichuanTableScreen extends Screen implements TableScreen {
         if (hand != null) return hand.top() - 12;
         var projection = projection();
         double top = Double.POSITIVE_INFINITY, bottom = Double.NEGATIVE_INFINITY;
-        for (var piece : SichuanTableScene.build(view().game())) if (ownHand(piece)) {
+        for (var piece : ChineseTableScene.build(state().model())) if (ownHand(piece)) {
             var pose = TableAnimation.of(table()).worldPose(piece, Util.getMillis());
             var transform = new org.joml.Matrix4f().translation((float) pose.position().x,
                 (float) pose.position().y, (float) pose.position().z)
@@ -376,7 +376,7 @@ public final class SichuanTableScreen extends Screen implements TableScreen {
         var projection = projection();
         double left = Double.POSITIVE_INFINITY, right = Double.NEGATIVE_INFINITY;
         double top = Double.POSITIVE_INFINITY, bottom = Double.NEGATIVE_INFINITY;
-        for (var piece : SichuanTableScene.build(view().game())) if (ownHand(piece)) {
+        for (var piece : ChineseTableScene.build(state().model())) if (ownHand(piece)) {
             var pose = TableAnimation.of(table()).worldPose(piece, Util.getMillis());
             var transform = new org.joml.Matrix4f().translation((float) pose.position().x,
                 (float) pose.position().y, (float) pose.position().z)

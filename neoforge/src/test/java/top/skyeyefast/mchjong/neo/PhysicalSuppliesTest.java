@@ -302,7 +302,7 @@ class PhysicalSuppliesTest {
     @Test void sichuanStockUsesAllThreeSuitsFromOneUniformCase() {
         var source = MahjongSupplies.stockedBox(top.skyeyefast.mchjong.engine.RedFives.NONE);
         var original = source.copy();
-        var stock = top.skyeyefast.mchjong.item.SichuanDeck.select(source);
+        var stock = top.skyeyefast.mchjong.item.ChineseDeck.select(source, top.skyeyefast.mchjong.item.ChineseDeck.Composition.SUITED_ONLY);
         assertNotNull(stock);
         assertEquals(top.skyeyefast.mchjong.engine.Tile.sichuanSet(), stock.tiles());
         assertTrue(ItemStack.matches(original, source));
@@ -312,7 +312,7 @@ class PhysicalSuppliesTest {
             if (!contents.get(slot).isEmpty() && tile.face() == 1) contents.set(slot, ItemStack.EMPTY);
         }
         MahjongSupplies.setContents(source, contents);
-        assertNull(top.skyeyefast.mchjong.item.SichuanDeck.select(source));
+        assertNull(top.skyeyefast.mchjong.item.ChineseDeck.select(source, top.skyeyefast.mchjong.item.ChineseDeck.Composition.SUITED_ONLY));
         var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
         equipment.boxes().setItem(0, source);
         var complement = MahjongSupplies.contents(original);
@@ -348,19 +348,19 @@ class PhysicalSuppliesTest {
         assertFalse(equipment.matchActive(), "MCR selection cannot reserve Riichi point-stick kits");
 
         var marked = MahjongSupplies.stockedBox(top.skyeyefast.mchjong.engine.RedFives.THREE);
-        assertNull(top.skyeyefast.mchjong.item.McrDeck.select(marked), "Red fives cannot replace ordinary fives");
+        assertNull(top.skyeyefast.mchjong.item.ChineseDeck.select(marked, top.skyeyefast.mchjong.item.ChineseDeck.Composition.WITH_FLOWERS), "Red fives cannot replace ordinary fives");
         var surplus = MahjongSupplies.contents(complete);
         surplus.get(0).grow(1);
         surplus.set(42, MahjongSupplies.tile(new TileData(4, TileMaterial.BONE, true), 1));
         var extras = box(surplus);
         var unchanged = extras.copy();
-        assertEquals(144, top.skyeyefast.mchjong.item.McrDeck.select(extras).tiles().size());
+        assertEquals(144, top.skyeyefast.mchjong.item.ChineseDeck.select(extras, top.skyeyefast.mchjong.item.ChineseDeck.Composition.WITH_FLOWERS).tiles().size());
         assertTrue(ItemStack.matches(unchanged, extras), "Spare tiles and red markings stay in inventory");
 
         var missingFlower = MahjongSupplies.contents(complete);
         missingFlower.set(34, ItemStack.EMPTY);
         missingFlower.get(35).grow(1);
-        assertNull(top.skyeyefast.mchjong.item.McrDeck.select(box(missingFlower)), "A duplicated flower cannot replace a missing one");
+        assertNull(top.skyeyefast.mchjong.item.ChineseDeck.select(box(missingFlower), top.skyeyefast.mchjong.item.ChineseDeck.Composition.WITH_FLOWERS), "A duplicated flower cannot replace a missing one");
         assertNotNull(MahjongSupplies.deck(box(missingFlower)), "Flowers remain outside the Riichi set");
 
         List<java.util.function.Consumer<ItemStack>> mismatches = List.of(
@@ -371,7 +371,7 @@ class PhysicalSuppliesTest {
         for (var mismatch : mismatches) {
             var items = MahjongSupplies.contents(complete);
             mismatch.accept(items.get(34));
-            assertNull(top.skyeyefast.mchjong.item.McrDeck.select(box(items)), "Flowers must match all four appearance properties");
+            assertNull(top.skyeyefast.mchjong.item.ChineseDeck.select(box(items), top.skyeyefast.mchjong.item.ChineseDeck.Composition.WITH_FLOWERS), "Flowers must match all four appearance properties");
             assertNotNull(MahjongSupplies.deck(box(items)));
         }
         var flowers = new ArrayList<ItemStack>();
@@ -393,7 +393,7 @@ class PhysicalSuppliesTest {
         MahjongSupplies.setContents(source, contents);
         var saved = source.save(server.registryAccess());
         var loaded = ItemStack.parse(server.registryAccess(), saved).orElseThrow();
-        var deck = top.skyeyefast.mchjong.item.McrDeck.select(loaded);
+        var deck = top.skyeyefast.mchjong.item.ChineseDeck.select(loaded, top.skyeyefast.mchjong.item.ChineseDeck.Composition.WITH_FLOWERS);
         assertNotNull(deck);
         assertEquals(DyeColor.CYAN, deck.back());
         assertEquals(TileFacePreset.KANTO, deck.preset());

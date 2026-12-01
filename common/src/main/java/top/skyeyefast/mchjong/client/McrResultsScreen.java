@@ -23,7 +23,7 @@ public final class McrResultsScreen extends TableResultsScreen {
         if (t == null || v == null || t.clientRoom() == null || v.game().result() == null) return null;
         var state = McrClientDefinition.state(t);
         var deck = state.deck();
-        return new Presentation(v.revision(), TableBoardState.live(v.game()), TableResultState.mcr(v.game(), v.participants()), t.clientRoom(),
+        return new Presentation(v.revision(), state.model().board(), McrTableAdapter.result(v.game(), v.participants()), t.clientRoom(),
             deck.preset(), deck.material(), deck.back(), deck.backPreset(), state.cloth(),
             tile -> TileMesh.artwork(deck.tile(tile)), v.game().phase() == McrGame.Phase.MATCH_END);
     }

@@ -10,9 +10,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class ChinesePickingTest {
     @Test void dealtMidgameAndLateMcrHandsRemainVisibleAndPickableFromEverySeat() {
         for (int viewer = 0; viewer < 4; viewer++) for (int remaining : new int[]{91, 40, 4}) {
-            var scene = McrTableScene.build(ChineseGameplayFixtures.mcr(711, remaining, viewer, ignored -> {}));
+            var scene = ChineseTableScene.build(McrTableAdapter.model(ChineseGameplayFixtures.mcr(711, remaining, viewer, ignored -> {})));
             var camera = camera(viewer);
-            for (var piece : scene) if (piece.area() == McrTableScene.Area.HAND && piece.seat() == viewer) {
+            for (var piece : scene) if (piece.area() == ChineseTableScene.Area.HAND && piece.seat() == viewer) {
                 var pointer = pointer(camera, piece.position());
                 double hit = TilePicking.distanceSquared(piece, pointer.origin(), pointer.ray(), false);
                 assertTrue(Double.isFinite(hit));
@@ -25,9 +25,9 @@ class ChinesePickingTest {
     @Test void bothSichuanAssignmentsKeepRealHandsPickableAsWallsEmpty() {
         for (boolean eastWest : List.of(true, false)) for (int viewer = 0; viewer < 4; viewer++)
             for (int remaining : new int[]{55, 25, 4}) {
-                var scene = SichuanTableScene.build(ChineseGameplayFixtures.sichuan(711, eastWest, remaining, viewer, false, ignored -> {}));
+                var scene = ChineseTableScene.build(SichuanTableAdapter.model(ChineseGameplayFixtures.sichuan(711, eastWest, remaining, viewer, false, ignored -> {})));
                 var camera = camera(viewer);
-                for (var piece : scene) if (piece.area() == SichuanTableScene.Area.HAND && piece.seat() == viewer) {
+                for (var piece : scene) if (piece.area() == ChineseTableScene.Area.HAND && piece.seat() == viewer) {
                     var pointer = pointer(camera, piece.position());
                     double hit = TilePicking.distanceSquared(piece, pointer.origin(), pointer.ray(), false);
                     assertTrue(Double.isFinite(hit));

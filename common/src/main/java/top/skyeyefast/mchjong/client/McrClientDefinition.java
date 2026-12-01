@@ -2,7 +2,6 @@ package top.skyeyefast.mchjong.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.List;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -17,13 +16,13 @@ import top.skyeyefast.mchjong.engine.ReplayMatch;
 import top.skyeyefast.mchjong.engine.TableRoomView;
 import top.skyeyefast.mchjong.engine.TimeControl;
 import top.skyeyefast.mchjong.engine.stats.MatchSummary;
-import top.skyeyefast.mchjong.item.McrDeck;
+import top.skyeyefast.mchjong.item.ChineseDeck;
 import top.skyeyefast.mchjong.network.McrTablePayloads;
 import top.skyeyefast.mchjong.network.TableViewPayload;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 final class McrClientDefinition implements ClientVariantDefinition {
-    record Snapshot(McrSession.View view, McrDeck deck, DyeColor cloth, TimeControl timeControl)
+    record Snapshot(McrSession.View view, ChineseTableModel model, ChineseDeck deck, DyeColor cloth, TimeControl timeControl)
         implements ClientTableState.Snapshot {}
 
     static Snapshot state(MahjongTableBlockEntity table) {
@@ -56,16 +55,10 @@ final class McrClientDefinition implements ClientVariantDefinition {
         if (state == null || state.view() == null || state.deck() == null) return;
         var active = Minecraft.getInstance().screen instanceof McrTableScreen screen
             && screen.tablePos().equals(table.getBlockPos()) ? screen : null;
-        var game = state.view().game();
-        pose.pushPose();
-        pose.translate(.5, 0, .5);
-        McrSceneRenderer.render(McrTableScene.build(game), state.deck(), pose, buffers, light,
+        ChineseSceneRenderer.render(state.model(), state.deck(), table, pose, buffers, light,
             piece -> active == null ? 0 : active.highlight(piece),
-            piece -> active != null && active.selected(piece), TableAnimation.of(table), Util.getMillis(),
+            piece -> active != null && active.selected(piece),
             piece -> active == null ? Vec3.ZERO : active.handlingOffset(piece));
-        if (table.automatic()) TableIndicator.render(game, pose, buffers, light);
-        TableDice.renderWorld(game, pose, buffers, light);
-        pose.popPose();
     }
 
     @Override public TileDimensions tileDimensions() { return TileDimensions.LARGE; }
@@ -78,7 +71,7 @@ final class McrClientDefinition implements ClientVariantDefinition {
         return Component.translatable("mcr.mchjong.indicator_round", Component.translatable("wind.mchjong."
             + new String[]{"east", "south", "west", "north"}[index / 4] + ".short"), index + 1);
     }
-    @Override public ReplayPresentation replay(ReplayMatch match, int index) { return ReplayPresentation.mcr(match, index); }
+    @Override public ReplayPresentation replay(ReplayMatch match, int index) { return McrTableAdapter.replay(match, index); }
 
     @Override public Component pattern(String id) {
         return Component.translatable("mcr.mchjong.fan." + id);

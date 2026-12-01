@@ -22,7 +22,7 @@ public final class TaiwanResultsScreen extends TableResultsScreen {
         if (t == null || v == null || t.clientRoom() == null || v.game().result() == null) return null;
         var state = TaiwanClientDefinition.state(t);
         var deck = state.deck();
-        return new Presentation(v.revision(), TableBoardState.live(v), TableResultState.taiwan(v), t.clientRoom(),
+        return new Presentation(v.revision(), state.model().board(), TaiwanTableAdapter.result(v), t.clientRoom(),
             deck.preset(), deck.material(), deck.back(), deck.backPreset(), state.cloth(),
             tile -> TileMesh.artwork(deck.tile(tile)), v.lifecycle() == top.skyeyefast.mchjong.engine.TableSession.Lifecycle.FINISHED);
     }

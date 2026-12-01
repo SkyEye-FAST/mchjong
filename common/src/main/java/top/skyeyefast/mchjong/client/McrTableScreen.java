@@ -93,7 +93,7 @@ public final class McrTableScreen extends Screen implements TableScreen {
             decision = game.decision(); selected = hovered = lastClicked = Tile.ABSENT;
         }
         hand = null;
-        board = immersive() ? new TableBoard(TableBoardState.live(game), 20, 1260, 68, 620, 800, true) : null;
+        board = immersive() ? new TableBoard(state().model().board(), 20, 1260, 68, 620, 800, true) : null;
         if (immersive()) {
             var player = game.seats().get(game.viewerSeat());
             var tiles = new ArrayList<>(player.hand());
@@ -169,14 +169,14 @@ public final class McrTableScreen extends Screen implements TableScreen {
         var deck = state().deck();
         return deck.tile(tile).label(TableSettings.get().tileLabels == TableSettings.TileLabels.MPSZ, deck.preset());
     }
-    public boolean selected(McrTableScene.Piece piece) { return !immersive() && ownHand(piece) && piece.tile() == selected; }
-    private boolean ownHand(McrTableScene.Piece piece) {
-        return view() != null && piece.area() == McrTableScene.Area.HAND && piece.seat() == view().game().viewerSeat();
+    public boolean selected(ChineseTableScene.Piece piece) { return !immersive() && ownHand(piece) && piece.tile() == selected; }
+    private boolean ownHand(ChineseTableScene.Piece piece) {
+        return view() != null && piece.area() == ChineseTableScene.Area.HAND && piece.seat() == view().game().viewerSeat();
     }
-    public int highlight(McrTableScene.Piece piece) {
+    public int highlight(ChineseTableScene.Piece piece) {
         if (!immersive() && view() != null && TableSettings.get().highlightTiles) {
             if (handlingDrag.active()) return handlingOffset(piece).lengthSqr() > 0 ? MahjongUi.POSITIVE : 0;
-            if (TableHandling.context(view().game()).source(piece.area().name(), piece.seat(), piece.index(), piece.tile())) return MahjongUi.ACCENT;
+            if (TableHandling.context(state().model()).source(piece)) return MahjongUi.ACCENT;
         }
         if (immersive() || !TableSettings.get().highlightTiles || !ownHand(piece)) return 0;
         int focus = hovered;
@@ -188,8 +188,8 @@ public final class McrTableScreen extends Screen implements TableScreen {
                 && x >= widget.getX() && x < widget.getRight() && y >= widget.getY() && y < widget.getBottom());
     }
     private SeatedTableProjection projection() { return SeatedTableProjection.capture(pos, width, height, framePartial); }
-    public net.minecraft.world.phys.Vec3 handlingOffset(McrTableScene.Piece piece) {
-        return handlingDrag.offset(piece.area().name(), piece.seat(), piece.index(), piece.tile(), piece.position());
+    public net.minecraft.world.phys.Vec3 handlingOffset(ChineseTableScene.Piece piece) {
+        return handlingDrag.offset(piece);
     }
     private net.minecraft.world.phys.Vec3 tablePoint(double x, double y) {
         var pointer = projection().pointer(x, y);
@@ -198,21 +198,21 @@ public final class McrTableScreen extends Screen implements TableScreen {
     }
     private boolean beginHandling(double x, double y) {
         if (immersive() || pending || view() == null || view().paused() || overWidget(x, y)) return false;
-        var context = TableHandling.context(view().game());
+        var context = TableHandling.context(state().model());
         if (context.action() < 0) return false;
         var pointer = projection().pointer(x, y);
         double nearest = Double.POSITIVE_INFINITY;
-        McrTableScene.Piece picked = null;
-        var scene = McrTableScene.build(view().game());
+        ChineseTableScene.Piece picked = null;
+        var scene = ChineseTableScene.build(state().model());
         for (var piece : scene) {
-            double distance = TilePicking.distanceSquared(TableAnimation.of(table()).worldPose(piece, Util.getMillis()), piece.dimensions(), pointer.origin(), pointer.ray(), false);
+            double distance = TilePicking.distanceSquared(piece, TableAnimation.of(table()), Util.getMillis(), pointer.origin(), pointer.ray(), false);
             if (distance < nearest) { nearest = distance; picked = piece; }
         }
         if (picked == null) return false;
         var hit = picked;
         // A lone lower tile can hide behind the next full stack, so that neighbouring stack also starts the drag.
-        if (!context.source(hit.area().name(), hit.seat(), hit.index(), hit.tile()) && (hit.area() != McrTableScene.Area.WALL
-            || scene.stream().noneMatch(piece -> context.source(piece.area().name(), piece.seat(), piece.index(), piece.tile())
+        if (!context.source(hit) && (hit.area() != ChineseTableScene.Area.WALL
+            || scene.stream().noneMatch(piece -> context.source(piece)
                 && piece.position().distanceToSqr(hit.position()) < .03))) return false;
         handlingDecision = view().game().decision();
         handlingDrag.begin(context, tablePoint(x, y));
@@ -226,8 +226,8 @@ public final class McrTableScreen extends Screen implements TableScreen {
         if (immersive()) return Tile.ABSENT;
         var pointer = projection().pointer(x, y);
         double closest = Double.POSITIVE_INFINITY; int tile = Tile.ABSENT;
-        for (var piece : McrTableScene.build(view.game())) if (ownHand(piece)) {
-            double distance = TilePicking.distanceSquared(TableAnimation.of(table()).worldPose(piece, Util.getMillis()), piece.dimensions(), pointer.origin(), pointer.ray(), selected(piece));
+        for (var piece : ChineseTableScene.build(state().model())) if (ownHand(piece)) {
+            double distance = TilePicking.distanceSquared(piece, TableAnimation.of(table()), Util.getMillis(), pointer.origin(), pointer.ray(), selected(piece));
             if (distance < closest) { closest = distance; tile = piece.tile(); }
         }
         return tile;
@@ -255,14 +255,14 @@ public final class McrTableScreen extends Screen implements TableScreen {
         try {
             var dicePoint = immersive() ? null : projection().project(new net.minecraft.world.phys.Vec3(0, top.skyeyefast.mchjong.world.TableGeometry.FELT_Y + .075, -.06), .01);
             int diceWidth = dicePoint == null ? 24 : Math.max(24, (int) (dicePoint.scale() * .24));
-            dice.update(view.game(), dicePoint == null ? -100 : (int) dicePoint.x() - diceWidth / 2,
+            dice.update(state().model(), dicePoint == null ? -100 : (int) dicePoint.x() - diceWidth / 2,
                 dicePoint == null ? -100 : (int) dicePoint.y() - 10, diceWidth, 20, !immersive(), pending);
             if (!immersive() && handlingDrag.active()) TableHandling.renderTarget(g,
-                projection().project(TableHandling.context(view.game()).destination(), .01), width, mx, my);
+                projection().project(TableHandling.context(state().model()).destination(), .01), width, mx, my);
             if (immersive()) {
                 g.fill(0, 0, TableCanvas.WIDTH, TableCanvas.HEIGHT, MahjongUi.INPUT);
                 var deck = state().deck(); var animation = TableAnimation.of(table()); long now = Util.getMillis();
-                board.render(g, TableBoardState.live(view.game()), deck.preset(), animation.riverSuppressed(now), deck.material(), deck.back(), deck.backPreset(),
+                board.render(g, state().model().board(), deck.preset(), animation.riverSuppressed(now), deck.material(), deck.back(), deck.backPreset(),
                     state().cloth(), animation, now, tile -> TileMesh.artwork(deck.tile(tile)));
             }
             hovered = transform.contains(mouseX, mouseY) ? pick(mx, my) : Tile.ABSENT;
@@ -293,8 +293,8 @@ public final class McrTableScreen extends Screen implements TableScreen {
             TableExitControls.renderVote(g, font, table().clientRoom(), uiWidth(), uiHeight(), s);
             super.render(g, mx, my, partialTick);
             if (table().clientRoom().exitVote() == null && (turnClock == null || !turnClock.visible)
-                && view.game().handling() != null && TableHandling.context(view.game()).action() >= 0) {
-                var help = Component.translatable(TableHandling.context(view.game()).help());
+                && view.game().handling() != null && TableHandling.context(state().model()).action() >= 0) {
+                var help = Component.translatable(TableHandling.context(state().model()).help());
                 g.pose().pushPose(); g.pose().scale(s, s, 1);
                 MahjongUi.text(g, font, help, immersive() ? 106 : 8, (int) (uiHeight() / s) - 11,
                     (int) (uiWidth() / s) - (immersive() ? 118 : 16), MahjongUi.MUTED, false);
@@ -307,7 +307,7 @@ public final class McrTableScreen extends Screen implements TableScreen {
     }
     private void renderSeats(GuiGraphics g, McrSession.View view, int mouseX, int mouseY, List<ScreenRectangle> occupied) {
         var deck = state().deck();
-        TableHud.render(font, g, TableBoardState.live(view.game()), table().clientRoom(), java.util.stream.IntStream.range(0, 4).<Component>mapToObj(seat -> {
+        TableHud.render(font, g, state().model().board(), table().clientRoom(), java.util.stream.IntStream.range(0, 4).<Component>mapToObj(seat -> {
                 var player = view.game().seats().get(seat);
                 return Component.translatable("wind.mchjong." + new String[]{"east", "south", "west", "north"}[Math.floorMod(seat - view.game().dealer(), 4)])
                     .append(player.winForbidden() ? Component.literal("\n").append(Component.translatable("mcr.mchjong.win_forbidden")) : Component.empty());
@@ -319,7 +319,7 @@ public final class McrTableScreen extends Screen implements TableScreen {
         if (hand != null) return hand.top() - 12;
         var projection = projection();
         double top = Double.POSITIVE_INFINITY, bottom = Double.NEGATIVE_INFINITY;
-        for (var piece : McrTableScene.build(view().game())) if (ownHand(piece)) {
+        for (var piece : ChineseTableScene.build(state().model())) if (ownHand(piece)) {
             var pose = TableAnimation.of(table()).worldPose(piece, Util.getMillis());
             var transform = new org.joml.Matrix4f().translation((float) pose.position().x,
                 (float) pose.position().y, (float) pose.position().z)
@@ -341,7 +341,7 @@ public final class McrTableScreen extends Screen implements TableScreen {
         var projection = projection();
         double left = Double.POSITIVE_INFINITY, right = Double.NEGATIVE_INFINITY;
         double top = Double.POSITIVE_INFINITY, bottom = Double.NEGATIVE_INFINITY;
-        for (var piece : McrTableScene.build(view().game())) if (ownHand(piece)) {
+        for (var piece : ChineseTableScene.build(state().model())) if (ownHand(piece)) {
             var pose = TableAnimation.of(table()).worldPose(piece, Util.getMillis());
             var transform = new org.joml.Matrix4f().translation((float) pose.position().x,
                 (float) pose.position().y, (float) pose.position().z)

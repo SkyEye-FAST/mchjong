@@ -2,7 +2,6 @@ package top.skyeyefast.mchjong.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.List;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -20,13 +19,13 @@ import top.skyeyefast.mchjong.engine.TableRoomView;
 import top.skyeyefast.mchjong.engine.Tile;
 import top.skyeyefast.mchjong.engine.TimeControl;
 import top.skyeyefast.mchjong.engine.stats.MatchSummary;
-import top.skyeyefast.mchjong.item.TaiwanDeck;
+import top.skyeyefast.mchjong.item.ChineseDeck;
 import top.skyeyefast.mchjong.network.TaiwanTablePayloads;
 import top.skyeyefast.mchjong.network.TableViewPayload;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 final class TaiwanClientDefinition implements ClientVariantDefinition {
-    record Snapshot(TaiwanSession.View view, TaiwanDeck deck, DyeColor cloth, TaiwanRoomSettings settings)
+    record Snapshot(TaiwanSession.View view, ChineseTableModel model, ChineseDeck deck, DyeColor cloth, TaiwanRoomSettings settings)
         implements ClientTableState.Snapshot {
         @Override public TimeControl timeControl() { return settings.timeControl(); }
     }
@@ -70,16 +69,10 @@ final class TaiwanClientDefinition implements ClientVariantDefinition {
         if (state == null || state.view() == null || state.deck() == null) return;
         var screen = TaiwanTableScreen.active(Minecraft.getInstance().screen);
         var active = screen != null && screen.tablePos().equals(table.getBlockPos()) ? screen : null;
-        var game = state.view().game();
-        pose.pushPose();
-        pose.translate(.5, 0, .5);
-        TaiwanSceneRenderer.render(TaiwanTableScene.build(game), state.deck(), pose, buffers, light,
+        ChineseSceneRenderer.render(state.model(), state.deck(), table, pose, buffers, light,
             piece -> active == null ? 0 : active.highlight(piece),
-            piece -> active != null && active.selected(piece), TableAnimation.of(table), Util.getMillis(),
+            piece -> active != null && active.selected(piece),
             piece -> active == null ? Vec3.ZERO : active.handlingOffset(piece));
-        if (table.automatic()) TableIndicator.render(state.view(), pose, buffers, light);
-        TableDice.renderWorld(game, pose, buffers, light);
-        pose.popPose();
     }
 
     @Override public TileDimensions tileDimensions() { return TileDimensions.TAIWAN; }
@@ -95,7 +88,7 @@ final class TaiwanClientDefinition implements ClientVariantDefinition {
             + new String[]{"east", "south", "west", "north"}[hand.roundWind() - Tile.EAST] + ".short"),
             hand.opening().dealer() + 1, hand.continuation());
     }
-    @Override public ReplayPresentation replay(ReplayMatch match, int index) { return ReplayPresentation.taiwan(match, index); }
+    @Override public ReplayPresentation replay(ReplayMatch match, int index) { return TaiwanTableAdapter.replay(match, index); }
     @Override public boolean replayHasNextWallTile(int remaining) { return remaining != 0; }
     @Override public boolean hidesOtherReplayHands() { return true; }
 

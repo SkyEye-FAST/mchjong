@@ -3,7 +3,7 @@ package top.skyeyefast.mchjong.client;
 import net.minecraft.client.Minecraft;
 import top.skyeyefast.mchjong.engine.TaiwanCodec;
 import top.skyeyefast.mchjong.engine.TableSession;
-import top.skyeyefast.mchjong.item.TaiwanDeck;
+import top.skyeyefast.mchjong.item.ChineseDeck;
 import top.skyeyefast.mchjong.network.TableViewPayload;
 import top.skyeyefast.mchjong.network.TaiwanTablePayloads;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
@@ -21,14 +21,15 @@ public final class ClientTaiwanNetworking {
         var previous = TaiwanClientDefinition.view(table);
         var previousRoom = table.clientRoom();
         var deck = payload.deck();
-        var state = new TaiwanClientDefinition.Snapshot(view,
-            deck == null ? null : new TaiwanDeck(body.flowers(), deck.material(), deck.back(), deck.face(), deck.backPreset()),
+        var composition = body.flowers() ? ChineseDeck.Composition.WITH_FLOWERS : ChineseDeck.Composition.WITHOUT_FLOWERS;
+        var state = new TaiwanClientDefinition.Snapshot(view, view == null ? null : TaiwanTableAdapter.model(view),
+            deck == null ? null : new ChineseDeck(composition, deck.material(), deck.back(), deck.face(), deck.backPreset()),
             payload.cloth(), body.settings());
         if (!table.acceptClientState(room, state)) return;
         table.acceptWorldPolicy(payload.world());
         boolean opening = view != null && previousRoom != null && previousRoom.lobby()
             && previousRoom.tableId().equals(payload.room().tableId()) && previousRoom.incarnation().equals(payload.room().incarnation());
-        TableAnimation.of(table).accept(view == null ? null : TableBoardState.live(view), view == null ? java.util.List.of() : TableAnimation.world(view.game()), payload.room().tableId(), payload.room().incarnation(),
+        TableAnimation.of(table).accept(view == null ? null : state.model().board(), view == null ? java.util.List.of() : TableAnimation.world(state.model()), payload.room().tableId(), payload.room().incarnation(),
             view == null ? payload.room().revision() : view.revision(), view == null ? 0 : view.handNumber(), opening, net.minecraft.Util.getMillis());
 
         if (view != null && previousRoom != null && previousRoom.tableId().equals(room.tableId())
@@ -36,7 +37,7 @@ public final class ClientTaiwanNetworking {
             if (previous == null && previousRoom.lobby() || previous != null && previous.handNumber() != view.handNumber())
                 TableAudio.opening(payload.pos(), table.automatic());
             else if (previous != null)
-                for (String effect : TableAudio.between(previous, view))
+                for (String effect : TaiwanTableAdapter.between(previous, view))
                     TableAudio.effect(effect, effect.equals("score_reveal") ? null : payload.pos(), 0);
         }
 
