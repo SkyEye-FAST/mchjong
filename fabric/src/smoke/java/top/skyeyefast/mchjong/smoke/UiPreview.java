@@ -43,8 +43,6 @@ import top.skyeyefast.mchjong.world.TableGeometry;
 public final class UiPreview implements ClientModInitializer {
     private static final Logger LOG = LoggerFactory.getLogger("mchjong-preview");
     private static final BlockPos CENTER = new BlockPos(0, 64, 0);
-    private static final java.util.Set<String> TABLE_SCREENS =
-        java.util.Set.of("RiichiTableScreen", "McrTableScreen", "SichuanTableScreen", "TaiwanTableScreen");
 
     /** A window in pixels with the GUI scale that turns it into the GUI size being previewed. */
     private record Size(int width, int height, int guiScale) {
@@ -333,8 +331,9 @@ public final class UiPreview implements ClientModInitializer {
     }
 
     private static boolean tableScreen(Minecraft client) {
-        return client.screen != null && (TABLE_SCREENS.contains(client.screen.getClass().getSimpleName())
-            || client.screen instanceof top.skyeyefast.mchjong.client.ReplayScreen);
+        return client.screen instanceof top.skyeyefast.mchjong.client.ChineseTableScreen
+            || client.screen instanceof top.skyeyefast.mchjong.client.RiichiTableScreen
+            || client.screen instanceof top.skyeyefast.mchjong.client.ReplayScreen;
     }
 
     private static void resize(Minecraft client, Size size) {

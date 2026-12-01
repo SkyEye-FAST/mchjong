@@ -12,6 +12,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.SichuanPreset;
 import top.skyeyefast.mchjong.engine.SichuanRoomSettings;
 import top.skyeyefast.mchjong.engine.SichuanRuleOption;
@@ -210,13 +211,8 @@ public final class SichuanRulesScreen extends Screen implements TableChildScreen
         super.render(graphics, mouseX, mouseY, partialTick);
     }
     @Override public void onClose() {
-        if (minecraft.level == null || room() == null) { minecraft.setScreen(null); return; }
-        var root = TableChildScreen.root(parent);
-        if (!room().lobby() && root instanceof SichuanLobbyScreen) {
-            var view = SichuanClientDefinition.view(table());
-            minecraft.setScreen(view != null && view.game().result() != null ? new SichuanResultsScreen(pos, false) : new SichuanTableScreen(pos));
-        } else if (room().lobby() && !(root instanceof SichuanLobbyScreen)) minecraft.setScreen(new SichuanLobbyScreen(pos));
-        else minecraft.setScreen(parent);
+        var definition = (ChineseClientDefinition) ClientVariantDefinitions.get(MahjongVariant.SICHUAN);
+        minecraft.setScreen(definition.afterRules(parent, table()));
     }
     private static MahjongButton settingHelp(Screen parent, SichuanRuleOption option, Component label, Component description, int x, int y) {
         String target = switch (option) {

@@ -1,21 +1,20 @@
 package top.skyeyefast.mchjong.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.List;
+import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.phys.Vec3;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
+import top.skyeyefast.mchjong.engine.SichuanCodec;
 import top.skyeyefast.mchjong.engine.Meld;
-import top.skyeyefast.mchjong.engine.SichuanSession;
 import top.skyeyefast.mchjong.engine.SichuanReplay;
 import top.skyeyefast.mchjong.engine.SichuanRoomSettings;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
 import top.skyeyefast.mchjong.engine.TableRoomView;
+import top.skyeyefast.mchjong.engine.TableSession;
 import top.skyeyefast.mchjong.engine.TimeControl;
 import top.skyeyefast.mchjong.engine.stats.MatchSummary;
 import top.skyeyefast.mchjong.item.ChineseDeck;
@@ -23,19 +22,14 @@ import top.skyeyefast.mchjong.network.SichuanTablePayloads;
 import top.skyeyefast.mchjong.network.TableViewPayload;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
-final class SichuanClientDefinition implements ClientVariantDefinition {
-    record Snapshot(SichuanSession.View view, ChineseTableModel model, ChineseDeck deck, DyeColor cloth, SichuanRoomSettings settings)
-        implements ClientTableState.Snapshot {
+final class SichuanClientDefinition implements ChineseClientDefinition {
+    record Snapshot(SichuanTableControls controls, ChineseTableModel model, ChineseDeck deck, DyeColor cloth, SichuanRoomSettings settings)
+        implements ChineseClientDefinition.Snapshot {
         @Override public TimeControl timeControl() { return settings.timeControl(); }
     }
 
-    static Snapshot state(MahjongTableBlockEntity table) {
+    private static Snapshot state(MahjongTableBlockEntity table) {
         return table == null || table.clientState() == null ? null : table.clientState().snapshot(Snapshot.class);
-    }
-
-    static SichuanSession.View view(MahjongTableBlockEntity table) {
-        var state = state(table);
-        return state == null ? null : state.view();
     }
 
     static SichuanRoomSettings settings(MahjongTableBlockEntity table) {
@@ -44,15 +38,24 @@ final class SichuanClientDefinition implements ClientVariantDefinition {
     }
 
     @Override public MahjongVariant variant() { return MahjongVariant.SICHUAN; }
-    @Override public void receive(TableViewPayload payload) {
-        ClientSichuanNetworking.receive(payload, (SichuanTablePayloads.View) payload.body());
+    @Override public Snapshot decode(TableViewPayload payload) {
+        var body = (SichuanTablePayloads.View) payload.body();
+        var view = body.view().isEmpty() ? null : SichuanCodec.decodeSessionView(body.view());
+        var room = payload.room();
+        if ((room.lifecycle() == TableSession.Lifecycle.LOBBY) != (view == null)
+            || view != null && (!view.tableId().equals(room.tableId()) || !view.incarnation().equals(room.incarnation())
+                || view.game().viewerSeat() != room.viewerSeat() || !view.game().rules().equals(body.settings().rules()))) return null;
+        var composition = ChineseDeck.Composition.SUITED_ONLY;
+        return new Snapshot(view == null ? null : new SichuanTableControls(view),
+            view == null ? null : SichuanTableAdapter.model(view.game()), ChineseClientDefinition.deck(payload, composition),
+            payload.cloth(), body.settings());
     }
 
-    @Override public Screen tableScreen(BlockPos pos, boolean immersive) { return new SichuanTableScreen(pos, immersive); }
-    @Override public Screen lobbyScreen(BlockPos pos) { return new SichuanLobbyScreen(pos); }
-    @Override public boolean lobbyShowing(Screen root, BlockPos pos) {
-        return root instanceof SichuanLobbyScreen lobby && lobby.tablePos().equals(pos);
+    @Override public Consumer<Boolean> rulesRefresh(Screen screen, BlockPos pos) {
+        var rules = TableChildScreen.find(screen, SichuanRulesScreen.class);
+        return rules != null && rules.tablePos().equals(pos) ? rules::receivedView : null;
     }
+    @Override public String confirmedKey() { return "sichuan.mchjong.confirmed"; }
 
     @Override public List<RoomLobby.Option> rulesOptions(Screen parent, MahjongTableBlockEntity table, TableRoomView room) {
         var settings = settings(table);
@@ -62,17 +65,6 @@ final class SichuanClientDefinition implements ClientVariantDefinition {
 
     @Override public Component presetSubtitle(Screen parent, MahjongTableBlockEntity table) {
         return Component.translatable(settings(table).presetKey());
-    }
-
-    @Override public void renderWorld(MahjongTableBlockEntity table, PoseStack pose, MultiBufferSource buffers, int light) {
-        var state = state(table);
-        if (state == null || state.view() == null || state.deck() == null) return;
-        var screen = SichuanTableScreen.active(Minecraft.getInstance().screen);
-        var active = screen != null && screen.tablePos().equals(table.getBlockPos()) ? screen : null;
-        ChineseSceneRenderer.render(state.model(), state.deck(), table, pose, buffers, light,
-            piece -> active == null ? 0 : active.highlight(piece),
-            piece -> active != null && active.selected(piece),
-            piece -> active == null ? Vec3.ZERO : active.handlingOffset(piece));
     }
 
     @Override public TileDimensions tileDimensions() { return TileDimensions.LARGE; }
