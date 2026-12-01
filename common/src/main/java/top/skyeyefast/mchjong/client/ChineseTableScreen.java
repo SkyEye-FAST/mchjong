@@ -421,10 +421,11 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             int icons = TableSettings.get().actionTiles ? action.tiles().size() * 10 : 0;
             int faceCenterY = MahjongUi.faceCenter(getY(), height, lifted()) + 4;
             g.pose().pushPose();
-            g.pose().translate(getX() + 4, faceCenterY, 0);
+            g.pose().translate(getX() + 4 * scale, faceCenterY, 0);
             g.pose().scale(scale, scale, 1);
+            // The caption is centered in the space left of the tile icons, as on Riichi mahjong tables.
             int textWidth = (int) (width / scale) - icons - 8;
-            MahjongUi.text(g, font, getMessage(), 0, -4, textWidth, style().caption(), false);
+            MahjongUi.text(g, font, getMessage(), 0, -4, textWidth, style().caption(), true);
             setTooltip(font.width(getMessage()) <= textWidth && (icons > 0 || action.tiles().isEmpty()) ? null : details);
             var deck = state().deck();
             int iconWidth = 9;
