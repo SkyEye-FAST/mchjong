@@ -88,7 +88,7 @@ public final class SichuanSession extends TableSession {
         long now = System.currentTimeMillis();
         replay = new ReplayMatch(UUID.randomUUID(), tableId, now, now,
             participants().stream().map(player -> new ReplayMatch.Participant(player.id(), player.name(), player.bot())).toList(),
-            MahjongVariant.SICHUAN, false, null, null, new SichuanReplay(rules, List.of()), null);
+            MahjongVariant.SICHUAN, false, new SichuanReplay(rules, List.of()));
         // An ordinary-table hand is recorded from its finished deal.
         recorder = manual ? null : new SichuanReplayRecorder(game);
         for (int seat = 0; seat < 4; seat++) clocks.add(new TimeControl.Clock(timeControl.moveSeconds() * 20, timeControl.reserveSeconds() * 20, false));
@@ -195,7 +195,7 @@ public final class SichuanSession extends TableSession {
             SichuanView.project(game, viewerSeat(recipient), !blocked));
     }
     private void finishReplay() {
-        replay = replay.appendSichuan(recorder.finish(game), game.phase() == SichuanGame.Phase.MATCH_END);
+        replay = replay.append(recorder.finish(game), game.phase() == SichuanGame.Phase.MATCH_END);
         recorder = null;
         queueReplay();
     }
@@ -243,7 +243,7 @@ public final class SichuanSession extends TableSession {
             stock = List.copyOf(stock); clocks = List.copyOf(clocks);
             archiveQueue = List.copyOf(archiveQueue);
             if (replay != null && (game == null || replay.variant() != MahjongVariant.SICHUAN || !replay.tableId().equals(room.tableId())
-                || !replay.sichuan().rules().equals(rules) || replay.handCount() != game.completedHands().size()
+                || !replay.payload(SichuanReplay.class).rules().equals(rules) || replay.handCount() != game.completedHands().size()
                 || replay.complete() != (game.phase() == SichuanGame.Phase.MATCH_END)
                 || !replay.participants().equals(room.participants().stream()
                     .map(player -> new ReplayMatch.Participant(player.id(), player.name(), player.bot())).toList()))
@@ -251,7 +251,7 @@ public final class SichuanSession extends TableSession {
                 || replay != null && (game.result() == null && !dealing(game)) != (recorder != null))
                 throw new IllegalArgumentException("Invalid Sichuan replay state");
             if (replay != null) for (int index = 0; index < replay.handCount(); index++) {
-                var hand = replay.sichuan().hands().get(index);
+                var hand = replay.payload(SichuanReplay.class).hands().get(index);
                 if (!game.completedHands().get(index).equals(new SichuanGame.Hand(hand.number(), hand.opening().dealer(), hand.result())))
                     throw new IllegalArgumentException("Sichuan replay history disagrees with match");
             }

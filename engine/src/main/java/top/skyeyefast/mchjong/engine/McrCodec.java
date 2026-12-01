@@ -142,6 +142,7 @@ public final class McrCodec {
     // including explicit nulls, so a missing seed or stop-win field cannot change resumed play.
     private static void requireFields(JsonElement value, Type type) {
         if (value.isJsonNull()) return;
+        if (ReplayJson.requireFields(value, type, McrCodec::requireFields)) return;
         if (type instanceof ParameterizedType list && list.getRawType() == java.util.List.class) {
             for (var item : value.getAsJsonArray()) requireFields(item, list.getActualTypeArguments()[0]);
         } else if (type instanceof Class<?> record && record.isRecord()) {

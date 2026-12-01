@@ -68,7 +68,7 @@ class ReplayPresentationTest {
             assertTrue(game.ended());
             var match = new ReplayMatch(new UUID(83, 1), TABLE, 1, 2, PLAYERS.stream()
                 .map(p -> new ReplayMatch.Participant(p.id(), p.name(), false)).toList(), MahjongVariant.SICHUAN,
-                false, null, null, new SichuanReplay(game.rules(), List.of(recorder.finish(game))), null);
+                false, new SichuanReplay(game.rules(), List.of(recorder.finish(game))));
             assertEquals(Component.translatable("sichuan.mchjong.indicator_round", 1, 8), ReplayPresentation.roundLabel(match, 0));
             var playback = ReplayPresentation.of(match, 0);
             var nativeFrames = SichuanReplayPlayback.timeline(match, 0).frames();
@@ -95,7 +95,7 @@ class ReplayPresentationTest {
             var hand = recorder.finish(game);
             var match = new ReplayMatch(UUID.randomUUID(),TABLE,1,2,PLAYERS.stream()
                 .map(p -> new ReplayMatch.Participant(p.id(),p.name(),false)).toList(),MahjongVariant.TAIWAN,false,
-                null,null,null,new TaiwanReplay(TaiwanGameState.Rules.of(preset.rules()),List.of(hand)));
+                new TaiwanReplay(TaiwanGameState.Rules.of(preset.rules()),List.of(hand)));
             var presentation = ReplayPresentation.of(match,0); var nativeFrames = TaiwanReplayPlayback.timeline(match,0).frames();
             assertEquals(java.util.stream.IntStream.range(0,hand.recording().wall().size()).mapToObj(i ->
                 TaiwanWallLayout.drawSlot(hand.recording().wall().size(),hand.recording().opening().restore(),i)).toList(),presentation.wallDrawOrder());

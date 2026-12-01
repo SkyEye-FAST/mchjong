@@ -12,8 +12,7 @@ public record YakuSet(String id, MahjongVariant variant, Text name, List<Definit
 
     public YakuSet {
         requireId(id);
-        if (variant != MahjongVariant.RIICHI && variant != MahjongVariant.TAIWAN)
-            throw new IllegalArgumentException("Custom awards require Riichi or Taiwan");
+        var vocabulary = AwardVocabulary.require(variant);
         Objects.requireNonNull(name);
         awards = List.copyOf(awards);
         if (awards.size() > MAX_AWARDS) throw new IllegalArgumentException("Too many custom awards");
@@ -23,18 +22,16 @@ public record YakuSet(String id, MahjongVariant variant, Text name, List<Definit
         for (var award : awards) {
             if (award.id().startsWith("mchjong:") || byId.put(award.id(), award) != null)
                 throw new IllegalArgumentException("Reserved or duplicate award ID: " + award.id());
-            if ((variant == MahjongVariant.TAIWAN) != (award.reward().type() == RewardType.TAI))
+            if (!vocabulary.rewards().contains(award.reward().type()))
                 throw new IllegalArgumentException("Award unit does not match variant");
-            award.condition().validate(variant, 0, new int[1]);
+            award.condition().validate(vocabulary, 0, new int[1]);
         }
         for (var award : awards) for (var excluded : award.excludes()) {
-            boolean nativeAllowed = nativeIds(variant).contains(excluded) || variant == MahjongVariant.RIICHI
-                && award.reward().type() == RewardType.YAKUMAN && YakuCatalog.nativeIds().contains(excluded)
-                && !Set.of(YakuCatalog.awardId("Nagashi"), YakuCatalog.awardId("Renhou")).contains(excluded);
+            boolean nativeAllowed = vocabulary.nativeExclusion().test(award.reward().type(), excluded);
             if (excluded.equals(award.id()) || !byId.containsKey(excluded) && !nativeAllowed)
                 throw new IllegalArgumentException("Unknown or self-excluded award: " + excluded);
-            if (award.reward().type() == RewardType.HAN && byId.containsKey(excluded)
-                && byId.get(excluded).reward().type() == RewardType.YAKUMAN)
+            if (byId.containsKey(excluded)
+                && !vocabulary.customExclusion().test(award.reward().type(), byId.get(excluded).reward().type()))
                 throw new IllegalArgumentException("An ordinary award cannot suppress a yakuman");
         }
         for (var award : awards) visit(award.id(), byId, new HashSet<>(), new HashSet<>());
@@ -64,15 +61,6 @@ public record YakuSet(String id, MahjongVariant variant, Text name, List<Definit
     public static void requireId(String value) {
         if (value == null || value.length() > 128 || !value.matches("[a-z0-9_.-]+:[a-z0-9_./-]+"))
             throw new IllegalArgumentException("Invalid award resource ID");
-    }
-
-    /** Ordinary custom awards can suppress these native awards; flower event switches belong to YakuSelection. */
-    public static Set<String> nativeIds(MahjongVariant variant) {
-        if (variant == MahjongVariant.RIICHI) return YakuCatalog.customExclusionIds();
-        return java.util.Arrays.stream(TaiwanRules.Pattern.values())
-            .filter(p -> p != TaiwanRules.Pattern.EIGHT_FLOWERS && p != TaiwanRules.Pattern.SEVEN_ROBS_ONE)
-            .map(p -> "mchjong:taiwan/" + p.name().toLowerCase(java.util.Locale.ROOT))
-            .collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
     public record Text(String en_us, String ja_jp, String zh_cn, String zh_tw) {

@@ -111,10 +111,10 @@ class TableControlTest {
         assertTrue(lobby.configureEquipment(false, Tile.set(false, RedFives.NONE)));
         GameLifecycleTest.startPositioned(lobby);
         assertFalse(lobby.configureRules(id(0), lobby.decision, RiichiPreset.M_LEAGUE.config()));
-        assertEquals(custom, lobby.game().replay.riichi().rules());
+        assertEquals(custom, lobby.game().replay.payload(RiichiReplay.class).rules());
         RiichiSettlement.abort(lobby.game(), "nine_terminals");
         var replay = lobby.pendingReplays().getFirst();
-        assertEquals(custom, json.fromJson(json.toJson(replay), ReplayMatch.class).riichi().rules());
+        assertEquals(custom, json.fromJson(json.toJson(replay), ReplayMatch.class).payload(RiichiReplay.class).rules());
         lobby.validate();
     }
 

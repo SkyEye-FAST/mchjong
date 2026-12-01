@@ -81,7 +81,7 @@ class SichuanReplayTest {
         assertEquals(match, restored);
         assertEquals(match.header(), ReplayCodec.decode(ReplayCodec.encode(match.header()), ReplayMatch.Header.class));
         for (int index = 0; index < 2; index++) {
-            var hand = restored.sichuan().hands().get(index);
+            var hand = restored.payload(SichuanReplay.class).hands().get(index);
             var timeline = SichuanReplayPlayback.timeline(restored, index);
             assertEquals(hand.events().size() + 1, timeline.frames().size());
             assertEquals(hand.result(), timeline.frames().getLast().state().result());
@@ -208,9 +208,9 @@ class SichuanReplayTest {
                 assertTrue(session.confirmNextHand(id(seat), TABLE, session.incarnation(), session.game().decision()));
         }
         var archive = session.pendingReplays().getFirst();
-        assertTrue(archive.complete()); assertEquals(session.game().scores(), archive.sichuan().hands().getLast().finalPoints());
+        assertTrue(archive.complete()); assertEquals(session.game().scores(), archive.payload(SichuanReplay.class).hands().getLast().finalPoints());
         ReplayCodec.validate(archive);
-        assertEquals(archive.sichuan().hands().getLast().finalPoints().stream().map(Integer::doubleValue).toList(), archive.header().finalScores());
+        assertEquals(archive.payload(SichuanReplay.class).hands().getLast().finalPoints().stream().map(Integer::doubleValue).toList(), archive.header().finalScores());
         assertEquals(archive.header().finalRanks().getFirst(), MatchSummary.of(archive, id(0)).rank());
         session.acknowledgeReplay(archive.id());
         session = SichuanCodec.restoreSession(SichuanCodec.saveSession(session));
@@ -226,7 +226,7 @@ class SichuanReplayTest {
         String encoded = ReplayCodec.encode(match);
         for (String invalid : List.of(encoded.replace("\"complete\":false", "\"complete\":\"false\""),
             encoded.replace("\"complete\":false,", ""), encoded.replace("\"complete\":false", "\"complete\":false,\"complete\":true"),
-            encoded.replace("\"mcr\":null", "\"mcr\":{\"hands\":[]}")))
+            encoded.replace("\"sichuan\":", "\"mcr\":{\"hands\":[]},\"sichuan\":")))
             assertThrows(IllegalArgumentException.class, () -> ReplayCodec.decode(invalid, ReplayMatch.class));
         var tree = com.google.gson.JsonParser.parseString(encoded).getAsJsonObject();
         var hand = tree.getAsJsonObject("sichuan").getAsJsonArray("hands").get(0).getAsJsonObject();
@@ -259,7 +259,7 @@ class SichuanReplayTest {
     }
     private static ReplayMatch match(SichuanRules rules, List<SichuanReplayHand> hands, boolean complete) {
         var players = java.util.stream.IntStream.range(0, 4).mapToObj(seat -> new ReplayMatch.Participant(id(seat), "Seat " + seat, false)).toList();
-        return new ReplayMatch(UUID.randomUUID(), TABLE, 1, 2, players, MahjongVariant.SICHUAN, complete, null, null, new SichuanReplay(rules, hands), null);
+        return new ReplayMatch(UUID.randomUUID(), TABLE, 1, 2, players, MahjongVariant.SICHUAN, complete, new SichuanReplay(rules, hands));
     }
     private static void voidAll(SichuanGame game, SichuanReplayRecorder recorder) {
         for (int seat = 0; seat < 4; seat++) {

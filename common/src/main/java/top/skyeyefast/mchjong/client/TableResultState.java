@@ -60,7 +60,7 @@ record TableResultState(Component heading, int viewerSeat, List<Seat> seats, Lis
         }).toList();
         var wins = hand.wins().stream().map(w -> {
             var rows = new java.util.ArrayList<Row>();
-            for (var y : w.score().yaku()) rows.add(new Row(ClientYakuSets.awardName(match.riichi().rules().yakuSelection(), y.name(), YakuCatalog.translationKey(y.name())),
+            for (var y : w.score().yaku()) rows.add(new Row(ClientYakuSets.awardName(match.payload(RiichiReplay.class).rules().yakuSelection(), y.name(), YakuCatalog.translationKey(y.name())),
                 y.yakuman() ? Component.empty() : Component.translatable("ui.mchjong.han", y.han()), null));
             int bonus = w.dora() + w.ura() + w.redDora() + w.nukiDora();
             if (bonus > 0) rows.add(new Row(Component.translatable("ui.mchjong.dora", bonus), Component.empty(), null));

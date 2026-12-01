@@ -12,17 +12,12 @@ public record YakuSelection(MahjongVariant variant, List<YakuSet> sets,
     public static final int MAX_AWARDS = MAX_SETS * YakuSet.MAX_AWARDS + 64;
     public static final int MAX_DEFINITION_CHARS = 131_072;
     public static final int MAX_DEFINITION_BYTES = 196_608;
-    private static final Set<String> TAIWAN_NATIVE_IDS = java.util.Arrays.stream(TaiwanRules.Pattern.values())
-        .map(p -> "mchjong:taiwan/" + p.name().toLowerCase(java.util.Locale.ROOT))
-        .collect(java.util.stream.Collectors.toUnmodifiableSet());
-
     public YakuSelection {
-        if (variant != MahjongVariant.RIICHI && variant != MahjongVariant.TAIWAN)
-            throw new IllegalArgumentException("Unsupported award selection");
+        var vocabulary = AwardVocabulary.require(variant);
         sets = sets.stream().sorted(java.util.Comparator.comparing(YakuSet::id)).toList();
         disabledNative = java.util.Collections.unmodifiableSet(new java.util.TreeSet<>(disabledNative));
         enabledCustom = java.util.Collections.unmodifiableSet(new java.util.TreeSet<>(enabledCustom));
-        if (sets.size() > MAX_SETS || !nativeIds(variant).containsAll(disabledNative))
+        if (sets.size() > MAX_SETS || !vocabulary.nativeIds().containsAll(disabledNative))
             throw new IllegalArgumentException("Invalid native award selection");
         var setIds = new HashSet<String>();
         var awardIds = new HashSet<String>();
@@ -82,8 +77,6 @@ public record YakuSelection(MahjongVariant variant, List<YakuSet> sets,
         return new YakuSelection(variant, definitions, disabledNative, selected);
     }
     public static Set<String> nativeIds(MahjongVariant variant) {
-        if (variant == MahjongVariant.RIICHI) return YakuCatalog.nativeIds();
-        if (variant != MahjongVariant.TAIWAN) throw new IllegalArgumentException("Unsupported award selection");
-        return TAIWAN_NATIVE_IDS;
+        return AwardVocabulary.require(variant).nativeIds();
     }
 }

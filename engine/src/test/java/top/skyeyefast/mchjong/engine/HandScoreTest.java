@@ -31,12 +31,12 @@ class HandScoreTest {
         var score = new HandScore(3, 30, 0, 3900, 0, 0, List.of(new HandScore.Yaku("Richi", 3, false)), 0);
         var match = replay(score);
         var restored = ReplayCodec.decode(ReplayCodec.encode(match), ReplayMatch.class);
-        assertEquals(score, restored.riichi().hands().getFirst().wins().getFirst().score());
+        assertEquals(score, restored.payload(RiichiReplay.class).hands().getFirst().wins().getFirst().score());
         assertTrue(TenhouReplay.export(restored).toString().contains("立直(3飜)"));
 
         var custom = new HandScore(2, 30, 0, 2000, 0, 0, List.of(new HandScore.Yaku("house:five_gates", 2, false)), 0);
         var nativeMatch = ReplayCodec.decode(ReplayCodec.encode(replay(custom)), ReplayMatch.class);
-        assertEquals(custom, nativeMatch.riichi().hands().getFirst().wins().getFirst().score());
+        assertEquals(custom, nativeMatch.payload(RiichiReplay.class).hands().getFirst().wins().getFirst().score());
         assertThrows(IllegalArgumentException.class, () -> TenhouReplay.export(nativeMatch),
             "Tenhou export must reject unsupported awards rather than invent a built-in equivalent");
 
@@ -49,14 +49,13 @@ class HandScoreTest {
 
     private static ReplayMatch replay(HandScore score) {
         var source = TenhouFormatTest.fixture(RiichiPreset.TENHOU_4, 0, 0, List.of(), "ron");
-        var hand = source.riichi().hands().getFirst();
+        var hand = source.payload(RiichiReplay.class).hands().getFirst();
         var deltas = List.of(-score.ron(), score.ron(), 0, 0);
         var win = new ReplayHand.Win(1, 0, 4, score, deltas, -1, 0, 0, 0, 0, 0, 0);
         var recorded = new ReplayHand(hand.number(), hand.round(), hand.dealer(), hand.honba(), hand.sticks(),
             hand.initialPoints(), hand.initialHands(), hand.initialDora(), hand.wall(), hand.events(), hand.decisions(),
             hand.finalSeats(), List.of(win), hand.result(), deltas, hand.dora(), hand.ura(), hand.finalScores(), hand.finalRanks());
         return new ReplayMatch(source.id(), source.tableId(), source.startedAt(), source.updatedAt(), source.participants(),
-            source.variant(), false, new RiichiReplay(source.riichi().rules(), 0, source.riichi().redFives(), List.of(recorded)),
-            null, null, null);
+            source.variant(), false, new RiichiReplay(source.payload(RiichiReplay.class).rules(), 0, source.payload(RiichiReplay.class).redFives(), List.of(recorded)));
     }
 }

@@ -18,9 +18,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.storage.LevelResource;
 import org.slf4j.LoggerFactory;
+import top.skyeyefast.mchjong.engine.ReplayCodec;
 import top.skyeyefast.mchjong.engine.TableSession;
 import top.skyeyefast.mchjong.network.ReplayPayload;
-import top.skyeyefast.mchjong.network.TableNetworking;
 import top.skyeyefast.mchjong.stats.StatisticsServer;
 import top.skyeyefast.mchjong.world.WorldSettings;
 
@@ -30,7 +30,7 @@ public final class ReplayServer {
     private ReplayServer() {}
     private static State state(MinecraftServer server) {
         return STATES.computeIfAbsent(server, ignored -> new State(new ReplayStore(
-            server.getWorldPath(LevelResource.ROOT).resolve("data/mchjong/replays"), TableNetworking.JSON), new HashMap<>()));
+            server.getWorldPath(LevelResource.ROOT).resolve("data/mchjong/replays")), new HashMap<>()));
     }
 
     /** Failed writes remain in the persisted session queue for retry. */
@@ -92,7 +92,7 @@ public final class ReplayServer {
             Object value = match == null || remove ? state.store().list(player.getUUID(), page, search, oldestFirst)
                 : state.store().load(player.getUUID(), match);
             for (var chunk : ReplayPayload.split(match == null || remove ? ReplayPayload.Kind.INDEX : ReplayPayload.Kind.MATCH,
-                    top.skyeyefast.mchjong.engine.ReplayCodec.encode(value))) player.connection.send(PayloadPackets.clientbound(chunk));
+                    ReplayCodec.encode(value))) player.connection.send(PayloadPackets.clientbound(chunk));
             return 1;
         } catch (IOException | RuntimeException failure) {
             LoggerFactory.getLogger("mchjong").warn("Cannot {} replay {} for {}", remove ? "delete" : "read", match, player.getUUID(), failure);

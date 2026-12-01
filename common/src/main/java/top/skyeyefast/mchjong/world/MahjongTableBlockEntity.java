@@ -956,7 +956,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             case McrSession mcr -> mcr.act(id, payload.tableId(), payload.incarnation(), payload.decision(), payload.actionIndex());
             case SichuanSession sichuan -> sichuan.act(id, payload.tableId(), payload.incarnation(), payload.decision(), payload.actionIndex());
             case TaiwanSession taiwan -> taiwan.act(id, payload.tableId(), payload.incarnation(), payload.decision(), payload.actionIndex());
-            case RiichiSession ignored -> false;
+            default -> false;
         };
         if (changed) {
             sentRevision = -1;
@@ -974,7 +974,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             case McrSession mcr -> mcr.confirmNextHand(id, payload.tableId(), payload.incarnation(), payload.decision());
             case SichuanSession sichuan -> sichuan.confirmNextHand(id, payload.tableId(), payload.incarnation(), payload.decision());
             case TaiwanSession taiwan -> taiwan.confirmNextHand(id, payload.tableId(), payload.incarnation(), payload.decision());
-            case RiichiSession ignored -> false;
+            default -> false;
         };
         if (changed) {
             sentRevision = -1;

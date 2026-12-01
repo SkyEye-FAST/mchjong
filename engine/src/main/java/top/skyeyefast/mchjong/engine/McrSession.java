@@ -140,7 +140,7 @@ public final class McrSession extends TableSession {
         long now = System.currentTimeMillis();
         replay = new ReplayMatch(UUID.randomUUID(), tableId, now, now,
             participants().stream().map(player -> new ReplayMatch.Participant(player.id(), player.name(), player.bot())).toList(),
-            MahjongVariant.MCR, false, null, new McrReplay(List.of()), null, null);
+            MahjongVariant.MCR, false, new McrReplay(List.of()));
         recorder = manual ? null : new McrReplayRecorder(game);
         resetDecision(true);
         confirmed = 0;
@@ -275,7 +275,7 @@ public final class McrSession extends TableSession {
     }
 
     private void finishReplay() {
-        replay = replay.appendMcr(recorder.finish(game), game.phase() == McrGame.Phase.MATCH_END);
+        replay = replay.append(recorder.finish(game), game.phase() == McrGame.Phase.MATCH_END);
         archiveQueue.removeIf(match -> match.id().equals(replay.id()));
         archiveQueue.add(replay);
         recorder = null;

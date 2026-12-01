@@ -17,7 +17,7 @@ public final class TaiwanReplayPlayback {
     public static TaiwanGame reconstruct(TaiwanReplayRecorder.State recording) { return execute(recording,null); }
     public static Timeline timeline(ReplayMatch match, int handIndex) {
         if (match.variant() != MahjongVariant.TAIWAN) throw new IllegalArgumentException("Not a Taiwan replay");
-        var hand = match.taiwan().hands().get(handIndex);
+        var hand = match.payload(TaiwanReplay.class).hands().get(handIndex);
         var frames = new ArrayList<Frame>();
         var game = execute(hand.recording(),frames);
         if (!samePosition(game.save(),hand.finalState()) || !hand.settlement().equals(game.save().settlement())

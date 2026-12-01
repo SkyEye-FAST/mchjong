@@ -5,7 +5,7 @@ import java.util.Objects;
 
 /** One sealed native Taiwan hand, including automatic opening and replacement events. */
 public record TaiwanReplayHand(TaiwanReplayRecorder.State recording, TaiwanGameState finalState,
-                               TaiwanGameState.Result settlement, List<Long> finalScores) {
+                               TaiwanGameState.Result settlement, List<Long> finalScores) implements ReplayPayload.Hand {
     public enum Kind { INITIAL, RESPONSE, PASS, DRAW, REPLACEMENT, FLOWER, DISCARD, READY,
         CHOW, PONG, OPEN_KONG, CONCEALED_KONG, ADDED_KONG, KONG_OFFER, WIN, ROBBING_KONG, FLOWER_WIN, SETTLEMENT }
     public record Decision(int seat, List<TaiwanGameState.Action> options, int selected) {
