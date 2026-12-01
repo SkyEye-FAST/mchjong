@@ -50,12 +50,11 @@ public final class HandbookExample implements ICustomComponent {
     @Override public void render(GuiGraphics graphics, IComponentRenderContext context, float ticks, int mouseX, int mouseY) {
         var font = Minecraft.getInstance().font;
         var spread = diagram.spread(TILE_WIDTH);
-        boolean wrapped = diagram.width(0, spread.split(), spread.tileWidth()) > TILE_WIDTH
-            || diagram.width(spread.split(), diagram.parts().size(), spread.tileWidth()) > TILE_WIDTH;
-        int textRows = wrapped ? 7 : 9;
-        int leftRows = lines.size() > textRows ? Math.min(textRows, (lines.size() + 1) / 2) : lines.size();
+        boolean wrapped = wrapsTiles(spread);
+        int textRows = textRows(wrapped);
+        int leftRows = leftRows(textRows);
         int offset = side == 0 ? 0 : leftRows;
-        int count = side == 0 ? leftRows : Math.min(textRows, lines.size() - offset);
+        int count = visibleRows(textRows, leftRows);
         for (int row = 0; row < count; row++)
             graphics.drawString(font, lines.get(offset + row), 4, 4 + row * 10, context.getTextColor(), false);
         if (spread.across() || side == 1) {
@@ -75,12 +74,28 @@ public final class HandbookExample implements ICustomComponent {
         }
     }
 
-    public int textLines() { return lines.size(); }
-    public int textCapacity() {
-        var spread = diagram.spread(TILE_WIDTH);
-        return diagram.width(0, spread.split(), spread.tileWidth()) > TILE_WIDTH
-            || diagram.width(spread.split(), diagram.parts().size(), spread.tileWidth()) > TILE_WIDTH ? 14 : 18;
+    /** Reports lines omitted after layout, assigning a shared example's overflow to the right page. */
+    public int textOverflowLines(boolean paired) {
+        int rows = textRows(wrapsTiles(diagram.spread(TILE_WIDTH)));
+        if (paired) return side == 0 ? 0 : Math.max(0, lines.size() - 2 * rows);
+        return lines.size() - visibleRows(rows, leftRows(rows));
     }
+
+    private boolean wrapsTiles(TileDiagram.Spread spread) {
+        return diagram.width(0, spread.split(), spread.tileWidth()) > TILE_WIDTH
+            || diagram.width(spread.split(), diagram.parts().size(), spread.tileWidth()) > TILE_WIDTH;
+    }
+
+    private static int textRows(boolean wrapped) { return wrapped ? 7 : 9; }
+
+    private int leftRows(int rows) {
+        return lines.size() > rows ? Math.min(rows, (lines.size() + 1) / 2) : lines.size();
+    }
+
+    private int visibleRows(int rows, int leftRows) {
+        return side == 0 ? leftRows : Math.min(rows, lines.size() - leftRows);
+    }
+
     private static String plain(FormattedCharSequence line) {
         var text = new StringBuilder();
         line.accept((index, style, codePoint) -> { text.appendCodePoint(codePoint); return true; });

@@ -28,6 +28,7 @@ public final class FabricSmoke implements ClientModInitializer {
     private CompletableFuture<Boolean> checks;
 
     @Override public void onInitializeClient() {
+        if (Boolean.getBoolean("mchjong.handbook")) new HandbookCheck().start();
         if (!Boolean.getBoolean("mchjong.smoke")) return;
         output = Path.of(System.getProperty("mchjong.smoke.output"));
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);

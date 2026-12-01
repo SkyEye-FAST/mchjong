@@ -18,9 +18,10 @@ repositories {
     }
 }
 
+def withPatchouli = providers.gradleProperty('withPatchouli').getOrElse('false').toBoolean()
 dependencies {
     modCompileOnly "vazkii.patchouli:Patchouli:${patchouli_version}-FABRIC"
-    if (providers.gradleProperty('withPatchouli').getOrElse('false').toBoolean()) {
+    if (withPatchouli) {
         modLocalRuntime "vazkii.patchouli:Patchouli:${patchouli_version}-FABRIC"
     }
     minecraft "com.mojang:minecraft:${minecraft_version}"
@@ -139,7 +140,7 @@ tasks.named('sourcesJar') {
 }
 jar { from(rootProject.file('LICENSE')) }
 
-// Native inventory checks and the interface preview need a real player and world.
+// Client checks and previews need a real player and world.
 sourceSets {
     smoke {
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
@@ -152,6 +153,8 @@ def smokeEvidence = layout.buildDirectory.dir('smoke/evidence')
 def smokeRun = layout.buildDirectory.dir('smoke/run')
 def previewOutput = layout.buildDirectory.dir('preview/screens')
 def previewRun = layout.buildDirectory.dir('preview/run')
+def handbookOutput = layout.buildDirectory.dir('handbook/evidence')
+def handbookRun = layout.buildDirectory.dir('handbook/run')
 loom {
     mods {
         mchjong { sourceSet sourceSets.main }
@@ -186,6 +189,18 @@ loom {
             property 'mchjong.preview.stay', providers.gradleProperty('previewStay').getOrElse('false')
             property 'java.io.tmpdir', previewRun.get().asFile.absolutePath
         }
+        handbookCheck {
+            client()
+            source sourceSets.smoke
+            runDir handbookRun.get().asFile.absolutePath
+            programArgs '--width', '960', '--height', '540'
+            property 'mchjong.handbook', 'true'
+            property 'mchjong.handbook.output', handbookOutput.get().asFile.absolutePath
+            property 'mchjong.handbook.entries', providers.gradleProperty('handbookEntries').getOrElse('all')
+            property 'mchjong.handbook.locales', providers.gradleProperty('handbookLocales').getOrElse('en_us,ja_jp,zh_cn,zh_tw')
+            property 'mchjong.handbook.screenshots', providers.gradleProperty('handbookScreenshots').getOrElse('false')
+            property 'java.io.tmpdir', handbookRun.get().asFile.absolutePath
+        }
     }
 }
 
@@ -194,6 +209,19 @@ tasks.named('runUiPreview') {
     doLast {
         if (!new File(previewOutput.get().asFile, 'DONE.txt').isFile()) {
             throw new GradleException("Interface preview failed; see ${previewRun.get().asFile}/logs/latest.log")
+        }
+    }
+}
+
+tasks.named('runHandbookCheck') {
+    doFirst {
+        if (!withPatchouli) throw new GradleException('Run the handbook check with -PwithPatchouli=true')
+        delete handbookOutput
+    }
+    doLast {
+        def report = handbookOutput.get().file('report.txt').asFile
+        if (!report.isFile() || report.withReader('UTF-8') { it.readLine() } != 'PASS') {
+            throw new GradleException("Handbook check failed; see ${report} and ${handbookRun.get().asFile}/logs/latest.log")
         }
     }
 }
