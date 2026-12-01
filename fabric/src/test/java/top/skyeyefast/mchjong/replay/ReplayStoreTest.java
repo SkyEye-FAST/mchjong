@@ -10,6 +10,7 @@ import java.util.UUID;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import top.skyeyefast.mchjong.engine.ReplayCodec;
 import top.skyeyefast.mchjong.engine.ReplayHand;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
 import top.skyeyefast.mchjong.engine.ReplayWall;
@@ -56,7 +57,7 @@ class ReplayStoreTest {
             List.of(35000,35000,35000), dealt, List.of(132), wall, List.of(), List.of(), seats, List.of(), "nine_terminals",
             List.of(0,0,0), List.of(132), List.of(), List.of(), List.of())).toList();
         return new ReplayMatch(id, new UUID(2, 1), 1, 2, players, MahjongVariant.RIICHI, false,
-            new RiichiReplay(RiichiPreset.TENHOU_3.config(), 0, top.skyeyefast.mchjong.engine.RedFives.THREE, records), null, null, null);
+            new RiichiReplay(RiichiPreset.TENHOU_3.config(), 0, top.skyeyefast.mchjong.engine.RedFives.THREE, records));
     }
 
     private ReplayWall wall() {
@@ -69,7 +70,7 @@ class ReplayStoreTest {
     }
 
     @Test void onlyHumanParticipantsAreIndexedAndAuthorizedEvenWithAForgedIndex() throws Exception {
-        var store = new ReplayStore(directory, json);
+        var store = new ReplayStore(directory);
         var match = match(UUID.randomUUID(), 1);
         store.save(match);
         assertEquals(match, store.load(owner, match.id()));
@@ -89,7 +90,7 @@ class ReplayStoreTest {
     }
 
     @Test void aLaterFinishedHandReplacesTheArchiveWithoutLeakingAnActiveHand() throws Exception {
-        var store = new ReplayStore(directory, json);
+        var store = new ReplayStore(directory);
         UUID id = UUID.randomUUID();
         store.save(match(id, 1));
         var earlier = store.load(owner, id);
@@ -124,7 +125,7 @@ class ReplayStoreTest {
     }
 
     @Test void archiveListsArePaginatedAndEmptyMatchesAreNeverSaved() throws Exception {
-        var store = new ReplayStore(directory, json);
+        var store = new ReplayStore(directory);
         for (int i = 0; i < 13; i++) store.save(match(new UUID(3, i), 1));
         store.save(match(new UUID(3, 0), 1));
         var first = store.list(owner, 0, "", false);
@@ -139,7 +140,7 @@ class ReplayStoreTest {
     }
 
     @Test void archiveListSkipsMalformedIndexEntries() throws Exception {
-        var store = new ReplayStore(directory, json);
+        var store = new ReplayStore(directory);
         var first = match(new UUID(3, 1), 1);
         var second = match(new UUID(3, 2), 1);
         store.save(first);
@@ -151,14 +152,14 @@ class ReplayStoreTest {
     }
 
     @Test void deletionIsPrivateDurableAndNotUndoneByLaterHands() throws Exception {
-        var store = new ReplayStore(directory, json);
+        var store = new ReplayStore(directory);
         var original = match(UUID.randomUUID(), 1);
         store.save(original);
         store.delete(owner, original.id());
         assertTrue(store.list(owner, 0, "", false).matches().isEmpty());
         assertThrows(IOException.class, () -> store.load(owner, original.id()));
         assertEquals(original, store.load(other, original.id()), "Other participants keep their archive");
-        var restarted = new ReplayStore(directory, json);
+        var restarted = new ReplayStore(directory);
         restarted.save(match(original.id(), 2));
         assertTrue(restarted.list(owner, 0, "", false).matches().isEmpty());
         assertThrows(IOException.class, () -> restarted.load(owner, original.id()));
@@ -170,11 +171,11 @@ class ReplayStoreTest {
     }
 
     @Test void searchingAndSortingUseMatchMetadataBeforePagination() throws Exception {
-        var store = new ReplayStore(directory, json);
+        var store = new ReplayStore(directory);
         for (int number = 0; number < 14; number++) {
             var value = match(new UUID(7, number), 1);
             store.save(new ReplayMatch(value.id(), value.tableId(), 1, 20 + number, value.participants(),
-                value.variant(), false, value.riichi(), null, null, null));
+                value.variant(), false, value.payload()));
         }
         assertEquals(new UUID(7, 13), store.list(owner, 0, "oWnEr", false).matches().getFirst().id());
         assertEquals(new UUID(7, 0), store.list(owner, 0, "  GUEST  ", true).matches().getFirst().id());
@@ -182,7 +183,7 @@ class ReplayStoreTest {
         var specific = store.list(owner, 0, new UUID(7, 3).toString(), false);
         assertEquals(1, specific.matches().size());
         assertEquals(new UUID(7, 3), specific.matches().getFirst().id());
-        assertEquals(specific, json.fromJson(json.toJson(specific), ReplayMatch.Index.class));
+        assertEquals(specific, ReplayCodec.decode(ReplayCodec.encode(specific), ReplayMatch.Index.class));
         assertTrue(store.list(owner, 0, "no such player", false).matches().isEmpty());
         assertThrows(IllegalArgumentException.class, () -> store.list(owner, 0, "x".repeat(81), false));
         assertThrows(IllegalArgumentException.class, () -> store.list(owner, 100_001, "", true));
@@ -191,9 +192,9 @@ class ReplayStoreTest {
     @Test void failedWritesAndOversizedOrCorruptReadsAreReported() throws Exception {
         Path blocked = directory.resolve("blocked");
         Files.writeString(blocked, "do not overwrite");
-        assertThrows(IOException.class, () -> new ReplayStore(blocked, json).save(match(UUID.randomUUID(), 1)));
+        assertThrows(IOException.class, () -> new ReplayStore(blocked).save(match(UUID.randomUUID(), 1)));
         assertEquals("do not overwrite", Files.readString(blocked));
-        var store = new ReplayStore(directory.resolve("valid"), json);
+        var store = new ReplayStore(directory.resolve("valid"));
         var match = match(UUID.randomUUID(), 1);
         store.save(match);
         Path archive = directory.resolve("valid").resolve(match.id() + ".json");
@@ -227,8 +228,8 @@ class ReplayStoreTest {
         var players = List.of(new ReplayMatch.Participant(owner, "Owner", false), new ReplayMatch.Participant(other, "Guest", false),
             new ReplayMatch.Participant(bot, "Third", false), new ReplayMatch.Participant(new UUID(1, 4), "Fourth", false));
         var match = new ReplayMatch(UUID.randomUUID(), new UUID(2, 1), 1, 2, players, MahjongVariant.SICHUAN, true,
-            null, null, new SichuanReplay(rules, List.of(recorder.finish(game))), null);
-        var store = new ReplayStore(directory, json);
+            new SichuanReplay(rules, List.of(recorder.finish(game))));
+        var store = new ReplayStore(directory);
         store.save(match);
         var index = store.list(owner, 0, "Owner", false);
         assertEquals(List.of(match.header()), index.matches());
@@ -255,9 +256,9 @@ class ReplayStoreTest {
             }
             var players = List.of(new ReplayMatch.Participant(owner,"Owner",false),new ReplayMatch.Participant(other,"Guest",false),
                 new ReplayMatch.Participant(bot,"Bot",true),new ReplayMatch.Participant(new UUID(1,4),"Fourth",true));
-            var match = new ReplayMatch(UUID.randomUUID(),new UUID(2,1),1,2,players,MahjongVariant.TAIWAN,false,null,null,null,
+            var match = new ReplayMatch(UUID.randomUUID(),new UUID(2,1),1,2,players,MahjongVariant.TAIWAN,false,
                 new TaiwanReplay(TaiwanGameState.Rules.of(preset.rules()),List.of(recorder.finish(game))));
-            var store = new ReplayStore(directory,json); store.save(match);
+            var store = new ReplayStore(directory); store.save(match);
             assertEquals(match,store.load(owner,match.id())); assertEquals(match,store.load(other,match.id()));
             assertTrue(store.list(owner,0,preset.rules().getName(),false).matches().isEmpty());
             assertTrue(store.list(owner,0,"Owner",false).matches().contains(match.header()));

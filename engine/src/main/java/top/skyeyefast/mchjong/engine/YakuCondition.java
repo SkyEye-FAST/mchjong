@@ -8,10 +8,6 @@ import java.util.Set;
 /** Bounded condition tree. Group predicates always apply to one interpretation, never merged decompositions. */
 public record YakuCondition(Type type, List<YakuCondition> children, List<String> values, int min, int max) {
     public enum Type { ALL, ANY, NOT, SHAPE, CLOSED, FLAGS, CATEGORIES, TILES, GROUPS, PAIR, WAIT, REDS, FLOWERS, SAME_SEQUENCES, THREE_SUIT_SEQUENCES, WINNING_TILE, OPEN_MELDS, CONSECUTIVE_TRIPLETS }
-    private static final Set<String> COMMON_FLAGS = Set.of("self_draw", "discard", "robbing_kong", "last_draw", "last_discard", "kong_replacement", "heavenly_win", "earthly_win", "human_win");
-    private static final Set<String> RIICHI_FLAGS = Set.of("riichi", "double_riichi", "ippatsu", "riichi_discard", "after_kong_discard");
-    private static final Set<String> TAIWAN_FLAGS = Set.of("ready", "heavenly_ready", "earthly_ready", "flower_replacement");
-
     public YakuCondition {
         Objects.requireNonNull(type);
         children = List.copyOf(children); values = List.copyOf(values);
@@ -19,24 +15,20 @@ public record YakuCondition(Type type, List<YakuCondition> children, List<String
             throw new IllegalArgumentException("Invalid condition bounds");
     }
 
-    public void validate(MahjongVariant variant, int depth, int[] nodes) {
+    void validate(AwardVocabulary vocabulary, int depth, int[] nodes) {
         if (depth > 3 || ++nodes[0] > 64) throw new IllegalArgumentException("Award condition is too complex");
         boolean logical = type == Type.ALL || type == Type.ANY || type == Type.NOT;
         if (logical) {
             if (children.isEmpty() || type == Type.NOT && children.size() != 1 || !values.isEmpty() || min != 0 || max != 0)
                 throw new IllegalArgumentException("Invalid logical condition");
-            children.forEach(c -> c.validate(variant, depth + 1, nodes));
+            children.forEach(c -> c.validate(vocabulary, depth + 1, nodes));
             return;
         }
         if (!children.isEmpty()) throw new IllegalArgumentException("Leaf condition has children");
         switch (type) {
-            case SHAPE -> allowed(values, variant == MahjongVariant.RIICHI ? Set.of("regular", "seven_pairs", "thirteen_orphans") : Set.of("regular"), true);
+            case SHAPE -> allowed(values, vocabulary.shapes(), true);
             case CLOSED -> allowed(values, Set.of("true", "false"), true);
-            case FLAGS -> {
-                var allowed = new HashSet<>(COMMON_FLAGS);
-                allowed.addAll(variant == MahjongVariant.RIICHI ? RIICHI_FLAGS : TAIWAN_FLAGS);
-                allowed(values, allowed, false);
-            }
+            case FLAGS -> allowed(values, vocabulary.flags(), false);
             case CATEGORIES -> allowed(values, Set.of("man", "pin", "sou", "wind", "dragon"), false);
             case TILES, PAIR, WINNING_TILE -> { if (values.isEmpty()) throw new IllegalArgumentException("Missing tile kinds"); values.forEach(Tile::parseKind); }
             case GROUPS -> {
@@ -47,8 +39,7 @@ public record YakuCondition(Type type, List<YakuCondition> children, List<String
             }
             case WAIT -> allowed(values, Set.of("pair", "two_sided", "closed", "edge", "triplet", "special"), false);
             case REDS, FLOWERS, SAME_SEQUENCES, THREE_SUIT_SEQUENCES, OPEN_MELDS, CONSECUTIVE_TRIPLETS -> {
-                if (!values.isEmpty() || type == Type.REDS && variant != MahjongVariant.RIICHI
-                    || type == Type.FLOWERS && variant != MahjongVariant.TAIWAN)
+                if (!values.isEmpty() || (type == Type.REDS || type == Type.FLOWERS) && !vocabulary.extraConditions().contains(type))
                     throw new IllegalArgumentException("Unavailable condition for variant");
             }
             default -> throw new IllegalArgumentException("Unsupported condition");

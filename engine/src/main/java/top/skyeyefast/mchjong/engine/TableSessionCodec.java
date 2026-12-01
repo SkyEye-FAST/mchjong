@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonPrimitive;
@@ -30,21 +29,15 @@ public final class TableSessionCodec {
 
     public static String save(TableSession session) {
         var histories = new LinkedHashMap<UUID, ReplayMatch>();
-        Gson full = session.variant() == MahjongVariant.MCR ? McrCodec.tableJson() : JSON;
+        var definition = VariantDefinitions.get(session.variant());
+        Gson full = definition.tableJson(JSON);
         Gson compact = full.newBuilder().registerTypeAdapter(ReplayMatch.class, (JsonSerializer<ReplayMatch>) (match, type, context) -> {
             var existing = histories.putIfAbsent(match.id(), match);
             if (existing != null && !existing.equals(match))
                 throw new IllegalArgumentException("Conflicting sealed replays for the same table match");
             return new JsonPrimitive(match.id().toString());
         }).create();
-        var state = compact.toJsonTree(switch (session.variant()) {
-            case RIICHI -> ((RiichiSession) session).save();
-            case MCR -> ((McrSession) session).save();
-            case SICHUAN -> ((SichuanSession) session).save();
-            case TAIWAN -> ((TaiwanSession) session).save();
-        }).getAsJsonObject();
-        if (session.variant() == MahjongVariant.TAIWAN && !state.get("replay").isJsonNull())
-            state.add("completed", JsonNull.INSTANCE);
+        var state = definition.saveTable(session, compact);
         checkStateSize(state);
 
         var envelope = new JsonObject();
@@ -73,13 +66,9 @@ public final class TableSessionCodec {
         MahjongVariant variant = MahjongVariant.valueOf(envelope.get("variant").getAsString());
         var state = envelope.getAsJsonObject("state");
         checkStateSize(state);
-        restoreHistory(state, variant, envelope.getAsJsonObject("replays"));
-        TableSession session = switch (variant) {
-            case RIICHI -> RiichiCodec.restore(state);
-            case MCR -> McrCodec.restoreTableState(state);
-            case SICHUAN -> SichuanCodec.restoreTableState(state);
-            case TAIWAN -> TaiwanCodec.restoreTableState(state);
-        };
+        var definition = VariantDefinitions.get(variant);
+        restoreHistory(state, definition, envelope.getAsJsonObject("replays"));
+        TableSession session = definition.restoreTable(state);
         if (session.variant() != variant) throw new IllegalArgumentException("Table variant does not match its state");
         return session;
     }
@@ -88,29 +77,16 @@ public final class TableSessionCodec {
         if (JSON.toJson(state).length() > MAX_CHARS) throw new IllegalArgumentException("Table session exceeds its size limit");
     }
 
-    private static void restoreHistory(JsonObject state, MahjongVariant variant, JsonObject histories) {
+    private static void restoreHistory(JsonObject state, VariantDefinition definition, JsonObject histories) {
         var used = new HashSet<String>();
         var pending = new JsonArray();
         for (var reference : state.getAsJsonArray("archiveQueue")) pending.add(resolve(reference, histories, used));
         state.add("archiveQueue", pending);
-        var activeState = variant == MahjongVariant.RIICHI ? state.get("game") : state;
+        var activeState = definition.activeReplayState(state);
         if (!activeState.isJsonNull()) {
             var active = activeState.getAsJsonObject();
             var reference = active.get("replay");
-            if (!reference.isJsonNull()) {
-                var replay = resolve(reference, histories, used);
-                active.add("replay", replay);
-                if (variant == MahjongVariant.TAIWAN) {
-                    if (!state.get("completed").isJsonNull())
-                        throw new IllegalArgumentException("Duplicate Taiwan completed hand history");
-                    var completed = new JsonArray();
-                    var hands = replay.getAsJsonObject("taiwan").getAsJsonArray("hands");
-                    int count = hands.size() - (state.getAsJsonObject("game").get("settlement").isJsonNull() ? 0 : 1);
-                    // The current hand still belongs to live state until the next deal.
-                    for (int i = 0; i < count; i++) completed.add(hands.get(i).getAsJsonObject().get("finalState"));
-                    state.add("completed", completed);
-                }
-            }
+            if (!reference.isJsonNull()) active.add("replay", resolve(reference, histories, used));
         }
         if (!used.equals(histories.keySet())) throw new IllegalArgumentException("Unreferenced table replay history");
     }

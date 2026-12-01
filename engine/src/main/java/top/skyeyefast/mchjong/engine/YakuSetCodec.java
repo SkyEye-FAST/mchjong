@@ -27,7 +27,7 @@ public final class YakuSetCodec {
         if (json.length() > MAX_CHARS) throw new IllegalArgumentException("Award set exceeds document limit");
         return json;
     }
-    public static YakuSet decode(String json) { return SichuanCodec.decode(json, YakuSet.class, MAX_CHARS); }
+    public static YakuSet decode(String json) { return StrictJson.decode(json, YakuSet.class, MAX_CHARS); }
     /** Binds a selection to the definition the player reviewed, including its localized descriptions. */
     public static String digest(YakuSet value) {
         try {

@@ -1,7 +1,7 @@
 package top.skyeyefast.mchjong.engine
 
-private val ReplayMatch.rules: RiichiRules get() = requireNotNull(riichi).rules
-private val ReplayMatch.hands: List<ReplayHand> get() = requireNotNull(riichi).hands
+private val ReplayMatch.rules: RiichiRules get() = payload(RiichiReplay::class.java).rules
+private val ReplayMatch.hands: List<ReplayHand> get() = payload(RiichiReplay::class.java).hands
 
 /** A read-only timeline. It never sends game actions or exposes any still-playing hand. */
 object ReplayPlayback {

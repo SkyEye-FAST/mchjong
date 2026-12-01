@@ -14,7 +14,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
-import top.skyeyefast.mchjong.engine.RiichiSession;
+import top.skyeyefast.mchjong.engine.TableSession;
 
 /** Recipient-bound requests; only world policy can permit safe, explicit invitation teleportation. */
 public final class TableInvitations {
@@ -40,11 +40,11 @@ public final class TableInvitations {
     }
 
     public static int invite(ServerPlayer sender, ServerPlayer recipient) throws CommandSyntaxException {
-        MahjongTableBlockEntity table = TableCommands.table(sender);
-        RiichiSession game = table.participantSession(sender);
+        MahjongTableBlockEntity table = TableCommands.roomTable(sender);
+        TableSession room = table.participantRoom(sender);
         if (!WorldSettings.of(sender.level().getServer()).policy().invitationsEnabled()
-            || !game.lobby() || recipient == sender || recipient.isSpectator()
-            || game.seatOf(recipient.getUUID()) >= 0 || game.roomView(null).seats().stream()
+            || !room.lobby() || recipient == sender || recipient.isSpectator()
+            || room.seatOf(recipient.getUUID()) >= 0 || room.roomView(null).seats().stream()
                 .allMatch(seat -> seat.participant().id() != null))
             throw TableCommands.error("message.mchjong.invite_unavailable");
         var server = sender.level().getServer();
@@ -57,7 +57,7 @@ public final class TableInvitations {
             && invitation.recipient().equals(recipient.getUUID()));
         UUID token = UUID.randomUUID();
         BlockPos pos = table.getBlockPos();
-        inbox.pending.put(token, new Invitation(sender.getUUID(), recipient.getUUID(), game.tableId(),
+        inbox.pending.put(token, new Invitation(sender.getUUID(), recipient.getUUID(), room.tableId(),
             sender.level().dimension(), pos, now + LIFETIME, WorldSettings.of(server).policy().invitationTeleport()));
         Component accept = Component.translatable("ui.mchjong.invite_accept").withStyle(style -> style
             .withColor(ChatFormatting.GREEN).withUnderlined(true)
@@ -91,16 +91,16 @@ public final class TableInvitations {
         }
         ServerLevel level = server.getLevel(invitation.dimension());
         BlockPos pos = invitation.pos();
-        if (level == null || !level.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
-            || !(level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table) || sender == null
-            || table.participantSession(sender) == null || !table.participantSession(sender).tableId().equals(invitation.tableId())
-            || !table.participantSession(sender).lobby()) {
+        var table = level != null && level.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+            && level.getBlockEntity(pos) instanceof MahjongTableBlockEntity loadedTable ? loadedTable : null;
+        TableSession room = table != null && sender != null ? table.participantRoom(sender) : null;
+        if (room == null || !room.tableId().equals(invitation.tableId()) || !room.lobby()) {
             inbox.pending.remove(token);
             throw TableCommands.error("message.mchjong.invite_expired");
         }
         if (!recipient.isAlive() || recipient.isSpectator() || recipient.isPassenger())
             throw TableCommands.error("message.mchjong.invite_unavailable");
-        var view = table.participantSession(sender).roomView(null);
+        var view = room.roomView(null);
         boolean remote = recipient.level() != level || recipient.distanceToSqr(pos.getCenter()) > 36;
         if (remote && (!invitation.teleportOffered() || !WorldSettings.of(server).policy().invitationTeleport()))
             throw TableCommands.error("message.mchjong.invite_approach");
@@ -121,7 +121,7 @@ public final class TableInvitations {
                 return 1;
             }
             table.sit(recipient, seat);
-            if (table.participantSession(recipient) != null) {
+            if (table.participantRoom(recipient) != null) {
                 inbox.pending.remove(token);
                 sender.sendSystemMessage(Component.translatable("message.mchjong.invite_joined", recipient.getDisplayName()));
                 return 1;

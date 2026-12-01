@@ -118,7 +118,7 @@ class TaiwanCustomYakuTest {
         val hand = recorder.finish(game)
         val players = (0..3).map { ReplayMatch.Participant(UUID(80, it.toLong()), "Player $it", it != 0) }
         val replay = ReplayMatch(UUID.randomUUID(), UUID(81,1), 1,2,players, MahjongVariant.TAIWAN, false,
-            null,null,null,TaiwanReplay(TaiwanGameState.Rules.of(rules),listOf(hand)))
+            TaiwanReplay(TaiwanGameState.Rules.of(rules),listOf(hand)))
         val restored = ReplayCodec.decode(ReplayCodec.encode(replay), ReplayMatch::class.java)
         ReplayCodec.validate(restored)
         assertTrue(TaiwanReplayPlayback.samePosition(game.save(), TaiwanReplayPlayback.timeline(restored, 0).frames().last().state()))

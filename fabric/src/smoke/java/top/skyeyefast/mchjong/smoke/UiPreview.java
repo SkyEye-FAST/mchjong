@@ -309,7 +309,7 @@ public final class UiPreview implements ClientModInitializer {
 
     private static top.skyeyefast.mchjong.engine.ReplayMatch newestReplay(net.minecraft.server.MinecraftServer server, java.util.UUID player) {
         var store = new top.skyeyefast.mchjong.replay.ReplayStore(server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
-            .resolve("data/mchjong/replays"), top.skyeyefast.mchjong.network.TableNetworking.JSON);
+            .resolve("data/mchjong/replays"));
         try {
             var index = store.list(player, 0, "", false);
             return index.matches().isEmpty() ? null : store.load(player, index.matches().getFirst().id());

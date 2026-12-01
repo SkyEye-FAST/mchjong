@@ -14,6 +14,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed
 
+- Save replays and tables in a format that earlier versions of MChjong cannot open. Replays and tables saved by earlier versions remain readable.
 - Size the tiles of each variant after the tile sets used on real automatic tables, and fit hands, walls, rivers and melds to the new sizes.
 - Give each table sound effect its own subtitle written like the vanilla subtitles of each language, instead of reusing action labels and terms such as the former Chinese wording for placing called tiles.
 - Redesign the interface after the table: screens are felt in a wooden frame, controls are tiles with the primary action in brass and destructive actions in lacquer red, chosen rules and pages are turned face up, and results show the hand's tiles side by side, the scoring rows on a receipt, the points in large figures and the hand grade as a seal.
@@ -43,6 +44,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Keep the replay controls on screen in small windows by giving the wall and hand controls a row of their own when one row does not fit.
 - Draw riichi and honba sticks in their real proportions with their counts beside them, instead of squeezing them into small blocks.
 - Keep quick toggles visible throughout active hands in every variant, and keep announcements, status messages, and turn controls clear of the seated player cards.
+- Fix invitations in MCR, Sichuan mahjong, and Taiwanese mahjong rooms. Show player names in the scoring-card drawer at Sichuan mahjong and Taiwanese mahjong tables and return players to the table when they close it during play.
+- Center action-button captions and tile previews on the button face in the immersive view at MCR, Sichuan mahjong, and Taiwanese mahjong tables, so they clear the lower edge.
 
 ## [0.10.0] - 2026-10-17
 

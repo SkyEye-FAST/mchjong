@@ -7,7 +7,7 @@ import java.util.Objects;
 public record SichuanReplayHand(int number, List<Integer> initialPoints, SichuanWall.State opening,
                                 List<List<Integer>> initialHands, List<Integer> voidSuits,
                                 List<Decision> decisions, List<Event> events,
-                                SichuanSettlement.Result result, List<Integer> finalPoints) {
+                                SichuanSettlement.Result result, List<Integer> finalPoints) implements ReplayPayload.Hand {
     public enum Kind { VOID_SUIT, VOID_SUITS, DRAW, DISCARD, RESPONSE, PASS, ADDED_KONG, PUNG, KONG, WIN, PAYMENT, SETTLEMENT }
 
     public record Event(Kind kind, int actionCursor, int seat, int tile, int ledgerId) {

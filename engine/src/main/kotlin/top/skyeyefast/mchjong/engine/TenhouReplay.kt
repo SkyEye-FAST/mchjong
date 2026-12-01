@@ -2,10 +2,10 @@ package top.skyeyefast.mchjong.engine
 
 import java.time.Instant
 
-private val ReplayMatch.rules: RiichiRules get() = requireNotNull(riichi).rules
-private val ReplayMatch.hands: List<ReplayHand> get() = requireNotNull(riichi).hands
-private val ReplayMatch.initialDealer: Int get() = requireNotNull(riichi).initialDealer
-private val ReplayMatch.redFives: RedFives get() = requireNotNull(riichi).redFives
+private val ReplayMatch.rules: RiichiRules get() = payload(RiichiReplay::class.java).rules
+private val ReplayMatch.hands: List<ReplayHand> get() = payload(RiichiReplay::class.java).hands
+private val ReplayMatch.initialDealer: Int get() = payload(RiichiReplay::class.java).initialDealer
+private val ReplayMatch.redFives: RedFives get() = payload(RiichiReplay::class.java).redFives
 
 /**
  * Tenhou /6 JSON interchange, mlog 2.3 (not compressed XML .mjlog).

@@ -20,7 +20,7 @@ import java.util.function.ToIntFunction;
  * Mutable room lifecycle shared by the built-in rule runtimes; server adapters serialize access.
  * Seats are zero-based room positions, reassigned by the wind lottery before play.
  */
-public abstract sealed class TableSession permits RiichiSession, McrSession, SichuanSession, TaiwanSession {
+public abstract class TableSession {
     public enum Lifecycle { LOBBY, PLAYING, FINISHED }
     public static final int AWAY_GRACE_TICKS = 5 * 20;
     public static final int IDLE_MATCH_TICKS = 15 * 60 * 20;
@@ -337,12 +337,7 @@ public abstract sealed class TableSession permits RiichiSession, McrSession, Sic
             || expectedDecision != decision || exitVote != null
             || seating.stage != RoomSeating.Stage.GATHERING) return null;
         for (Participant participant : participants) if (participant.bot) return null;
-        TableSession replacement = switch (selected) {
-            case RIICHI -> new RiichiSession(tableId, RiichiPreset.MAHJONG_SOUL_4, seed);
-            case MCR -> new McrSession(tableId, seed);
-            case SICHUAN -> new SichuanSession(tableId, seed);
-            case TAIWAN -> new TaiwanSession(tableId, seed);
-        };
+        TableSession replacement = VariantDefinitions.get(selected).createSession(tableId, seed);
         for (int seat = 0; seat < replacement.capacity; seat++)
             if (seat < capacity && participants[seat].id != null)
                 replacement.participants[seat] = Participant.restore(participants[seat].snapshot());
@@ -903,7 +898,8 @@ public abstract sealed class TableSession permits RiichiSession, McrSession, Sic
             Objects.requireNonNull(lifecycle);
             participants = List.copyOf(participants);
             automation = List.copyOf(automation);
-            if (automation.size() != 4 || variant != MahjongVariant.RIICHI && convenienceHints) throw new IllegalArgumentException("Invalid automation preferences");
+            if (automation.size() != 4 || convenienceHints && !VariantDefinitions.get(variant).supportsConvenienceHints())
+                throw new IllegalArgumentException("Invalid automation preferences");
             if (capacity != 3 && capacity != 4
                 || participants.size() != 4 || revision < 1 || revision >= Long.MAX_VALUE - 1
                 || decision < 1 || decision >= Long.MAX_VALUE - 1 || exitVoteSequence < 0

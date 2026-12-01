@@ -182,12 +182,7 @@ public final class TableCommands {
     static CommandSyntaxException error(String key) {
         return new SimpleCommandExceptionType(Component.translatable(key)).create();
     }
-    static MahjongTableBlockEntity table(ServerPlayer player) throws CommandSyntaxException {
-        var table = roomTable(player);
-        if (table.participantSession(player) != null) return table;
-        throw error("message.mchjong.seat_required");
-    }
-    private static MahjongTableBlockEntity roomTable(ServerPlayer player) throws CommandSyntaxException {
+    static MahjongTableBlockEntity roomTable(ServerPlayer player) throws CommandSyntaxException {
         if (player.isAlive() && !player.isSpectator() && player.getVehicle() instanceof SeatEntity seat
             && player.level().getBlockEntity(seat.tablePos()) instanceof MahjongTableBlockEntity table
             && table.participantRoom(player) != null) return table;

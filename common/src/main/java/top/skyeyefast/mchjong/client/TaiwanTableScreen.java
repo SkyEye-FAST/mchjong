@@ -420,13 +420,20 @@ public final class TaiwanTableScreen extends Screen {
         }
         @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
             renderSurface(g);
-            float s = contentScale(); int icons = TableSettings.get().actionTiles ? action.tiles().size() * 10 : 0;
-            g.pose().pushMatrix(); g.pose().translate(getX() + 4, getY() + Math.round(4 * s)); g.pose().scale(s, s);
-            int textWidth = (int) (width / s) - icons - 8;
-            MahjongUi.text(g, font, getMessage(), 0, 5, textWidth, style().caption(), false);
+            float scale = contentScale();
+            int icons = TableSettings.get().actionTiles ? action.tiles().size() * 10 : 0;
+            int faceCenterY = MahjongUi.faceCenter(getY(), height, lifted()) + 4;
+            g.pose().pushMatrix();
+            g.pose().translate(getX() + 4, faceCenterY);
+            g.pose().scale(scale, scale);
+            int textWidth = (int) (width / scale) - icons - 8;
+            MahjongUi.text(g, font, getMessage(), 0, -4, textWidth, style().caption(), false);
             setTooltip(font.width(getMessage()) <= textWidth && (icons > 0 || action.tiles().isEmpty()) ? null : details);
             var deck = table().clientTaiwanDeck();
-            for (int i = 0; icons > 0 && i < action.tiles().size(); i++) TileGui.tileArtwork(g, action.tiles().get(i), textWidth + i * 10, 0, 9,
+            int iconWidth = 9;
+            int iconHeight = Math.round(iconWidth * TileDimensions.LARGE.ratio());
+            g.pose().translate(0, -iconHeight / 2f);
+            for (int i = 0; icons > 0 && i < action.tiles().size(); i++) TileGui.tileArtwork(g, action.tiles().get(i), textWidth + i * 10, 0, iconWidth,
                 false, false, false, false, 0, deck.preset(), deck.material(), deck.back(), deck.backPreset(), tile -> TileMesh.artwork(deck.tile(tile)));
             g.pose().popMatrix();
         }

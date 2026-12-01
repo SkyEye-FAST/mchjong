@@ -1,0 +1,48 @@
+package top.skyeyefast.mchjong.engine;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import top.skyeyefast.mchjong.engine.stats.MatchSummary;
+import top.skyeyefast.mchjong.engine.stats.RiichiStatistics;
+import static top.skyeyefast.mchjong.engine.YakuSet.RewardType.HAN;
+import static top.skyeyefast.mchjong.engine.YakuSet.RewardType.YAKUMAN;
+
+final class RiichiDefinition implements VariantDefinition {
+    @Override public MahjongVariant variant() { return MahjongVariant.RIICHI; }
+    @Override public TableSession createSession(UUID tableId, long seed) {
+        return new RiichiSession(tableId, RiichiPreset.MAHJONG_SOUL_4, seed);
+    }
+    @Override public Set<Integer> seatCounts() { return Set.of(3, 4); }
+    @Override public boolean supportsConvenienceHints() { return true; }
+
+    @Override public JsonObject saveTable(TableSession session, Gson json) {
+        return json.toJsonTree(((RiichiSession) session).save()).getAsJsonObject();
+    }
+    @Override public TableSession restoreTable(JsonObject state) { return RiichiCodec.restore(state); }
+    @Override public JsonElement activeReplayState(JsonObject state) { return state.get("game"); }
+
+    @Override public Class<RiichiReplay> replayType() { return RiichiReplay.class; }
+    @Override public Class<RiichiRules> replayRulesType() { return RiichiRules.class; }
+    @Override public void validateReplayHeader(ReplayMatch.Header header) {
+        if (!header.exactScores().isEmpty() || header.names().size() != header.rules(RiichiRules.class).players())
+            throw new IllegalArgumentException("Invalid Riichi replay header");
+    }
+    @Override public void validateReplayHand(ReplayMatch match, int hand) { ReplayPlayback.timeline(match, hand); }
+    @Override public MatchSummary summarize(ReplayMatch match, int seat) { return RiichiStatistics.summarize(match, seat); }
+
+    @Override public Optional<AwardVocabulary> awards() { return Optional.of(Awards.VOCABULARY); }
+
+    private static final class Awards {
+        private static final Set<String> FIXED_NATIVE_AWARDS = Set.of(YakuCatalog.awardId("Nagashi"), YakuCatalog.awardId("Renhou"));
+        private static final AwardVocabulary VOCABULARY = new AwardVocabulary(Set.of("regular", "seven_pairs", "thirteen_orphans"),
+            AwardVocabulary.withCommonFlags("riichi", "double_riichi", "ippatsu", "riichi_discard", "after_kong_discard"),
+            Set.of(YakuCondition.Type.REDS), Set.of(HAN, YAKUMAN), YakuCatalog.nativeIds(),
+            (reward, id) -> YakuCatalog.customExclusionIds().contains(id)
+                || reward == YAKUMAN && YakuCatalog.nativeIds().contains(id) && !FIXED_NATIVE_AWARDS.contains(id),
+            (reward, excluded) -> reward != HAN || excluded != YAKUMAN);
+    }
+}

@@ -139,6 +139,7 @@ public final class TaiwanCodec {
     // including explicit nulls, so missing chronology or passing fields cannot change resumed play.
     private static void requireFields(JsonElement value, Type type) {
         if (value.isJsonNull()) return;
+        if (ReplayJson.requireFields(value, type, TaiwanCodec::requireFields)) return;
         if (type instanceof ParameterizedType list && (list.getRawType() == java.util.List.class || list.getRawType() == java.util.Set.class)) {
             if (!value.isJsonArray()) throw new JsonParseException("Expected a collection");
             if (list.getRawType() == java.util.Set.class && new HashSet<>(value.getAsJsonArray().asList()).size() != value.getAsJsonArray().size())
