@@ -3,6 +3,7 @@ package top.skyeyefast.mchjong.client;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.McrDiscard;
 import top.skyeyefast.mchjong.engine.McrGame;
 import top.skyeyefast.mchjong.engine.Meld;
@@ -74,8 +75,8 @@ class McrLayoutTest {
     }
 
     @Test void flowersShareTheLeftPublicAreaAndHandIndicesKeepTheirSourceIdentity() {
-        var publicArea = ChineseTableLayout.publicArea(List.of(), 8, 13, false, 0,
-            new ArrayList<>(), TileDimensions.LARGE);
+        var publicArea = ChineseTableLayout.publicArea(List.of(), 8, 13, false, false, 0,
+            new ArrayList<>(), TileDimensions.LARGE, MahjongVariant.MCR);
         assertEquals(8, publicArea.flowers().size());
         assertTrue(publicArea.flowers().getFirst().x < 0);
         var game = new McrGame(711);

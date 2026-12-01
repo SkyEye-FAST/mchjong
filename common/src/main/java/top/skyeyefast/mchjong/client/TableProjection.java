@@ -17,6 +17,11 @@ final class TableProjection {
 
     static double scale(double z, double height) { return 1 / (1 - (.694 * z + .72 * height) / 1500); }
 
+    /** Vertical displacement at the near rail, in units of its horizontal scale. */
+    static double railY(double rail, double z, double height) {
+        return (project(0, rail + z, height).y() - project(0, rail, 0).y()) / (ZOOM * scale(rail, 0));
+    }
+
     /** Local font axes on the table plane, including the camera's shear and foreshortening. */
     static org.joml.Matrix4f surface(int side, double x, double z, double height) {
         var origin = seat(side, x, z, height);

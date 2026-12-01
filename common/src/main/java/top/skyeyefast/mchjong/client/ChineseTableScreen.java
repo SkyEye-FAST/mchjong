@@ -108,9 +108,9 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             var player = tableBoard.seats().get(viewerSeat);
             var tiles = new ArrayList<>(player.hand());
             if (player.drawn() >= 0 && tiles.remove(Integer.valueOf(player.drawn()))) tiles.add(player.drawn());
-            int flowers = player.norths().size();
-            hand = new TableHand(tiles, player.drawn(), player.melds(), flowers, viewerSeat,
-                TableCanvas.WIDTH, TableCanvas.HEIGHT - 60, 58, true, definition.variant());
+            hand = new TableHand(tiles, player.drawn(), player.melds(), player.norths(), viewerSeat,
+                TableCanvas.WIDTH, TableHand.LIVE_IMMERSIVE_BOTTOM, TableHand.IMMERSIVE_TILE_WIDTH, true,
+                definition.variant(), player.exposed(), automation.immersiveHandClearance(uiWidth()));
         }
         if (room.exitVote() != null) {
             TableExitControls.voteButtons(pos, room, uiWidth(), uiHeight(), contentScale()).forEach(this::addRenderableWidget);
@@ -269,7 +269,7 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
                 g.fill(0, 0, TableCanvas.WIDTH, TableCanvas.HEIGHT, MahjongUi.INPUT);
                 var deck = state().deck(); var animation = TableAnimation.of(table()); long now = Util.getMillis();
                 board.render(g, state().model().board(), deck.preset(), animation.riverSuppressed(now), deck.material(), deck.back(), deck.backPreset(),
-                    state().cloth(), animation, now, tile -> TileMesh.artwork(deck.tile(tile)));
+                    state().cloth(), animation, now, tile -> TileMesh.artwork(deck.tile(tile)), hand != null);
             }
             hovered = transform.contains(mouseX, mouseY) ? pick(mx, my) : Tile.ABSENT;
             float s = contentScale();
@@ -286,19 +286,16 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             }
             if (board != null) {
                 var deck = state().deck();
-                TableAnimation.of(table()).render(g, board, hand, TableCanvas.HEIGHT - 60, Util.getMillis(),
+                TableAnimation.of(table()).render(g, board, hand, TableHand.LIVE_IMMERSIVE_BOTTOM, Util.getMillis(),
                     deck.preset(), deck.material(), deck.back(), deck.backPreset(), tile -> TileMesh.artwork(deck.tile(tile)));
             }
             g.pose().pushPose(); g.pose().translate(0, 0, 600);
             TableExitControls.renderVote(g, font, table().clientRoom(), uiWidth(), uiHeight(), s);
             super.render(g, mx, my, partialTick);
-            if (table().clientRoom().exitVote() == null && (turnClock == null || !turnClock.visible)
+            if (!immersive() && table().clientRoom().exitVote() == null && (turnClock == null || !turnClock.visible)
                 && state().model().handling().state() != null && TableHandling.context(state().model()).action() >= 0) {
                 var help = Component.translatable(TableHandling.context(state().model()).help());
-                g.pose().pushPose(); g.pose().scale(s, s, 1);
-                MahjongUi.text(g, font, help, immersive() ? 106 : 8, (int) (uiHeight() / s) - 11,
-                    (int) (uiWidth() / s) - (immersive() ? 118 : 16), MahjongUi.MUTED, false);
-                g.pose().popPose();
+                MahjongUi.text(g, font, help, 8, uiHeight() - 11, uiWidth() - 16, MahjongUi.MUTED, false);
             }
             if (hovered >= 0 && table().clientRoom().exitVote() == null) g.renderTooltip(font, tileLabel(hovered), mx, my);
             dice.renderTooltip(g, mx, my);

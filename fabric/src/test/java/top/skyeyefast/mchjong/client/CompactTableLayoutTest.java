@@ -124,7 +124,7 @@ class CompactTableLayoutTest {
         var base = base(RiichiPreset.TENHOU_4);
         var player = new RiichiView.Seat(false, "Test", true, false, false, 25000,
             List.of(0, 4, 8), 4, List.of(), List.of(), List.of(), false, false, false);
-        var hand = new TableHand(player, 0, 640, 400, 32, true);
+        var hand = new TableHand(player, 0, 640, 400, 32, true, TableCanvas.toggleColumnRight() / 2);
         assertEquals(hand.tileWidth(), hand.centerX(8) - hand.centerX(4));
         var point = hand.point(4);
         assertEquals(4, hand.pick(point.x(), point.y(), Tile.ABSENT));
