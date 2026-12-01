@@ -25,7 +25,7 @@ class McrResultTest {
                 initial.seats(), List.of(), false, false, win, List.of(), initial.handling());
             var participants = IntStream.range(0, 4).mapToObj(i -> new TableParticipant(new UUID(0, i + 1), "Player " + i)).toList();
             for (int viewer : List.of(0, -1)) {
-                var row = TableResultState.mcr(view, participants, viewer).wins().get(0).rows().get(0);
+                var row = McrTableAdapter.result(view, participants, viewer).wins().get(0).rows().get(0);
                 assertEquals("mcr.mchjong.fan." + (mixed ? "mixed_kong_pair" : "two_melded_kongs"),
                     ((TranslatableContents) row.label().getContents()).getKey());
                 assertEquals(Integer.toString(points), row.badge().getString());

@@ -18,6 +18,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import top.skyeyefast.mchjong.engine.RedFives;
+import top.skyeyefast.mchjong.item.ChineseDeck;
 import top.skyeyefast.mchjong.item.FurnitureWood;
 import top.skyeyefast.mchjong.item.MahjongComponents;
 import top.skyeyefast.mchjong.item.MahjongSupplies;
@@ -78,8 +79,8 @@ final class EquipmentLifecycleSmoke {
         table.installCloth(new ItemStack(MahjongContent.CLOTH_ITEM));
         check(table.preparationProblems(riichi, true).isEmpty(), "Complete Riichi set rejected");
         check(table.preparationProblems(mcr, true).equals(List.of(top.skyeyefast.mchjong.engine.PreparationProblem.FLOWERS)), "Missing flowers diagnosis");
-        check(table.preparationProblems(sichuan, true).isEmpty() && top.skyeyefast.mchjong.item.SichuanDeck.select(box) != null
-            && top.skyeyefast.mchjong.item.McrDeck.select(box) == null, "Variant stock admission disagrees with diagnosis");
+        check(table.preparationProblems(sichuan, true).isEmpty() && ChineseDeck.select(box, ChineseDeck.Composition.SUITED_ONLY) != null
+            && ChineseDeck.select(box, ChineseDeck.Composition.WITH_FLOWERS) == null, "Variant stock admission disagrees with diagnosis");
         var contents = MahjongSupplies.contents(box);
         MahjongComponents.color(contents.get(0), DyeColor.RED);
         MahjongSupplies.setContents(box, contents); table.boxes().setItem(0, box);

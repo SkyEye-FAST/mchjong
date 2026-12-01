@@ -3,21 +3,25 @@ package top.skyeyefast.mchjong.client;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.TableRoomView;
 import top.skyeyefast.mchjong.network.PayloadPackets;
 import top.skyeyefast.mchjong.network.TableSeatPayload;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 import top.skyeyefast.mchjong.world.SeatEntity;
 
-/** Rule-specific snapshot adapter for the shared preparation interface. */
-public final class TaiwanLobbyScreen extends Screen implements TableScreens.Lobby {
+/** The preparation interface for a Chinese mahjong table. */
+final class ChineseLobbyScreen extends Screen implements TableScreens.Lobby {
+    private final ChineseClientDefinition definition;
     private final BlockPos pos;
     private final RoomLobby lobby;
-    public TaiwanLobbyScreen(BlockPos pos) {
-        super(Component.translatable("variant.mchjong.taiwan"));
+    ChineseLobbyScreen(ChineseClientDefinition definition, BlockPos pos) {
+        super(definition.name());
+        this.definition = definition;
         this.pos = pos.immutable();
         lobby = new RoomLobby(this, this.pos, this::rebuild);
+    }
+    boolean matches(ChineseClientDefinition definition, BlockPos pos) {
+        return this.definition == definition && this.pos.equals(pos);
     }
     @Override public BlockPos tablePos() { return pos; }
     public TableRoomView room() { return table() == null ? null : table().clientRoom(); }

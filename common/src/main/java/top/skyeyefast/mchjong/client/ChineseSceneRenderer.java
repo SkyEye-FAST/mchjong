@@ -3,34 +3,36 @@ package top.skyeyefast.mchjong.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import java.util.List;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.function.ToIntFunction;
+import net.minecraft.Util;
 import net.minecraft.client.renderer.MultiBufferSource;
-import top.skyeyefast.mchjong.item.SichuanDeck;
+import net.minecraft.world.phys.Vec3;
+import top.skyeyefast.mchjong.client.ChineseTableScene.Piece;
+import top.skyeyefast.mchjong.item.ChineseDeck;
+import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
-/** Render Sichuan scene poses using the shared tile meshes; no room or rule state is read here. */
-public final class SichuanSceneRenderer {
+/** Draw a physical Chinese mahjong table using the shared tile meshes and controls. */
+final class ChineseSceneRenderer {
     private enum Layer { BACK, BODY, FACE, PATTERN, OUTLINE }
-    private SichuanSceneRenderer() {}
+    private ChineseSceneRenderer() {}
 
-    public static void render(List<SichuanTableScene.Piece> pieces, SichuanDeck deck,
-                              PoseStack pose, MultiBufferSource buffers, int light) {
-        render(pieces, deck, pose, buffers, light, piece -> 0, piece -> false);
+    static void render(ChineseTableModel model, ChineseDeck deck, MahjongTableBlockEntity table,
+                       PoseStack pose, MultiBufferSource buffers, int light,
+                       ToIntFunction<Piece> highlight, Predicate<Piece> selected, Function<Piece, Vec3> offset) {
+        pose.pushPose();
+        pose.translate(.5, 0, .5);
+        renderPieces(ChineseTableScene.build(model), deck, pose, buffers, light, highlight, selected,
+            TableAnimation.of(table), Util.getMillis(), offset);
+        if (table.automatic()) TableIndicator.render(model, pose, buffers, light);
+        TableDice.renderWorld(model, pose, buffers, light);
+        pose.popPose();
     }
 
-    public static void render(List<SichuanTableScene.Piece> pieces, SichuanDeck deck,
-                              PoseStack pose, MultiBufferSource buffers, int light,
-                              java.util.function.ToIntFunction<SichuanTableScene.Piece> highlight,
-                              java.util.function.Predicate<SichuanTableScene.Piece> selected) {
-        render(pieces, deck, pose, buffers, light, highlight, selected, null, 0);
-    }
-    static void render(List<SichuanTableScene.Piece> pieces, SichuanDeck deck, PoseStack pose, MultiBufferSource buffers, int light,
-                       java.util.function.ToIntFunction<SichuanTableScene.Piece> highlight, java.util.function.Predicate<SichuanTableScene.Piece> selected,
-                       TableAnimation animation, long now) {
-        render(pieces, deck, pose, buffers, light, highlight, selected, animation, now, piece -> net.minecraft.world.phys.Vec3.ZERO);
-    }
-
-    static void render(List<SichuanTableScene.Piece> pieces, SichuanDeck deck, PoseStack pose, MultiBufferSource buffers, int light,
-                       java.util.function.ToIntFunction<SichuanTableScene.Piece> highlight, java.util.function.Predicate<SichuanTableScene.Piece> selected,
-                       TableAnimation animation, long now, java.util.function.Function<SichuanTableScene.Piece, net.minecraft.world.phys.Vec3> offset) {
+    private static void renderPieces(List<Piece> pieces, ChineseDeck deck, PoseStack pose, MultiBufferSource buffers, int light,
+                                     ToIntFunction<Piece> highlight, Predicate<Piece> selected, TableAnimation animation,
+                                     long now, Function<Piece, Vec3> offset) {
         var order = deck.material() == top.skyeyefast.mchjong.item.TileMaterial.GLASS
             ? new Layer[]{Layer.FACE, Layer.BACK, Layer.BODY, Layer.PATTERN, Layer.OUTLINE} : Layer.values();
         for (var layer : order) {
@@ -45,7 +47,7 @@ public final class SichuanSceneRenderer {
                 int color = layer == Layer.OUTLINE ? highlight.applyAsInt(piece) : 0;
                 if (layer == Layer.OUTLINE && color == 0) continue;
                 pose.pushPose();
-                var frame = animation == null ? new TableAnimation.Pose(piece.position(), piece.yaw(), piece.flat() ? piece.back() ? 90 : -90 : 0, piece.tile(), piece.back()) : animation.worldPose(piece, now);
+                var frame = animation.worldPose(piece, now);
                 var position = frame.position().add(offset.apply(piece));
                 pose.translate(position.x, position.y + (selected.test(piece) ? .035 : 0), position.z);
                 pose.mulPose(Axis.YP.rotationDegrees(frame.yaw()));

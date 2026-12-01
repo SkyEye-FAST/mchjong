@@ -15,12 +15,12 @@ class SichuanPresentationTest {
         var game = new SichuanGame(711);
         var declaration = game.view(0);
         assertNull(declaration.result());
-        assertEquals("—", TableBoardState.live(declaration).indicator().seats().get(1).getString());
-        assertTrue(TableBoardState.live(declaration).seats().get(1).hand().stream().allMatch(tile -> tile == Tile.HIDDEN));
-        var pieces = SichuanTableScene.build(declaration);
-        assertTrue(pieces.stream().filter(piece -> piece.area() == SichuanTableScene.Area.HAND && piece.seat() != 0)
+        assertEquals("—", SichuanTableAdapter.board(declaration).indicator().seats().get(1).getString());
+        assertTrue(SichuanTableAdapter.board(declaration).seats().get(1).hand().stream().allMatch(tile -> tile == Tile.HIDDEN));
+        var pieces = ChineseTableScene.build(SichuanTableAdapter.model(declaration));
+        assertTrue(pieces.stream().filter(piece -> piece.area() == ChineseTableScene.Area.HAND && piece.seat() != 0)
             .allMatch(piece -> piece.tile() == Tile.HIDDEN));
-        assertEquals("sichuan.mchjong.void_pending", key(SichuanTableScene.status(declaration.seats().get(1))));
+        assertEquals("sichuan.mchjong.void_pending", key(SichuanTableAdapter.status(declaration.seats().get(1))));
         var seats = new ArrayList<>(declaration.seats());
         var kong = new Meld(Meld.Type.CONCEALED_QUAD, List.of(Tile.HIDDEN, 1, 2, Tile.HIDDEN), 1, Tile.ABSENT);
         seats.set(1, new SichuanView.Seat(Collections.nCopies(10, Tile.HIDDEN), List.of(kong), List.of(), 2, true, Tile.HIDDEN, Tile.ABSENT));
@@ -29,25 +29,25 @@ class SichuanPresentationTest {
         var score = new SichuanSettlement.Score(0, 1, List.of());
         var winners = List.of(new SichuanView.Winner(1, 0, 16, false, false, score), new SichuanView.Winner(2, 0, 16, false, false, score));
         var live = view(SichuanGame.Phase.TURN, seats, winners, List.of(), null);
-        var shared = TableBoardState.live(live);
+        var shared = SichuanTableAdapter.board(live);
         assertEquals("sichuan.mchjong.suit.2.short", key(shared.indicator().seats().get(0)));
-        assertEquals("sichuan.mchjong.suit.2", key(SichuanTableScene.status(live.seats().get(0))));
+        assertEquals("sichuan.mchjong.suit.2", key(SichuanTableAdapter.status(live.seats().get(0))));
         assertEquals("sichuan.mchjong.won", key(shared.indicator().seats().get(1)));
         assertFalse(shared.seats().get(1).exposed(), "A live winner must retain recipient visibility");
         assertEquals(List.of(Tile.HIDDEN, 1, 2, Tile.HIDDEN), shared.seats().get(1).layout(kong, 1).parts().stream().map(MeldLayout.Part::tile).toList());
         assertEquals(List.of(true, false, false, true), shared.seats().get(1).layout(kong, 1).parts().stream().map(MeldLayout.Part::back).toList());
-        pieces = SichuanTableScene.build(live);
-        var meld = pieces.stream().filter(piece -> piece.area() == SichuanTableScene.Area.MELD).toList();
-        assertEquals(List.of(true, false, false, true), meld.stream().map(SichuanTableScene.Piece::back).toList());
-        assertTrue(pieces.stream().filter(piece -> piece.area() == SichuanTableScene.Area.HAND && piece.seat() == 1)
+        pieces = ChineseTableScene.build(SichuanTableAdapter.model(live));
+        var meld = pieces.stream().filter(piece -> piece.area() == ChineseTableScene.Area.MELD).toList();
+        assertEquals(List.of(true, false, false, true), meld.stream().map(ChineseTableScene.Piece::back).toList());
+        assertTrue(pieces.stream().filter(piece -> piece.area() == ChineseTableScene.Area.HAND && piece.seat() == 1)
             .allMatch(piece -> piece.tile() == Tile.HIDDEN && !piece.flat()));
-        assertEquals(List.of(0, 1), pieces.stream().filter(piece -> piece.area() == SichuanTableScene.Area.HAND && piece.seat() == 0)
-            .map(SichuanTableScene.Piece::index).toList());
-        var river = pieces.stream().filter(piece -> piece.area() == SichuanTableScene.Area.RIVER).toList();
+        assertEquals(List.of(0, 1), pieces.stream().filter(piece -> piece.area() == ChineseTableScene.Area.HAND && piece.seat() == 0)
+            .map(ChineseTableScene.Piece::index).toList());
+        var river = pieces.stream().filter(piece -> piece.area() == ChineseTableScene.Area.RIVER).toList();
         assertEquals(1, river.size());
         assertEquals(1, river.get(0).index());
-        assertEquals(List.of(new SichuanTableScene.Claim(16, 0, List.of(1, 2))), SichuanTableScene.claims(live));
-        assertTrue(SichuanTableScene.immersive(live).stream().noneMatch(piece -> piece.area() == SichuanTableScene.Area.WALL));
+        assertEquals(List.of(new SichuanTableAdapter.Claim(16, 0, List.of(1, 2))), SichuanTableAdapter.claims(live));
+        assertTrue(ChineseTableScene.immersive(SichuanTableAdapter.model(live)).stream().noneMatch(piece -> piece.area() == ChineseTableScene.Area.WALL));
     }
 
     @Test void resultsPresentEveryLedgerTypeAndLinkWithoutRecomputingPayments() {
@@ -92,7 +92,7 @@ class SichuanPresentationTest {
         assertTrue(rows.stream().anyMatch(row -> key(row.label()).equals("sichuan.mchjong.fan.full_flush")));
         assertTrue(rows.stream().anyMatch(row -> key(row.label()).equals("sichuan.mchjong.fan.root")));
         assertTrue(rows.stream().anyMatch(row -> key(row.label()).equals("sichuan.mchjong.fan.kong")));
-        var tfmj = TableResultState.sichuan(SichuanPreset.TFMJ_2024.config(), result, seats, ended.scores(), 0,
+        var tfmj = SichuanTableAdapter.result(SichuanPreset.TFMJ_2024.config(), result, seats, ended.scores(), 0,
             room(false).seats().stream().map(TableRoomView.Seat::participant).toList());
         assertTrue(tfmj.wins().get(0).rows().stream().anyMatch(row -> key(row.label()).equals("sichuan.mchjong.fan.root_with_kong")));
         assertFalse(tfmj.wins().get(0).rows().stream().anyMatch(row -> key(row.label()).equals("sichuan.mchjong.fan.root")));
@@ -103,7 +103,7 @@ class SichuanPresentationTest {
     }
 
     private static TableResultState receipt(SichuanView view) {
-        return TableResultState.sichuan(view.rules(), view.result(), view.seats(), view.scores(), view.viewerSeat(),
+        return SichuanTableAdapter.result(view.rules(), view.result(), view.seats(), view.scores(), view.viewerSeat(),
             room(false).seats().stream().map(TableRoomView.Seat::participant).toList());
     }
     private static String key(net.minecraft.network.chat.Component text) {

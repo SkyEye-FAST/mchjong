@@ -11,20 +11,20 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class McrLayoutTest {
     @Test void centerUsesNativeWindKindsAndKeepsOwnerLabelsWhenViewerChanges() {
-        var indicator = TableBoardState.live(new McrGame(711).view(-1)).indicator();
+        var indicator = McrTableAdapter.board(new McrGame(711).view(-1)).indicator();
         var title = (net.minecraft.network.chat.contents.TranslatableContents) indicator.title().getContents();
         assertEquals("mcr.mchjong.indicator_round", title.getKey());
         var prevailing = (net.minecraft.network.chat.Component) title.getArgs()[0];
         assertEquals("wind.mchjong.east.short", ((net.minecraft.network.chat.contents.TranslatableContents) prevailing.getContents()).getKey());
         assertEquals(List.of("east", "south", "west", "north"), indicator.seats().stream()
             .map(label -> ((net.minecraft.network.chat.contents.TranslatableContents) label.getContents()).getKey().replace("wind.mchjong.", "").replace(".short", "")).toList());
-        assertEquals(indicator, TableBoardState.live(new McrGame(711).view(0)).replay(2).indicator());
+        assertEquals(indicator, McrTableAdapter.board(new McrGame(711).view(0)).replay(2).indicator());
     }
 
     @Test void riversCompactCalledHistoryIntoCenteredSixColumns() {
         var history = new ArrayList<McrDiscard>();
         for (int i = 0; i < 26; i++) history.add(new McrDiscard(i, i == 2 || i == 7, false));
-        var parts = McrRiverLayout.of(history);
+        var parts = ChineseRiverLayout.of(history.stream().map(McrTableAdapter::discard).toList());
         assertEquals(24, parts.size());
         for (int index = 0; index < parts.size(); index++) {
             var part = parts.get(index);
@@ -39,14 +39,14 @@ class McrLayoutTest {
 
     @Test void riversKeepTheirGridWhileLateWallStacksMoveAside() {
         var view = top.skyeyefast.mchjong.fixture.ChineseGameplayFixtures.mcr(3, 12, 0, ignored -> {});
-        var scene = McrTableScene.build(view);
-        var river = scene.stream().filter(piece -> piece.area() == McrTableScene.Area.RIVER).toList();
+        var scene = ChineseTableScene.build(McrTableAdapter.model(view));
+        var river = scene.stream().filter(piece -> piece.area() == ChineseTableScene.Area.RIVER).toList();
         assertTrue(river.stream().anyMatch(piece -> view.seats().get(piece.seat()).river().size() > 18));
         for (var piece : river) {
             var local = top.skyeyefast.mchjong.world.TableGeometry.orient(piece.position().x, 0, piece.position().z, (4 - piece.seat()) % 4);
             double column = (local.x + TableIndicator.HALF_WIDTH) / TileDimensions.LARGE.width() - .5;
             assertEquals(Math.round(column), column, 1e-6);
-            assertTrue(column >= 0 && column < McrRiverLayout.COLUMNS);
+            assertTrue(column >= 0 && column < ChineseRiverLayout.COLUMNS);
         }
         WallGeometryAssertions.noIntersections(scene.stream().map(WallGeometryAssertions::solid).toList());
     }
@@ -79,11 +79,11 @@ class McrLayoutTest {
         assertEquals(8, publicArea.flowers().size());
         assertTrue(publicArea.flowers().getFirst().x < 0);
         var game = new McrGame(711);
-        var scene = McrTableScene.build(game.view(0));
+        var scene = ChineseTableScene.build(McrTableAdapter.model(game.view(0)));
         for (var piece : scene) {
-            if (piece.area() == McrTableScene.Area.HAND && piece.seat() == 0)
+            if (piece.area() == ChineseTableScene.Area.HAND && piece.seat() == 0)
                 assertEquals(game.hand(0).get(piece.index()), piece.tile());
-            if (piece.area() == McrTableScene.Area.FLOWER) {
+            if (piece.area() == ChineseTableScene.Area.FLOWER) {
                 assertTrue(Tile.isFlower(piece.tile()));
                 assertTrue(piece.flat());
                 assertFalse(piece.back());
@@ -96,7 +96,7 @@ class McrLayoutTest {
         assertEquals(8, view.seats().get(0).flowers().size());
         assertEquals(4, view.seats().get(0).melds().size());
         assertEquals(2, view.seats().get(0).hand().size());
-        var scene = McrTableScene.build(view);
+        var scene = ChineseTableScene.build(McrTableAdapter.model(view));
         assertEquals(view.wall().size(), scene.size());
         assertTrue(scene.stream().allMatch(piece -> piece.dimensions().equals(TileDimensions.LARGE)));
         for (var piece : scene) WallGeometryAssertions.onFelt(WallGeometryAssertions.solid(piece));
