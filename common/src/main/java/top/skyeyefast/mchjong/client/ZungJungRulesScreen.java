@@ -1,0 +1,31 @@
+package top.skyeyefast.mchjong.client;
+
+import java.util.List;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+
+/** Fixed Zung Jung match rules. */
+final class ZungJungRulesScreen extends Screen implements TableChildScreen {
+    private final Screen parent;
+    private SettingsLayout layout;
+    private List<FormattedCharSequence> lines = List.of();
+    ZungJungRulesScreen(Screen parent) { super(Component.translatable("rules.mchjong.title")); this.parent = parent; }
+    @Override public Screen parent() { return parent; }
+    @Override public boolean isPauseScreen() { return false; }
+    @Override public void renderBackground(GuiGraphics g, int x, int y, float partial) {}
+    @Override protected void init() {
+        clearWidgets();
+        layout = SettingsLayout.of(width, height, 0, 110);
+        lines = font.split(Component.translatable("zung_jung.mchjong.rules_summary"), layout.span());
+        addRenderableWidget(MahjongButton.create(Component.translatable("gui.back"), ignored -> onClose())
+            .bounds(layout.left(), layout.footer(), layout.span(), 20).build());
+    }
+    @Override public void render(GuiGraphics g, int x, int y, float partial) {
+        layout.paint(g, font, title);
+        for (int i = 0; i < lines.size(); i++) g.drawString(font, lines.get(i), layout.left(), layout.contentTop() + i * 12, MahjongUi.TEXT, false);
+        super.render(g, x, y, partial);
+    }
+    @Override public void onClose() { minecraft.setScreen(minecraft.level == null ? null : parent); }
+}
