@@ -10,7 +10,6 @@ import com.google.gson.JsonSerializationContext;
 import com.google.gson.JsonSerializer;
 import java.lang.reflect.Type;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 
@@ -26,7 +25,7 @@ final class ReplayJson {
                                 List<Double> finalScores, List<Integer> finalRanks, List<Long> taiwanScores) {}
 
     static String slot(VariantDefinition definition) {
-        return definition.variant().name().toLowerCase(Locale.ROOT);
+        return definition.variant().key();
     }
 
     private static String slot(VariantDefinition definition, boolean header) {

@@ -19,7 +19,7 @@ import top.skyeyefast.mchjong.network.PayloadPackets;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 /** Seated world interaction and the fixed immersive canvas share server-issued Sichuan decisions. */
-public final class SichuanTableScreen extends Screen {
+public final class SichuanTableScreen extends Screen implements TableScreen {
     private final BlockPos pos;
     private long shownRevision = -1, decision = -1, lastClickAt;
     private int selected = Tile.ABSENT, hovered = Tile.ABSENT, lastClicked = Tile.ABSENT;
@@ -44,7 +44,7 @@ public final class SichuanTableScreen extends Screen {
         var current = view();
         if (current == null || current.game().phase() == SichuanGame.Phase.HAND_END
             || current.game().phase() == SichuanGame.Phase.MATCH_END) return List.of();
-        return TableAutomation.common(pos, table().clientTableRoom(), current.game().decision());
+        return TableAutomation.common(pos, table().clientRoom(), current.game().decision());
     }
     public void receivedControlReply() { automation.receivedControlReply(); }
 
@@ -54,21 +54,16 @@ public final class SichuanTableScreen extends Screen {
         super(Component.translatable("sichuan.mchjong.title"));
         this.pos = pos.immutable(); presentation.immersive(immersive);
     }
-    public BlockPos tablePos() { return pos; }
+    @Override public BlockPos tablePos() { return pos; }
     public static SichuanTableScreen active(Screen screen) {
         screen = TableChildScreen.root(screen);
         return screen instanceof SichuanTableScreen table ? table : null;
     }
-    public static boolean isOpen(Screen screen) {
-        screen = TableChildScreen.root(screen);
-        return active(screen) != null || screen instanceof SichuanResultsScreen || screen instanceof SichuanLobbyScreen
-            || screen instanceof SichuanRulesScreen;
-    }
-    public boolean immersive() { return presentation.immersive(); }
+    @Override public boolean immersive() { return presentation.immersive(); }
     @Override public Component getNarrationMessage() {
         var message = super.getNarrationMessage().copy();
         var current = view();
-        var room = current == null ? null : table().clientTableRoom();
+        var room = current == null ? null : table().clientRoom();
         if (current != null && current.game() != null && room != null) for (int seat = 0; seat < 4; seat++)
             message.append("\n").append(room.seats().get(seat).participant().name())
                 .append(" ").append(SichuanTableScene.status(current.game().seats().get(seat)));
@@ -87,7 +82,8 @@ public final class SichuanTableScreen extends Screen {
         return minecraft != null && minecraft.level != null
             && minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table ? table : null;
     }
-    private SichuanSession.View view() { return table() == null ? null : table().clientSichuanView(); }
+    private SichuanSession.View view() { return SichuanClientDefinition.view(table()); }
+    private SichuanClientDefinition.Snapshot state() { return SichuanClientDefinition.state(table()); }
     public void receivedView() { pending = false; rebuild(); }
     @Override protected void init() { rebuild(); }
 
@@ -97,8 +93,8 @@ public final class SichuanTableScreen extends Screen {
         turnClock = null;
         decisionControls.clear();
         var view = view();
-        if (view == null || table().clientTableRoom() == null) return;
-        var room = table().clientTableRoom(); var game = view.game();
+        if (view == null || table().clientRoom() == null) return;
+        var room = table().clientRoom(); var game = view.game();
         if (shownRevision != view.revision()) pending = false;
         shownRevision = view.revision();
         if (decision != game.decision()) {
@@ -154,7 +150,7 @@ public final class SichuanTableScreen extends Screen {
         if (pending || current == null || snapshot == null || current.paused() || minecraft.getConnection() == null
             || !snapshot.tableId().equals(current.tableId()) || !snapshot.incarnation().equals(current.incarnation())
             || snapshot.game().decision() != current.game().decision() || index < 0 || index >= current.game().actions().size()
-            || table().clientTableRoom().exitVote() != null) return;
+            || table().clientRoom().exitVote() != null) return;
         pending = true;
         minecraft.getConnection().send(PayloadPackets.serverbound(new TableActionPayload(pos, current.tableId(),
             current.incarnation(), current.game().decision(), index)));
@@ -188,8 +184,8 @@ public final class SichuanTableScreen extends Screen {
         }
     }
     private Component tileLabel(int tile) {
-        return table().clientSichuanDeck().tile(tile).label(TableSettings.get().tileLabels == TableSettings.TileLabels.MPSZ,
-            table().clientSichuanDeck().preset());
+        var deck = state().deck();
+        return deck.tile(tile).label(TableSettings.get().tileLabels == TableSettings.TileLabels.MPSZ, deck.preset());
     }
     public boolean selected(SichuanTableScene.Piece piece) { return !immersive() && ownHand(piece) && piece.tile() == selected; }
     private boolean ownHand(SichuanTableScene.Piece piece) {
@@ -243,7 +239,7 @@ public final class SichuanTableScreen extends Screen {
     }
     private int pick(double positionX, double positionY) {
         var view = view();
-        if (view == null || table().clientTableRoom().exitVote() != null || overWidget(positionX, positionY)) return Tile.ABSENT;
+        if (view == null || table().clientRoom().exitVote() != null || overWidget(positionX, positionY)) return Tile.ABSENT;
         if (hand != null) return hand.pick(positionX, positionY, selected);
         if (immersive()) return Tile.ABSENT;
         var pointer = projection().pointer(positionX, positionY);
@@ -257,7 +253,7 @@ public final class SichuanTableScreen extends Screen {
 
     @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         framePartial = partialTick;
-        var view = view(); if (view == null || table().clientSichuanDeck() == null) return;
+        var view = view(); if (view == null || state().deck() == null) return;
         if (view.revision() != shownRevision) rebuild();
         if (turnClock != null) {
             var clock = view.clocks().get(view.game().viewerSeat()).after(table().clientViewAgeMillis());
@@ -283,13 +279,13 @@ public final class SichuanTableScreen extends Screen {
                 projection().project(TableHandling.context(view.game()).destination(), .01), width, mx, my);
             if (immersive()) {
                 graphics.fill(0, 0, TableCanvas.WIDTH, TableCanvas.HEIGHT, MahjongUi.INPUT);
-                var deck = table().clientSichuanDeck(); var animation = TableAnimation.of(table()); long now = Util.getMillis();
+                var deck = state().deck(); var animation = TableAnimation.of(table()); long now = Util.getMillis();
                 board.render(graphics, TableBoardState.live(view.game()), deck.preset(), animation.riverSuppressed(now), deck.material(), deck.back(), deck.backPreset(),
-                    table().clientSichuanCloth(), animation, now, tile -> TileMesh.artwork(deck.tile(tile)));
+                    state().cloth(), animation, now, tile -> TileMesh.artwork(deck.tile(tile)));
             }
             hovered = transform.contains(mouseX, mouseY) ? pick(mx, my) : Tile.ABSENT;
             float textScale = contentScale();
-            if (table().clientTableRoom().exitVote() == null || immersive()) {
+            if (table().clientRoom().exitVote() == null || immersive()) {
                 var occupied = TableHud.exclusions(this, privateHandBounds(), null, board);
                 renderSeats(graphics, view, mx, my, occupied);
                 if (view.paused()) TableHud.status(font, graphics, Component.translatable("sichuan.mchjong.paused"),
@@ -299,20 +295,20 @@ public final class SichuanTableScreen extends Screen {
                 renderClaims(graphics, view, occupied);
             }
             if (hand != null) {
-                var deck = table().clientSichuanDeck();
+                var deck = state().deck();
                 int focus = hovered;
                 hand.render(graphics, selected, focus, tile -> tile == selected ? MahjongUi.ACCENT : 0, TableAnimation.of(table()).handSuppressed(Util.getMillis()),
                     deck.preset(), deck.material(), deck.back(), deck.backPreset(), TableAnimation.of(table()), board.drawSource(), Util.getMillis(), tile -> TileMesh.artwork(deck.tile(tile)));
             }
             if (board != null) {
-                var deck = table().clientSichuanDeck();
+                var deck = state().deck();
                 TableAnimation.of(table()).render(graphics, board, hand, TableCanvas.HEIGHT - 60, Util.getMillis(),
                     deck.preset(), deck.material(), deck.back(), deck.backPreset(), tile -> TileMesh.artwork(deck.tile(tile)));
             }
             graphics.pose().pushMatrix(); graphics.pose().translate(0, 0);
-            TableExitControls.renderVote(graphics, font, table().clientTableRoom(), uiWidth(), uiHeight(), textScale);
+            TableExitControls.renderVote(graphics, font, table().clientRoom(), uiWidth(), uiHeight(), textScale);
             super.extractRenderState(graphics, mx, my, partialTick);
-            if (table().clientTableRoom().exitVote() == null && (turnClock == null || !turnClock.visible)
+            if (table().clientRoom().exitVote() == null && (turnClock == null || !turnClock.visible)
                 && view.game().handling() != null && TableHandling.context(view.game()).action() >= 0) {
                 var help = Component.translatable(TableHandling.context(view.game()).help());
                 graphics.pose().pushMatrix(); graphics.pose().scale(textScale, textScale);
@@ -320,14 +316,14 @@ public final class SichuanTableScreen extends Screen {
                     (int) (uiWidth() / textScale) - (immersive() ? 118 : 16), MahjongUi.MUTED, false);
                 graphics.pose().popMatrix();
             }
-            if (hovered >= 0 && table().clientTableRoom().exitVote() == null) graphics.setTooltipForNextFrame(font, tileLabel(hovered), mx, my);
+            if (hovered >= 0 && table().clientRoom().exitVote() == null) graphics.setTooltipForNextFrame(font, tileLabel(hovered), mx, my);
             dice.renderTooltip(graphics, mx, my);
             graphics.pose().popMatrix();
         } finally { transform.end(graphics); }
     }
     private void renderSeats(GuiGraphicsExtractor g, SichuanSession.View view, int mouseX, int mouseY, List<ScreenRectangle> occupied) {
-        var deck = table().clientSichuanDeck();
-        TableHud.render(font, g, TableBoardState.live(view.game()), table().clientTableRoom(), view.game().seats().stream().map(SichuanTableScene::status).toList(),
+        var deck = state().deck();
+        TableHud.render(font, g, TableBoardState.live(view.game()), table().clientRoom(), view.game().seats().stream().map(SichuanTableScene::status).toList(),
             uiWidth(), uiHeight(), immersive(), occupied,
             deck.preset(), deck.material(), deck.back(), deck.backPreset(), mouseX, mouseY, tile -> TileMesh.artwork(deck.tile(tile)));
     }
@@ -345,7 +341,7 @@ public final class SichuanTableScreen extends Screen {
         graphics.pose().pushMatrix(); graphics.pose().scale(scale, scale);
         for (var claim : claims) {
             String names = String.join(" / ", claim.winners().stream()
-                .map(seat -> table().clientTableRoom().seats().get(seat).participant().name()).toList());
+                .map(seat -> table().clientRoom().seats().get(seat).participant().name()).toList());
             MahjongUi.text(graphics, font, Component.translatable("ui.mchjong.annotation",
                     Component.translatable("sichuan.mchjong.multiple_winners", names), tileLabel(claim.tile())),
                 left, top, span, MahjongUi.POSITIVE, true);
@@ -401,7 +397,7 @@ public final class SichuanTableScreen extends Screen {
             (int) Math.min(width, Math.ceil(right)) - x, (int) Math.min(height, Math.ceil(bottom)) - y);
     }
     private void toggleView() { handlingDrag.clear(); presentation.toggle(); rebuild(); }
-    public void resetView() { presentation.reset(); }
+    @Override public void resetView() { presentation.reset(); }
     @Override public void tick() { presentation.tick(); }
     private void cancelSelection() { selected = lastClicked = Tile.ABSENT; rebuild(); }
     @Override public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
@@ -473,7 +469,7 @@ public final class SichuanTableScreen extends Screen {
             int textWidth = (int) (width / scale) - icons - 8;
             MahjongUi.text(graphics, font, getMessage(), 0, -4, textWidth, style().caption(), false);
             setTooltip(font.width(getMessage()) <= textWidth && (icons > 0 || action.tiles().isEmpty()) ? null : details);
-            var deck = table().clientSichuanDeck();
+            var deck = state().deck();
             int iconWidth = 9;
             int iconHeight = Math.round(iconWidth * TileDimensions.LARGE.ratio());
             graphics.pose().translate(0, -iconHeight / 2f);

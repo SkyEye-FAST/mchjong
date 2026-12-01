@@ -12,13 +12,18 @@ public final class TaiwanResultsScreen extends TableResultsScreen {
     public TaiwanResultsScreen(BlockPos pos, boolean immersive) {
         super(pos, immersive, Component.translatable("taiwan.mchjong.results"));
     }
-    private TaiwanSession.View view() { return table() == null ? null : table().clientTaiwanView(); }
+    private TaiwanSession.View view() { return TaiwanClientDefinition.view(table()); }
+    @Override protected boolean resultCleared() {
+        var view = view();
+        return view != null && view.game().result() == null;
+    }
     @Override protected Presentation snapshot() {
         var t = table(); var v = view();
-        if (t == null || v == null || t.clientTableRoom() == null || v.game().result() == null) return null;
-        var deck = t.clientTaiwanDeck();
-        return new Presentation(v.revision(), TableBoardState.live(v), TableResultState.taiwan(v), t.clientTableRoom(),
-            deck.preset(), deck.material(), deck.back(), deck.backPreset(), t.clientTaiwanCloth(),
+        if (t == null || v == null || t.clientRoom() == null || v.game().result() == null) return null;
+        var state = TaiwanClientDefinition.state(t);
+        var deck = state.deck();
+        return new Presentation(v.revision(), TableBoardState.live(v), TableResultState.taiwan(v), t.clientRoom(),
+            deck.preset(), deck.material(), deck.back(), deck.backPreset(), state.cloth(),
             tile -> TileMesh.artwork(deck.tile(tile)), v.lifecycle() == top.skyeyefast.mchjong.engine.TableSession.Lifecycle.FINISHED);
     }
     @Override protected void nextHandButton(net.minecraft.client.gui.navigation.ScreenRectangle bounds, float scale) {

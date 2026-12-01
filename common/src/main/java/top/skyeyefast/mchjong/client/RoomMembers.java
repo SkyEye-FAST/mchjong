@@ -3,12 +3,19 @@ package top.skyeyefast.mchjong.client;
 import java.util.List;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import top.skyeyefast.mchjong.engine.ExternalBot;
 import top.skyeyefast.mchjong.engine.PlayerPresence;
 import top.skyeyefast.mchjong.engine.TableRoomView;
+import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 /** Shared member labels for the preparation roster, match roster, HUD and replays. */
 final class RoomMembers {
     private RoomMembers() {}
+
+    static List<ExternalBot> externalBots(MahjongTableBlockEntity table) {
+        var state = table == null ? null : table.clientState();
+        return state == null ? List.of() : state.snapshot().externalBots();
+    }
     static Component name(TableRoomView room, int seat) {
         var player = room.seats().get(seat).participant();
         return player.id() == null ? Component.translatable("room.mchjong.empty") : name(player.name());
@@ -27,7 +34,7 @@ final class RoomMembers {
         for (int i = 0; i < names.size(); i++) text.append(i == 0 ? "" : "  ").append(name(names.get(i)));
         return text;
     }
-    static Component status(TableRoomView room, List<top.skyeyefast.mchjong.engine.ExternalBot> bots, int seat) {
+    static Component status(TableRoomView room, List<ExternalBot> bots, int seat) {
         var state = room.seats().get(seat); var player = state.participant();
         if (player.id() == null) return Component.empty();
         var result = (player.bot() ? botName(room, bots, seat) : presence(state.presence())).copy();
@@ -37,7 +44,7 @@ final class RoomMembers {
         if (seat == room.host()) result = Component.translatable("ui.mchjong.annotation", result, Component.translatable("room.mchjong.host.short"));
         return result;
     }
-    static Component botName(TableRoomView room, List<top.skyeyefast.mchjong.engine.ExternalBot> externalBots, int seat) {
+    static Component botName(TableRoomView room, List<ExternalBot> externalBots, int seat) {
         var state = room.seats().get(seat);
         if (state.participant().externalBotId() != null) return externalBots.stream()
             .filter(bot -> bot.id().equals(state.participant().externalBotId()))

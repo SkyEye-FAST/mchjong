@@ -13,13 +13,18 @@ public final class McrResultsScreen extends TableResultsScreen {
     public McrResultsScreen(BlockPos pos, boolean immersive) {
         super(pos, immersive, Component.translatable("mcr.mchjong.results"));
     }
-    private McrSession.View view() { return table() == null ? null : table().clientMcrView(); }
+    private McrSession.View view() { return McrClientDefinition.view(table()); }
+    @Override protected boolean resultCleared() {
+        var view = view();
+        return view != null && view.game().result() == null;
+    }
     @Override protected Presentation snapshot() {
         var t = table(); var v = view();
-        if (t == null || v == null || t.clientTableRoom() == null || v.game().result() == null) return null;
-        var deck = t.clientMcrDeck();
-        return new Presentation(v.revision(), TableBoardState.live(v.game()), TableResultState.mcr(v.game(), v.participants()), t.clientTableRoom(),
-            deck.preset(), deck.material(), deck.back(), deck.backPreset(), t.clientMcrCloth(),
+        if (t == null || v == null || t.clientRoom() == null || v.game().result() == null) return null;
+        var state = McrClientDefinition.state(t);
+        var deck = state.deck();
+        return new Presentation(v.revision(), TableBoardState.live(v.game()), TableResultState.mcr(v.game(), v.participants()), t.clientRoom(),
+            deck.preset(), deck.material(), deck.back(), deck.backPreset(), state.cloth(),
             tile -> TileMesh.artwork(deck.tile(tile)), v.game().phase() == McrGame.Phase.MATCH_END);
     }
     @Override protected void nextHandButton(net.minecraft.client.gui.navigation.ScreenRectangle bounds, float scale) {

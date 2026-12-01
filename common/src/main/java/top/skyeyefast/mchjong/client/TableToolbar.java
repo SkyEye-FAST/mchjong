@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import top.skyeyefast.mchjong.engine.PaymentMedium;
 import top.skyeyefast.mchjong.engine.TableRoomView;
 
 /** Shared match navigation; rule-specific actions remain beside the private hand. */
@@ -15,7 +16,7 @@ final class TableToolbar {
     static MahjongButton drawer(BlockPos pos, int side, int x, int y, float scale, Runnable before) {
         var client = Minecraft.getInstance();
         boolean cards = client.level != null && client.level.getBlockEntity(pos) instanceof top.skyeyefast.mchjong.world.MahjongTableBlockEntity table
-            && table.clientVariant() != top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI;
+            && table.clientRoom() != null && table.clientRoom().paymentMedium() == PaymentMedium.SCORING_CARDS;
         var caption = Component.translatable(cards ? "cards.mchjong.drawer" : "ui.mchjong.drawer");
         int width = cards ? Math.max(72, client.font.width(caption) + 12) : 72;
         return MahjongButton.create(caption, ignored -> {

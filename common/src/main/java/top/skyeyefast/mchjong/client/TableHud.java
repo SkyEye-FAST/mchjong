@@ -170,8 +170,7 @@ final class TableHud {
                     seat == state.viewerSeat(), turn, side == 2, (px, py, size) -> PlayerPortrait.draw(g, member.participant(), px, py, size));
             } else {
             int inset = settings.show(TableSettings.Information.NAMES) ? PlayerPortrait.draw(g, member.participant(), x + 5, y + 2, 10) : 0;
-            boolean badge = settings.show(p.variant() == top.skyeyefast.mchjong.engine.MahjongVariant.SICHUAN
-                ? TableSettings.Information.STATUS : TableSettings.Information.WINDS);
+            boolean badge = settings.show(ClientVariantDefinitions.get(p.variant()).seatBadge());
             Component score = badge && state.indicator() != null ? state.indicator().seats().get(seat) : Component.empty();
             if (settings.show(TableSettings.Information.POINTS)) score = score.copy()
                 .append(score.getString().isEmpty() ? "" : " ").append(Long.toString(p.points()));

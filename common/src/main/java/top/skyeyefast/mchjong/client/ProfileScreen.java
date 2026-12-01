@@ -1,13 +1,12 @@
 package top.skyeyefast.mchjong.client;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
-import top.skyeyefast.mchjong.engine.MahjongVariant;
+import top.skyeyefast.mchjong.client.StatisticsLabels.Group;
 import top.skyeyefast.mchjong.engine.stats.PlayerStatistics;
 import top.skyeyefast.mchjong.engine.stats.ProfileView;
 import top.skyeyefast.mchjong.text.CountedText;
@@ -17,7 +16,6 @@ import top.skyeyefast.mchjong.text.CountedText;
  * locally. The body scrolls when the window is too short for a section.
  */
 public final class ProfileScreen extends Screen {
-    private record Group(MahjongVariant variant, int players) {}
     private record Cell(Component label, String value, int color) {}
     private static final int HEADER = 40;
     private final Screen parent;
@@ -35,13 +33,10 @@ public final class ProfileScreen extends Screen {
         super(Component.translatable("profile.mchjong.title"));
         this.parent = parent;
         this.view = view;
-        var found = new LinkedHashSet<Group>();
-        for (var variant : MahjongVariant.values()) for (int players = 4; players >= 3; players--) {
-            int count = players;
-            if (view.entries().stream().anyMatch(entry -> entry.variant() == variant && entry.players() == count)) found.add(new Group(variant, players));
-        }
-        groups = List.copyOf(found);
-        group = groups.isEmpty() ? new Group(MahjongVariant.RIICHI, 4) : groups.getFirst();
+        var available = StatisticsLabels.groups();
+        groups = available.stream().filter(candidate -> view.entries().stream().anyMatch(entry ->
+            entry.variant() == candidate.variant() && entry.players() == candidate.players())).toList();
+        group = groups.isEmpty() ? available.getFirst() : groups.getFirst();
     }
 
     public Screen parent() { return parent; }
@@ -195,7 +190,7 @@ public final class ProfileScreen extends Screen {
         var cells = new ArrayList<Cell>();
         cells.add(new Cell(StatisticsLabels.term("win_rate", variant), StatisticsLabels.percent(s.winRate()), MahjongUi.POSITIVE));
         cells.add(new Cell(StatisticsLabels.term("deal_in_rate", variant), StatisticsLabels.percent(s.dealInRate()), MahjongUi.NEGATIVE));
-        if (variant == MahjongVariant.RIICHI)
+        if (ClientVariantDefinitions.get(variant).showsRiichiRate())
             cells.add(new Cell(Component.translatable("profile.mchjong.riichi_rate"), StatisticsLabels.percent(s.riichiRate()), MahjongUi.ACCENT));
         cells.add(new Cell(Component.translatable("profile.mchjong.call_rate"), StatisticsLabels.percent(s.callRate()), MahjongUi.TEXT));
         cells.add(new Cell(StatisticsLabels.term("average_win", variant), StatisticsLabels.decimal(s.averageWinPoints(), 0), MahjongUi.POSITIVE));
@@ -265,13 +260,7 @@ public final class ProfileScreen extends Screen {
     }
 
     private Component bestLabel(top.skyeyefast.mchjong.engine.stats.MatchSummary.BestWin best) {
-        return switch (group.variant()) {
-            case RIICHI -> best.yakuman() > 0 ? Component.translatable("ui.mchjong.yakuman", best.yakuman())
-                : Component.translatable("ui.mchjong.han_fu", best.han(), best.fu());
-            case MCR -> Component.translatable("mcr.mchjong.total_fan", best.fan());
-            case SICHUAN -> Component.translatable("sichuan.mchjong.fan_value", best.fan(), best.fanValue());
-            case TAIWAN -> Component.translatable("taiwan.mchjong.tai", best.tai());
-        };
+        return ClientVariantDefinitions.get(group.variant()).bestWin(best);
     }
 
     private void title(GuiGraphicsExtractor g, Component text, int x, int y, int width) {

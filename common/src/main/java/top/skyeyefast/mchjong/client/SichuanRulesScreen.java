@@ -49,8 +49,8 @@ public final class SichuanRulesScreen extends Screen implements TableChildScreen
         var client = net.minecraft.client.Minecraft.getInstance();
         return client.level != null && client.level.getBlockEntity(pos) instanceof top.skyeyefast.mchjong.world.MahjongTableBlockEntity table ? table : null;
     }
-    private TableRoomView room() { return table() == null ? null : table().clientTableRoom(); }
-    private SichuanRoomSettings settings() { return table() == null ? null : table().clientSichuanSettings(); }
+    private TableRoomView room() { return table() == null ? null : table().clientRoom(); }
+    private SichuanRoomSettings settings() { return SichuanClientDefinition.settings(table()); }
     @Override public Screen parent() { return parent; }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {}
@@ -213,7 +213,7 @@ public final class SichuanRulesScreen extends Screen implements TableChildScreen
         if (minecraft.level == null || room() == null) { minecraft.setScreen(null); return; }
         var root = TableChildScreen.root(parent);
         if (!room().lobby() && root instanceof SichuanLobbyScreen) {
-            var view = table().clientSichuanView();
+            var view = SichuanClientDefinition.view(table());
             minecraft.setScreen(view != null && view.game().result() != null ? new SichuanResultsScreen(pos, false) : new SichuanTableScreen(pos));
         } else if (room().lobby() && !(root instanceof SichuanLobbyScreen)) minecraft.setScreen(new SichuanLobbyScreen(pos));
         else minecraft.setScreen(parent);

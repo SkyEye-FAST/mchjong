@@ -38,6 +38,11 @@ abstract class TableResultsScreen extends Screen {
         return minecraft != null && minecraft.level != null && minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity t ? t : null;
     }
     protected abstract Presentation snapshot();
+    protected abstract boolean resultCleared();
+    Screen afterDrawer() {
+        if (!resultCleared()) return this;
+        return ClientVariantDefinitions.get(table().clientState().variant()).tableScreen(pos, immersive());
+    }
     /** Adds the button that confirms the next hand within {@code bounds}. */
     protected abstract void nextHandButton(net.minecraft.client.gui.navigation.ScreenRectangle bounds, float scale);
     protected Component progressText() { return Component.empty(); }

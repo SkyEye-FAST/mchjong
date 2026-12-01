@@ -106,8 +106,8 @@ public final class RiichiAudio {
             return;
         }
         seated = true;
-        if (client.level.getBlockEntity(seat.tablePos()) instanceof MahjongTableBlockEntity table && table.clientView() != null) {
-            var view = table.clientView();
+        if (client.level.getBlockEntity(seat.tablePos()) instanceof MahjongTableBlockEntity table && RiichiClientDefinition.view(table) != null) {
+            var view = RiichiClientDefinition.view(table);
             if (result != null && result.matches(view)) {
                 boolean finalStage = view.phase() == RiichiView.Phase.MATCH_END
                     && view.settlementTicks() <= RiichiGame.SETTLEMENT_TICKS;

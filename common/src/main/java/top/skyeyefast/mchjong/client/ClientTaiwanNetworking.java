@@ -18,12 +18,13 @@ public final class ClientTaiwanNetworking {
         if ((room.lifecycle() == TableSession.Lifecycle.LOBBY) != (view == null)
             || view != null && (!view.tableId().equals(room.tableId()) || !view.incarnation().equals(room.incarnation())
                 || view.game().recipient() != room.viewerSeat() || !view.game().rules().equals(body.settings().rules()))) return;
-        var previous = table.clientTaiwanView();
+        var previous = TaiwanClientDefinition.view(table);
         var previousRoom = table.clientRoom();
         var deck = payload.deck();
-        table.acceptTaiwanView(view, room, deck == null ? null : new TaiwanDeck(body.flowers(), deck.material(), deck.back(), deck.face(), deck.backPreset()),
+        var state = new TaiwanClientDefinition.Snapshot(view,
+            deck == null ? null : new TaiwanDeck(body.flowers(), deck.material(), deck.back(), deck.face(), deck.backPreset()),
             payload.cloth(), body.settings());
-        if (table.clientTableRoom() != room) return;
+        if (!table.acceptClientState(room, state)) return;
         table.acceptWorldPolicy(payload.world());
         boolean opening = view != null && previousRoom != null && previousRoom.lobby()
             && previousRoom.tableId().equals(payload.room().tableId()) && previousRoom.incarnation().equals(payload.room().incarnation());
@@ -46,10 +47,11 @@ public final class ClientTaiwanNetworking {
         }
         if (client.screen instanceof TableLeaveScreen leave && leave.matches(payload.pos(), room.tableId())) client.setScreen(null);
         var rootScreen = TableChildScreen.root(client.screen);
+        var definition = ClientVariantDefinitions.get(payload.variant());
         var rulesScreen = TableChildScreen.find(client.screen, TaiwanRulesScreen.class);
         var active = TaiwanTableScreen.active(client.screen);
         boolean showing = active != null && active.tablePos().equals(payload.pos())
-            || rootScreen instanceof TaiwanLobbyScreen lobby && lobby.tablePos().equals(payload.pos())
+            || definition.lobbyShowing(rootScreen, payload.pos())
             || rulesScreen != null && rulesScreen.tablePos().equals(payload.pos())
             || rootScreen instanceof TaiwanResultsScreen results && results.tablePos().equals(payload.pos());
         if (!room.lobby() && room.viewerSeat() < 0) {
@@ -63,13 +65,10 @@ public final class ClientTaiwanNetworking {
             return;
         }
         if (view == null) {
-            if (!payload.open() && client.screen instanceof TableClockScreen clock && clock.taiwanLobby() != null
-                && clock.taiwanLobby().tablePos().equals(payload.pos())) return;
-            if (payload.open() || showing || rootScreen instanceof McrLobbyScreen lobby && lobby.tablePos().equals(payload.pos())
-                || rootScreen instanceof SichuanLobbyScreen lobby && lobby.tablePos().equals(payload.pos())
-                || RiichiTableScreen.active(client.screen) != null && RiichiTableScreen.active(client.screen).tablePos().equals(payload.pos())) {
+            if (!payload.open() && client.screen instanceof TableClockScreen clock && clock.showing(payload.pos(), definition)) return;
+            if (payload.open() || showing || ClientVariantDefinitions.otherLobbyShowing(client.screen, payload.pos(), payload.variant())) {
                 if (rootScreen instanceof TaiwanLobbyScreen lobby && lobby.tablePos().equals(payload.pos())) lobby.receivedView();
-                else client.setScreen(new TaiwanLobbyScreen(payload.pos()));
+                else client.setScreen(definition.lobbyScreen(payload.pos()));
             }
             return;
         }
@@ -82,7 +81,7 @@ public final class ClientTaiwanNetworking {
             if (payload.controlReply()) active.receivedControlReply();
         }
         else if (rootScreen instanceof TaiwanResultsScreen results && results.tablePos().equals(payload.pos()))
-            client.setScreen(new TaiwanTableScreen(payload.pos(), results.immersive()));
-        else client.setScreen(new TaiwanTableScreen(payload.pos()));
+            client.setScreen(definition.tableScreen(payload.pos(), results.immersive()));
+        else client.setScreen(definition.tableScreen(payload.pos(), false));
     }
 }

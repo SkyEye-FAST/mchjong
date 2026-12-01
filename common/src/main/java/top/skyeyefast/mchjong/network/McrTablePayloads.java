@@ -3,7 +3,6 @@ package top.skyeyefast.mchjong.network;
 import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import top.skyeyefast.mchjong.client.ClientMcrNetworking;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.McrCodec;
 import top.skyeyefast.mchjong.engine.McrSession;
@@ -36,7 +35,4 @@ public final class McrTablePayloads implements TablePayloadVariants.Variant {
         TablePayloadCodecs.writeClock(buffer, view.timeControl());
     }
 
-    @Override public void receive(TableViewPayload payload) {
-        ClientMcrNetworking.receive(payload, (View) payload.body());
-    }
 }

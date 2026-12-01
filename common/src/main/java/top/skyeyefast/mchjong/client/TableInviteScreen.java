@@ -60,7 +60,7 @@ public final class TableInviteScreen extends Screen implements TableChildScreen 
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        var room = minecraft.level != null && minecraft.level.getBlockEntity(pos) instanceof top.skyeyefast.mchjong.world.MahjongTableBlockEntity table ? table.clientTableRoom() : null;
+        var room = minecraft.level != null && minecraft.level.getBlockEntity(pos) instanceof top.skyeyefast.mchjong.world.MahjongTableBlockEntity table ? table.clientRoom() : null;
         if (room != null) invitations.forEach((name, button) -> button.active = room.seats().stream()
             .noneMatch(seat -> seat.participant().id() != null && !seat.participant().bot()
                 && seat.participant().name().equals(name)));

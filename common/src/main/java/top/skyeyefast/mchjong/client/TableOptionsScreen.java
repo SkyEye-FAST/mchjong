@@ -46,7 +46,7 @@ public final class TableOptionsScreen extends Screen implements TableChildScreen
 
     @Override protected void init() {
         clearWidgets();
-        var room = table() == null ? null : table().clientTableRoom();
+        var room = table() == null ? null : table().clientRoom();
         var world = table() == null ? null : table().clientWorldPolicy();
         if (room == null || world == null) return;
         revision = room.revision();
@@ -171,7 +171,7 @@ public final class TableOptionsScreen extends Screen implements TableChildScreen
     }
 
     @Override public void tick() {
-        var room = table() == null ? null : table().clientTableRoom();
+        var room = table() == null ? null : table().clientRoom();
         if (room == null) { onClose(); return; }
         if (revision != room.revision() || !java.util.Objects.equals(policy, table().clientWorldPolicy())) init();
     }

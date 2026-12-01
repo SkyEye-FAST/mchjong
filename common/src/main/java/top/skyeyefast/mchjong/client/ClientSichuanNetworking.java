@@ -18,12 +18,13 @@ public final class ClientSichuanNetworking {
         if ((room.lifecycle() == TableSession.Lifecycle.LOBBY) != (view == null)
             || view != null && (!view.tableId().equals(room.tableId()) || !view.incarnation().equals(room.incarnation())
                 || view.game().viewerSeat() != room.viewerSeat() || !view.game().rules().equals(body.settings().rules()))) return;
-        var previous = table.clientSichuanView();
+        var previous = SichuanClientDefinition.view(table);
         var previousRoom = table.clientRoom();
         var deck = payload.deck();
-        table.acceptSichuanView(view, room, deck == null ? null : new SichuanDeck(deck.material(), deck.back(), deck.face(), deck.backPreset()),
+        var state = new SichuanClientDefinition.Snapshot(view,
+            deck == null ? null : new SichuanDeck(deck.material(), deck.back(), deck.face(), deck.backPreset()),
             payload.cloth(), body.settings());
-        if (table.clientTableRoom() != room) return;
+        if (!table.acceptClientState(room, state)) return;
         table.acceptWorldPolicy(payload.world());
         boolean opening = view != null && previousRoom != null && previousRoom.lobby()
             && previousRoom.tableId().equals(payload.room().tableId()) && previousRoom.incarnation().equals(payload.room().incarnation());
@@ -47,10 +48,11 @@ public final class ClientSichuanNetworking {
         }
         if (client.screen instanceof TableLeaveScreen leave && leave.matches(payload.pos(), room.tableId())) client.setScreen(null);
         var rootScreen = TableChildScreen.root(client.screen);
+        var definition = ClientVariantDefinitions.get(payload.variant());
         var rulesScreen = TableChildScreen.find(client.screen, SichuanRulesScreen.class);
         var active = SichuanTableScreen.active(client.screen);
         boolean showing = active != null && active.tablePos().equals(payload.pos())
-            || rootScreen instanceof SichuanLobbyScreen lobby && lobby.tablePos().equals(payload.pos())
+            || definition.lobbyShowing(rootScreen, payload.pos())
             || rulesScreen != null && rulesScreen.tablePos().equals(payload.pos())
             || rootScreen instanceof SichuanResultsScreen results && results.tablePos().equals(payload.pos());
         if (!room.lobby() && room.viewerSeat() < 0) {
@@ -64,12 +66,10 @@ public final class ClientSichuanNetworking {
             return;
         }
         if (view == null) {
-            if (!payload.open() && client.screen instanceof TableClockScreen clock && clock.sichuanScreen() != null
-                && clock.sichuanScreen().tablePos().equals(payload.pos())) return;
-            if (payload.open() || showing || rootScreen instanceof TaiwanLobbyScreen taiwan && taiwan.tablePos().equals(payload.pos()) || rootScreen instanceof McrLobbyScreen lobby && lobby.tablePos().equals(payload.pos())
-                || RiichiTableScreen.active(client.screen) != null && RiichiTableScreen.active(client.screen).tablePos().equals(payload.pos())) {
+            if (!payload.open() && client.screen instanceof TableClockScreen clock && clock.showing(payload.pos(), definition)) return;
+            if (payload.open() || showing || ClientVariantDefinitions.otherLobbyShowing(client.screen, payload.pos(), payload.variant())) {
                 if (rootScreen instanceof SichuanLobbyScreen lobby && lobby.tablePos().equals(payload.pos())) lobby.receivedView();
-                else client.setScreen(new SichuanLobbyScreen(payload.pos()));
+                else client.setScreen(definition.lobbyScreen(payload.pos()));
             }
             return;
         }
@@ -82,7 +82,7 @@ public final class ClientSichuanNetworking {
             if (payload.controlReply()) active.receivedControlReply();
         }
         else if (rootScreen instanceof SichuanResultsScreen results && results.tablePos().equals(payload.pos()))
-            client.setScreen(new SichuanTableScreen(payload.pos(), results.immersive()));
-        else client.setScreen(new SichuanTableScreen(payload.pos()));
+            client.setScreen(definition.tableScreen(payload.pos(), results.immersive()));
+        else client.setScreen(definition.tableScreen(payload.pos(), false));
     }
 }

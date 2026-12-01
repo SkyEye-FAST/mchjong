@@ -16,6 +16,7 @@ final class TableHand {
     private final List<top.skyeyefast.mchjong.engine.Meld> melds;
     private final int right, owner;
     private final boolean perspective;
+    private final boolean chinesePublicArea;
     private final top.skyeyefast.mchjong.engine.MahjongVariant variant;
 
     TableHand(RiichiView.Seat player, int owner, int width, int height, int maxTileWidth) {
@@ -35,7 +36,9 @@ final class TableHand {
         this.tiles = tiles;
         // Immersive, the hand stays centered as on the rail, never reaching the quick toggles on the left edge.
         int reserved = perspective ? TableCanvas.toggleColumnRight() + 12 : 0;
-        int slots = Math.max(variant == top.skyeyefast.mchjong.engine.MahjongVariant.TAIWAN ? 17 : 14, tiles.size()) + (perspective ? 2 : 0);
+        var definition = ClientVariantDefinitions.get(variant);
+        chinesePublicArea = definition.usesChinesePublicArea();
+        int slots = Math.max(definition.concealedHandSize() + 1, tiles.size()) + (perspective ? 2 : 0);
         tileWidth = Math.max(1, Math.min(maxTileWidth, (perspective ? right - reserved : width - 36) / slots));
         tileHeight = Math.round(tileWidth * TileDimensions.of(variant).ratio());
         gap = drawn == Tile.ABSENT || tiles.isEmpty() || tiles.getLast() != drawn ? 0 : Math.max(18, tileWidth / 2);
@@ -45,7 +48,7 @@ final class TableHand {
         y = height - (perspective ? 15 : 20) - tileHeight;
         int centered = Math.max(reserved, (width - span) / 2);
         if (perspective) railLeft = Math.max(reserved, railLeft);
-        left = variant == top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI ? railLeft
+        left = !chinesePublicArea ? railLeft
             : perspective ? TableImmersiveTable.foregroundLeft(melds, flowers, tiles.size(), gap > 0, owner,
                 variant, centered, span, y - Math.max(12, tileWidth / 5) - 2) : centered;
     }
@@ -134,7 +137,7 @@ final class TableHand {
                 if (color != 0) graphics.outline(x(i), top, tileWidth, tileHeight, color);
             }
         }
-        if (perspective || variant != top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI) return;
+        if (perspective || chinesePublicArea) return;
         int meldTileWidth = tileWidth;
         int meldAvailable = right - left - span - 8;
         while (meldTileWidth > 2 && meldWidth(meldTileWidth) > meldAvailable) meldTileWidth--;

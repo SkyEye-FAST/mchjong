@@ -6,7 +6,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
-import top.skyeyefast.mchjong.engine.MahjongVariant;
+import top.skyeyefast.mchjong.client.StatisticsLabels.Group;
 import top.skyeyefast.mchjong.engine.stats.LeaderboardView;
 import top.skyeyefast.mchjong.text.CountedText;
 
@@ -15,9 +15,7 @@ import top.skyeyefast.mchjong.text.CountedText;
  * from the server. The viewer's own position stays visible below the list.
  */
 public final class LeaderboardScreen extends Screen {
-    private record Group(MahjongVariant variant, int players) {}
-    private static final List<Group> GROUPS = List.of(new Group(MahjongVariant.RIICHI, 4), new Group(MahjongVariant.RIICHI, 3),
-        new Group(MahjongVariant.MCR, 4), new Group(MahjongVariant.SICHUAN, 4), new Group(MahjongVariant.TAIWAN, 4));
+    private static final List<Group> GROUPS = StatisticsLabels.groups();
     private static final int ROW = 24;
     private final Screen parent;
     private final LeaderboardView view;

@@ -13,9 +13,9 @@ import top.skyeyefast.mchjong.engine.*;
 /** Individual switches edit the parent's draft; Apply remains the server-authorized boundary. */
 final class YakuSelectionScreen extends Screen implements TableChildScreen {
     private record Entry(String id, YakuSet set) {
-        Component name() { return set == null ? Component.translatable(id.startsWith("mchjong:riichi/")
-            ? "yaku.mchjong." + id.substring("mchjong:riichi/".length())
-            : "taiwan.mchjong.pattern." + id.substring("mchjong:taiwan/".length())) : ClientYakuSets.text(set.find(id).name()); }
+        Component name(MahjongVariant variant) {
+            return set == null ? ClientVariantDefinitions.get(variant).pattern(id) : ClientYakuSets.text(set.find(id).name());
+        }
     }
     private final Screen parent;
     private YakuSelection selected;
@@ -59,7 +59,7 @@ final class YakuSelectionScreen extends Screen implements TableChildScreen {
             if (editable.getAsBoolean()) update(new YakuSelection(selected.variant(), List.of(), YakuSelection.nativeIds(selected.variant()), java.util.Set.of()));
         }).bounds(layout.left() + half + 4, layout.contentTop(), half, 20).build()); clear.active = editable.getAsBoolean();
         ancientToggle = null;
-        boolean ancient = ancientAllowed && selected.variant() == MahjongVariant.RIICHI;
+        boolean ancient = ancientAllowed;
         if (ancient) {
             var set = BuiltinYakuSets.MAHJONG_SOUL_ANCIENT;
             long count = set.awards().stream().filter(a -> selected.enabled(a.id())).count();
@@ -77,7 +77,8 @@ final class YakuSelectionScreen extends Screen implements TableChildScreen {
             var entry = shown.get(page * rows + i);
             boolean on = selected.enabled(entry.id());
             int y = layout.contentTop() + header + i * 24;
-            var label = Component.translatable("settings.mchjong.toggle", entry.name(), Component.translatable(on ? "rules.mchjong.yes" : "rules.mchjong.no"));
+            var name = entry.name(selected.variant());
+            var label = Component.translatable("settings.mchjong.toggle", name, Component.translatable(on ? "rules.mchjong.yes" : "rules.mchjong.no"));
             var button = addRenderableWidget(MahjongButton.create(label, ignored -> {
                 if (editable.getAsBoolean() && available(entry)) update(entry.set() == null
                     ? selected.withNative(entry.id(), !on) : selected.withCustom(entry.set(), entry.id(), !on));
@@ -85,7 +86,7 @@ final class YakuSelectionScreen extends Screen implements TableChildScreen {
                 ? Component.translatable("rules.mchjong.yaku_set.native") : ClientYakuSets.text(entry.set().name()))).build().selected(on));
             choices.add(button);
             if (entry.set() != null) addRenderableWidget(MahjongButton.create(Component.literal("?"), ignored -> minecraft.setScreen(
-                new TableHelpScreen(this, entry.name(), () -> details(entry.set().find(entry.id())))))
+                new TableHelpScreen(this, name, () -> details(entry.set().find(entry.id())))))
                 .bounds(layout.left() + layout.span() - 20, y, 20, 20).build());
         }
         var previous = addRenderableWidget(MahjongButton.create(Component.literal("‹"), ignored -> { page--; init(); })

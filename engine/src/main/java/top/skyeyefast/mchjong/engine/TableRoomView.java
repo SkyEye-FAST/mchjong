@@ -33,6 +33,8 @@ public record TableRoomView(UUID tableId, UUID incarnation, long revision, long 
     }
 
     public boolean lobby() { return lifecycle == TableSession.Lifecycle.LOBBY; }
+    public boolean supportsConvenienceHints() { return VariantDefinitions.get(variant).supportsConvenienceHints(); }
+    public PaymentMedium paymentMedium() { return VariantDefinitions.get(variant).paymentMedium(); }
 
     public TableRoomView withEquipmentProblems(List<PreparationProblem> problems) {
         return new TableRoomView(tableId, incarnation, revision, decision, variant, lifecycle, host, viewerSeat,

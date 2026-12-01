@@ -379,7 +379,6 @@ public final class TableResults extends AbstractWidget {
         var order = IntStream.range(0, view.seats().size()).boxed().toList();
         boolean ranked = view.finalRanks().size() == view.seats().size();
         if (ranked) order = order.stream().sorted(Comparator.comparingInt(seat -> view.finalRanks().get(seat))).toList();
-        boolean riichi = view.seats().getFirst().variant() == top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI;
         int count = order.size(), gap = 4;
         int base = Math.clamp((int) ((available - gap * (count - 1)) / (count + 0.25f)), 20, 56);
         int rowY = y;
@@ -407,7 +406,7 @@ public final class TableResults extends AbstractWidget {
             }
             float tally = UiMotion.easeOutCubic(UiMotion.progress(enterAt + 260, 600));
             int right = bx + span - 12;
-            if (riichi && seat < view.finalScores().size()) {
+            if (seat < view.finalScores().size()) {
                 double result = view.finalScores().get(seat);
                 Component resultText = Component.literal(String.format(Locale.ROOT, "%+.1f", result * tally));
                 Component widest = Component.literal(String.format(Locale.ROOT, "%+.1f", result));

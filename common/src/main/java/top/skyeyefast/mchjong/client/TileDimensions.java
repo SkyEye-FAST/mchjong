@@ -16,11 +16,7 @@ public record TileDimensions(float width, float height, float depth) {
     public static final TileDimensions LARGE = new TileDimensions(32.0f * 2.625f / 875, 42.0f * 2.625f / 875, 22.0f * 2.625f / 875);
 
     public static TileDimensions of(MahjongVariant variant) {
-        return switch (variant) {
-            case RIICHI -> SMALL;
-            case TAIWAN -> TAIWAN;
-            case MCR, SICHUAN -> LARGE;
-        };
+        return ClientVariantDefinitions.get(variant).tileDimensions();
     }
 
     public float ratio() { return height / width; }

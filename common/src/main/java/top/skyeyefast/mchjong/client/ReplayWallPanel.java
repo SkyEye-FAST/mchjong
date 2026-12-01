@@ -74,8 +74,7 @@ final class ReplayWallPanel extends AbstractWidget {
                 if (dead) graphics.fill(tx - 1, ty - 1, tx + tileWidth + 1, ty + tileHeight + 1, MahjongUi.INPUT);
                 TileGui.tileArtwork(graphics, wall.get(slot), tx, ty, tileWidth, false, false, false, false, 0,
                     preset, top.skyeyefast.mchjong.item.TileMaterial.BONE, null, TileBackPresets.DEFAULT, tile ->
-                        match.variant() == top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI ? TileMesh.face(tile)
-                            : top.skyeyefast.mchjong.engine.Tile.isFlower(tile) ? 37 + tile - 136 : top.skyeyefast.mchjong.engine.Tile.kind(tile), TileDimensions.of(match.variant()));
+                        ClientVariantDefinitions.get(match.variant()).replayArtwork(tile), TileDimensions.of(match.variant()));
                 if (used.contains(wall.get(slot))) graphics.fill(tx, ty, tx + tileWidth, ty + tileHeight, 0x990b1418);
                 int dora = playback.doraSlots().indexOf(slot), ura = playback.uraSlots().indexOf(slot);
                 if (dora >= 0 && dora < revealed) graphics.outline(tx, ty, tileWidth, tileHeight, MahjongUi.ACCENT);
@@ -97,7 +96,7 @@ final class ReplayWallPanel extends AbstractWidget {
     }
 
     private int nextLive(Set<Integer> used, int liveEnd) {
-        if (match.variant() == top.skyeyefast.mchjong.engine.MahjongVariant.TAIWAN && frame.board().remaining() == 0) return -1;
+        if (!ClientVariantDefinitions.get(match.variant()).replayHasNextWallTile(frame.board().remaining())) return -1;
         for (int slot : playback.wallDrawOrder()) if (slot < liveEnd && !used.contains(playback.wall().get(slot))) return slot;
         return -1;
     }

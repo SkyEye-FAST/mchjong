@@ -1,7 +1,6 @@
 package top.skyeyefast.mchjong.client;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
@@ -34,7 +33,7 @@ public final class ClientStatistics {
 
     public static void leaderboard(MahjongVariant variant, int players) {
         var listener = Minecraft.getInstance().getConnection();
-        if (listener != null) listener.sendCommand("mchjong leaderboard " + variant.name().toLowerCase(Locale.ROOT) + " " + players);
+        if (listener != null) listener.sendCommand("mchjong leaderboard " + variant.key() + " " + players);
     }
 
     public static void tick() {

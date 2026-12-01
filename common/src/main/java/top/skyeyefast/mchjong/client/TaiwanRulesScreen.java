@@ -38,12 +38,12 @@ public final class TaiwanRulesScreen extends Screen implements TableChildScreen 
         var client = net.minecraft.client.Minecraft.getInstance();
         return client.level != null && client.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table ? table : null;
     }
-    private TableRoomView room() { return table() == null ? null : table().clientTableRoom(); }
+    private TableRoomView room() { return table() == null ? null : table().clientRoom(); }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void extractBackground(GuiGraphicsExtractor g, int x, int y, float partial) {}
     private void loadConfirmed() {
-        if (room() == null || table().clientTaiwanSettings() == null) return;
-        baseline = room(); original = draft = table().clientTaiwanSettings().rules();
+        if (room() == null || TaiwanClientDefinition.settings(table()) == null) return;
+        baseline = room(); original = draft = TaiwanClientDefinition.settings(table()).rules();
         Arrays.fill(paymentText, null); rejected = false;
     }
     private TaiwanPreset currentPreset() {
@@ -62,11 +62,11 @@ public final class TaiwanRulesScreen extends Screen implements TableChildScreen 
         if (stale()) return Component.translatable("rules.mchjong.stale");
         if (!room().lobby() || room().exitVote() != null) return Component.translatable("rules.mchjong.phase_locked");
         if (!RoomLobby.host(room())) return Component.translatable("rules.mchjong.host_only");
-        return custom && !table().clientTaiwanSettings().rulesEditable() ? Component.translatable("rules.mchjong.custom_locked") : null;
+        return custom && !TaiwanClientDefinition.settings(table()).rulesEditable() ? Component.translatable("rules.mchjong.custom_locked") : null;
     }
     public void receivedView(boolean reply) {
         if (pending != null && reply) {
-            boolean accepted = sameIdentity() && pending.equals(table().clientTaiwanSettings().rules());
+            boolean accepted = sameIdentity() && pending.equals(TaiwanClientDefinition.settings(table()).rules());
             pending = null;
             if (accepted) { onClose(); return; }
             rejected = true;
@@ -91,7 +91,7 @@ public final class TaiwanRulesScreen extends Screen implements TableChildScreen 
             if (category == 0) basicRow(i, y);
             else if (i == 0) addRenderableWidget(MahjongButton.create(ClientYakuSets.selectionLabel(draft.yakuSelection()), ignored ->
                 minecraft.setScreen(new YakuSelectionScreen(this, draft.yakuSelection(), set -> { draft = draft.withYakuSelection(set); rejected = false; },
-                    () -> editReason(true) == null, true))).bounds(left, y, span, 20).build());
+                    () -> editReason(true) == null, false))).bounds(left, y, span, 20).build());
             else paymentRow(i - 1, y);
         }
         var previous = addRenderableWidget(MahjongButton.create(Component.literal("‹"), ignored -> { page--; init(); }).bounds(left, layout.paging(), 28, 20).build()); previous.active = page > 0;
@@ -166,7 +166,8 @@ public final class TaiwanRulesScreen extends Screen implements TableChildScreen 
         editors.forEach(w -> { w.active = reason == null; if (w instanceof MahjongEditBox field) field.setEditable(reason == null); if (reason != null) w.setTooltip(Tooltip.create(reason)); });
         if (preset != null) preset.active = true;
         if (reset != null) reset.active = editReason(false) == null && currentPreset() != null;
-        boolean allowed = table() != null && (table().clientTaiwanSettings().rulesEditable()
+        var settings = TaiwanClientDefinition.settings(table());
+        boolean allowed = settings != null && (settings.rulesEditable()
             || Arrays.stream(TaiwanPreset.values()).anyMatch(p -> draft.equals(TaiwanGameState.Rules.of(p.rules()))));
         apply.active = editReason(false) == null && allowed && readPayment() != null && !draft.equals(original);
         reload.visible = stale() || rejected; reload.active = pending == null;
@@ -197,7 +198,7 @@ public final class TaiwanRulesScreen extends Screen implements TableChildScreen 
         if (minecraft.level == null || room() == null) { minecraft.setScreen(null); return; }
         var root = TableChildScreen.root(parent);
         if (!room().lobby() && root instanceof TaiwanLobbyScreen) {
-            var view = table().clientTaiwanView();
+            var view = TaiwanClientDefinition.view(table());
             minecraft.setScreen(view != null && view.game().result() != null ? new TaiwanResultsScreen(pos, false) : new TaiwanTableScreen(pos));
         } else if (room().lobby() && !(root instanceof TaiwanLobbyScreen)) minecraft.setScreen(new TaiwanLobbyScreen(pos));
         else minecraft.setScreen(parent);

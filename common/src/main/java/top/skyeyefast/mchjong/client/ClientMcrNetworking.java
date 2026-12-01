@@ -16,12 +16,13 @@ public final class ClientMcrNetworking {
         var client = Minecraft.getInstance();
         if (client.level == null || !(client.level.getBlockEntity(payload.pos()) instanceof MahjongTableBlockEntity table)) return;
         var view = body.view().isEmpty() ? null : McrCodec.decodeSessionView(body.view());
-        var previous = table.clientMcrView();
+        var previous = McrClientDefinition.view(table);
         var previousRoom = table.clientRoom();
         var deck = payload.deck();
-        table.acceptMcrView(view, payload.room(), deck == null ? null : new McrDeck(deck.material(), deck.back(), deck.face(), deck.backPreset()),
+        var state = new McrClientDefinition.Snapshot(view,
+            deck == null ? null : new McrDeck(deck.material(), deck.back(), deck.face(), deck.backPreset()),
             payload.cloth(), body.timeControl());
-        if (table.clientTableRoom() != payload.room()) return;
+        if (!table.acceptClientState(payload.room(), state)) return;
         table.acceptWorldPolicy(payload.world());
         boolean opening = view != null && previousRoom != null && previousRoom.lobby()
             && previousRoom.tableId().equals(payload.room().tableId()) && previousRoom.incarnation().equals(payload.room().incarnation());
@@ -46,9 +47,10 @@ public final class ClientMcrNetworking {
         if (client.screen instanceof TableLeaveScreen leave && leave.matches(payload.pos(), payload.room().tableId()))
             client.setScreen(null);
         var rootScreen = TableChildScreen.root(client.screen);
+        var definition = ClientVariantDefinitions.get(payload.variant());
         var active = McrTableScreen.active(client.screen);
         boolean showing = active != null && active.tablePos().equals(payload.pos())
-            || rootScreen instanceof McrLobbyScreen lobby && lobby.tablePos().equals(payload.pos())
+            || definition.lobbyShowing(rootScreen, payload.pos())
             || rootScreen instanceof McrResultsScreen results && results.tablePos().equals(payload.pos());
         if (!payload.room().lobby() && payload.room().viewerSeat() < 0) {
             if (showing) client.setScreen(null);
@@ -57,14 +59,10 @@ public final class ClientMcrNetworking {
         if (previousRoom != null && previousRoom.viewerSeat() >= 0 && payload.room().viewerSeat() < 0
             && payload.room().lobby() && showing) { client.setScreen(null); return; }
         if (view == null) {
-            if (!payload.open() && client.screen instanceof TableClockScreen clock && clock.mcrLobby() != null
-                && clock.mcrLobby().tablePos().equals(payload.pos())) return;
-            if (payload.open() || showing || rootScreen instanceof TaiwanLobbyScreen taiwan && taiwan.tablePos().equals(payload.pos())
-                || rootScreen instanceof SichuanLobbyScreen screen && screen.tablePos().equals(payload.pos())
-                || RiichiTableScreen.active(client.screen) != null
-                    && RiichiTableScreen.active(client.screen).tablePos().equals(payload.pos())) {
+            if (!payload.open() && client.screen instanceof TableClockScreen clock && clock.showing(payload.pos(), definition)) return;
+            if (payload.open() || showing || ClientVariantDefinitions.otherLobbyShowing(client.screen, payload.pos(), payload.variant())) {
                 if (rootScreen instanceof McrLobbyScreen lobby && lobby.tablePos().equals(payload.pos())) lobby.receivedView();
-                else client.setScreen(new McrLobbyScreen(payload.pos()));
+                else client.setScreen(definition.lobbyScreen(payload.pos()));
             }
             return;
         }
@@ -78,7 +76,7 @@ public final class ClientMcrNetworking {
             if (payload.controlReply()) active.receivedControlReply();
         }
         else if (rootScreen instanceof McrResultsScreen results && results.tablePos().equals(payload.pos())) {
-            client.setScreen(new McrTableScreen(payload.pos(), results.immersive()));
-        } else client.setScreen(new McrTableScreen(payload.pos()));
+            client.setScreen(definition.tableScreen(payload.pos(), results.immersive()));
+        } else client.setScreen(definition.tableScreen(payload.pos(), false));
     }
 }
