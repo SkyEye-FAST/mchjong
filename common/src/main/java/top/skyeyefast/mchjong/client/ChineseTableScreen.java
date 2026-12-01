@@ -417,18 +417,18 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             float scale = contentScale();
             int icons = TableSettings.get().actionTiles ? action.tiles().size() * 10 : 0;
             int faceCenterY = MahjongUi.faceCenter(getY(), height, lifted()) + 4;
-            g.pose().pushPose();
-            g.pose().translate(getX() + 4 * scale, faceCenterY, 0);
-            g.pose().scale(scale, scale, 1);
-            // The caption is centered in the space left of the tile icons, as on Riichi mahjong tables.
             int textWidth = (int) (width / scale) - icons - 8;
-            MahjongUi.text(g, font, getMessage(), 0, -4, textWidth, style().caption(), true);
+            g.pose().pushPose();
+            // The caption is centered on the exact middle of the space left of the tile icons, as ordinary buttons center theirs.
+            g.pose().translate(getX() + (width - icons * scale) / 2f, faceCenterY, 0);
+            g.pose().scale(scale, scale, 1);
+            MahjongUi.text(g, font, getMessage(), -textWidth / 2, -4, textWidth, style().caption(), true);
             setTooltip(font.width(getMessage()) <= textWidth && (icons > 0 || action.tiles().isEmpty()) ? null : details);
             var deck = state().deck();
             int iconWidth = 9;
             int iconHeight = Math.round(iconWidth * TileDimensions.LARGE.ratio());
             g.pose().translate(0, -iconHeight / 2f, 0);
-            for (int i = 0; icons > 0 && i < action.tiles().size(); i++) TileGui.tileArtwork(g, action.tiles().get(i), textWidth + i * 10, 0, iconWidth,
+            for (int i = 0; icons > 0 && i < action.tiles().size(); i++) TileGui.tileArtwork(g, action.tiles().get(i), textWidth / 2 + i * 10, 0, iconWidth,
                 false, false, false, false, 0, deck.preset(), deck.material(), deck.back(), deck.backPreset(), tile -> TileMesh.artwork(deck.tile(tile)));
             g.pose().popPose();
         }
