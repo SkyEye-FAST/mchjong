@@ -12,6 +12,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.SichuanPreset;
 import top.skyeyefast.mchjong.engine.SichuanRoomSettings;
 import top.skyeyefast.mchjong.engine.SichuanRuleOption;
@@ -113,7 +114,7 @@ public final class SichuanRulesScreen extends Screen implements TableChildScreen
             var option = options.get(index - extras);
             var caption = Component.translatable(option.translationKey());
             var description = Component.translatable(option.descriptionKey());
-            addRenderableWidget(RuleHelp.setting(this, option, caption, description, left + span - 20, top));
+            addRenderableWidget(settingHelp(this, option, caption, description, left + span - 20, top));
             labels.add(new Label(caption, description, contentLeft, top, contentWidth));
             if (option.toggle()) {
                 boolean enabled = option.get(draft) != 0;
@@ -210,12 +211,22 @@ public final class SichuanRulesScreen extends Screen implements TableChildScreen
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
     @Override public void onClose() {
-        if (minecraft.level == null || room() == null) { minecraft.setScreen(null); return; }
-        var root = TableChildScreen.root(parent);
-        if (!room().lobby() && root instanceof SichuanLobbyScreen) {
-            var view = SichuanClientDefinition.view(table());
-            minecraft.setScreen(view != null && view.game().result() != null ? new SichuanResultsScreen(pos, false) : new SichuanTableScreen(pos));
-        } else if (room().lobby() && !(root instanceof SichuanLobbyScreen)) minecraft.setScreen(new SichuanLobbyScreen(pos));
-        else minecraft.setScreen(parent);
+        var definition = (ChineseClientDefinition) ClientVariantDefinitions.get(MahjongVariant.SICHUAN);
+        minecraft.setScreen(definition.afterRules(parent, table()));
+    }
+    private static MahjongButton settingHelp(Screen parent, SichuanRuleOption option, Component label, Component description, int x, int y) {
+        String target = switch (option) {
+            case FAN_CAP, SELF_DRAW_BONUS -> "manual.mchjong.entry.sichuan_fan.base";
+            case MATCH_HANDS -> "manual.mchjong.entry.sichuan_dealer.dealer";
+            case SELECT_FIRST_DISCARD -> "manual.mchjong.entry.sichuan_void.void";
+            case CONCEALED_KONG_PAYMENT, DISCARD_KONG_PAYMENT, ADDED_KONG_PAYMENT -> "manual.mchjong.entry.sichuan_kongs.kongs";
+            case TRANSFER_KONG_ON_SHOOT -> "manual.mchjong.entry.sichuan_kongs.shooting";
+            case SEPARATE_KONG_FAN -> "manual.mchjong.entry.sichuan_fan.root";
+            case ADDED_KONG_AFTER_KONG_IS_SHOOT -> "manual.mchjong.entry.sichuan_fan.shoot_after_kong";
+            case EAST_WEST_LONG_WALL -> "manual.mchjong.entry.sichuan_presets.differences";
+            case REFUND_KONG_WHEN_NOT_READY -> "manual.mchjong.entry.sichuan_draws.draws";
+            case ACTIVE_FLOWER_PIG_PENALTY -> "manual.mchjong.entry.sichuan_draws.flower_pig";
+        };
+        return RuleHelp.setting(parent, label, description, target, x, y);
     }
 }

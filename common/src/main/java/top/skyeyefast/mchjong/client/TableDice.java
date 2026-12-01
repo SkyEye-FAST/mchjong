@@ -39,22 +39,10 @@ final class TableDice extends MahjongButton {
             x, y, width, height, seated, pending);
     }
 
-    void update(top.skyeyefast.mchjong.engine.McrView view, int x, int y, int width, int height, boolean seated, boolean pending) {
-        update(view.handling(), onTable(view.handling(), view.phase().name(), 4),
-            view.actions().stream().anyMatch(action -> action.type() == top.skyeyefast.mchjong.engine.McrAction.Type.PICK_UP_DICE),
-            x, y, width, height, seated, pending);
-    }
-
-    void update(top.skyeyefast.mchjong.engine.TaiwanView view, int x, int y, int width, int height, boolean seated, boolean pending) {
-        update(view.handling(), onTable(view.handling(), view.phase().name(), 4),
-            view.actions().stream().anyMatch(action -> action.type() == top.skyeyefast.mchjong.engine.TaiwanAction.Type.PICK_UP_DICE),
-            x, y, width, height, seated, pending);
-    }
-
-    void update(top.skyeyefast.mchjong.engine.SichuanView view, int x, int y, int width, int height, boolean seated, boolean pending) {
-        update(view.handling(), onTable(view.handling(), view.phase().name(), 4),
-            view.actions().stream().anyMatch(action -> action.type() == top.skyeyefast.mchjong.engine.SichuanAction.Type.PICK_UP_DICE),
-            x, y, width, height, seated, pending);
+    void update(ChineseTableModel model, int x, int y, int width, int height, boolean seated, boolean pending) {
+        var handling = model.handling();
+        update(handling.state(), onTable(handling.state(), handling.phase(), model.board().players()),
+            handling.actions().contains("PICK_UP_DICE"), x, y, width, height, seated, pending);
     }
 
     private void update(top.skyeyefast.mchjong.engine.ManualHandlingView handling, boolean onTable, boolean pickup,
@@ -111,19 +99,10 @@ final class TableDice extends MahjongButton {
         renderWorld(view.handling(), 2, pose, collector, light);
     }
 
-    static void renderWorld(top.skyeyefast.mchjong.engine.McrView view, PoseStack pose, SubmitNodeCollector collector, int light) {
-        if (!onTable(view.handling(), view.phase().name(), 4)) return;
-        renderWorld(view.handling(), 2, pose, collector, light);
-    }
-
-    static void renderWorld(top.skyeyefast.mchjong.engine.TaiwanView view, PoseStack pose, SubmitNodeCollector collector, int light) {
-        if (!onTable(view.handling(), view.phase().name(), 4)) return;
-        renderWorld(view.handling(), 3, pose, collector, light);
-    }
-
-    static void renderWorld(top.skyeyefast.mchjong.engine.SichuanView view, PoseStack pose, SubmitNodeCollector collector, int light) {
-        if (!onTable(view.handling(), view.phase().name(), 4)) return;
-        renderWorld(view.handling(), 2, pose, collector, light);
+    static void renderWorld(ChineseTableModel model, PoseStack pose, SubmitNodeCollector collector, int light) {
+        var handling = model.handling();
+        if (!onTable(handling.state(), handling.phase(), model.board().players())) return;
+        renderWorld(handling.state(), handling.diceCount(), pose, collector, light);
     }
 
     private static void renderWorld(top.skyeyefast.mchjong.engine.ManualHandlingView handling, int count, PoseStack pose, SubmitNodeCollector collector, int light) {

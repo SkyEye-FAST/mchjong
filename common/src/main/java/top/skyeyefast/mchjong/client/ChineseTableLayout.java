@@ -13,6 +13,10 @@ final class ChineseTableLayout {
     private ChineseTableLayout() {}
 
     static double handZ(TileDimensions size) { return TableGeometry.FELT_HALF_WIDTH - size.height() / 2.0 - .015; }
+
+    static double wallZ(TileDimensions size, int stacks, int column) {
+        return TiltedWallLayout.compact(stacks, size.width(), size.height()).position(column).z;
+    }
     static Bounds bounds(Vec3 center, float yaw, boolean flat, TileDimensions size) {
         return new Bounds(center, yaw, size.width(), flat ? size.height() : size.depth());
     }
@@ -70,7 +74,8 @@ final class ChineseTableLayout {
         for (int count : counts) {
             var seat = new ArrayList<Vec3>();
             for (int index = 0; index < count; index++)
-                seat.add(new Vec3(left + index % 6 * size.width(), 0, near + index / 6 * size.height()));
+                seat.add(new Vec3(left + ChineseRiverLayout.column(index) * size.width(), 0,
+                    near + ChineseRiverLayout.row(index) * size.height()));
             result.add(List.copyOf(seat));
         }
         return List.copyOf(result);

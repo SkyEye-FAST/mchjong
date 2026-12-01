@@ -50,16 +50,8 @@ public final class TableIndicator {
     public static void render(RiichiView view, PoseStack pose, MultiBufferSource buffers, int light) {
         render(TableBoardState.live(view), view.phase() == RiichiView.Phase.TURN || view.phase() == RiichiView.Phase.REACTION, true, pose, buffers, light);
     }
-    public static void render(top.skyeyefast.mchjong.engine.McrView view, PoseStack pose, MultiBufferSource buffers, int light) {
-        render(TableBoardState.live(view), view.phase() == top.skyeyefast.mchjong.engine.McrGame.Phase.TURN
-            || view.phase() == top.skyeyefast.mchjong.engine.McrGame.Phase.REACTION, true, pose, buffers, light);
-    }
-    public static void render(top.skyeyefast.mchjong.engine.SichuanView view, PoseStack pose, MultiBufferSource buffers, int light) {
-        render(TableBoardState.live(view), view.phase() == top.skyeyefast.mchjong.engine.SichuanGame.Phase.TURN
-            || view.phase() == top.skyeyefast.mchjong.engine.SichuanGame.Phase.REACTION, false, pose, buffers, light);
-    }
-    public static void render(top.skyeyefast.mchjong.engine.TaiwanSession.View view, PoseStack pose, MultiBufferSource buffers, int light) {
-        render(TableBoardState.live(view), view.game().result() == null, true, pose, buffers, light);
+    static void render(ChineseTableModel model, PoseStack pose, MultiBufferSource buffers, int light) {
+        render(model.board(), model.turnLamp(), model.seatWinds(), pose, buffers, light);
     }
     private static void render(TableBoardState view, boolean playing, boolean winds, PoseStack pose, MultiBufferSource buffers, int light) {
         housing(pose, buffers, light);

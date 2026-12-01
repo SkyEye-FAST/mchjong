@@ -44,21 +44,16 @@ final class TableAnimation implements TableDeal {
         return tile.tile() >= 0 && !tile.area().equals("WALL") ? new Key("", -1, tile.tile()) : new Key(tile.area(), tile.seat(), tile.index());
     }
     private static Pose pose(WorldTile tile) { return new Pose(tile.position(), tile.yaw(), tile.pitch(), tile.tile(), tile.back()); }
-    static List<WorldTile> world(top.skyeyefast.mchjong.engine.McrView view) {
-        return McrTableScene.build(view).stream().map(TableAnimation::world).toList();
+    static List<WorldTile> world(ChineseTableModel model) {
+        return ChineseTableScene.build(model).stream().map(TableAnimation::world).toList();
     }
-    static List<WorldTile> world(top.skyeyefast.mchjong.engine.SichuanView view) {
-        return SichuanTableScene.build(view).stream().map(TableAnimation::world).toList();
+    private static WorldTile world(ChineseTableScene.Piece piece) {
+        return new WorldTile(piece.tile(), piece.seat(), piece.area().name(), piece.index(), piece.position(),
+            piece.yaw(), piece.pitch(), piece.back());
     }
-    static List<WorldTile> world(top.skyeyefast.mchjong.engine.TaiwanView view) {
-        return TaiwanTableScene.build(view).stream().map(TableAnimation::world).toList();
+    Pose worldPose(ChineseTableScene.Piece piece, long now) {
+        return seated(world(piece), piece.dimensions(), now);
     }
-    private static WorldTile world(TaiwanTableScene.Piece p) { return new WorldTile(p.tile(), p.seat(), p.area().name(), p.index(), p.position(), p.yaw(), p.flat() ? p.back() ? 90 : -90 : 0, p.back()); }
-    Pose worldPose(TaiwanTableScene.Piece piece, long now) { return seated(world(piece), piece.dimensions(), now); }
-    private static WorldTile world(McrTableScene.Piece p) { return new WorldTile(p.tile(), p.seat(), p.area().name(), p.index(), p.position(), p.yaw(), p.flat() ? p.back() ? 90 : -90 : 0, p.back()); }
-    private static WorldTile world(SichuanTableScene.Piece p) { return new WorldTile(p.tile(), p.seat(), p.area().name(), p.index(), p.position(), p.yaw(), p.flat() ? p.back() ? 90 : -90 : 0, p.back()); }
-    Pose worldPose(McrTableScene.Piece piece, long now) { return seated(world(piece), piece.dimensions(), now); }
-    Pose worldPose(SichuanTableScene.Piece piece, long now) { return seated(world(piece), piece.dimensions(), now); }
 
     /** The rendered and picked pose: the viewer's standing hand leans toward the seated camera (see {@link SeatedLean}). */
     private Pose seated(WorldTile tile, TileDimensions dimensions, long now) {

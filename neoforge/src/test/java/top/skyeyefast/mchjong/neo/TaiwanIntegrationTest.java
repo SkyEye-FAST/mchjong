@@ -37,11 +37,11 @@ class TaiwanIntegrationTest {
         equipment.boxes().setItem(1, complete);
         assertEquals(144, equipment.stock(pocket).tiles().size());
         assertTrue(ItemStack.matches(original, complete));
-        assertNull(TaiwanDeck.select(MahjongSupplies.stockedBox(RedFives.THREE), false));
+        assertNull(ChineseDeck.select(MahjongSupplies.stockedBox(RedFives.THREE), ChineseDeck.Composition.WITHOUT_FLOWERS));
         var mismatched = MahjongSupplies.contents(complete); mismatched.get(0).set(DataComponents.BASE_COLOR, DyeColor.RED);
         var different = complete.copy(); MahjongSupplies.setContents(different, mismatched);
-        assertNull(TaiwanDeck.select(different, true)); assertNull(TaiwanDeck.select(different, false));
-        var deck = TaiwanDeck.select(complete, true);
+        assertNull(ChineseDeck.select(different, ChineseDeck.Composition.WITH_FLOWERS)); assertNull(ChineseDeck.select(different, ChineseDeck.Composition.WITHOUT_FLOWERS));
+        var deck = ChineseDeck.select(complete, ChineseDeck.Composition.WITH_FLOWERS);
         for (var flower : FlowerTile.values()) assertEquals(34 + flower.ordinal(), deck.tile(flower.id()).face());
     }
 
@@ -56,10 +56,10 @@ class TaiwanIntegrationTest {
                     new TaiwanTablePayloads.Rules(TaiwanGameState.Rules.of(preset.rules())));
                 TableRulesPayload.CODEC.encode(buffer, rules); assertEquals(rules, TableRulesPayload.CODEC.decode(buffer));
                 var roster = java.util.stream.IntStream.range(0, 4).mapToObj(s -> new TableParticipant(UUID.randomUUID(), "Player " + s)).toList();
-                var deck = TaiwanDeck.select(MahjongSupplies.stockedBox(RedFives.NONE), preset.rules().getFlowers() != TaiwanRules.Flowers.NONE);
+                var deck = ChineseDeck.select(MahjongSupplies.stockedBox(RedFives.NONE), preset.rules().getFlowers() != TaiwanRules.Flowers.NONE ? ChineseDeck.Composition.WITH_FLOWERS : ChineseDeck.Composition.WITHOUT_FLOWERS);
                 var session = TaiwanSession.start(id, roster, 4, deck.tiles(), preset.rules());
                 var spectator = session.view(null);
-                var body = new TaiwanTablePayloads.View(TaiwanCodec.encodeSessionView(spectator), session.roomSettings(), deck.flowers());
+                var body = new TaiwanTablePayloads.View(TaiwanCodec.encodeSessionView(spectator), session.roomSettings(), deck.composition() == ChineseDeck.Composition.WITH_FLOWERS);
                 var payload = new TableViewPayload(BlockPos.ZERO, session.roomView(null),
                     new DeckAdmission.Appearance(deck.material(), deck.back(), deck.preset(), deck.backPreset()),
                     DyeColor.CYAN, true, false, false, WorldSettings.Policy.DEFAULT, body);

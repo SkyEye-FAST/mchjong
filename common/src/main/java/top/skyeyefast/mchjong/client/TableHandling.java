@@ -2,8 +2,6 @@ package top.skyeyefast.mchjong.client;
 
 import java.util.List;
 import net.minecraft.world.phys.Vec3;
-import top.skyeyefast.mchjong.engine.McrView;
-import top.skyeyefast.mchjong.engine.McrWallLayout;
 import top.skyeyefast.mchjong.engine.RiichiAction;
 import top.skyeyefast.mchjong.engine.RiichiView;
 import top.skyeyefast.mchjong.world.TableGeometry;
@@ -33,6 +31,9 @@ public final class TableHandling {
             return -1;
         }
         String type() { int index = action(); return index < 0 ? "" : actions.get(index); }
+        boolean source(ChineseTableScene.Piece piece) {
+            return source(piece.area().name(), piece.seat(), piece.index(), piece.tile());
+        }
         boolean source(String area, int seat, int index, int tile) {
             return switch (type()) {
                 case "SHUFFLE" -> area.equals("LOOSE");
@@ -75,53 +76,11 @@ public final class TableHandling {
             view.actions().stream().map(action -> action.type().name()).toList(), handling, sources, RiichiTableScene.WALL_Z, RiichiTableScene.HAND_Z);
     }
 
-    static Context context(McrView view) {
-        if (view == null) return null;
-        var handling = view.handling();
-        var sources = new java.util.ArrayList<Integer>();
-        if (handling != null && handling.packetSize() > 0) {
-            int source = handling.sourceSlot();
-            if (view.phase() == top.skyeyefast.mchjong.engine.McrGame.Phase.DEAL) {
-                var plan = McrWallLayout.initialDeal(view.opening());
-                int offset = java.util.stream.IntStream.range(0, plan.size()).filter(i -> plan.get(i).slot() == source).findFirst().orElseThrow();
-                for (int i = offset; i < plan.size() && plan.get(i).seat() == view.turn(); i++) sources.add(plan.get(i).slot());
-            } else sources.add(source);
-        }
-        return new Context(view.phase().name(), view.viewerSeat(), view.actions().stream().map(action -> action.type().name()).toList(),
-            handling, sources, McrTableScene.WALL_Z, McrTableScene.HAND_Z);
-    }
-
-    static Context context(top.skyeyefast.mchjong.engine.TaiwanView view) {
-        if (view == null) return null;
-        var handling = view.handling();
-        int size = view.wall().size();
-        var sources = new java.util.ArrayList<Integer>();
-        // Front packets run on through the dealer's opening, so a packet may wrap past the last slot.
-        if (handling != null) for (int i = 0; i < handling.packetSize(); i++) {
-            int slot = (handling.sourceSlot() + i) % size;
-            sources.add(slot);
-            // Replacements take a lower tile first; its stack is grabbed through the upper tile that covers it.
-            if (top.skyeyefast.mchjong.engine.TaiwanWallLayout.layer(slot) == top.skyeyefast.mchjong.engine.TaiwanWallLayout.Layer.LOWER
-                && view.wall().get(slot - 1) != top.skyeyefast.mchjong.engine.Tile.ABSENT && !sources.contains(slot - 1)) sources.add(slot - 1);
-        }
-        return new Context(view.phase().name(), view.recipient(), view.actions().stream().map(action -> action.type().name()).toList(),
-            handling, sources, TaiwanTableScene.wallZ(size), TaiwanTableScene.HAND_Z);
-    }
-
-    static Context context(top.skyeyefast.mchjong.engine.SichuanView view) {
-        if (view == null) return null;
-        var handling = view.handling();
-        var sources = new java.util.ArrayList<Integer>();
-        var wall = view.wall();
-        if (handling != null && handling.packetSize() > 0 && wall.die1() > 0) {
-            var traversal = top.skyeyefast.mchjong.engine.SichuanWallLayout.traversal(wall.dealer(), wall.die1(), wall.die2(), wall.eastWestLongWall());
-            // The dealer's jump takes the first and third tiles beyond the last full packet.
-            if (handling.packetSize() == 2) { sources.add(traversal.get(48)); sources.add(traversal.get(52)); }
-            else for (int index = 0; index < traversal.size() && sources.size() < handling.packetSize(); index++)
-                if (wall.slots().get(traversal.get(index)) != top.skyeyefast.mchjong.engine.Tile.ABSENT) sources.add(traversal.get(index));
-        }
-        return new Context(view.phase().name(), view.viewerSeat(), view.actions().stream().map(action -> action.type().name()).toList(),
-            handling, sources, SichuanTableScene.WALL_Z, SichuanTableScene.HAND_Z);
+    static Context context(ChineseTableModel model) {
+        if (model == null) return null;
+        var handling = model.handling();
+        return new Context(handling.phase(), model.board().viewerSeat(), handling.actions(), handling.state(),
+            handling.packetSlots(), handling.wallBuildZ(), ChineseTableLayout.handZ(model.dimensions()));
     }
 
     public static boolean physical(RiichiView view, RiichiAction action) { return view.handling() != null && physical(action.type().name()); }
@@ -156,6 +115,9 @@ public final class TableHandling {
             int result = active() && context.completes(start, end) ? context.action() : -1;
             clear();
             return result;
+        }
+        Vec3 offset(ChineseTableScene.Piece piece) {
+            return offset(piece.area().name(), piece.seat(), piece.index(), piece.tile(), piece.position());
         }
         Vec3 offset(String area, int seat, int index, int tile, Vec3 position) {
             if (!active() || start == null || pointer == null) return Vec3.ZERO;

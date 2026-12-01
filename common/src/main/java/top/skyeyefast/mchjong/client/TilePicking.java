@@ -22,18 +22,14 @@ public final class TilePicking {
         return distanceSquared(piece.position(), piece.yaw(), frame.pitch(), RiichiTableScene.DIMENSIONS, origin, direction, lifted, padding);
     }
 
-    public static double distanceSquared(McrTableScene.Piece piece, Vec3 origin, Vec3 direction, boolean lifted) {
-        return distanceSquared(piece.position(), piece.yaw(), piece.flat() ? piece.back() ? 90 : -90 : 0,
-            piece.dimensions(), origin, direction, lifted, 0);
+    public static double distanceSquared(ChineseTableScene.Piece piece, Vec3 origin, Vec3 direction, boolean lifted) {
+        return distanceSquared(piece.position(), piece.yaw(), piece.pitch(), piece.dimensions(), origin, direction, lifted, 0);
     }
 
-    public static double distanceSquared(SichuanTableScene.Piece piece, Vec3 origin, Vec3 direction, boolean lifted) {
-        return distanceSquared(piece.position(), piece.yaw(), piece.flat() ? piece.back() ? 90 : -90 : 0,
-            piece.dimensions(), origin, direction, lifted, 0);
-    }
-
-    static double distanceSquared(TableAnimation.Pose pose, TileDimensions dimensions, Vec3 origin, Vec3 direction, boolean lifted) {
-        return distanceSquared(pose.position(), pose.yaw(), pose.pitch(), dimensions, origin, direction, lifted, 0);
+    static double distanceSquared(ChineseTableScene.Piece piece, TableAnimation animation, long now,
+                                  Vec3 origin, Vec3 direction, boolean lifted) {
+        var pose = animation.worldPose(piece, now);
+        return distanceSquared(pose.position(), pose.yaw(), pose.pitch(), piece.dimensions(), origin, direction, lifted, 0);
     }
     private static double distanceSquared(Vec3 position, float yaw, float pitch, TileDimensions dimensions,
                                           Vec3 origin, Vec3 direction, boolean lifted, double padding) {

@@ -130,7 +130,7 @@ class ReplayPresentationTest {
             }
         }
         var kong = new Meld(Meld.Type.CONCEALED_QUAD,List.of(0,1,2,3),0,Tile.ABSENT);
-        assertEquals(List.of(Tile.HIDDEN,Tile.HIDDEN,Tile.HIDDEN,Tile.HIDDEN),TableBoardState.taiwanMelds(List.of(kong),0,1).getFirst().tiles());
-        assertEquals(List.of(kong),TableBoardState.taiwanMelds(List.of(kong),0,0));
+        assertEquals(List.of(Tile.HIDDEN,Tile.HIDDEN,Tile.HIDDEN,Tile.HIDDEN),TableBoardState.hiddenClosedMelds(List.of(kong),0,1).getFirst().tiles());
+        assertEquals(List.of(kong),TableBoardState.hiddenClosedMelds(List.of(kong),0,0));
     }
 }

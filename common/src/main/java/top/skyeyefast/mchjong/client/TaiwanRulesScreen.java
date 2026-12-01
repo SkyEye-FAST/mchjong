@@ -195,12 +195,7 @@ public final class TaiwanRulesScreen extends Screen implements TableChildScreen 
         super.extractRenderState(g, x, y, partial);
     }
     @Override public void onClose() {
-        if (minecraft.level == null || room() == null) { minecraft.setScreen(null); return; }
-        var root = TableChildScreen.root(parent);
-        if (!room().lobby() && root instanceof TaiwanLobbyScreen) {
-            var view = TaiwanClientDefinition.view(table());
-            minecraft.setScreen(view != null && view.game().result() != null ? new TaiwanResultsScreen(pos, false) : new TaiwanTableScreen(pos));
-        } else if (room().lobby() && !(root instanceof TaiwanLobbyScreen)) minecraft.setScreen(new TaiwanLobbyScreen(pos));
-        else minecraft.setScreen(parent);
+        var definition = (ChineseClientDefinition) ClientVariantDefinitions.get(MahjongVariant.TAIWAN);
+        minecraft.setScreen(definition.afterRules(parent, table()));
     }
 }
