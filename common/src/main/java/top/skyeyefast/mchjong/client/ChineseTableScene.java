@@ -71,7 +71,8 @@ public final class ChineseTableScene {
             }
             var melds = new ArrayList<MeldLayout>();
             for (var meld : player.melds()) melds.add(MeldLayout.of(meld, seat, player.variant(), reveal));
-            var publicArea = ChineseTableLayout.publicArea(melds, player.norths().size(), hand.size(), drawn, seat, occupied, dimensions);
+            var publicArea = ChineseTableLayout.publicArea(melds, player.norths().size(), hand.size(), drawn, reveal,
+                seat, occupied, dimensions, player.variant());
             for (int index = 0; index < indices.size(); index++) {
                 int original = indices.get(index);
                 double gap = drawn && index == hand.size() - 1 ? RiichiTableScene.DRAW_GAP : 0;
@@ -92,8 +93,6 @@ public final class ChineseTableScene {
                 result.add(piece(dimensions, player.norths().get(index), seat, Area.FLOWER, index,
                     position.x, depth / 2, position.z, 0, true, false));
             }
-            result.stream().filter(piece -> piece.area() == Area.HAND).forEach(piece ->
-                occupied.add(ChineseTableLayout.bounds(piece.position(), piece.yaw(), piece.flat(), dimensions)));
         }
         for (int seat = 0; seat < seats.size(); seat++) for (int index = 0; index < rivers.get(seat).size(); index++) {
             var part = rivers.get(seat).get(index);

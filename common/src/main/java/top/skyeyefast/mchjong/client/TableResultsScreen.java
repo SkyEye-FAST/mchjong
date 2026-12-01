@@ -116,11 +116,13 @@ abstract class TableResultsScreen extends Screen {
             if (immersive()) {
                 g.fill(0, 0, c.width(), c.height(), MahjongUi.INPUT);
                 board = new TableBoard(p.board(), 20, c.width() - 20, 68, c.height() - 112, c.height(), true);
-                board.render(g, p.board(), p.preset(), -2, p.material(), p.back(), p.backPreset(), p.cloth(), null, 0, p.artwork());
+                board.render(g, p.board(), p.preset(), -2, p.material(), p.back(), p.backPreset(), p.cloth(), null, 0, p.artwork(), false);
             }
-            TableHud.render(font, g, p.board(), p.room(), p.result().seats().stream().map(TableResultState.Seat::status).toList(),
-                c.width(), c.height(), immersive(), TableHud.exclusions(this, null, null, board),
-                p.preset(), p.material(), p.back(), p.backPreset(), mx, my, p.artwork());
+            if (results == null || !immersive()) {
+                TableHud.render(font, g, p.board(), p.room(), p.result().seats().stream().map(TableResultState.Seat::status).toList(),
+                    c.width(), c.height(), immersive(), TableHud.exclusions(this, null, null, board),
+                    p.preset(), p.material(), p.back(), p.backPreset(), mx, my, p.artwork());
+            }
             if (results != null) new ResultFrame(c.width(), c.height(), s).paint(g);
             g.pose().pushPose(); g.pose().translate(0, 0, 600);
             TableExitControls.renderVote(g, font, p.room(), c.width(), c.height(), s);

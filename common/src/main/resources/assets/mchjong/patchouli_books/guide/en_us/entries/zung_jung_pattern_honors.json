@@ -1,0 +1,52 @@
+{
+  "name": "manual.mchjong.entry.zung_jung_pattern_honors.name",
+  "category": "mchjong:zung_jung",
+  "icon": "mchjong:mahjong_tile",
+  "sortnum": 7,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_honors.intro"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_honors.value_honor",
+      "anchor": "value_honor"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_honors.small_three_dragons",
+      "anchor": "small_three_dragons"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_honors.big_three_dragons",
+      "anchor": "big_three_dragons"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_honors.small_three_winds",
+      "anchor": "small_three_winds"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_honors.big_three_winds",
+      "anchor": "big_three_winds"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_honors.small_four_winds",
+      "anchor": "small_four_winds"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_honors.big_four_winds",
+      "anchor": "big_four_winds"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_honors.all_honors",
+      "anchor": "all_honors"
+    }
+  ]
+}

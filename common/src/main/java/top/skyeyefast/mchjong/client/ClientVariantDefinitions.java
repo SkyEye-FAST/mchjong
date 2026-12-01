@@ -15,7 +15,8 @@ public final class ClientVariantDefinitions {
         new RiichiClientDefinition(),
         new McrClientDefinition(),
         new SichuanClientDefinition(),
-        new TaiwanClientDefinition()
+        new TaiwanClientDefinition(),
+        new ZungJungClientDefinition()
     );
     private static final Map<MahjongVariant, ClientVariantDefinition> BY_VARIANT = new HashMap<>();
 

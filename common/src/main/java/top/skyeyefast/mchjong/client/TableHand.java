@@ -3,6 +3,8 @@ package top.skyeyefast.mchjong.client;
 import java.util.List;
 import java.util.function.IntUnaryOperator;
 import net.minecraft.client.gui.GuiGraphics;
+import top.skyeyefast.mchjong.engine.MahjongVariant;
+import top.skyeyefast.mchjong.engine.Meld;
 import top.skyeyefast.mchjong.engine.RiichiView;
 import top.skyeyefast.mchjong.engine.Tile;
 import top.skyeyefast.mchjong.item.TileFacePreset;
@@ -10,53 +12,114 @@ import top.skyeyefast.mchjong.item.TileMaterial;
 
 /** The recipient's own hand, using the same tile identities, artwork and decisions as the world. */
 final class TableHand {
+    static final int IMMERSIVE_TILE_WIDTH = 58;
+    static final int LIVE_IMMERSIVE_BOTTOM = TableCanvas.HEIGHT - 60;
+    private static final int PUBLIC_GAP = 8;
+    private static final double NEAR_RAIL = TableImmersiveTable.outerRail(0);
     record Point(int x, int y) {}
     private final List<Integer> tiles;
     private final int left, y, tileWidth, tileHeight, gap, span;
-    private final List<top.skyeyefast.mchjong.engine.Meld> melds;
+    private final List<MeldLayout> melds;
+    private final List<Integer> bonusTiles;
     private final int right, owner;
+    private final int rowLeft, rowSpan, leftClearance;
+    private final int publicHeight;
     private final boolean perspective;
     private final boolean chinesePublicArea;
-    private final top.skyeyefast.mchjong.engine.MahjongVariant variant;
+    private final MahjongVariant variant;
 
     TableHand(RiichiView.Seat player, int owner, int width, int height, int maxTileWidth) {
-        this(player, owner, width, height, maxTileWidth, false);
+        this(player, owner, width, height, maxTileWidth, false, 0);
     }
 
-    TableHand(RiichiView.Seat player, int owner, int width, int height, int maxTileWidth, boolean perspective) {
-        this(player.hand(), player.drawn(), player.melds(), 0, owner, width, height, maxTileWidth, perspective, top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI);
+    TableHand(RiichiView.Seat player, int owner, int width, int height, int maxTileWidth, boolean perspective, int leftClearance) {
+        this(player.hand(), player.drawn(), player.melds(), player.norths(), owner, width, height, maxTileWidth,
+            perspective, MahjongVariant.RIICHI, player.exposed(), leftClearance);
     }
 
-    TableHand(List<Integer> tiles, int drawn, List<top.skyeyefast.mchjong.engine.Meld> melds, int flowers,
-              int owner, int width, int height, int maxTileWidth, boolean perspective, top.skyeyefast.mchjong.engine.MahjongVariant variant) {
+    TableHand(List<Integer> tiles, int drawn, List<Meld> melds, List<Integer> bonusTiles,
+              int owner, int width, int height, int maxTileWidth, boolean perspective, MahjongVariant variant,
+              boolean exposed, int leftClearance) {
         this.owner = owner; this.variant = variant;
-        this.melds = melds;
+        this.melds = melds.stream().map(meld -> MeldLayout.of(meld, owner, variant, !perspective || exposed)).toList();
+        this.bonusTiles = bonusTiles;
         this.perspective = perspective;
+        this.leftClearance = leftClearance;
         right = width - (perspective ? 24 : 8);
         this.tiles = tiles;
-        // Immersive, the hand stays centered as on the rail, never reaching the quick toggles on the left edge.
-        int reserved = perspective ? TableCanvas.toggleColumnRight() + 12 : 0;
         var definition = ClientVariantDefinitions.get(variant);
         chinesePublicArea = definition.usesChinesePublicArea();
-        int slots = Math.max(definition.concealedHandSize() + 1, tiles.size()) + (perspective ? 2 : 0);
-        tileWidth = Math.max(1, Math.min(maxTileWidth, (perspective ? right - reserved : width - 36) / slots));
+        int slots = definition.concealedHandSize() + 1;
+        double publicDepth = perspective ? publicDepth() : 0;
+        int faceWidth;
+        if (perspective) {
+            int reserved = leftClearance + 12;
+            // A meld accounts for three concealed tiles, even when it is a quad.
+            int capacity = slots - 3 * melds.size();
+            int clearance = height - 15 - TableCanvas.card(0).bottom() * width / TableCanvas.WIDTH - 2;
+            faceWidth = maxTileWidth;
+            while (faceWidth > 1 && (rowWidth(capacity, faceWidth) > right - reserved
+                || Math.round(faceWidth * dimensions().ratio()) > clearance
+                || projectedPublicHeight(faceWidth, publicDepth) > clearance + standingDepth(faceWidth))) faceWidth--;
+            rowSpan = rowWidth(capacity, faceWidth);
+            rowLeft = Math.max(reserved, (width - rowSpan) / 2);
+            left = rowLeft + (chinesePublicArea ? publicWidth(faceWidth) : 0);
+        } else {
+            faceWidth = Math.max(1, Math.min(maxTileWidth, (width - 36) / Math.max(slots, tiles.size())));
+            int handSpan = tiles.size() * faceWidth + (hasDraw(drawn) ? drawGap(faceWidth) : 0);
+            left = chinesePublicArea ? Math.max(0, (width - handSpan) / 2)
+                : (width - Math.max(14, tiles.size()) * faceWidth - drawGap(faceWidth)) / 2;
+            rowLeft = left;
+            rowSpan = handSpan;
+        }
+        tileWidth = faceWidth;
         tileHeight = Math.round(tileWidth * TileDimensions.of(variant).ratio());
-        gap = drawn == Tile.ABSENT || tiles.isEmpty() || tiles.get(tiles.size() - 1) != drawn ? 0 : Math.max(18, tileWidth / 2);
+        gap = hasDraw(drawn) ? drawGap(tileWidth) : 0;
         span = tiles.size() * tileWidth + gap;
-        // Chinese public tiles occupy the board; the foreground hand stays centered.
-        int railLeft = (width - Math.max(14, tiles.size()) * tileWidth - Math.max(18, tileWidth / 2)) / 2;
         y = height - (perspective ? 15 : 20) - tileHeight;
-        int centered = Math.max(reserved, (width - span) / 2);
-        if (perspective) railLeft = Math.max(reserved, railLeft);
-        left = !chinesePublicArea ? railLeft
-            : perspective ? TableImmersiveTable.foregroundLeft(melds, flowers, tiles.size(), gap > 0, owner,
-                variant, centered, span, y - Math.max(12, tileWidth / 5) - 2) : centered;
+        publicHeight = (int) Math.ceil(projectedPublicHeight(tileWidth, publicDepth));
     }
 
-    int top() { return y - (perspective ? Math.max(12, tileWidth / 5) + 2 : 7); }
+    private boolean hasDraw(int drawn) {
+        return drawn != Tile.ABSENT && !tiles.isEmpty() && tiles.get(tiles.size() - 1) == drawn;
+    }
+
+    private int rowWidth(int capacity, int width) {
+        return capacity * width + drawGap(width) + publicWidth(width);
+    }
+
+    private int publicWidth(int width) {
+        return meldWidth(width) + melds.size() * PUBLIC_GAP
+            + (bonusTiles.isEmpty() ? 0 : bonusTiles.size() * width + PUBLIC_GAP);
+    }
+
+    private double publicDepth() {
+        double depth = bonusTiles.isEmpty() ? 0 : dimensions().ratio();
+        for (var meld : melds) for (var part : meld.parts()) {
+            var size = meld.dimensions();
+            // Both tile orientations share the front edge; the added tile reaches farther back.
+            double rear = size.height() / 2.0 - part.z() + (part.sideways() ? size.width() : size.height()) / 2.0;
+            depth = Math.max(depth, rear / size.width());
+        }
+        return depth;
+    }
+
+    private double projectedPublicHeight(int width, double depth) {
+        if (depth == 0) return 0;
+        var size = dimensions();
+        return -TableProjection.railY(NEAR_RAIL, -width * depth, width * (double) size.depth() / size.width() + .2);
+    }
+
+    private static int drawGap(int tileWidth) { return Math.max(18, tileWidth / 2); }
+    private static int standingDepth(int tileWidth) { return Math.max(2, tileWidth / 8); }
+    private static int immersiveLift(int tileWidth) { return Math.max(12, tileWidth / 5) + 2; }
+
+    private int baseline() { return y + tileHeight + standingDepth(tileWidth); }
+    int standingTop() { return y - (perspective ? immersiveLift(tileWidth) : 7); }
+    int top() { return Math.min(standingTop(), baseline() - publicHeight); }
     int centerX() { return left + span / 2; }
     int tileWidth() { return tileWidth; }
-    int span() { return span; }
+    int leftClearance() { return leftClearance; }
     TileDimensions dimensions() { return TileDimensions.of(variant); }
 
     int centerX(int tile) {
@@ -82,13 +145,13 @@ final class TableHand {
     }
 
     boolean contains(double px, double py) {
-        int depth = perspective ? Math.max(2, tileWidth / 8) : 0;
-        return px >= left - 5 && px < left + span + 5 && py >= top()
+        int depth = perspective ? standingDepth(tileWidth) : 0;
+        return px >= left - 5 && px < left + span + 5 && py >= standingTop()
             && py < y + tileHeight + depth + 5;
     }
 
     int pick(double px, double py, int selected) {
-        int depth = perspective ? Math.max(2, tileWidth / 8) : 0;
+        int depth = perspective ? standingDepth(tileWidth) : 0;
         for (int i = tiles.size() - 1; i >= 0; i--) {
             int tile = tiles.get(i), x = x(i), top = y(i, tile, selected, Tile.ABSENT);
             if (tile >= 0 && px >= x && px < x + tileWidth && py >= top && py < top + tileHeight + depth) return tile;
@@ -110,7 +173,11 @@ final class TableHand {
                 net.minecraft.resources.ResourceLocation backPreset, TableDeal deal, TableBoard.Point source, long now,
                 IntUnaryOperator artwork) {
         if (perspective) {
-            int railLeft = Math.max(8, left - 24), railRight = Math.min(right + 8, left + span + 26);
+            boolean empty = tiles.isEmpty() && melds.isEmpty() && bonusTiles.isEmpty();
+            int railStart = empty ? rowLeft + rowSpan / 2 : rowLeft;
+            int railEnd = empty ? railStart : rowLeft + rowSpan;
+            int railLeft = Math.max(leftClearance, railStart - 24);
+            int railRight = Math.min(right + 8, railEnd + 26);
             graphics.fill(railLeft + 8, y + tileHeight + 5, railRight + 10, y + tileHeight + 20, 0x66000000);
             graphics.fill(railLeft, y + tileHeight - 1, railRight, y + tileHeight + 12, 0xff081d20);
             graphics.fill(railLeft + 3, y + tileHeight - 1, railRight - 3, y + tileHeight + 3, 0xff31575a);
@@ -133,11 +200,15 @@ final class TableHand {
             }
             if (tile != suppressedTile) {
                 TileGui.tileArtwork(graphics, tile, x(i), top, tileWidth, tile < 0, false, false, false,
-                    perspective ? Math.max(2, tileWidth / 8) : 0, preset, material, dye, backPreset, artwork, TileDimensions.of(variant));
+                    perspective ? standingDepth(tileWidth) : 0, preset, material, dye, backPreset, artwork, TileDimensions.of(variant));
                 if (color != 0) graphics.renderOutline(x(i), top, tileWidth, tileHeight, color);
             }
         }
-        if (perspective || chinesePublicArea) return;
+        if (perspective) {
+            renderPublicTiles(graphics, preset, material, dye, backPreset, artwork);
+            return;
+        }
+        if (chinesePublicArea) return;
         int meldTileWidth = tileWidth;
         int meldAvailable = right - left - span - 8;
         while (meldTileWidth > 2 && meldWidth(meldTileWidth) > meldAvailable) meldTileWidth--;
@@ -145,10 +216,39 @@ final class TableHand {
         int meldHeight = Math.round(meldTileWidth * TileDimensions.of(variant).ratio());
         int meldY = y + tileHeight - meldHeight;
         for (var meld : melds) {
-            meldX -= TileGui.meldWidth(MeldLayout.of(meld, owner, variant, true), meldTileWidth);
-            TileGui.meldArtwork(graphics, MeldLayout.of(meld, owner, variant, true), meldX, meldY, meldTileWidth, 0, preset, material, dye, backPreset, artwork);
+            meldX -= TileGui.meldWidth(meld, meldTileWidth);
+            TileGui.meldArtwork(graphics, meld, meldX, meldY, meldTileWidth, 0, preset, material, dye, backPreset, artwork);
         }
     }
 
-    private int meldWidth(int width) { return melds.stream().mapToInt(meld -> TileGui.meldWidth(MeldLayout.of(meld, owner, variant, true), width)).sum(); }
+    private void renderPublicTiles(GuiGraphics graphics, TileFacePreset preset, TileMaterial material,
+                                   net.minecraft.world.item.DyeColor dye, net.minecraft.resources.ResourceLocation backPreset,
+                                   IntUnaryOperator artwork) {
+        if (melds.isEmpty() && bonusTiles.isEmpty()) return;
+        var mesh = new ImmersiveTable(dimensions());
+        mesh.begin(graphics, preset, material, dye, backPreset, artwork);
+        int x = chinesePublicArea ? rowLeft : rowLeft + rowSpan;
+        double z = -tileWidth * (double) dimensions().ratio() / 2;
+        for (var meld : melds) {
+            int width = TileGui.meldWidth(meld, tileWidth);
+            if (!chinesePublicArea) x -= width;
+            double scale = tileWidth / (double) meld.dimensions().width();
+            for (var part : meld.parts())
+                mesh.tile(part.tile(), 0, x + part.x() * scale, z + part.z() * scale, tileWidth,
+                    part.back(), part.sideways(), false, 0);
+            x += chinesePublicArea ? width + PUBLIC_GAP : -PUBLIC_GAP;
+        }
+        if (!chinesePublicArea) x -= bonusTiles.size() * tileWidth;
+        for (int tile : bonusTiles) {
+            mesh.tile(tile, 0, x + tileWidth / 2.0, z, tileWidth, false, false, false, 0);
+            x += tileWidth;
+        }
+        int baseline = baseline();
+        // Keep the near camera's vertical projection and a constant horizontal scale across the foreground row.
+        mesh.paint(graphics, v -> new TableProjection.Point((float) v.x(),
+            (float) (baseline + TableProjection.railY(NEAR_RAIL, v.z(), v.h()))),
+            ImmersiveTable.Face::depth, material != TileMaterial.GLASS);
+    }
+
+    private int meldWidth(int width) { return melds.stream().mapToInt(meld -> TileGui.meldWidth(meld, width)).sum(); }
 }

@@ -230,7 +230,7 @@ public final class TableResults extends AbstractWidget {
             for (int i = 0; i < hand.size(); i++) {
                 boolean last = i == hand.size() - 1;
                 if (last) x += separation;
-                if (graphics != null) TileGui.tileArtwork(graphics, hand.get(i), x, last ? tileY - 3 : tileY, tileWidth, false, false, last, false, depth,
+                if (graphics != null) TileGui.tileArtwork(graphics, hand.get(i), x, tileY, tileWidth, false, false, last, false, depth,
                     preset, material, dye, backPreset, artwork, dimensions);
                 x += tileWidth;
             }

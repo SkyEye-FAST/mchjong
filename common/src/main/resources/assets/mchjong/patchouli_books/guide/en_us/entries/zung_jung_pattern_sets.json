@@ -1,0 +1,52 @@
+{
+  "name": "manual.mchjong.entry.zung_jung_pattern_sets.name",
+  "category": "mchjong:zung_jung",
+  "icon": "mchjong:mahjong_tile",
+  "sortnum": 8,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_sets.intro"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_sets.all_triplets",
+      "anchor": "all_triplets"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_sets.two_concealed_triplets",
+      "anchor": "two_concealed_triplets"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_sets.three_concealed_triplets",
+      "anchor": "three_concealed_triplets"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_sets.four_concealed_triplets",
+      "anchor": "four_concealed_triplets"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_sets.one_kong",
+      "anchor": "one_kong"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_sets.two_kong",
+      "anchor": "two_kong"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_sets.three_kong",
+      "anchor": "three_kong"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_sets.four_kong",
+      "anchor": "four_kong"
+    }
+  ]
+}

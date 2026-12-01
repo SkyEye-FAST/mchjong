@@ -86,6 +86,88 @@ final class RiichiHud {
         return regions.stream().filter(region -> region.contains(x, y)).map(Region::text).findFirst().orElse(null);
     }
 
+    private void seatedHeader(Font font, GuiGraphics graphics, RiichiView view, int available, TileFacePreset preset,
+                              List<Integer> indicators, Component details) {
+        var settings = TableSettings.get();
+        Component title = settings.show(TableSettings.Information.ROUND) ? Component.translatable("ui.mchjong.round.short",
+                Component.translatable("wind.mchjong." + WINDS[Math.min(3, view.round() / view.rules().players())]),
+                view.round() % view.rules().players() + 1)
+            : settings.show(TableSettings.Information.RULES) ? Component.translatable(view.rules().custom()
+                ? "rules.mchjong.custom" : view.rules().preset().presetKey()) : Component.empty();
+        boolean showRemaining = settings.show(TableSettings.Information.REMAINING);
+        Component remaining = showRemaining ? CountedText.of("ui.mchjong.remaining", 0, view.remaining()) : Component.empty();
+        boolean deposits = settings.show(TableSettings.Information.DEPOSITS);
+        if (title.getString().isEmpty() && !showRemaining && !deposits && indicators.isEmpty()) return;
+
+        String honba = "×" + view.honba(), riichiSticks = "×" + view.riichiSticks();
+        int countSpan = font.width(honba) + font.width(riichiSticks) + 6;
+        int depositGap = 8, stickWidth = STICK_WIDTH;
+        int depositSpan = deposits ? 2 * stickWidth + countSpan + depositGap : 0;
+        int indicatorWidth = 14, indicatorSpan = indicatorSpan(indicators.size(), indicatorWidth);
+        int inset = 14, gap = 4;
+        int labelWidth = Math.max(font.width(title), font.width(remaining) + (deposits ? depositSpan + gap : 0));
+        int preferredWidth = Math.max(160, inset + labelWidth + (indicators.isEmpty() ? 0 : gap + indicatorSpan));
+        boolean compactHeader = preferredWidth > available;
+        int headerWidth = Math.min(preferredWidth, available);
+        if (compactHeader) {
+            if (showRemaining) remaining = Component.translatable("ui.mchjong.remaining.short", view.remaining());
+            depositGap = 4;
+            stickWidth = headerWidth - inset - countSpan - depositGap >= 40 ? 20 : 10;
+            depositSpan = deposits ? 2 * stickWidth + countSpan + depositGap : 0;
+            if (!indicators.isEmpty()) {
+                int labels = Math.max(font.width(title), font.width(remaining));
+                indicatorWidth = net.minecraft.util.Mth.clamp((headerWidth - inset - labels - gap + 2) / indicators.size() - 2, 6, 8);
+            }
+            indicatorSpan = indicatorSpan(indicators.size(), indicatorWidth);
+        }
+
+        int headerHeight = compactHeader && deposits ? HEADER_HEIGHT + 2 : HEADER_HEIGHT;
+        MahjongUi.panel(graphics, 8, 6, headerWidth, headerHeight);
+        int indicatorX = headerWidth - indicatorSpan;
+        int labelRight = indicatorX - (indicators.isEmpty() ? 0 : gap);
+        headerText(font, graphics, title, compactHeader ? 10 : 12, labelRight - 14, MahjongUi.TEXT);
+        headerText(font, graphics, remaining, compactHeader ? 18 : 22,
+            labelRight - 14 - (!compactHeader && deposits ? depositSpan + gap : 0), MahjongUi.MUTED);
+        if (deposits) {
+            float scale = Math.min(1f, (headerWidth - inset) / (float) depositSpan);
+            int depositRight = compactHeader ? headerWidth : labelRight;
+            graphics.pose().pushPose();
+            graphics.pose().translate(depositRight - depositSpan * scale, compactHeader ? 26 : 22, 0);
+            graphics.pose().scale(scale, scale, 1);
+            stick(graphics, 0, 3, false, stickWidth);
+            graphics.drawString(font, honba, stickWidth + 3, 0, MahjongUi.TEXT, true);
+            int riichiX = stickWidth + 3 + font.width(honba) + depositGap;
+            stick(graphics, riichiX, 3, true, stickWidth);
+            graphics.drawString(font, riichiSticks, riichiX + stickWidth + 3, 0, MahjongUi.TEXT, true);
+            graphics.pose().popPose();
+        }
+        regions.add(new Region(8, 6, headerWidth, headerHeight, details));
+        if (!indicators.isEmpty()) {
+            int tileY = 12, x = indicatorX;
+            for (int tile : indicators) {
+                TileGui.tile(graphics, tile, x, tileY, indicatorWidth, false, false, false, preset);
+                x += indicatorWidth + 2;
+            }
+            regions.add(0, new Region(indicatorX, tileY, indicatorSpan, Math.round(indicatorWidth * TileDimensions.LARGE.ratio()),
+                Component.translatable("ui.mchjong.result_indicators")));
+        }
+    }
+
+    private static int indicatorSpan(int count, int tileWidth) {
+        return count == 0 ? 0 : count * (tileWidth + 2) - 2;
+    }
+
+    private static void headerText(Font font, GuiGraphics graphics, Component label, int y, int width, int color) {
+        int textWidth = font.width(label);
+        if (textWidth == 0) return;
+        float scale = Math.min(1f, width / (float) textWidth);
+        graphics.pose().pushPose();
+        graphics.pose().translate(14, y, 0);
+        graphics.pose().scale(scale, scale, 1);
+        graphics.drawString(font, label, 0, 0, color, false);
+        graphics.pose().popPose();
+    }
+
     void render(Font font, GuiGraphics graphics, RiichiView view, TableRoomView room, int width, TileFacePreset preset, TableBoard board) {
         render(font, graphics, view, room, null, width, preset, top.skyeyefast.mchjong.item.TileMaterial.BONE, null,
             TileBackPresets.DEFAULT, board);
@@ -97,59 +179,17 @@ final class RiichiHud {
                 net.minecraft.resources.ResourceLocation backPreset, TableBoard board) {
         clear();
         TableSettings settings = TableSettings.get();
-        int headerWidth = board == null ? Math.min(280, Math.max(84, width - 224))
-            : Math.min(220, Math.max(110, width - 190));
         Component details = Component.translatable(view.rules().translationKey()).append("\n").append(RiichiTableScreen.roundName(view))
             .append("\n").append(CountedText.of("ui.mchjong.table_deposits", 1, view.honba(), view.riichiSticks()));
-        Component title = settings.show(TableSettings.Information.ROUND) ? Component.translatable("ui.mchjong.round.short",
-                Component.translatable("wind.mchjong." + WINDS[Math.min(3, view.round() / view.rules().players())]),
-                view.round() % view.rules().players() + 1)
-            : settings.show(TableSettings.Information.RULES) ? Component.translatable(view.rules().custom()
-                ? "rules.mchjong.custom" : view.rules().preset().presetKey()) : Component.empty();
-        Component remaining = settings.show(TableSettings.Information.REMAINING)
-            ? CountedText.of("ui.mchjong.remaining", 0, view.remaining()) : Component.empty();
-        if (board != null) {
-            title = Component.empty();
-            remaining = Component.empty();
-        }
         var indicators = new ArrayList<Integer>();
         if (settings.show(TableSettings.Information.DORA)) for (int i = 0; i < 5; i++) {
             int index = view.wall().size() - 5 - 2 * i;
             if (index >= 0 && view.wall().get(index) >= 0) indicators.add(view.wall().get(index));
         }
         boolean seated = board == null;
-        if (!seated && !TableResults.available(view)) immersiveHeader(font, graphics, view, indicators, details, preset);
-        boolean compactHeader = seated && headerWidth < 160;
-        int indicatorWidth = compactHeader ? 8 : 14;
-        int indicatorSpan = seated ? indicators.size() * (indicatorWidth + 2) : 0;
-        boolean deposits = seated && settings.show(TableSettings.Information.DEPOSITS);
-        String honba = "×" + view.honba(), riichiSticks = "×" + view.riichiSticks();
-        int depositGap = compactHeader ? 4 : 8;
-        int countSpan = font.width(honba) + font.width(riichiSticks) + 6 + depositGap;
-        int depositStickWidth = STICK_WIDTH;
-        if (compactHeader) depositStickWidth = headerWidth - 14 - countSpan >= 40 ? 20 : 10;
-        int depositSpan = deposits ? 2 * depositStickWidth + countSpan : 0;
-        int depositX = 8 + headerWidth - 8 - (compactHeader ? 0 : indicatorSpan) - depositSpan;
-        if (compactHeader && !remaining.getString().isEmpty()) remaining = Component.translatable("ui.mchjong.remaining.short", view.remaining());
-        if (seated && !TableResults.available(view)
-            && (!title.getString().isEmpty() || !remaining.getString().isEmpty() || deposits || !indicators.isEmpty())) {
-            int headerHeight = compactHeader && deposits ? HEADER_HEIGHT + 2 : HEADER_HEIGHT;
-            MahjongUi.panel(graphics, 8, 6, headerWidth, headerHeight);
-            int labelWidth = headerWidth - 14 - indicatorSpan;
-            text(font, graphics, title, 14, compactHeader ? 10 : 12, labelWidth, MahjongUi.TEXT);
-            text(font, graphics, remaining, 14, compactHeader ? 18 : 22,
-                compactHeader ? labelWidth : depositX - 12 - (deposits ? 4 : 0), MahjongUi.MUTED);
-            if (deposits) {
-                // Each stick keeps its drawn proportions, with its count beside it.
-                int depositY = compactHeader ? 26 : 22;
-                stick(graphics, depositX, depositY + 3, false, depositStickWidth);
-                int countX = depositX + depositStickWidth + 3;
-                graphics.drawString(font, honba, countX, depositY, MahjongUi.TEXT, true);
-                int riichiX = countX + font.width(honba) + depositGap;
-                stick(graphics, riichiX, depositY + 3, true, depositStickWidth);
-                graphics.drawString(font, riichiSticks, riichiX + depositStickWidth + 3, depositY, MahjongUi.TEXT, true);
-            }
-            regions.add(new Region(8, 6, headerWidth, headerHeight, details));
+        if (!TableResults.available(view)) {
+            if (seated) seatedHeader(font, graphics, view, TableHud.seatedHeaderWidth(width), preset, indicators, details);
+            else immersiveHeader(font, graphics, view, indicators, details, preset);
         }
         int cardWidth = (width - 16 - (view.seats().size() - 1) * 4) / view.seats().size();
         int top = CARD_TOP;
@@ -261,16 +301,6 @@ final class RiichiHud {
                 textScaled(font, graphics, label, x, badgeY + Math.round(2 * scale), badgeWidth, MahjongUi.SEAL, scale);
                 regions.add(new Region(x, badgeY, badgeWidth, Math.round(12 * scale), Component.translatable("ui.mchjong.furiten_hint")));
             }
-        }
-        if (seated && !indicators.isEmpty()) {
-            int start = headerWidth - indicatorSpan;
-            int x = start, tileWidth = indicatorWidth, tileY = 12;
-            for (int tile : indicators) {
-                TileGui.tile(graphics, tile, x, tileY, tileWidth, false, false, false, preset);
-                x += tileWidth + 2;
-            }
-            regions.add(0, new Region(start, tileY, x - start, Math.round(tileWidth * TileDimensions.LARGE.height() / TileDimensions.LARGE.width()),
-                Component.translatable("ui.mchjong.result_indicators")));
         }
     }
 

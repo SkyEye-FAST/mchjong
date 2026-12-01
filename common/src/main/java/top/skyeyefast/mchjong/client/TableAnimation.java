@@ -141,10 +141,12 @@ final class TableAnimation implements TableDeal {
         if (discardActive(now)) {
             var before = discard.before().seats().get(discard.seat());
             TableHand.Point source = null; int width = 30;
-            if (discard.seat() == previous.viewerSeat()) {
+            if (discard.seat() == previous.viewerSeat() && hand != null) {
                 var tiles = new java.util.ArrayList<>(before.hand());
                 if (before.drawn() >= 0 && tiles.remove(Integer.valueOf(before.drawn()))) tiles.add(before.drawn());
-                var old = new TableHand(tiles, before.drawn(), before.melds(), before.norths().size(), discard.seat(), TableCanvas.WIDTH, handHeight, 58, true, before.variant());
+                var old = new TableHand(tiles, before.drawn(), before.melds(), before.norths(), discard.seat(),
+                    TableCanvas.WIDTH, handHeight, TableHand.IMMERSIVE_TILE_WIDTH, true, before.variant(), before.exposed(),
+                    hand.leftClearance());
                 source = old.point(discard.tile()); width = old.tileWidth();
             }
             double opponent = TableImmersiveTable.discardSourceX(before, discard.seat(), previous.viewerSeat(), previous.players(), discard.tile(), discard.tsumogiri());

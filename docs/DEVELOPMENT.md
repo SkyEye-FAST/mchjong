@@ -118,7 +118,7 @@ properties select what is captured:
 
 | Property | Effect |
 | --- | --- |
-| `previewVariant` | `riichi` (default), `mcr`, `sichuan` or `taiwan` |
+| `previewVariant` | `riichi` (default), `mcr`, `sichuan`, `taiwan` or `zung_jung` |
 | `previewScene` | `table` (default) stops on the player's first turn. `midhand` uses autoplay to fill the rivers, then stops autoplay before capture. `results` plays a rigged Riichi mahjong win and captures its settlement. `replay` ends that match and captures its replay in the middle and at the end of the hand. |
 | `previewSizes` | Comma-separated windows as `width`x`height`@`GUI scale`; the default covers 480 x 270, 640 x 360, 427 x 240, 480 x 300 and 640 x 270 GUI sizes |
 | `previewLanguage` | Client language, `zh_cn` by default |
@@ -126,6 +126,29 @@ properties select what is captured:
 | `previewPanelText` | Display Panel Text setting, `seats` (default) or `viewer` |
 | `previewSettleTicks` | Client ticks to wait before the first capture. In `midhand`, this sets how long autoplay runs. |
 | `previewStay` | `true` keeps the client open after the captures |
+
+To check that handbook text fits in each language, run Patchouli in an isolated
+client. The check opens the selected spreads, measures the laid-out text at its
+normal size and checks that each locale supplies its referenced translation keys.
+
+```sh
+./gradlew :fabric:runHandbookCheck -PwithPatchouli=true --warning-mode fail
+```
+
+| Property | Effect |
+| --- | --- |
+| `handbookEntries` | `all` (default), one category ID such as `mcr`, or comma-separated entry IDs such as `mcr_calls,mcr_tiles`. IDs may include the `mchjong:` namespace. |
+| `handbookLocales` | Comma-separated locales. The default is `en_us,ja_jp,zh_cn,zh_tw`. |
+| `handbookScreenshots` | `true` saves a screenshot of each selected spread. The default is `false`. |
+
+Read `fabric/build/handbook/evidence/report.txt` for the per-locale totals and
+the list of issues. `OVERFLOW` rows give the number of lines that exceed the
+available text area. `MISSING` rows identify keys absent or blank in the selected
+locale. Either result fails the task. Example pages share their text across a spread,
+so overflow appears on its right page. Page indices are zero-based. Look for
+`screens/<locale>/<namespace>/<entry>/pages-<first-page-index>.png` under the same
+evidence directory when screenshots are enabled. Each run replaces the evidence.
+The game log is under `fabric/build/handbook/run/logs`.
 
 `./gradlew buildAll --warning-mode fail` builds all current-profile loaders and
 runs the aggregate checks. The [snapshot workflow](../.github/workflows/snapshot.yml)

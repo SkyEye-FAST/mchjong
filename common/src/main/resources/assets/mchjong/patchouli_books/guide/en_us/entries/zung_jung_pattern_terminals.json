@@ -1,0 +1,32 @@
+{
+  "name": "manual.mchjong.entry.zung_jung_pattern_terminals.name",
+  "category": "mchjong:zung_jung",
+  "icon": "mchjong:mahjong_tile",
+  "sortnum": 11,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_terminals.intro"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_terminals.mixed_lesser_terminals",
+      "anchor": "mixed_lesser_terminals"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_terminals.pure_lesser_terminals",
+      "anchor": "pure_lesser_terminals"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_terminals.mixed_greater_terminals",
+      "anchor": "mixed_greater_terminals"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_terminals.pure_greater_terminals",
+      "anchor": "pure_greater_terminals"
+    }
+  ]
+}

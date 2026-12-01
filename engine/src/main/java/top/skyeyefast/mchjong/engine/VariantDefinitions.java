@@ -12,7 +12,8 @@ public final class VariantDefinitions {
         new RiichiDefinition(),
         new McrDefinition(),
         new SichuanDefinition(),
-        new TaiwanDefinition()
+        new TaiwanDefinition(),
+        new ZungJungDefinition()
     );
     private static final Map<MahjongVariant, VariantDefinition> BY_VARIANT = new HashMap<>();
     private static final List<MahjongVariant> VARIANTS;

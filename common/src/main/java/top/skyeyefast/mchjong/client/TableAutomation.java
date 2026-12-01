@@ -53,6 +53,25 @@ final class TableAutomation {
 
     int width(int screenWidth) { return expanded ? Math.min(124, Math.max(96, (screenWidth - 28) / 3)) : 24; }
 
+    int immersiveHandClearance(int canvasWidth) {
+        if (expanded) {
+            int count = options.get().size();
+            float unit = TableCanvas.interfaceScale(true);
+            int bottom = immersiveTop(unit) + (count + 1) * Math.round(15 * unit) + 2 * Math.round(2 * unit);
+            if (count > 0 && bottom > TableCanvas.card(0).bottom())
+                return Math.round(4 * unit) + immersiveWidth(canvasWidth, unit);
+        }
+        return TableCanvas.toggleColumnRight();
+    }
+
+    private int immersiveWidth(int canvasWidth, float unit) {
+        return Math.round((expanded ? Math.min(124, Math.max(96, (int) (canvasWidth / unit - 28) / 3)) : 20) * unit);
+    }
+
+    private static int immersiveTop(float unit) {
+        return TableCanvas.card(3).bottom() + Math.round(4 * unit);
+    }
+
     int focusedIndex(GuiEventListener focused) { return focused == null ? -1 : buttons.indexOf(focused); }
 
     void restoreFocus(int index) {
@@ -78,12 +97,11 @@ final class TableAutomation {
         float unit = TableCanvas.interfaceScale(immersive);
         int inset = Math.round(2 * unit), buttonHeight = Math.round(15 * unit), strip = buttonHeight;
         int frameX = immersive ? Math.round(4 * unit) : 8;
-        int frameWidth = immersive ? Math.round((expanded ? Math.min(124, Math.max(96, (int) (screenWidth / unit - 28) / 3)) : 20) * unit)
-            : width(screenWidth);
+        int frameWidth = immersive ? immersiveWidth(screenWidth, unit) : width(screenWidth);
         int width = frameWidth - 2 * inset;
         int height = count * buttonHeight;
         int frameHeight = height + strip + 2 * inset;
-        int frameY = immersive ? TableCanvas.card(3).bottom() + Math.round(4 * unit) : bottom + inset - frameHeight;
+        int frameY = immersive ? immersiveTop(unit) : bottom + inset - frameHeight;
         int origin = frameX + inset, top = frameY + inset;
         // Added first so the group is drawn beneath the toggles; its own bounds are only the arrow strip.
         buttons.add(new MahjongButton(origin, top + height, width, strip,

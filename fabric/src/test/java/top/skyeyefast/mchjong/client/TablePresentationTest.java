@@ -95,7 +95,7 @@ class TablePresentationTest {
     @Test void foregroundPickingIncludesTileBodyAndKeepsTheDrawGapEmpty() {
         var player = new top.skyeyefast.mchjong.engine.RiichiView.Seat(false, "Viewer", true, false, false,
             25000, List.of(0, 4, 8), 8, List.of(), List.of(), List.of(), false, false, false);
-        var hand = new TableHand(player, 0, 1280, 752, 58, true);
+        var hand = new TableHand(player, 0, 1280, 752, 58, true, TableCanvas.toggleColumnRight());
         var drawn = hand.point(8);
         int halfHeight = Math.round(hand.tileWidth() * TileDimensions.SMALL.height() / TileDimensions.SMALL.width()) / 2;
         assertEquals(8, hand.pick(drawn.x(), drawn.y() + halfHeight + 5, -1),
@@ -123,7 +123,9 @@ class TablePresentationTest {
                     new top.skyeyefast.mchjong.engine.Meld(top.skyeyefast.mchjong.engine.Meld.Type.OPEN_QUAD,
                         List.of(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 3), 3, i * 4)).toList();
                 var tiles = java.util.stream.IntStream.range(32, 32 + capacity - 3 * count).boxed().toList();
-                var hand = new TableHand(tiles, tiles.getLast(), melds, flowers, 0, 1280, 740, 58, true, variant);
+                var bonusTiles = java.util.Collections.nCopies(flowers, 136);
+                var hand = new TableHand(tiles, tiles.getLast(), melds, bonusTiles, 0, 1280, 740, 58, true, variant, false,
+                    TableCanvas.toggleColumnRight());
                 var first = hand.point(tiles.getFirst());
                 if (count == 0 && flowers == 0) assertEquals(640, hand.centerX(), 1, "An empty public area leaves the hand centered");
                 assertTrue(hand.centerX() >= 639);

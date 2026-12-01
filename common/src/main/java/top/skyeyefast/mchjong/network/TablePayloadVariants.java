@@ -12,7 +12,8 @@ public final class TablePayloadVariants {
     private static final Map<MahjongVariant, Variant> VARIANTS = Map.of(
         MahjongVariant.MCR, new McrTablePayloads(),
         MahjongVariant.SICHUAN, new SichuanTablePayloads(),
-        MahjongVariant.TAIWAN, new TaiwanTablePayloads()
+        MahjongVariant.TAIWAN, new TaiwanTablePayloads(),
+        top.skyeyefast.mchjong.engine.ZungJungDefinition.ZUNG_JUNG, new ZungJungTablePayloads()
     );
 
     static {
