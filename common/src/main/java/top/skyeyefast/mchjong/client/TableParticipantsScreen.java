@@ -25,9 +25,9 @@ public final class TableParticipantsScreen extends Screen implements TableChildS
     private top.skyeyefast.mchjong.world.MahjongTableBlockEntity table() {
         return minecraft.level != null && minecraft.level.getBlockEntity(pos) instanceof top.skyeyefast.mchjong.world.MahjongTableBlockEntity table ? table : null;
     }
-    private TableRoomView room() { return table() == null ? null : table().clientTableRoom(); }
+    private TableRoomView room() { return table() == null ? null : table().clientRoom(); }
     private List<top.skyeyefast.mchjong.engine.ExternalBot> externalBots() {
-        return table().clientRiichiSettings() == null ? List.of() : table().clientRiichiSettings().externalBots();
+        return RoomMembers.externalBots(table());
     }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void renderBackground(GuiGraphics graphics) {}

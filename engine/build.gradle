@@ -37,7 +37,10 @@ shadowJar {
     relocate 'top.skyeyefast.taiwan', 'top.skyeyefast.mchjong.internal.taiwan'
     relocate 'kotlin', 'top.skyeyefast.mchjong.internal.kotlin'
     relocate 'kotlinx', 'top.skyeyefast.mchjong.internal.kotlinx'
-    relocate 'com.google.gson', 'top.skyeyefast.mchjong.internal.gson'
+    dependencies {
+        // Engine records also pass through Minecraft's Gson and share its type adapters.
+        exclude(dependency('com.google.code.gson:gson'))
+    }
     exclude 'module-info.class', 'META-INF/versions/**/module-info.class'
     exclude 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA'
     exclude 'org/jetbrains/annotations/**', 'org/intellij/lang/annotations/**', 'com/google/errorprone/annotations/**'
@@ -46,8 +49,8 @@ shadowJar {
 }
 jar { archiveClassifier = 'unshaded' }
 
-// Loader distributions embed one self-contained artifact. Its private runtime
-// is already inside the Shadow archive and has no external dependency graph.
+// Loader distributions embed one artifact with its private runtime. Minecraft
+// supplies Gson.
 configurations {
     embeddedEngine {
         canBeConsumed = true

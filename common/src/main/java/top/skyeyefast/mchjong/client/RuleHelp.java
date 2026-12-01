@@ -74,8 +74,8 @@ public final class RuleHelp {
 
     static void addEntry(String entry, JsonObject data, Map<String, Topic> pages, Map<String, Topic> awards) {
         var values = data.getAsJsonArray("pages");
-        String prefix = entry.startsWith("riichi_yaku") ? "yaku.mchjong." : entry.startsWith("mcr_fan_") ? "mcr.mchjong.fan."
-            : entry.equals("sichuan_fan") ? "sichuan.mchjong.fan." : entry.equals("taiwan_tai") ? "taiwan.mchjong.pattern." : null;
+        String prefix = ClientVariantDefinitions.all().stream().map(definition -> definition.ruleHelpAwardPrefix(entry))
+            .filter(java.util.Objects::nonNull).findFirst().orElse(null);
         for (int index = 0; index < values.size(); index++) {
             var page = values.get(index).getAsJsonObject();
             if (!page.has("text") || page.get("type").getAsString().equals("mchjong:table")) continue;

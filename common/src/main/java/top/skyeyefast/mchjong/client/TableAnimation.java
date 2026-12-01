@@ -92,7 +92,7 @@ final class TableAnimation implements TableDeal {
             long start = now, duration = 280; double arc = 0;
             if (newHand && tile.area().equals("HAND")) {
                 int offset = Math.floorMod(tile.seat() - next.dealer(), next.players());
-                int packets = next.seats().get(tile.seat()).variant() == top.skyeyefast.mchjong.engine.MahjongVariant.TAIWAN ? 4 : 3;
+                int packets = ClientVariantDefinitions.get(next.seats().get(tile.seat()).variant()).concealedHandSize() / 4;
                 int packet = tile.index() < packets * 4 ? tile.index() / 4 * next.players() + offset : packets * next.players() + offset;
                 start += 480 + packet * 110L; duration = 300; arc = .16;
                 from = new Pose(top.skyeyefast.mchjong.world.TableGeometry.orient(.2, top.skyeyefast.mchjong.world.TableGeometry.FELT_Y, .76, tile.seat()), tile.yaw(), 90, Tile.HIDDEN, true);
@@ -129,7 +129,7 @@ final class TableAnimation implements TableDeal {
     @Override public double dealProgress(int seat, int index, long now) {
         if (!dealing(now)) return 1;
         int players = previous.players(), offset = Math.floorMod(seat - previous.dealer(), players);
-        int packets = previous.seats().get(seat).variant() == top.skyeyefast.mchjong.engine.MahjongVariant.TAIWAN ? 4 : 3;
+        int packets = ClientVariantDefinitions.get(previous.seats().get(seat).variant()).concealedHandSize() / 4;
         int count = packets * 4;
         int packet = index < count ? index / 4 * players + offset : index == count ? packets * players + offset : (packets + 1) * players;
         long start = dealStarted + 480 + packet * 110L + (index < count ? index % 4 * 12L : 0);

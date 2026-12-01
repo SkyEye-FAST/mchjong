@@ -1,23 +1,31 @@
 package top.skyeyefast.mchjong.client;
 
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
-import top.skyeyefast.mchjong.engine.YakuCatalog;
+import top.skyeyefast.mchjong.engine.VariantDefinitions;
 import top.skyeyefast.mchjong.engine.YakuSet;
 import top.skyeyefast.mchjong.engine.stats.LeaderboardView;
 import top.skyeyefast.mchjong.engine.stats.PlayerStatistics;
 
 /** Labels and value formats for statistics, using each variant's own words for wins and discarders. */
 final class StatisticsLabels {
+    record Group(MahjongVariant variant, int players) {}
+
     private StatisticsLabels() {}
 
-    static String key(MahjongVariant variant) { return variant.name().toLowerCase(Locale.ROOT); }
+    static List<Group> groups() {
+        return ClientVariantDefinitions.all().stream().flatMap(definition -> VariantDefinitions.seatCounts(definition.variant())
+            .stream().sorted(Comparator.reverseOrder()).map(players -> new Group(definition.variant(), players))).toList();
+    }
+
+    private static String key(MahjongVariant variant) { return ClientVariantDefinitions.get(variant).key(); }
 
     /** The variant name, with the player count for Riichi mahjong, which has three-player and four-player tables. */
     static Component variantName(MahjongVariant variant, int players) {
-        return variant == MahjongVariant.RIICHI ? Component.translatable("profile.mchjong.riichi_players", players)
-            : Component.translatable("variant.mchjong." + key(variant));
+        return ClientVariantDefinitions.get(variant).statisticsName(players);
     }
 
     static Component term(String name, MahjongVariant variant) {
@@ -25,28 +33,17 @@ final class StatisticsLabels {
     }
 
     static Component selfDraw(MahjongVariant variant) {
-        return Component.translatable(variant == MahjongVariant.RIICHI ? "result.mchjong.tsumo" : "sichuan.mchjong.self_draw");
+        return ClientVariantDefinitions.get(variant).selfDraw();
     }
 
     static Component discardWin(MahjongVariant variant) {
-        return switch (variant) {
-            case RIICHI -> Component.translatable("result.mchjong.ron");
-            case TAIWAN -> Component.translatable("profile.mchjong.discard_win.taiwan");
-            default -> Component.translatable("sichuan.mchjong.discard_win");
-        };
+        return ClientVariantDefinitions.get(variant).discardWin();
     }
 
     /** A scoring pattern recorded in a summary: Riichi yaku names, MCR and Sichuan ids, Taiwanese award ids. */
     static Component pattern(MahjongVariant variant, String id, YakuSet.Text custom) {
         if (custom != null) return ClientYakuSets.text(custom);
-        return switch (variant) {
-            case RIICHI -> Component.translatable(YakuCatalog.translationKey(id));
-            case MCR -> Component.translatable("mcr.mchjong.fan." + id);
-            case SICHUAN -> Component.translatable("sichuan.mchjong.fan." + id);
-            case TAIWAN -> id.startsWith("mchjong:taiwan/")
-                ? Component.translatable("taiwan.mchjong.pattern." + id.substring("mchjong:taiwan/".length()))
-                : Component.literal(id);
-        };
+        return ClientVariantDefinitions.get(variant).pattern(id);
     }
 
     static Component pattern(MahjongVariant variant, PlayerStatistics.PatternCount pattern) {

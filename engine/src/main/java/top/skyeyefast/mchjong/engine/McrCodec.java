@@ -9,7 +9,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonSerializationContext;
 import com.google.gson.JsonSerializer;
-import com.google.gson.Strictness;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import java.io.IOException;
@@ -94,7 +93,7 @@ public final class McrCodec {
         if (json == null || json.length() > limit) throw new IllegalArgumentException("Invalid MCR data size");
         validateDocument(json);
         try (var reader = new JsonReader(new StringReader(json))) {
-            reader.setStrictness(Strictness.LEGACY_STRICT);
+            reader.setLenient(false);
             JsonElement tree = JSON.getAdapter(JsonElement.class).read(reader);
             if (tree == null || tree.isJsonNull() || reader.peek() != JsonToken.END_DOCUMENT)
                 throw new JsonParseException("Expected exactly one MCR object");
@@ -108,7 +107,7 @@ public final class McrCodec {
     /** Bound nesting and reject duplicate keys before materializing any JSON tree. */
     private static void validateDocument(String json) {
         try (var reader = new JsonReader(new StringReader(json))) {
-            reader.setStrictness(Strictness.LEGACY_STRICT);
+            reader.setLenient(false);
             if (reader.peek() != JsonToken.BEGIN_OBJECT) throw new JsonParseException("Expected an MCR object");
             var names = new ArrayDeque<Set<String>>();
             while (reader.peek() != JsonToken.END_DOCUMENT) {

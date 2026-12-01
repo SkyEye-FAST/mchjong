@@ -13,7 +13,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
-import top.skyeyefast.mchjong.engine.RiichiRules;
 
 public final class ReplayBrowserScreen extends Screen {
     private final Screen parent;
@@ -103,7 +102,7 @@ public final class ReplayBrowserScreen extends Screen {
                 int seat = seats.get(i);
                 if (i > 0) text.append("  ");
                 text.append(Component.literal(match.finalRanks().get(seat) + ". ")).append(RoomMembers.name(match.names().get(seat)))
-                    .append(" " + (match.variant() == top.skyeyefast.mchjong.engine.MahjongVariant.TAIWAN
+                    .append(" " + (!match.exactScores().isEmpty()
                         ? String.format(java.util.Locale.ROOT, "%+d", match.exactScores().get(seat))
                         : String.format(java.util.Locale.ROOT, "%+.1f", match.finalScores().get(seat))));
             }
@@ -135,12 +134,8 @@ public final class ReplayBrowserScreen extends Screen {
                 var info = CountedText.of("replay.mchjong.entry", 1, date, match.hands(),
                     Component.translatable(match.complete() ? "replay.mchjong.finished" : "replay.mchjong.ongoing"));
                 MahjongUi.text(graphics, font, info, getX() + 9, y + 21, width - 22, MahjongUi.MUTED, false);
-                graphics.drawString(font, Component.translatable(switch (match.variant()) {
-                    case RIICHI -> match.rules(RiichiRules.class).translationKey();
-                    case MCR -> "mcr.mchjong.title";
-                    case SICHUAN -> "sichuan.mchjong.title";
-                    case TAIWAN -> "taiwan.mchjong.title";
-                }), getX() + 9, y + 33, MahjongUi.ACCENT);
+                graphics.drawString(font, ClientVariantDefinitions.get(match.variant()).replayTitle(match),
+                    getX() + 9, y + 33, MahjongUi.ACCENT);
                 MahjongUi.text(graphics, font, standings(match), getX() + 9, y + 46, width - 22, MahjongUi.MUTED, false);
             }
             graphics.disableScissor();

@@ -28,7 +28,10 @@ final class TableImmersiveTable {
     private static final double TILE_SCALE = 1.55;
 
     static TileDimensions dimensions(top.skyeyefast.mchjong.engine.MahjongVariant variant) {
-        var size = TileDimensions.of(variant);
+        return scaled(TileDimensions.of(variant));
+    }
+
+    private static TileDimensions scaled(TileDimensions size) {
         return new TileDimensions((float) (size.width() * TILE_SCALE), (float) (size.height() * TILE_SCALE), (float) (size.depth() * TILE_SCALE));
     }
 
@@ -81,7 +84,7 @@ final class TableImmersiveTable {
                 net.minecraft.world.item.DyeColor cloth, TableDeal deal, long now, java.util.function.IntUnaryOperator artwork) {
         mesh.begin(graphics, preset, material, dye, backPreset, artwork);
         points.clear(); widths.clear(); rivers.clear(); publicAreas.clear(); riverPositions.clear();
-        if (view.seats().get(0).variant() != top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI) {
+        if (ClientVariantDefinitions.get(view.seats().get(0).variant()).usesChinesePublicArea()) {
             var occupied = new java.util.ArrayList<ChineseTableLayout.Bounds>();
             occupied.add(new ChineseTableLayout.Bounds(net.minecraft.world.phys.Vec3.ZERO, 0, .53, .53));
             var positions = ChineseTableLayout.rivers(view.seats().stream().map(player ->
@@ -190,7 +193,7 @@ final class TableImmersiveTable {
     private void melds(int seat, TableBoardState.Seat player) {
         int side = side(seat);
         double w = tileWidth;
-        boolean left = player.variant() != top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI;
+        boolean left = ClientVariantDefinitions.get(player.variant()).usesChinesePublicArea();
         double x = (left ? -1 : 1) * meldCorner(side);
         double z = outerRail(side);
         int group = 0;
@@ -256,13 +259,13 @@ final class TableImmersiveTable {
     static double meldCorner(int side) { return (side % 2 == 0 ? 510 : 425) - 3; }
 
     static double outerRail(int side) {
-        return (side % 2 == 0 ? 425 : 510) - 3 - dimensions(top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI).height() * WORLD_SCALE / 2;
+        return (side % 2 == 0 ? 425 : 510) - 3 - scaled(TileDimensions.SMALL).height() * WORLD_SCALE / 2;
     }
 
     static double handLeft(TableBoardState.Seat player, int seat, int side) {
         double w = dimensions(player.variant()).width() * WORLD_SCALE;
         double handWidth = player.hand().size() * w + (player.drawn() != top.skyeyefast.mchjong.engine.Tile.ABSENT ? RiichiTableScene.DRAW_GAP * WORLD_SCALE : 0);
-        if (player.variant() != top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI) {
+        if (ClientVariantDefinitions.get(player.variant()).usesChinesePublicArea()) {
             var layouts = player.melds().stream().map(meld -> layout(player, meld, seat)).toList();
             return ChineseTableLayout.publicArea(layouts, player.norths().size(), player.hand().size(),
                 player.drawn() != top.skyeyefast.mchjong.engine.Tile.ABSENT, seat, new java.util.ArrayList<>(),

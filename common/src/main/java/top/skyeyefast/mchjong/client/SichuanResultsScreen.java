@@ -15,13 +15,18 @@ public final class SichuanResultsScreen extends TableResultsScreen {
     public SichuanResultsScreen(BlockPos pos, boolean immersive) {
         super(pos, immersive, Component.translatable("sichuan.mchjong.results"));
     }
-    private SichuanSession.View view() { return table() == null ? null : table().clientSichuanView(); }
+    private SichuanSession.View view() { return SichuanClientDefinition.view(table()); }
+    @Override protected boolean resultCleared() {
+        var view = view();
+        return view != null && view.game().result() == null;
+    }
     @Override protected Presentation snapshot() {
         var t = table(); var v = view();
-        if (t == null || v == null || t.clientTableRoom() == null || v.game().result() == null) return null;
-        var deck = t.clientSichuanDeck();
-        return new Presentation(v.revision(), TableBoardState.live(v.game()), TableResultState.sichuan(v.game().rules(), v.game().result(), v.game().seats(), v.game().scores(), v.game().viewerSeat(), t.clientTableRoom().seats().stream().map(seat -> seat.participant()).toList()), t.clientTableRoom(),
-            deck.preset(), deck.material(), deck.back(), deck.backPreset(), t.clientSichuanCloth(),
+        if (t == null || v == null || t.clientRoom() == null || v.game().result() == null) return null;
+        var state = SichuanClientDefinition.state(t);
+        var deck = state.deck();
+        return new Presentation(v.revision(), TableBoardState.live(v.game()), TableResultState.sichuan(v.game().rules(), v.game().result(), v.game().seats(), v.game().scores(), v.game().viewerSeat(), t.clientRoom().seats().stream().map(seat -> seat.participant()).toList()), t.clientRoom(),
+            deck.preset(), deck.material(), deck.back(), deck.backPreset(), state.cloth(),
             tile -> TileMesh.artwork(deck.tile(tile)), v.game().phase() == SichuanGame.Phase.MATCH_END);
     }
     @Override protected void nextHandButton(net.minecraft.client.gui.navigation.ScreenRectangle bounds, float scale) {

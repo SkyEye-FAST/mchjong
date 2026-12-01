@@ -25,9 +25,6 @@ public final class TableSettingsScreen extends Screen implements TableChildScree
         super(Component.translatable("settings.mchjong.title"));
         this.parent = parent;
     }
-    public RiichiTableScreen tableScreen() { return TableChildScreen.root(parent) instanceof RiichiTableScreen table ? table : null; }
-    public McrTableScreen mcrTableScreen() { return TableChildScreen.root(parent) instanceof McrTableScreen table ? table : null; }
-    public SichuanTableScreen sichuanTableScreen() { return TableChildScreen.root(parent) instanceof SichuanTableScreen table ? table : null; }
     @Override public Screen parent() { return parent; }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void renderBackground(GuiGraphics graphics) {}
@@ -144,10 +141,7 @@ public final class TableSettingsScreen extends Screen implements TableChildScree
     }
 
     private void resetView() {
-        if (TableChildScreen.root(parent) instanceof RiichiTableScreen table) table.resetView();
-        else if (TableChildScreen.root(parent) instanceof McrTableScreen table) table.resetView();
-        else if (TableChildScreen.root(parent) instanceof SichuanTableScreen table) table.resetView();
-        else if (TableChildScreen.root(parent) instanceof TaiwanTableScreen table) table.resetView();
+        if (TableChildScreen.root(parent) instanceof TableScreen table) table.resetView();
         else settings.camera().reset(settings.cameraDistance, settings.cameraHeight);
     }
 
@@ -164,8 +158,7 @@ public final class TableSettingsScreen extends Screen implements TableChildScree
         try {
             settings.save(TableSettings.configPath());
             var root = TableChildScreen.root(parent);
-            boolean table = root instanceof RiichiTableScreen || root instanceof McrTableScreen || root instanceof SichuanTableScreen
-                || root instanceof McrLobbyScreen || root instanceof SichuanLobbyScreen || root instanceof TaiwanTableScreen || root instanceof TaiwanLobbyScreen;
+            boolean table = root instanceof TableScreen || root instanceof TableScreens.Lobby;
             minecraft.setScreen(minecraft.level == null && table ? null : parent);
         } catch (IOException failure) {
             org.slf4j.LoggerFactory.getLogger("mchjong").error("Cannot save table settings", failure);

@@ -5,7 +5,6 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import java.io.IOException;
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -97,7 +96,7 @@ public final class StatisticsServer {
         for (var variant : MahjongVariant.values()) {
             var counts = VariantDefinitions.seatCounts(variant);
             int largest = counts.get(counts.size() - 1);
-            leaderboard.then(Commands.literal(variant.name().toLowerCase(Locale.ROOT))
+            leaderboard.then(Commands.literal(variant.key())
                 .executes(context -> leaderboard(context.getSource().getPlayerOrException(), variant, largest))
                 .then(Commands.argument("players", IntegerArgumentType.integer(counts.get(0), largest))
                     .suggests((context, builder) -> SharedSuggestionProvider.suggest(counts.stream().map(Object::toString), builder))

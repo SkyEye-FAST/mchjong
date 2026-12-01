@@ -88,11 +88,11 @@ record TableBoardState(int viewerSeat, int players, int dealer, int round, int h
             new Indicator(caption, java.util.stream.IntStream.range(0, 4).mapToObj(i -> wind(Math.floorMod(i - dealer, 4))).toList()));
     }
     TableBoardState replay(int viewer) {
-        if (seats.get(0).variant() == MahjongVariant.TAIWAN) {
-            var visible = java.util.stream.IntStream.range(0,4).mapToObj(i -> {
+        if (ClientVariantDefinitions.get(seats.get(0).variant()).hidesOtherReplayHands()) {
+            var visible = java.util.stream.IntStream.range(0, players).mapToObj(i -> {
                 var p = seats.get(i);
-                return new Seat(p.points(),i == viewer ? p.hand() : java.util.Collections.nCopies(p.hand().size(),Tile.HIDDEN),
-                    i == viewer ? p.drawn() : Tile.ABSENT, taiwanMelds(p.melds(),i,viewer),p.river(),p.norths(),false,MahjongVariant.TAIWAN);
+                return new Seat(p.points(), i == viewer ? p.hand() : java.util.Collections.nCopies(p.hand().size(), Tile.HIDDEN),
+                    i == viewer ? p.drawn() : Tile.ABSENT, taiwanMelds(p.melds(), i, viewer), p.river(), p.norths(), false, p.variant());
             }).toList();
             return new TableBoardState(viewer,players,dealer,round,honba,riichiSticks,turn,remaining,visible,focus,
                 true,true,false,roundLabel,indicator);

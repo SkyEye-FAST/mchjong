@@ -3,6 +3,7 @@ package top.skyeyefast.mchjong.network;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.network.FriendlyByteBuf;
+import top.skyeyefast.mchjong.client.ClientVariantDefinitions;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.TableSession;
 
@@ -13,6 +14,14 @@ public final class TablePayloadVariants {
         MahjongVariant.SICHUAN, new SichuanTablePayloads(),
         MahjongVariant.TAIWAN, new TaiwanTablePayloads()
     );
+
+    static {
+        for (var variant : MahjongVariant.values()) {
+            // Riichi uses its dedicated view and rules packets.
+            if (variant != MahjongVariant.RIICHI && !VARIANTS.containsKey(variant))
+                throw new IllegalStateException("Missing table payload variant: " + variant);
+        }
+    }
 
     private TablePayloadVariants() {}
 
@@ -28,14 +37,13 @@ public final class TablePayloadVariants {
 
     /** Called by the client receiver on the game thread. */
     public static void receive(TableViewPayload payload) {
-        get(payload.variant()).receive(payload);
+        ClientVariantDefinitions.receive(payload);
     }
 
     interface Variant {
         TableViewPayload.Body project(TableSession session, UUID viewer);
         TableViewPayload.Body readView(FriendlyByteBuf buffer);
         void writeView(FriendlyByteBuf buffer, TableViewPayload.Body body);
-        void receive(TableViewPayload payload);
 
         default TableRulesPayload.Proposal readRules(FriendlyByteBuf buffer) {
             throw new IllegalArgumentException("This variant has no table rules payload");

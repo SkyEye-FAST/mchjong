@@ -41,8 +41,8 @@ record TableResultState(Component heading, int viewerSeat, List<Seat> seats, Lis
             wins, view.deltas(), view.finalRanks(), view.finalUma(), view.finalScores(), List.of());
     }
     TableResultState withViewer(int viewer) {
-        if (seats.get(0).variant() == MahjongVariant.TAIWAN) {
-            var visible = java.util.stream.IntStream.range(0,4).mapToObj(i -> {
+        if (ClientVariantDefinitions.get(seats.get(0).variant()).hidesOtherReplayHands()) {
+            var visible = java.util.stream.IntStream.range(0, seats.size()).mapToObj(i -> {
                 var p = seats.get(i);
                 return new Seat(p.points(),i == viewer ? p.hand() : java.util.Collections.nCopies(p.hand().size(),Tile.HIDDEN),
                     TableBoardState.taiwanMelds(p.melds(),i,viewer),i == viewer,p.name(),p.occupied(),p.bot(),p.entityBot(),p.status(),p.variant());

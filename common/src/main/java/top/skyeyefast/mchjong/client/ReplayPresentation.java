@@ -17,29 +17,10 @@ record ReplayPresentation(List<Frame> frames, List<Decision> decisions, TableRes
         return match.participants().stream().map(p -> new TableParticipant(p.id(), p.name(), p.bot(), false, BotDifficulty.EASY, null, false)).toList();
     }
     static Component roundLabel(ReplayMatch match, int index) {
-        return switch (match.variant()) {
-            case RIICHI -> {
-                var h = match.payload(RiichiReplay.class).hands().get(index); int players = match.participants().size();
-                yield Component.translatable("ui.mchjong.round", Component.translatable("wind.mchjong."
-                    + new String[]{"east", "south", "west", "north"}[Math.min(3, h.round() / players)]), h.round() % players + 1, h.honba());
-            }
-            case MCR -> Component.translatable("mcr.mchjong.indicator_round", Component.translatable("wind.mchjong."
-                + new String[]{"east", "south", "west", "north"}[index / 4] + ".short"), index + 1);
-            case SICHUAN -> Component.translatable("sichuan.mchjong.indicator_round", index + 1, match.payload(SichuanReplay.class).rules().matchHands());
-            case TAIWAN -> {
-                var h = match.payload(TaiwanReplay.class).hands().get(index).recording();
-                yield Component.translatable("taiwan.mchjong.round",Component.translatable("wind.mchjong."
-                    + new String[]{"east","south","west","north"}[h.roundWind()-Tile.EAST]+".short"),h.opening().dealer()+1,h.continuation());
-            }
-        };
+        return ClientVariantDefinitions.get(match.variant()).replayRoundLabel(match, index);
     }
     static ReplayPresentation of(ReplayMatch match, int index) {
-        return switch (match.variant()) {
-            case RIICHI -> riichi(match, index);
-            case MCR -> mcr(match, index);
-            case SICHUAN -> sichuan(match, index);
-            case TAIWAN -> taiwan(match,index);
-        };
+        return ClientVariantDefinitions.get(match.variant()).replay(match, index);
     }
     private static Component caption(ReplayMatch match, int seat, String key) {
         return seat < 0 ? Component.translatable(key) : Component.translatable("replay.mchjong.player_action", RoomMembers.name(match.participants().get(seat).name()), Component.translatable(key));
@@ -58,7 +39,7 @@ record ReplayPresentation(List<Frame> frames, List<Decision> decisions, TableRes
         }
         return List.copyOf(sides);
     }
-    private static ReplayPresentation riichi(ReplayMatch match, int index) {
+    static ReplayPresentation riichi(ReplayMatch match, int index) {
         var h = match.payload(RiichiReplay.class).hands().get(index); var timeline = ReplayPlayback.timeline(match, index);
         var frames = timeline.frames().stream().map(f -> {
             var e = f.event(); String key = e == null ? "replay.mchjong.initial" : switch (e.kind()) {
@@ -87,7 +68,7 @@ record ReplayPresentation(List<Frame> frames, List<Decision> decisions, TableRes
         for (int i = 1; i < cursors.size(); i++) if (cursors.get(i) >= action) return i - 1;
         return cursors.size() - 1;
     }
-    private static ReplayPresentation mcr(ReplayMatch match, int index) {
+    static ReplayPresentation mcr(ReplayMatch match, int index) {
         var h = match.payload(McrReplay.class).hands().get(index); var timeline = McrReplayPlayback.timeline(match, index);
         var frames = timeline.frames().stream().map(f -> {
             var e = f.event(); String key = e == null ? "replay.mchjong.initial" : switch (e.kind()) {
@@ -116,7 +97,7 @@ record ReplayPresentation(List<Frame> frames, List<Decision> decisions, TableRes
         return new ReplayPresentation(frames, List.copyOf(decisions), TableResultState.mcr(timeline.frames().get(timeline.frames().size() - 1).view(), participants(match), 0),
             h.wall(), List.copyOf(sides), h.wall().size(), List.of(), List.of(),java.util.stream.IntStream.range(0,h.wall().size()).boxed().toList());
     }
-    private static ReplayPresentation sichuan(ReplayMatch match, int index) {
+    static ReplayPresentation sichuan(ReplayMatch match, int index) {
         var h = match.payload(SichuanReplay.class).hands().get(index); var timeline = SichuanReplayPlayback.timeline(match, index);
         var frames = timeline.frames().stream().map(f -> {
             var e = f.event(); String key = e == null ? "replay.mchjong.initial" : switch (e.kind()) {
@@ -150,7 +131,7 @@ record ReplayPresentation(List<Frame> frames, List<Decision> decisions, TableRes
         return new ReplayPresentation(frames, List.copyOf(decisions), TableResultState.sichuan(match.payload(SichuanReplay.class).rules(), h.result(), last.seats(), h.finalPoints(), 0,
             participants(match)), h.opening().slots(), List.copyOf(sides), 108, List.of(), List.of(),java.util.stream.IntStream.range(0,108).boxed().toList());
     }
-    private static ReplayPresentation taiwan(ReplayMatch match, int index) {
+    static ReplayPresentation taiwan(ReplayMatch match, int index) {
         var hand = match.payload(TaiwanReplay.class).hands().get(index); var initial = hand.recording();
         var timeline = TaiwanReplayPlayback.timeline(match,index);
         var frames = timeline.frames().stream().map(f -> {

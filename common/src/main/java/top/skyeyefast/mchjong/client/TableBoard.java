@@ -7,7 +7,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.Meld;
 import top.skyeyefast.mchjong.engine.Tile;
 import top.skyeyefast.mchjong.item.TileFacePreset;
@@ -186,7 +185,7 @@ final class TableBoard {
     private void outerTiles(GuiGraphics graphics, TableBoardState view, int seat, TileFacePreset preset) {
         var player = view.seats().get(seat);
         int side = side(seat, viewer, players);
-        if (player.variant() != top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI) {
+        if (ClientVariantDefinitions.get(player.variant()).usesChinesePublicArea()) {
             chineseOuter(graphics, player, seat, side, preset);
             return;
         }
@@ -449,8 +448,7 @@ final class TableBoard {
     }
 
     private static Component panelWind(TableBoardState view, TableSettings settings, int seat) {
-        if (!settings.show(view.seats().get(seat).variant() == MahjongVariant.SICHUAN
-            ? TableSettings.Information.STATUS : TableSettings.Information.WINDS)) return Component.empty();
+        if (!settings.show(ClientVariantDefinitions.get(view.seats().get(seat).variant()).seatBadge())) return Component.empty();
         return view.indicator() == null ? Component.translatable("wind.mchjong."
             + WINDS[Math.floorMod(seat - view.dealer(), view.players())] + ".short") : view.indicator().seats().get(seat);
     }
@@ -498,8 +496,7 @@ final class TableBoard {
             int length = side % 2 == 0 ? center.width() : center.height();
             int depth = side % 2 == 0 ? center.height() : center.width();
             Component label = Component.empty();
-            boolean labels = settings.show(view.seats().get(seat).variant() == top.skyeyefast.mchjong.engine.MahjongVariant.SICHUAN
-                ? TableSettings.Information.STATUS : TableSettings.Information.WINDS);
+            boolean labels = settings.show(ClientVariantDefinitions.get(view.seats().get(seat).variant()).seatBadge());
             if (labels) label = view.indicator() == null ? Component.translatable("wind.mchjong."
                 + WINDS[Math.floorMod(seat - view.dealer(), players)] + ".short") : view.indicator().seats().get(seat);
             if (settings.show(TableSettings.Information.POINTS)) label = label.copy().append(" " + view.seats().get(seat).points());

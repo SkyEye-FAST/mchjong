@@ -15,16 +15,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import top.skyeyefast.mchjong.client.ClientTableState;
 import top.skyeyefast.mchjong.engine.RiichiGame;
 import top.skyeyefast.mchjong.engine.RiichiSession;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
-import top.skyeyefast.mchjong.engine.McrSession;
-import top.skyeyefast.mchjong.engine.SichuanSession;
-import top.skyeyefast.mchjong.engine.TaiwanSession;
+import top.skyeyefast.mchjong.engine.TableRoomView;
 import top.skyeyefast.mchjong.engine.TableRules;
 import top.skyeyefast.mchjong.engine.TableSession;
 import top.skyeyefast.mchjong.engine.TimeControl;
-import top.skyeyefast.mchjong.engine.RiichiView;
 import top.skyeyefast.mchjong.network.NextHandPayload;
 import top.skyeyefast.mchjong.network.RiichiActionPayload;
 import top.skyeyefast.mchjong.network.TableActionPayload;
@@ -44,26 +42,10 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     private int ticks;
     private long sentRevision = -1;
     private WorldSettings.Policy sentWorldPolicy;
-    private RiichiView clientView;
-    private top.skyeyefast.mchjong.engine.RiichiRoomSettings clientRiichiSettings;
-    private McrSession.View clientMcrView;
-    private SichuanSession.View clientSichuanView;
-    private top.skyeyefast.mchjong.item.SichuanDeck clientSichuanDeck;
-    private net.minecraft.world.item.DyeColor clientSichuanCloth;
-    private top.skyeyefast.mchjong.engine.SichuanRoomSettings clientSichuanSettings;
-    private TaiwanSession.View clientTaiwanView;
-    private top.skyeyefast.mchjong.item.TaiwanDeck clientTaiwanDeck;
-    private net.minecraft.world.item.DyeColor clientTaiwanCloth;
-    private top.skyeyefast.mchjong.engine.TaiwanRoomSettings clientTaiwanSettings;
-    private top.skyeyefast.mchjong.engine.TimeControl clientMcrTimeControl;
-    private top.skyeyefast.mchjong.engine.TableRoomView clientTableRoom;
-    private top.skyeyefast.mchjong.item.McrDeck clientMcrDeck;
-    private net.minecraft.world.item.DyeColor clientMcrCloth;
-    private MahjongVariant clientVariant = MahjongVariant.RIICHI;
+    private ClientTableState clientState;
     private BotServiceState clientBotService;
     private WorldSettings.Policy clientWorldPolicy;
     private int clientRedOptions;
-    private long clientViewReceivedNanos;
     private long nextArchiveRetry;
     private final TableEquipment equipment = new TableEquipment(this::equipmentChanged);
     private boolean syncingEquipment;
@@ -327,78 +309,19 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         return room.withEquipmentProblems(room.lobby() ? equipment.preparationProblems(host.session(), automatic()) : java.util.List.of());
     }
 
-    public RiichiView clientView() { return clientView; }
-    public top.skyeyefast.mchjong.engine.RiichiRoomSettings clientRiichiSettings() { return clientRiichiSettings; }
-    public void acceptRiichiSettings(top.skyeyefast.mchjong.engine.RiichiRoomSettings settings) {
-        if (level == null || !level.isClientSide) throw new IllegalStateException("Client Riichi settings on server");
-        clientRiichiSettings = java.util.Objects.requireNonNull(settings);
-    }
-    public MahjongVariant clientVariant() { return clientVariant; }
-    public void acceptVariant(MahjongVariant value) { clientVariant = java.util.Objects.requireNonNull(value); }
-    public McrSession.View clientMcrView() { return clientMcrView; }
-    public top.skyeyefast.mchjong.engine.TimeControl clientMcrTimeControl() { return clientMcrTimeControl; }
-    public top.skyeyefast.mchjong.engine.TableRoomView clientTableRoom() { return clientTableRoom; }
-    public top.skyeyefast.mchjong.item.McrDeck clientMcrDeck() { return clientMcrDeck; }
-    public net.minecraft.world.item.DyeColor clientMcrCloth() { return clientMcrCloth; }
-    public void acceptMcrView(McrSession.View view, top.skyeyefast.mchjong.engine.TableRoomView room,
-                              top.skyeyefast.mchjong.item.McrDeck deck,
-                              net.minecraft.world.item.DyeColor cloth, top.skyeyefast.mchjong.engine.TimeControl timeControl) {
-        if (level == null || !level.isClientSide) throw new IllegalStateException("Client MCR snapshot on server");
-        if (clientTableRoom != null && clientTableRoom.tableId().equals(room.tableId())
-            && clientTableRoom.incarnation().equals(room.incarnation()) && room.revision() < clientTableRoom.revision()) return;
-        clientMcrView = view;
-        clientMcrTimeControl = timeControl;
-        clientViewReceivedNanos = System.nanoTime();
-        clientTableRoom = room;
-        clientMcrDeck = deck;
-        clientMcrCloth = cloth;
-        clientVariant = MahjongVariant.MCR;
-    }
-    public top.skyeyefast.mchjong.engine.TableRoomView clientRoom() { return clientTableRoom; }
-    public SichuanSession.View clientSichuanView() { return clientSichuanView; }
-    public top.skyeyefast.mchjong.item.SichuanDeck clientSichuanDeck() { return clientSichuanDeck; }
-    public net.minecraft.world.item.DyeColor clientSichuanCloth() { return clientSichuanCloth; }
-    public top.skyeyefast.mchjong.engine.SichuanRoomSettings clientSichuanSettings() { return clientSichuanSettings; }
-    public void acceptSichuanView(SichuanSession.View view, top.skyeyefast.mchjong.engine.TableRoomView room,
-                                  top.skyeyefast.mchjong.item.SichuanDeck deck, net.minecraft.world.item.DyeColor cloth,
-                                  top.skyeyefast.mchjong.engine.SichuanRoomSettings settings) {
-        if (level == null || !level.isClientSide) throw new IllegalStateException("Client Sichuan snapshot on server");
-        if (clientTableRoom != null && clientTableRoom.tableId().equals(room.tableId())
-            && clientTableRoom.incarnation().equals(room.incarnation()) && room.revision() < clientTableRoom.revision()) return;
-        clientSichuanView = view;
-        clientSichuanDeck = deck;
-        clientSichuanCloth = cloth;
-        clientSichuanSettings = java.util.Objects.requireNonNull(settings);
-        clientTableRoom = room;
-        clientViewReceivedNanos = System.nanoTime();
-        clientVariant = MahjongVariant.SICHUAN;
-    }
-    public TaiwanSession.View clientTaiwanView() { return clientTaiwanView; }
-    public top.skyeyefast.mchjong.item.TaiwanDeck clientTaiwanDeck() { return clientTaiwanDeck; }
-    public net.minecraft.world.item.DyeColor clientTaiwanCloth() { return clientTaiwanCloth; }
-    public top.skyeyefast.mchjong.engine.TaiwanRoomSettings clientTaiwanSettings() { return clientTaiwanSettings; }
-    public void acceptTaiwanView(TaiwanSession.View view, top.skyeyefast.mchjong.engine.TableRoomView room,
-                                  top.skyeyefast.mchjong.item.TaiwanDeck deck, net.minecraft.world.item.DyeColor cloth,
-                                  top.skyeyefast.mchjong.engine.TaiwanRoomSettings settings) {
-        if (level == null || !level.isClientSide) throw new IllegalStateException("Client Taiwan snapshot on server");
-        if (clientTableRoom != null && clientTableRoom.tableId().equals(room.tableId())
-            && clientTableRoom.incarnation().equals(room.incarnation()) && room.revision() < clientTableRoom.revision()) return;
-        clientTaiwanView = view;
-        clientTaiwanDeck = deck;
-        clientTaiwanCloth = cloth;
-        clientTaiwanSettings = java.util.Objects.requireNonNull(settings);
-        clientTableRoom = room;
-        clientViewReceivedNanos = System.nanoTime();
-        clientVariant = MahjongVariant.TAIWAN;
+    public ClientTableState clientState() { return clientState; }
+    public TableRoomView clientRoom() { return clientState == null ? null : clientState.room(); }
+    public boolean acceptClientState(TableRoomView room, ClientTableState.Snapshot snapshot) {
+        if (level == null || !level.isClientSide) throw new IllegalStateException("Client table snapshot on server");
+        var next = ClientTableState.update(clientState, room, snapshot);
+        if (next == null) return false;
+        clientState = next;
+        return true;
     }
     public BotServiceState clientBotService() { return clientBotService; }
     public void acceptBotService(BotServiceState state) {
         if (level == null || !level.isClientSide) throw new IllegalStateException("Client bot service state on server");
         clientBotService = java.util.Objects.requireNonNull(state);
-    }
-    public void acceptRoom(top.skyeyefast.mchjong.engine.TableRoomView room) {
-        if (level == null || !level.isClientSide) throw new IllegalStateException("Client room state on server");
-        clientTableRoom = java.util.Objects.requireNonNull(room);
     }
     public WorldSettings.Policy clientWorldPolicy() { return clientWorldPolicy; }
     public void acceptWorldPolicy(WorldSettings.Policy policy) {
@@ -410,13 +333,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         if (level == null || !level.isClientSide) throw new IllegalStateException("Client supply state on server");
         clientRedOptions = options & 63;
     }
-    public long clientViewAgeMillis() { return Math.max(0, System.nanoTime() - clientViewReceivedNanos) / 1_000_000L; }
-    public void acceptView(RiichiView view) {
-        if (level == null || !level.isClientSide) throw new IllegalStateException("Client snapshot on server");
-        if (view != null && clientView != null && clientView.tableId().equals(view.tableId()) && view.revision() < clientView.revision()) return;
-        clientView = view;
-        clientViewReceivedNanos = System.nanoTime();
-    }
+    public long clientViewAgeMillis() { return clientState == null ? 0 : clientState.ageMillis(); }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, MahjongTableBlockEntity table) {
         TableHost host = table.serverHost();
