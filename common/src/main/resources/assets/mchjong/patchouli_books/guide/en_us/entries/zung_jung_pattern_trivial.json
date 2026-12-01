@@ -1,0 +1,42 @@
+{
+  "name": "manual.mchjong.entry.zung_jung_pattern_trivial.name",
+  "category": "mchjong:zung_jung",
+  "icon": "mchjong:mahjong_tile",
+  "sortnum": 6,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_trivial.intro"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_trivial.all_sequences",
+      "anchor": "all_sequences"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_trivial.concealed_hand",
+      "anchor": "concealed_hand"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_trivial.no_terminals",
+      "anchor": "no_terminals"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_trivial.mixed_one_suit",
+      "anchor": "mixed_one_suit"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_trivial.pure_one_suit",
+      "anchor": "pure_one_suit"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_trivial.nine_gates",
+      "anchor": "nine_gates"
+    }
+  ]
+}

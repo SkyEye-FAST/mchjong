@@ -1,0 +1,37 @@
+{
+  "name": "manual.mchjong.entry.zung_jung_calls.name",
+  "category": "mchjong:zung_jung",
+  "icon": "mchjong:mahjong_tile",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_calls.calls"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_calls.calls.continued_1"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_calls.priority"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_calls.kongs"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_calls.kongs.continued_1"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_calls.robbing",
+      "anchor": "robbing"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_calls.robbing.continued_1"
+    }
+  ]
+}

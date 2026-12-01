@@ -1,0 +1,42 @@
+{
+  "name": "manual.mchjong.entry.zung_jung_pattern_similar.name",
+  "category": "mchjong:zung_jung",
+  "icon": "mchjong:mahjong_tile",
+  "sortnum": 10,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_similar.intro"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_similar.three_similar_sequences",
+      "anchor": "three_similar_sequences"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_similar.small_three_similar_triplets",
+      "anchor": "small_three_similar_triplets"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_similar.three_similar_triplets",
+      "anchor": "three_similar_triplets"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_similar.nine_tile_straight",
+      "anchor": "nine_tile_straight"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_similar.three_consecutive_triplets",
+      "anchor": "three_consecutive_triplets"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_similar.four_consecutive_triplets",
+      "anchor": "four_consecutive_triplets"
+    }
+  ]
+}

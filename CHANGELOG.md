@@ -9,7 +9,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
-- Add Zung Jung mahjong: Alan Kwan's standard v3.3 scoring with 44 patterns, four players with 136 tiles and no flowers, sixteen-hand matches paid with scoring cards, built-in computer players, manual tile handling at ordinary tables, replays and statistics.
+- Add Zung Jung mahjong: Alan Kwan's standard v3.3 scoring with 44 patterns, four players with 136 tiles and no flowers, sixteen-hand matches paid with scoring cards, built-in computer players, manual tile handling at ordinary tables, replays, statistics and a handbook chapter.
 - Add operator commands for autoplay, decision and result timing, unattended play, deterministic shuffles, prepared Riichi mahjong walls, computer-only matches, and seating players and maid companions before starting a match in place.
 - Keep per-player statistics for every variant on the server, filled once from existing replays, with a profile page and server-wide leaderboards opened from the lobby or with `/mchjong profile` and `/mchjong leaderboard`.
 
