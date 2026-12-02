@@ -17,12 +17,14 @@ internal class BotDefence(
         val closed: Boolean,
         val riichi: Boolean,
         val fixedMelds: Int,
+        val baseHan: Double,
     )
 
-    private val known = VisibleTiles.counts(view)
+    private val unseenKinds = IntArray(34) { unseen[it] + unseen[it + 34] }
     @JvmField
     val threats = mutableListOf<Threat>()
     private val risks = Array(view.rules().players()) { DoubleArray(34) }
+    private val threatValues = Array(view.rules().players()) { DoubleArray(7) { -1.0 } }
 
     init {
         val total = unseen.sum()
@@ -30,13 +32,20 @@ internal class BotDefence(
         unseen.forEachIndexed { face, count ->
             if (count > 0) bonusMass += count * value.bonus(BotAnalysis.tile(face))
         }
+        val reactionSeat = if (view.phase() == RiichiView.Phase.REACTION && view.focus()?.declaration() == false) {
+            view.focus()!!.seat()
+        } else {
+            -1
+        }
         for (seat in view.seats().indices) {
             if (seat == view.viewerSeat()) continue
             val opponent = view.seats()[seat]
             var river = 0L
             opponent.river().forEach { river = river or (1L shl Tile.kind(it.tile())) }
             val open = opponent.melds().count { !it.closed() }
-            var han = if (opponent.riichi()) 1 else 0
+            val pendingRiichi = seat == reactionSeat && !opponent.riichi() && opponent.river().lastOrNull()?.riichi() == true
+            val isRiichi = opponent.riichi() || pendingRiichi
+            var han = if (isRiichi) 1 else 0
             var bonus = opponent.norths().size
             opponent.norths().forEach { bonus += value.bonus(it) }
             val wind = Tile.EAST + Math.floorMod(seat - view.dealer(), view.rules().players())
@@ -52,27 +61,29 @@ internal class BotDefence(
             // Visible yaku/bonus content and elapsed turns strengthen an open-hand signal;
             // neither calls nor discards prove tenpai or concealed yaku.
             val progress = minOf(1.0, opponent.river().size / 16.0)
-            var pressure = if (opponent.riichi()) {
+            var pressure = if (isRiichi) {
                 1.0
             } else if (open == 0) {
                 maxOf(0.0, progress - 0.65) * 0.5
             } else {
                 minOf(0.9, open * 0.14 + progress * 0.28 + (if (han > 0) 0.12 else 0.0) + minOf(4, bonus) * 0.04)
             }
-            if (level == BotDifficulty.EASY && !opponent.riichi() && !(open >= 2 && han > 0 && bonus >= 2)) {
+            if (level == BotDifficulty.EASY && !isRiichi && !(open >= 2 && han > 0 && bonus >= 2)) {
                 pressure = 0.0
             }
             // Conditional payout scenarios use actual point tables. Concealed
             // bonuses are an exchangeable estimate from public remaining counts,
             // never an inspection of concealed identities or an asserted han.
             val hiddenBonus = opponent.hand().size * bonusMass / maxOf(1, total)
+            val baseHan = maxOf(view.rules().minHan().toDouble(), han.toDouble()) + bonus + hiddenBonus
             val estimate = RiichiHandAnalyzer.estimatedPayment(
-                maxOf(view.rules().minHan().toDouble(), han.toDouble()) + bonus + hiddenBonus,
+                baseHan,
                 seat == view.dealer(),
                 true,
                 view.rules(),
             )
-            val threat = Threat(seat, river, pressure, estimate, open == 0, opponent.riichi(), opponent.melds().size)
+            threatValues[seat][0] = estimate
+            val threat = Threat(seat, river, pressure, estimate, open == 0, isRiichi, opponent.melds().size, baseHan)
             threats += threat
             for (kind in 0 until 34) risks[seat][kind] = risk(threat, kind)
         }
@@ -80,12 +91,33 @@ internal class BotDefence(
 
     private fun contains(mask: Long, kind: Int): Boolean = mask and (1L shl kind) != 0L
 
+    private fun supplyScale(a: Int, b: Int): Double = when (minOf(unseenKinds[a], unseenKinds[b])) {
+        0 -> 0.0
+        1 -> 0.40
+        2 -> 0.75
+        else -> 1.0
+    }
+
+    private fun threatValue(threat: Threat, extraBonus: Int): Double {
+        val b = extraBonus.coerceIn(0, 6)
+        val cached = threatValues[threat.seat][b]
+        if (cached >= 0.0) return cached
+        val computed = RiichiHandAnalyzer.estimatedPayment(
+            threat.baseHan + b,
+            threat.seat == view.dealer(),
+            true,
+            view.rules(),
+        )
+        threatValues[threat.seat][b] = computed
+        return computed
+    }
+
     private fun risk(threat: Threat, kind: Int): Double {
         if (contains(threat.river, kind)) return 0.0 // Genbutsu applies to this opponent only.
         if (threat.riichi && contains(view.riichiSafeTiles().getOrDefault(threat.seat, 0L), kind)) return 0.0
-        val pair = when (known[kind]) {
-            4 -> 0.0
-            3 -> 0.10
+        val pair = when (unseenKinds[kind]) {
+            0 -> 0.0
+            1 -> 0.10
             2 -> 0.22
             else -> 0.38
         }
@@ -94,36 +126,56 @@ internal class BotDefence(
         if (level == BotDifficulty.EASY) return if (Tile.terminalOrHonor(kind)) 0.8 else 1.0
         // Keep a residual for tanki/shanpon, chiitoitsu and (closed hands) kokushi.
         val special = if (threat.closed && Tile.terminalOrHonor(kind)) 0.06 else 0.02
-        if (kind >= 27) return pair + special
-        var sequence = 0.65
-        val number = kind % 9
-        val suji = when {
-            number < 3 -> contains(threat.river, kind + 3)
-            number > 5 -> contains(threat.river, kind - 3)
-            else -> contains(threat.river, kind - 3) && contains(threat.river, kind + 3)
-        }
-        if (suji) sequence *= 0.55 // Only the sequence component, never a safety proof.
-        if (level == BotDifficulty.HARD) {
-            var possible = 0
-            var forms = 0
-            for (low in maxOf(kind / 9 * 9, kind - 2)..minOf(kind, kind / 9 * 9 + 6)) {
-                forms++
-                var blocked = false
-                for (candidate in low until low + 3) {
-                    if (candidate != kind && known[candidate] >= 4) blocked = true
+        if (kind >= 27) {
+            if (!threat.closed) {
+                val seatWind = Tile.EAST + Math.floorMod(threat.seat - view.dealer(), view.rules().players())
+                val roundWind = Tile.EAST + view.round() / view.rules().players()
+                val yakuhai = (if (kind >= Tile.WHITE) 1 else 0) +
+                    (if (kind == seatWind) 1 else 0) +
+                    (if (kind == roundWind) 1 else 0)
+                if (yakuhai > 0 && unseenKinds[kind] >= 2) {
+                    return pair + special + (if (unseenKinds[kind] == 2) 0.10 else 0.18)
                 }
-                if (!blocked) possible++
+                if (yakuhai == 0) {
+                    return pair * 0.75 + 0.01
+                }
             }
-            sequence *= possible.toDouble() / forms
+            return pair + special
+        }
+        val num = kind % 9
+        val safeMask = threat.river or (if (threat.riichi) view.riichiSafeTiles().getOrDefault(threat.seat, 0L) else 0L)
+        val sujiFactor = if (threat.riichi) 0.12 else 0.45
+        var sequence = 0.0
+        if (num >= 2) {
+            val scale = supplyScale(kind - 2, kind - 1)
+            sequence += if (num == 2) {
+                0.10 * scale
+            } else {
+                0.34 * scale * (if (contains(safeMask, kind - 3)) sujiFactor else 1.0)
+            }
+        }
+        if (num in 1..7) {
+            sequence += 0.11 * supplyScale(kind - 1, kind + 1)
+        }
+        if (num <= 6) {
+            val scale = supplyScale(kind + 1, kind + 2)
+            sequence += if (num == 6) {
+                0.10 * scale
+            } else {
+                0.34 * scale * (if (contains(safeMask, kind + 3)) sujiFactor else 1.0)
+            }
         }
         return pair + sequence + special
     }
 
     fun riskAgainst(seat: Int, kind: Int): Double = risks[seat][kind]
 
-    fun danger(tile: Int): Double = threats.sumOf { threat ->
-        risks[threat.seat][Tile.kind(tile)] * threat.pressure *
-            (1 + value.bonus(tile) * 0.12) * threat.value / 3000
+    fun danger(tile: Int): Double {
+        val kind = Tile.kind(tile)
+        val bonus = value.bonus(tile)
+        return threats.sumOf { threat ->
+            risks[threat.seat][kind] * threat.pressure * threatValue(threat, bonus) / 3000.0
+        }
     }
 
     fun pressure(): Double = threats.sumOf { it.pressure }
@@ -144,9 +196,10 @@ internal class BotDefence(
         // Several weak signals still affect each discard's risk. Their sum alone
         // must not turn uncertain opponents into an established tenpai threat.
         val established = threats.any { it.pressure >= 0.65 }
-        if (!established && draws > hand.shanten + 1) return Mode.CAUTIOUS
+        if (!established && (hand.shanten == 0 || draws > hand.shanten + 1)) return Mode.CAUTIOUS
         if (
-            hand.shanten >= 2 || hand.live == 0 || draws <= hand.shanten + 1 ||
+            hand.shanten >= 2 || hand.live == 0 || hand.shanten > 0 && draws <= hand.shanten + 1 ||
+            hand.shanten == 0 && (hand.waits.quality() <= 0.0 || hand.waits.ronTiles == 0 && draws == 0) ||
             level == BotDifficulty.HARD && hand.shanten > 0 &&
             (pressure() >= 1.5 || hand.points * urgency < strongestValue())
         ) return Mode.FOLD
@@ -154,7 +207,8 @@ internal class BotDefence(
     }
 
     fun placementUrgency(points: Double): Double {
-        if (view.round() < view.rules().scheduledRounds() - 1) return 1.0
+        val scheduled = view.rules().scheduledRounds()
+        if (view.round() < scheduled - 2) return 1.0
         val own = view.seats()[view.viewerSeat()].points()
         var above = Int.MAX_VALUE
         var below = Int.MAX_VALUE
@@ -163,9 +217,17 @@ internal class BotDefence(
             val difference = view.seats()[seat].points() - own
             if (difference >= 0) above = minOf(above, difference) else below = minOf(below, -difference)
         }
-        if (above == Int.MAX_VALUE) return 0.75
-        if (points + view.riichiSticks() * 1000 >= above) return 1.25
-        return if (below == Int.MAX_VALUE) 1.15 else 1.0
+        val pot = view.riichiSticks() * 1000
+        if (view.round() == scheduled - 2) {
+            if (above == Int.MAX_VALUE && below >= 12000) return 0.90
+            if (below == Int.MAX_VALUE) return 1.10
+            return 1.0
+        }
+        val dealer = view.viewerSeat() == view.dealer()
+        if (above == Int.MAX_VALUE) return if (dealer || below < 4000) 0.85 else 0.75
+        if (points + pot >= above) return 1.25
+        if (points * 2 + pot >= above || below == Int.MAX_VALUE || dealer) return 1.15
+        return 1.0
     }
 
     fun penalty(tile: Int, mode: Mode): Double = danger(tile) * when (mode) {

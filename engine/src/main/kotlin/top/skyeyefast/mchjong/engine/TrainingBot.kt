@@ -68,8 +68,13 @@ internal class TrainingBot private constructor(
         val choices = mutableListOf<Choice>()
         val unique = hashSetOf<String>()
         val shapes = if (initial.hand().size % 3 == 2) analysis.discards(initial) else emptyMap()
+        val drawn = view.seats()[view.viewerSeat()].drawn()
         val indices = view.actions().indices.sortedWith(
             compareBy<Int> { stable(view.actions()[it]) }
+                .thenByDescending {
+                    val action = view.actions()[it]
+                    (action.type() == DISCARD || action.type() == RIICHI) && action.tiles().first() == drawn
+                }
                 .thenBy { view.actions()[it].tiles().sorted().toString() },
         )
         for (i in indices) {
@@ -113,14 +118,10 @@ internal class TrainingBot private constructor(
         if (mode == BotDefence.Mode.FOLD && !initial.riichi()) {
             val pass = index(view.actions(), PASS)
             // Safety can break completed groups and increase shanten.
-            fold = if (pass >= 0) {
-                baseline
-            } else {
-                choices.asSequence()
-                    .filter { view.actions()[it.index].type() == DISCARD }
-                    .minWithOrNull(compareBy<Choice> { defence.danger(it.discard) }.thenByDescending { it.evaluation.utility }.thenBy { it.key })
-                    ?: baseline
-            }
+            fold = if (pass >= 0) baseline else choices.asSequence()
+                .filter { view.actions()[it.index].type() == DISCARD }
+                .minWithOrNull(compareBy<Choice> { defence.danger(it.discard) }
+                    .thenByDescending { it.evaluation.utility }.thenBy { it.key }) ?: baseline
             val safe = fold
             // Judge a call by the resulting hand. A valuable, fast continuation
             // can justify attacking even when the unchanged hand would fold.
@@ -169,7 +170,19 @@ internal class TrainingBot private constructor(
             if (searchDecision && nextTurn && !oneShanten && candidate !in roots) continue
             val forecast = if (searchDecision && nextTurn) analysis.forward(candidate.state, candidate.evaluation, candidate.replacement)
                 else BotAnalysis.Forecast(candidate.evaluation.utility, 0.0, defence.reserve(candidate.state), 0.0, 0.0)
-            val candidateScore = adjustments(candidate).immediate() + forecast.total()
+            var totalForecast = forecast.total()
+            if (level == BotDifficulty.HARD && view.phase() == RiichiView.Phase.REACTION &&
+                defence.pressure() >= 0.4 && searchDecision && nextTurn && !candidate.replacement) {
+                val type = view.actions()[candidate.index].type()
+                if (type == PASS || type == CHI || type == PON) {
+                    val hazard = 0.06 * minOf(2.0, defence.pressure())
+                    val dist = analysis.distance(candidate.state).toDouble() / view.rules().players().toDouble()
+                    val survival = Math.pow(1.0 - hazard, dist)
+                    val immediateBase = candidate.evaluation.utility
+                    totalForecast = immediateBase + survival * (totalForecast - immediateBase)
+                }
+            }
+            val candidateScore = adjustments(candidate).immediate() + totalForecast
             if (candidateScore > bestScore || candidateScore == bestScore && candidate.key < best.key) {
                 bestScore = candidateScore
                 best = candidate
@@ -252,11 +265,23 @@ internal class TrainingBot private constructor(
         // PASS and the post-call discard already compare speed, live stock,
         // routes, payments and the conditional closed option. Only public threat
         // pressure remains here, rather than charging a fixed opening tax again.
+        var callCost = if (type == CHI || type == PON) defence.pressure() * 2 else 0.0
+        if (level == BotDifficulty.HARD && (type == CHI || type == PON) && initial.melds().all { it.closed() }) {
+            val shanten = candidate.evaluation.shanten
+            val points = candidate.evaluation.points
+            val remaining = view.remaining()
+            val players = view.rules().players()
+            if (shanten >= 2 && points < 3500.0 && remaining > players * 6) {
+                callCost += 4.0 + (if (remaining > players * 10) 2.5 else 0.0)
+            } else if (shanten == 1 && points < 2600.0 && remaining > players * 9) {
+                callCost += 2.5
+            }
+        }
         return Adjustments(candidate.adjustment,
             if (candidate.discard >= 0) defence.penalty(candidate.discard, defence.mode(candidate.evaluation)) else 0.0,
             defence.reserve(candidate.state),
             if (type == RIICHI) analysis.riichiCost(candidate.evaluation) else 0.0,
-            if (type == CHI || type == PON) defence.pressure() * 2 else 0.0)
+            callCost)
     }
 
     private fun addCall(choices: MutableList<Choice>, index: Int, action: RiichiAction) {
@@ -323,15 +348,16 @@ internal class TrainingBot private constructor(
         }
         if (nuki && !view.rules().robNorthWithoutKokushi()) risk *= 0.08
         var cost = risk * 15 + if (nuki) 0.0 else defence.pressure() * 3
-        if (!nuki && view.rules().kanDora()) cost += newIndicatorCost(after)
+        if (!nuki && view.rules().kanDora()) cost += newIndicatorCost(action.type(), after)
         return cost
     }
 
-    private fun newIndicatorCost(after: BotAnalysis.State): Double {
+    private fun newIndicatorCost(type: RiichiAction.Type, after: BotAnalysis.State): Double {
         // Unknown indicators are averaged over unseen faces, never revealed in advance.
         val total = analysis.unseen.sum()
         var own = 0.0
         var opponents = 0.0
+        val uraEnabled = view.rules().uraDora()
         for (face in analysis.unseen.indices) {
             if (analysis.unseen[face] == 0) continue
             val kind = Tile.doraAfter(face % 34, view.rules().sanma())
@@ -347,10 +373,14 @@ internal class TrainingBot private constructor(
                     opponent.norths().count { Tile.kind(it) == kind }
                 val concealed = opponent.hand().size * (analysis.unseen[kind] + analysis.unseen[kind + 34]) /
                     maxOf(1, total).toDouble()
-                opponents += weight * threat.pressure * (publicCount + concealed)
+                val winWeight = maxOf(0.28, threat.pressure) *
+                    if (uraEnabled && (threat.riichi || threat.closed)) 1.35 else 1.0
+                opponents += weight * winWeight * (publicCount + concealed)
             }
         }
-        return opponents * 5 - own * 3
+        val delayScale = if (view.rules().delayedOpenKanDora() && (type == OPEN_KAN || type == ADDED_KAN)) 0.85 else 1.0
+        val net = (opponents * 4.5 - own * 3.0) * delayScale
+        return if (defence.pressure() == 0.0 && own <= opponents) maxOf(0.0, net) else net
     }
 
     companion object {
