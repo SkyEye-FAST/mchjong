@@ -175,19 +175,23 @@ internal class BotAnalysis(private val view: RiichiView, private val level: BotD
         } else {
             BotValue.Waits.EMPTY
         }
-        val points = if (shape.shanten == 0) waitValue.average() else potential.estimate
+        val waitQuality = if (level == BotDifficulty.HARD) waitValue.weightedQuality else waitValue.quality()
+        val points = if (shape.shanten == 0) {
+            if (level == BotDifficulty.HARD) waitValue.weightedAverage else waitValue.average()
+        } else potential.estimate
         // Ordinal utilities, not fitted win/deal-in probabilities or expected monetary returns.
         val valueTerm = pointUtility(points, shape.shanten == 0) +
-            if (shape.shanten == 0) minOf(8.0, waitValue.quality()) * view.riichiSticks() * 0.4 else 0.0
+            shapeBonus(state, shape.shanten, potential, remaining) +
+            if (shape.shanten == 0) minOf(8.0, waitQuality) * view.riichiSticks() * 0.4 else 0.0
         val legality = (if (level != BotDifficulty.EASY && !potential.viable && shape.shanten > 0) -45.0 else 0.0) +
             if (shape.shanten == 0 && waitValue.quality() == 0.0) -55.0 else 0.0
-        val terms = Utility(speed(shape, remaining), potential.retention, valueTerm, waitValue.quality() * 2, legality)
+        val terms = Utility(speed(shape, remaining), potential.retention, valueTerm, waitQuality * 2, legality)
         return Evaluation(shape.shanten, live, points, terms.total(), waitValue, potential, terms)
     }
 
     /** One draw and best discard; unseen tiles are an exchangeable sampling approximation,
      * including opponents' tiles/dead wall, never a claim about the actual live wall. */
-    private fun distance(state: State): Int = if (
+    fun distance(state: State): Int = if (
             view.phase() == RiichiView.Phase.REACTION &&
             state.melds().size == view.seats()[view.viewerSeat()].melds().size
         ) {
@@ -246,7 +250,8 @@ internal class BotAnalysis(private val view: RiichiView, private val level: BotD
             val leaves = if (ready.isEmpty()) selectLeaves(withDraw, candidates, remaining) else
                 ready.map { (next, candidateShape) -> Triple(next, candidateShape, evaluate(next, candidateShape, remaining)) }
             for ((next, candidateShape, evaluated) in leaves) {
-                val result = continuation(withDraw, next, candidateShape, evaluated, remaining, replacement, distance)
+                val result = continuation(withDraw, next, candidateShape, evaluated, remaining, replacement, distance,
+                    baseline.shanten == 0 && !state.riichi())
                 if (best == null || result.total() > best.total()) best = result
             }
             val result = best ?: Forecast(baseline.utility, 0.0, defence.reserve(state), 0.0, 0.0)
@@ -354,7 +359,7 @@ internal class BotAnalysis(private val view: RiichiView, private val level: BotD
     }
 
     private fun continuation(before: State, next: State, shape: TileEfficiency, evaluated: Evaluation, remaining: IntArray,
-                             replacement: Boolean, distance: Int): Forecast {
+                             replacement: Boolean, distance: Int, fromReady: Boolean = false): Forecast {
         var utility = evaluated.utility
         var selected = evaluated
         var riichi = 0.0
@@ -363,7 +368,8 @@ internal class BotAnalysis(private val view: RiichiView, private val level: BotD
             (!view.rules().needsRiichiDeposit() || view.seats()[view.viewerSeat()].points() >= 1000)) {
             val declared = State(next.hand(), next.melds(), next.norths(), next.river(), true, next.ronBlocked(), before.riichiHan())
             val ready = evaluate(declared, shape, remaining)
-            val cost = riichiCost(ready, view.remaining() - (if (replacement) 1 else maxOf(1, distance)))
+            val deferral = if (fromReady) 0.5 else 0.0
+            val cost = riichiCost(ready, view.remaining() - (if (replacement) 1 else maxOf(1, distance))) + deferral
             if (ready.utility - cost > utility) {
                 utility = ready.utility
                 selected = ready
@@ -376,16 +382,67 @@ internal class BotAnalysis(private val view: RiichiView, private val level: BotD
     }
 
     fun riichiCost(hand: Evaluation, remaining: Int = view.remaining()): Double {
-        val draws = maxOf(1.0, remaining / view.rules().players().toDouble())
+        val rawDraws = maxOf(0.0, remaining / view.rules().players().toDouble())
+        val draws = maxOf(1.0, rawDraws)
         // Conditional gain is weighed against a certain deposit and locked defence.
         // The exchangeable-draw chance is an approximation, not a calibrated win rate.
         val mass = maxOf(1, unseen.sum()).toDouble()
-        val chance = 1 - (1 - minOf(.99, hand.waits.quality() / mass)).pow(draws)
-        // Price a forfeited deposit on the same payout scale as the candidate hand.
-        val deposit = if (view.rules().needsRiichiDeposit())
-            (pointUtility(hand.points, true) - pointUtility(maxOf(0.0, hand.points - 1000), true)) * (1 - chance) else 0.0
+        val chance = if (rawDraws <= 0.0) 0.0 else 1 - (1 - minOf(.99, hand.waits.quality() / mass)).pow(rawDraws)
+        // RiichiGame deducts 1,000 points on acceptance under every preset;
+        // needsRiichiDeposit only gates eligibility to declare.
+        val deposit = (pointUtility(hand.points, true) - pointUtility(maxOf(0.0, hand.points - 1000), true)) * (1 - chance)
         return deposit + defence.pressure() * 8 + 4 / draws +
             if (defence.placementUrgency(hand.points) < 1) 5.0 else 0.0
+    }
+
+    private fun shapeBonus(state: State, shanten: Int, potential: BotValue.Potential, remaining: IntArray): Double {
+        if (level != BotDifficulty.HARD || shanten == 0 || view.rules().sanma()) return 0.0
+        val plan = potential.routes.plan
+        if (plan.startsWith("chiitoitsu") || plan.startsWith("kokushi")) return 0.0
+        val counts = IntArray(34)
+        for (tile in state.hand()) counts[Tile.kind(tile)]++
+        val unseenKinds = IntArray(34) { remaining[it] + remaining[it + 34] }
+        var score = 0.0
+        for (kind in 0 until 34) {
+            val count = counts[kind]
+            if (count == 0) continue
+            if (kind < 27) {
+                val num = kind % 9
+                val sanmaDeadMan = view.rules().sanma() && (kind == 0 || kind == 8)
+                val base = when {
+                    sanmaDeadMan -> 0.0
+                    num in 2..6 -> 0.36
+                    num == 1 || num == 7 -> 0.22
+                    else -> 0.08
+                }
+                score += count * base
+                if (count >= 2) score += 0.25
+                if (num <= 7 && counts[kind + 1] > 0) {
+                    val ryanmen = num in 1..6 && (unseenKinds[kind - 1] > 0 || unseenKinds[kind + 2] > 0)
+                    score += if (ryanmen) 0.45 else 0.18
+                }
+                if (num <= 6 && counts[kind + 2] > 0 && unseenKinds[kind + 1] > 0) {
+                    score += 0.18
+                }
+                val start = (kind / 9) * 9
+                for (d in start until start + 9) {
+                    val dv = value.dora[d]
+                    if (dv > 0 && unseenKinds[d] > 0) {
+                        val dist = kotlin.math.abs(kind - d)
+                        if (dist == 1) score += 0.35 * dv
+                        else if (dist == 2) score += 0.15 * dv
+                    }
+                }
+                if (remaining[start + 4 + 34] > 0) {
+                    if (num == 3 || num == 5) score += 0.20
+                    else if (num == 2 || num == 6) score += 0.08
+                }
+            } else {
+                if (value.yakuhai(kind) > 0 && (count >= 2 || unseenKinds[kind] >= 2)) score += count * 0.16
+                if (count >= 2) score += 0.25 + if (value.yakuhai(kind) > 0) 0.20 else 0.0
+            }
+        }
+        return score * (if (shanten == 1) 0.5 else 1.0)
     }
 
     private fun pointUtility(points: Double, ready: Boolean): Double =
