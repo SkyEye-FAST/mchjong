@@ -20,7 +20,7 @@ public final class ReplayCodec {
         for (int index = 0; index < match.handCount(); index++) definition.validateReplayHand(match, index);
     }
 
-    static void validateHistory(UUID table, MahjongVariant variant, ReplayMatch active, List<ReplayMatch> pending) {
+    public static void validateHistory(UUID table, MahjongVariant variant, ReplayMatch active, List<ReplayMatch> pending) {
         if (active != null) {
             if (active.variant() != variant || !active.tableId().equals(table))
                 throw new IllegalArgumentException("Replay history does not belong to the table");

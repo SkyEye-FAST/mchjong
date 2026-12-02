@@ -16,6 +16,8 @@ import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import top.skyeyefast.mchjong.client.ClientRiichiNetworking;
+import top.skyeyefast.mchjong.hongkong.HongKongModule;
+import top.skyeyefast.mchjong.hongkong.client.HongKongClientModule;
 import top.skyeyefast.mchjong.item.MahjongSupplies;
 import top.skyeyefast.mchjong.item.TileData;
 import top.skyeyefast.mchjong.item.TileMaterial;
@@ -35,10 +37,13 @@ import top.skyeyefast.mchjong.world.SeatEntity;
 @Mod(MahjongContent.MOD_ID)
 public final class MchjongNeoForge {
     public MchjongNeoForge(IEventBus bus, net.neoforged.fml.ModContainer container) {
+        HongKongModule.register();
+        if (net.neoforged.fml.loading.FMLEnvironment.dist == net.neoforged.api.distmarker.Dist.CLIENT) {
+            HongKongClientModule.register();
+            MchjongNeoForgeClient.registerConfigScreen(container);
+        }
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.AddReloadListenerEvent event) ->
             event.addListener(new top.skyeyefast.mchjong.config.YakuSets()));
-        if (net.neoforged.fml.loading.FMLEnvironment.dist == net.neoforged.api.distmarker.Dist.CLIENT)
-            MchjongNeoForgeClient.registerConfigScreen(container);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
             (net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) ->
                 top.skyeyefast.mchjong.config.ServerPresets.tick(event.getServer()));

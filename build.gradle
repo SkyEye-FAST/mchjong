@@ -1,6 +1,7 @@
 plugins {
     id 'base'
     id 'com.diffplug.spotless' version "${spotless_version}"
+    id 'org.jetbrains.kotlin.jvm' version "${kotlin_version}" apply false
 }
 
 ext.tileFaceResources = copySpec {
@@ -69,13 +70,13 @@ allprojects {
 
 spotless {
     java {
-        target 'common/src/**/*.java', 'fabric/src/**/*.java', 'forge/src/**/*.java', 'art/src/**/*.java', 'neoforge/src/**/*.java'
+        target 'common/src/**/*.java', 'fabric/src/**/*.java', 'forge/src/**/*.java', 'art/src/**/*.java', 'neoforge/src/**/*.java', 'hongkong/src/**/*.java', 'hongkong/common/src/**/*.java'
         trimTrailingWhitespace()
         endWithNewline()
         leadingTabsToSpaces(4)
     }
     kotlin {
-        target 'engine/src/**/*.kt'
+        target 'engine/src/**/*.kt', 'hongkong/src/**/*.kt'
         trimTrailingWhitespace()
         endWithNewline()
         leadingTabsToSpaces(4)
@@ -87,7 +88,7 @@ spotless {
         leadingTabsToSpaces(2)
     }
     format 'misc', {
-        target '*.gradle', 'gradle/*.gradle', 'fabric/*.gradle', 'forge/*.gradle', 'neoforge/*.gradle', 'engine/*.gradle', 'art/*.gradle', '*.md', 'docs/*.md', '.gitignore', '.editorconfig'
+        target '*.gradle', 'gradle/*.gradle', 'fabric/*.gradle', 'forge/*.gradle', 'neoforge/*.gradle', 'engine/*.gradle', 'hongkong/*.gradle', 'bundle/*.gradle', 'art/*.gradle', '*.md', 'docs/*.md', '.gitignore', '.editorconfig'
         targetExclude 'release-notes.md'
         trimTrailingWhitespace()
         endWithNewline()
@@ -101,5 +102,5 @@ tasks.matching { it.name.startsWith('spotlessJson') }.configureEach {
 tasks.register('buildAll') {
     group = 'build'
     description = 'Test the shared engine and build all loader artifacts for the selected Minecraft profile.'
-    dependsOn ':fabric:build', ':forge:build', ':engine:check', ':neoforge:build', ':art:check', 'spotlessCheck'
+    dependsOn ':fabric:build', ':forge:build', ':engine:check', ':hongkong:check', ':neoforge:build', ':art:check', 'spotlessCheck'
 }

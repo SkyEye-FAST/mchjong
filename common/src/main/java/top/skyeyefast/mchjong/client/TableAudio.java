@@ -30,7 +30,7 @@ public final class TableAudio {
         effect("tile_call", pos, 10);
     }
 
-    static void tiles(List<String> effects, int oldRiver, int river, int oldDraw, int draw,
+    public static void tiles(List<String> effects, int oldRiver, int river, int oldDraw, int draw,
                               int oldHand, int hand, List<Meld> oldMelds, List<Meld> melds) {
         if (river > oldRiver) effects.add("tile_discard");
         if (draw != Tile.ABSENT && (oldDraw == Tile.ABSENT || hand > oldHand)) effects.add("tile_draw");

@@ -1,0 +1,77 @@
+{
+  "name": "manual.mchjong.entry.hong_kong_pattern_one.name",
+  "category": "mchjong:hong_kong",
+  "icon": "mchjong:mahjong_tile",
+  "sortnum": 7,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_one.intro"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_one.all_sequences",
+      "anchor": "all_sequences"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_one.seat_flower",
+      "anchor": "seat_flower"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_one.no_flowers",
+      "anchor": "no_flowers"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_one.complete_flower_set",
+      "anchor": "complete_flower_set"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_one.self_draw",
+      "anchor": "self_draw"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_one.dragon_triplet",
+      "anchor": "dragon_triplet"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_one.seat_wind",
+      "anchor": "seat_wind"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_one.prevailing_wind",
+      "anchor": "prevailing_wind"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_one.mixed_terminals_and_honors",
+      "anchor": "mixed_terminals_and_honors"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_one.robbing_a_kong",
+      "anchor": "robbing_a_kong"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_one.kong_replacement",
+      "anchor": "kong_replacement"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_one.last_wall_draw",
+      "anchor": "last_wall_draw"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_one.concealed_hand",
+      "anchor": "concealed_hand"
+    }
+  ]
+}

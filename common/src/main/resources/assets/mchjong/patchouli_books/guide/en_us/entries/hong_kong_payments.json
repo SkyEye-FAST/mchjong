@@ -1,0 +1,30 @@
+{
+  "name": "manual.mchjong.entry.hong_kong_payments.name",
+  "category": "mchjong:hong_kong",
+  "icon": "mchjong:mahjong_tile",
+  "sortnum": 6,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_payments.payments"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_payments.liability",
+      "anchor": "liability"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_payments.liability.continued_1"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_payments.match"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_payments.draw",
+      "anchor": "draw"
+    }
+  ]
+}

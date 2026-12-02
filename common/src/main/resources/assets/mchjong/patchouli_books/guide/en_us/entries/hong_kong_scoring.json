@@ -1,0 +1,26 @@
+{
+  "name": "manual.mchjong.entry.hong_kong_scoring.name",
+  "category": "mchjong:hong_kong",
+  "icon": "mchjong:mahjong_tile",
+  "sortnum": 5,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_scoring.combining"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_scoring.limit",
+      "anchor": "limit"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_scoring.conversion",
+      "anchor": "conversion"
+    },
+    {
+      "type": "mchjong:table",
+      "text": "manual.mchjong.entry.hong_kong_scoring.table"
+    }
+  ]
+}

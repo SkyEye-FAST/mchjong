@@ -6,28 +6,28 @@ import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.*;
 
 /** Presentation primitives copied from an already authorized live view or replay frame. */
-record TableBoardState(int viewerSeat, int players, int dealer, int round, int honba, int riichiSticks,
+public record TableBoardState(int viewerSeat, int players, int dealer, int round, int honba, int riichiSticks,
                        int turn, int remaining, List<Seat> seats, Focus focus,
                        boolean markTedashi, boolean dimTsumogiri, boolean layHandsOpen, Component roundLabel, Indicator indicator) {
-    record Discard(int tile, boolean called, boolean riichi, boolean tsumogiri) {}
-    record Focus(int tile) {}
-    record Indicator(Component title, List<Component> seats) {
-        Indicator { seats = List.copyOf(seats); }
+    public record Discard(int tile, boolean called, boolean riichi, boolean tsumogiri) {}
+    public record Focus(int tile) {}
+    public record Indicator(Component title, List<Component> seats) {
+        public Indicator { seats = List.copyOf(seats); }
     }
-    static Component wind(int wind) {
+    public static Component wind(int wind) {
         return Component.translatable("wind.mchjong." + new String[]{"east", "south", "west", "north"}[wind] + ".short");
     }
-    record Seat(long points, List<Integer> hand, int drawn, List<Meld> melds,
+    public record Seat(long points, List<Integer> hand, int drawn, List<Meld> melds,
                 List<Discard> river, List<Integer> norths, boolean exposed, MahjongVariant variant) {
         MeldLayout layout(Meld meld, int owner) { return MeldLayout.of(meld, owner, variant, exposed); }
-        Seat {
+        public Seat {
             hand = List.copyOf(hand);
             melds = List.copyOf(melds);
             river = List.copyOf(river);
             norths = List.copyOf(norths);
         }
     }
-    TableBoardState {
+    public TableBoardState {
         seats = List.copyOf(seats);
         if (players < 3 || players > 4 || seats.size() != players) throw new IllegalArgumentException("Invalid table presentation");
         if (viewerSeat < -1 || viewerSeat >= players || dealer < 0 || dealer >= players) throw new IllegalArgumentException("Invalid table seat");
@@ -45,7 +45,7 @@ record TableBoardState(int viewerSeat, int players, int dealer, int round, int h
             view.riichiSticks(), view.turn(), view.remaining(), view.seats().stream().map(TableBoardState::seat).toList(),
             view.focus() == null ? null : new Focus(view.focus().tile()), false, false, view.openHands(), round(view.round(), view.rules().players()), null);
     }
-    TableBoardState replay(int viewer) {
+    public TableBoardState replay(int viewer) {
         if (ClientVariantDefinitions.get(seats.getFirst().variant()).hidesOtherReplayHands()) {
             var visible = java.util.stream.IntStream.range(0, players).mapToObj(i -> {
                 var p = seats.get(i);

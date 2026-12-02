@@ -1,0 +1,72 @@
+{
+  "name": "manual.mchjong.entry.hong_kong_pattern_limits.name",
+  "category": "mchjong:hong_kong",
+  "icon": "mchjong:mahjong_tile",
+  "sortnum": 9,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_limits.intro"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_limits.all_honors",
+      "anchor": "all_honors"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_limits.small_four_winds",
+      "anchor": "small_four_winds"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_limits.big_four_winds",
+      "anchor": "big_four_winds"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_limits.four_concealed_triplets",
+      "anchor": "four_concealed_triplets"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_limits.four_kongs",
+      "anchor": "four_kongs"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_limits.all_terminals",
+      "anchor": "all_terminals"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_limits.heavenly_hand",
+      "anchor": "heavenly_hand"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_limits.earthly_hand",
+      "anchor": "earthly_hand"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_limits.thirteen_orphans",
+      "anchor": "thirteen_orphans"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_limits.consecutive_kong_win",
+      "anchor": "consecutive_kong_win"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_limits.nine_gates",
+      "anchor": "nine_gates"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_limits.big_flower_win",
+      "anchor": "big_flower_win"
+    }
+  ]
+}

@@ -9,7 +9,7 @@ import java.util.Set;
 import java.util.UUID;
 import top.skyeyefast.mchjong.engine.stats.MatchSummary;
 
-interface VariantDefinition {
+public interface VariantDefinition {
     MahjongVariant variant();
     TableSession createSession(UUID tableId, long seed);
     default TableSession createDebugSession(UUID tableId, long seed, String preset) {
