@@ -66,14 +66,19 @@ abstract class TableResultsScreen extends Screen {
             TableExitControls.voteButtons(pos, p.room(), w, h, s).forEach(this::addRenderableWidget); return;
         }
         TableToolbar.build(this, pos, p.room(), w, immersive(), this::toggleView).forEach(this::addRenderableWidget);
+        boolean shown = TableSettings.get().show(TableSettings.Information.RESULTS);
+        var frame = new ResultFrame(w, h, s, TableToolbar.left(w, immersive()));
         if (p.room().manual() && p.room().viewerSeat() >= 0) {
             // The bottom-right corner stays clear of the status panel, results tabs and confirmation button.
             var drawer = TableToolbar.drawer(pos, p.room().viewerSeat(), 0, h - Math.round(48 * s), s, () -> {});
             drawer.setX(w - Math.round(10 * s) - drawer.getWidth());
+            if (shown && expanded) {
+                // An expanded settlement fills that corner, so the drawer joins its foot between the two buttons.
+                int from = frame.tableButton().right(), to = frame.primary().left();
+                if (drawer.getWidth() <= to - from - Math.round(12 * s)) drawer.setPosition((from + to - drawer.getWidth()) / 2, frame.footer());
+            }
             addRenderableWidget(drawer);
         }
-        boolean shown = TableSettings.get().show(TableSettings.Information.RESULTS);
-        var frame = new ResultFrame(w, h, s, TableToolbar.left(w, immersive()));
         if (shown) {
             var tableButton = expanded ? frame.tableButton() : new net.minecraft.client.gui.navigation.ScreenRectangle(Math.round(10 * s), h - Math.round(48 * s), Math.round(100 * s), Math.round(20 * s));
             addRenderableWidget(new MahjongButton(tableButton.left(), tableButton.top(), tableButton.width(), tableButton.height(),
