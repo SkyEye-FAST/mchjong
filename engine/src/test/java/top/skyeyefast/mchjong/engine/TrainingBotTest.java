@@ -491,4 +491,51 @@ class TrainingBotTest {
             assertEquals(2, shapes.get(Tile.kind(choice(speed, level).tiles().getFirst())).shanten(),
                 "Raw ukeire cannot justify an unsearched offensive retreat");
     }
+
+    @Test void ruleAndInformationStateInvariantsAreRespected() {
+        // 1. Sanma 1m/9m cannot gain phantom sequence risk against unseen 2m-8m.
+        var sanma = hand("19m19p19s1234567z4z", RiichiPreset.MAHJONG_SOUL_3.config());
+        sanma.players[1].riichi = true;
+        for (int copy = 1; copy <= 3; copy++) {
+            sanma.players[2].river.add(new RiichiDiscard(Tile.id(0, copy, false), false, false, false));
+        }
+        var sanmaDefence = new BotAnalysis(sanma.view(sanma.players[0].member.id), BotDifficulty.HARD).defence;
+        assertEquals(0.06, sanmaDefence.riskAgainst(1, 0), 0.001, "No impossible Sanma sequence risk for 1m");
+
+        // 2. Accepted riichi deposit is priced when needsRiichiDeposit is false, and 0 remaining draws stay finite.
+        var noDeposit = hand("123m456p789s23m55z1z", RiichiPreset.WRC.config());
+        assertFalse(noDeposit.rules.needsRiichiDeposit());
+        var noDepAnalysis = new BotAnalysis(noDeposit.view(noDeposit.players[0].member.id), BotDifficulty.HARD);
+        var readyState = noDepAnalysis.initial().discard(noDeposit.players[0].drawn, true);
+        var readyEval = noDepAnalysis.evaluate(readyState, noDepAnalysis.shape(readyState), noDepAnalysis.unseen);
+        assertTrue(noDepAnalysis.riichiCost(readyEval, 20) > 1.5,
+            "Accepted 1000-point deposit still weighs against declaration when needsRiichiDeposit is false");
+        assertTrue(Double.isFinite(noDepAnalysis.riichiCost(readyEval, 0)));
+        assertTrue(noDepAnalysis.riichiCost(readyEval, 0) >= 4.0);
+
+        // 3. An unaccepted riichi declaration discard in REACTION is an active riichi threat.
+        var react = hand("123m456p789s234m55z");
+        react.phase = RiichiGame.Phase.REACTION;
+        react.lastFrom = 1;
+        react.lastTile = Tile.id(Tile.NORTH, 0, false);
+        react.players[1].riichi = false;
+        react.players[1].river.add(new RiichiDiscard(react.lastTile, true, false, false));
+        react.options.set(0, List.of(new RiichiAction(RiichiAction.Type.PASS)));
+        var reactThreat = new BotAnalysis(react.view(react.players[0].member.id), BotDifficulty.HARD).defence.threats
+            .stream().filter(t -> t.getSeat() == 1).findFirst().orElseThrow();
+        assertTrue(reactThreat.getRiichi());
+        assertEquals(1.0, reactThreat.getPressure(), 0.001);
+
+        // 4. Same-face discard deduplication prefers the drawn tile (tsumogiri).
+        var tsumogiri = hand("123m456p789s234p1z");
+        int heldEast = tsumogiri.players[0].hand.getLast();
+        int drawnEast = Tile.id(Tile.EAST, 1, false);
+        tsumogiri.players[0].hand.add(drawnEast);
+        tsumogiri.players[0].drawn = drawnEast;
+        tsumogiri.options.set(0, List.of(
+            new RiichiAction(RiichiAction.Type.DISCARD, heldEast),
+            new RiichiAction(RiichiAction.Type.DISCARD, drawnEast)));
+        assertEquals(drawnEast, choice(tsumogiri, BotDifficulty.HARD).tiles().getFirst(),
+            "Equivalent-face discards should pick the drawn tile to publish tsumogiri");
+    }
 }

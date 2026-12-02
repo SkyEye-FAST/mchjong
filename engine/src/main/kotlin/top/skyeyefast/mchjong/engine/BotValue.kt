@@ -17,6 +17,7 @@ internal class BotValue(private val view: RiichiView) {
         val tsumo: Boolean,
         val riichiHan: Int,
         val replacement: Boolean,
+        val ippatsu: Boolean = false,
     )
 
     @JvmRecord
@@ -24,13 +25,20 @@ internal class BotValue(private val view: RiichiView) {
                          val routes: BotYakuPotential.Assessment, val closedOption: Double)
 
     @JvmRecord
-    data class Waits(val ron: Double, val tsumo: Double, val ronTiles: Int, val tsumoTiles: Int) {
+    data class Waits(
+        val ron: Double,
+        val tsumo: Double,
+        val ronTiles: Int,
+        val tsumoTiles: Int,
+        val weightedQuality: Double = (ronTiles + tsumoTiles) / 2.0,
+        val weightedAverage: Double = (ron + tsumo) / maxOf(1, ronTiles + tsumoTiles),
+    ) {
         fun quality(): Double = (ronTiles + tsumoTiles) / 2.0
 
         fun average(): Double = (ron + tsumo) / maxOf(1, ronTiles + tsumoTiles)
 
         companion object {
-            val EMPTY = Waits(0.0, 0.0, 0, 0)
+            val EMPTY = Waits(0.0, 0.0, 0, 0, 0.0, 0.0)
         }
     }
 
@@ -79,7 +87,8 @@ internal class BotValue(private val view: RiichiView) {
         RiichiHandAnalyzer.estimatedPayment(han.toDouble(), wind() == 0, false, view.rules())
     }
 
-    fun score(state: BotAnalysis.State, winning: Int, tsumo: Boolean, replacement: Boolean): HandScore? {
+    @JvmOverloads
+    fun score(state: BotAnalysis.State, winning: Int, tsumo: Boolean, replacement: Boolean, ippatsu: Boolean = false): HandScore? {
         val bonus = bonus(state, winning)
         val key = ScoreKey(
             state.hand().map { BotAnalysis.face(it) }.sorted(),
@@ -89,10 +98,12 @@ internal class BotValue(private val view: RiichiView) {
             tsumo,
             if (state.riichi()) state.riichiHan() else 0,
             replacement,
+            ippatsu,
         )
         val extra = buildList {
             if (state.riichi()) add(if (state.riichiHan() == 2) "WRichi" else "Richi")
             if (replacement && tsumo) add("Rinshan")
+            if (ippatsu) add("Ippatsu")
         }
         if (!scores.containsKey(key)) {
             scores[key] = RiichiHandAnalyzer.score(
@@ -113,19 +124,38 @@ internal class BotValue(private val view: RiichiView) {
     fun winningPayment(state: BotAnalysis.State, winning: Int, score: HandScore, remaining: IntArray): Double =
         expected(score, if (state.riichi() && view.rules().uraDora()) uraDistribution(state, winning, remaining) else doubleArrayOf(1.0))
 
-    private fun expected(score: HandScore, ura: DoubleArray): Double = ura.indices.sumOf { bonus ->
-        ura[bonus] * RiichiHandAnalyzer.bonusPayment(score, bonus, wind() == 0, view.rules())
+    private fun expected(score: HandScore, ura: DoubleArray, extraHan: Int = 0): Double = ura.indices.sumOf { bonus ->
+        ura[bonus] * RiichiHandAnalyzer.bonusPayment(score, bonus + extraHan, wind() == 0, view.rules())
     }
 
     fun waits(state: BotAnalysis.State, kinds: Set<Int>, remaining: IntArray): Waits {
         // Any discarded structural wait makes the entire ron wait set furiten, including
         // waits that fail a custom yaku minimum. Tsumo is evaluated independently.
         val furiten = state.ronBlocked() || kinds.any { state.river() and (1L shl it) != 0L }
+        val ippatsuEnabled = state.riichi() && view.rules().ippatsu()
+        val defaultYaku = view.rules().yakuSelection().isDefault()
         var ron = 0.0
         var tsumo = 0.0
         var ronTiles = 0
         var tsumoTiles = 0
+        var weightedRon = 0.0
+        var weightedTsumo = 0.0
+        var weightedRonTiles = 0.0
+        var ippatsuRonDelta = 0.0
+        var ippatsuTsumoDelta = 0.0
         for (kind in kinds) {
+            val ronWeight = if (kind >= 27) {
+                1.22
+            } else {
+                val num = kind % 9
+                val base = when (num) {
+                    0, 8 -> 1.12
+                    1, 7 -> 1.02
+                    2, 6 -> 0.94
+                    else -> 0.86
+                }
+                if (state.riichi() && num in 2..6) base * 0.85 else base
+            }
             for (face in intArrayOf(kind, kind + 34)) {
                 val count = remaining[face]
                 if (count == 0) continue
@@ -134,16 +164,45 @@ internal class BotValue(private val view: RiichiView) {
                 val tsumoScore = score(state, tile, true, false)
                 val ura = if (state.riichi() && view.rules().uraDora()) uraDistribution(state, tile, remaining) else doubleArrayOf(1.0)
                 if (ronScore != null) {
-                    ron += count * expected(ronScore, ura)
+                    val pay = expected(ronScore, ura)
+                    ron += count * pay
                     ronTiles += count
+                    weightedRon += count * ronWeight * pay
+                    weightedRonTiles += count * ronWeight
+                    if (ippatsuEnabled) {
+                        val extraIpp = if (defaultYaku) {
+                            expected(ronScore, ura, 1) - pay
+                        } else {
+                            score(state, tile, false, false, true)?.let { expected(it, ura) - pay } ?: 0.0
+                        }
+                        ippatsuRonDelta += count * ronWeight * extraIpp
+                    }
                 }
                 if (tsumoScore != null) {
-                    tsumo += count * expected(tsumoScore, ura)
+                    val pay = expected(tsumoScore, ura)
+                    tsumo += count * pay
                     tsumoTiles += count
+                    weightedTsumo += count * pay
+                    if (ippatsuEnabled) {
+                        val extraIpp = if (defaultYaku) {
+                            expected(tsumoScore, ura, 1) - pay
+                        } else {
+                            score(state, tile, true, false, true)?.let { expected(it, ura) - pay } ?: 0.0
+                        }
+                        ippatsuTsumoDelta += count * extraIpp
+                    }
                 }
             }
         }
-        return Waits(ron, tsumo, ronTiles, tsumoTiles)
+        val weightedDenom = weightedRonTiles + tsumoTiles
+        val weightedQuality = weightedDenom / 2.0
+        val pIppatsu = if (ippatsuEnabled) {
+            minOf(0.14, (ronTiles * 0.75 + tsumoTiles) / maxOf(1, remaining.sum()).toDouble() * 2.0)
+        } else 0.0
+        val weightedAverage = if (weightedDenom <= 0.0) 0.0 else {
+            (weightedRon + weightedTsumo + pIppatsu * (ippatsuRonDelta + ippatsuTsumoDelta)) / weightedDenom
+        }
+        return Waits(ron, tsumo, ronTiles, tsumoTiles, weightedQuality, weightedAverage)
     }
 
     /** Sample concealed indicators without replacement from exchangeable unseen tiles.
