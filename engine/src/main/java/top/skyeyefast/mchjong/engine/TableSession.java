@@ -24,7 +24,7 @@ public abstract class TableSession {
     public enum Lifecycle { LOBBY, PLAYING, FINISHED }
     public static final int AWAY_GRACE_TICKS = 5 * 20;
     public static final int IDLE_MATCH_TICKS = 15 * 60 * 20;
-    static final int AUTO_ACTION_TICKS = 12;
+    protected static final int AUTO_ACTION_TICKS = 12;
 
     UUID tableId;
     MahjongVariant variant;
@@ -32,25 +32,25 @@ public abstract class TableSession {
     UUID hostId;
     Participant[] participants = new Participant[4];
     RoomSeating seating = new RoomSeating();
-    Lifecycle lifecycle = Lifecycle.LOBBY;
+    protected Lifecycle lifecycle = Lifecycle.LOBBY;
     long revision = 1;
     long decision = 1;
-    long seed;
-    boolean manual;
+    protected long seed;
+    protected boolean manual;
     boolean convenienceHints;
     List<MatchAutomation> automation = new ArrayList<>(java.util.Collections.nCopies(4, MatchAutomation.DEFAULT));
-    ExitVote exitVote;
+    protected ExitVote exitVote;
     UUID pendingLeaveDecision;
     long exitVoteSequence;
     int exitCooldown;
     private int idleMatchTicks;
     private int lobbyTicks;
-    transient TableDebugSettings debug = new TableDebugSettings();
+    protected transient TableDebugSettings debug = new TableDebugSettings();
     private long roomTicks;
     private long lastPacedActionTick;
     // Room-local exclusions survive variant changes, but end with the last human or a closed room, not a save.
     private final Set<UUID> removedPlayers = new HashSet<>();
-    transient WorldPolicy worldPolicy = WorldPolicy.DEFAULT;
+    protected transient WorldPolicy worldPolicy = WorldPolicy.DEFAULT;
     transient UUID incarnation = UUID.randomUUID();
 
     protected TableSession(UUID tableId, MahjongVariant variant, int capacity, long seed) {
@@ -303,16 +303,16 @@ public abstract class TableSession {
         return viewerSeat(actor);
     }
 
-    void changed(boolean invalidateDecision) {
+    protected void changed(boolean invalidateDecision) {
         revision = Math.addExact(revision, 1);
         if (invalidateDecision) decision = Math.addExact(decision, 1);
     }
 
-    void resetReadiness() {
+    protected void resetReadiness() {
         for (Participant participant : participants) participant.ready = participant.bot;
     }
 
-    void renewIncarnation() {
+    protected void renewIncarnation() {
         incarnation = UUID.randomUUID();
         changed(true);
     }
@@ -382,6 +382,10 @@ public abstract class TableSession {
     protected void rosterChanged() {}
     protected boolean canStartMatch() { return true; }
     public boolean allowsCompanionPlayers() { return false; }
+    protected final boolean isBot(int seat) { return participants[seat].bot; }
+    protected final PlayerPresence presence(int seat) { return participants[seat].presence; }
+    protected final MatchAutomation automation(int seat) { return automation.get(seat); }
+    protected final void resetSeating() { seating = new RoomSeating(); }
     protected boolean allowsBots() { return false; }
     protected void addBotChoices(List<RoomAction> actions, int target, Participant member) {}
     protected boolean canReturnToLobby(int seat) { return false; }
@@ -653,11 +657,11 @@ public abstract class TableSession {
             && !participants[seat].bot && !debug.autoplay;
     }
 
-    final boolean automatedMatchResult() {
+    protected final boolean automatedMatchResult() {
         return debug.autoplay || debug.resultDelayMillis > 0 || botOnlyMatch();
     }
 
-    final void tickFinishedMatch(int age, int defaultTicks) {
+    protected final void tickFinishedMatch(int age, int defaultTicks) {
         if (age >= debug.resultTicks(defaultTicks)) returnToLobby(!botOnlyMatch());
     }
 
@@ -868,7 +872,7 @@ public abstract class TableSession {
     }
 
     /** Mutable only on the server thread. It contains no tiles, points or rule state. */
-    static final class Participant {
+    protected static final class Participant {
         UUID id;
         String name = "";
         boolean bot;

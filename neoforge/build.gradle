@@ -31,6 +31,7 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(java_version.toInteger()
 
 sourceSets.main {
     java.srcDir '../common/src/main/java'
+    java.srcDir '../hongkong/common/src/main/java'
     resources.srcDir '../common/src/main/resources'
     resources.srcDir rootProject.file('art/generated/assets')
     resources.srcDir rootProject.layout.buildDirectory.dir('generated/data')
@@ -77,9 +78,9 @@ dependencies {
         runtimeOnly "me.shedaniel:RoughlyEnoughItems-neoforge:${rei_version}"
         runtimeOnly "dev.architectury:architectury-neoforge:${rei_architectury_version}"
     }
-    implementation project(path: ':engine', configuration: 'embeddedEngine')
+    implementation project(path: ':bundle', configuration: 'embeddedEngine')
     compileOnly "org.jetbrains.kotlin:kotlin-stdlib:${kotlin_version}"
-    jarJar project(path: ':engine', configuration: 'embeddedEngine')
+    jarJar project(path: ':bundle', configuration: 'embeddedEngine')
     testImplementation platform("org.junit:junit-bom:${junit_version}")
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

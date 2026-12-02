@@ -34,16 +34,30 @@ for loader availability. Patchouli uses `-PwithPatchouli=true`. Dependency versi
 | --- | --- |
 | `engine` | Rules, scoring adapters, game and room state, bot decisions and replay records; no Minecraft dependency |
 | `common` | Shared Minecraft items, worlds, networking, menus, rendering and localization |
+| `hongkong` | Hong Kong mahjong as a variant module outside the core: its engine half in `hongkong/src` and its Minecraft half in `hongkong/common/src` |
+| `bundle` | The single library jar the loaders embed: the engine, the variant modules and their relocated private runtime |
 | `fabric`, `neoforge` | Platform registration and lifecycle adapters |
 | `art` | Asset and server-data generators |
 
 Hand-analysis changes start at the engine's analyzer adapters. The algorithms and
-scoring definitions for MCR and Taiwanese mahjong are maintained in
-[mcr-mahjong](https://github.com/SkyEye-FAST/mcr-mahjong) and
-[taiwan-mahjong](https://github.com/SkyEye-FAST/taiwan-mahjong), respectively.
+scoring definitions for MCR, Taiwanese, Zung Jung and Hong Kong mahjong are
+maintained in [mcr-mahjong](https://github.com/SkyEye-FAST/mcr-mahjong),
+[taiwan-mahjong](https://github.com/SkyEye-FAST/taiwan-mahjong),
+[zung-jung-mahjong](https://github.com/SkyEye-FAST/zung-jung-mahjong) and
+[hong-kong-mahjong](https://github.com/SkyEye-FAST/hong-kong-mahjong), respectively.
 MChjong integrates those libraries with its own game progression, room settings
 and physical tables. Consult the library documentation for scoring behavior
 instead of maintaining another copy here.
+
+A variant module depends on the core; `engine` and `common` never reference it. The
+module may use only core members that are public or protected, so widening a member
+for a module is a deliberate change to that boundary. The loaders' entry points
+register each module's engine definition and table payloads, and on the client its
+client definition, before anything reads a variant registry: the first read freezes
+a registry, and a later registration fails. Keep a module's engine and Minecraft
+halves in different packages, because the engine half ships in the embedded library
+jar and Forge and NeoForge reject a package split across two jars. Language strings
+stay in the shared language files, which hold one file per locale.
 
 Client actions are requests, not authority to change a game or inventory. The
 server must identify the sender and validate the table, permissions and current
@@ -111,7 +125,7 @@ properties select what is captured:
 
 | Property | Effect |
 | --- | --- |
-| `previewVariant` | `riichi` (default), `mcr`, `sichuan`, `taiwan` or `zung_jung` |
+| `previewVariant` | `riichi` (default), `mcr`, `sichuan`, `taiwan`, `zung_jung` or `hong_kong` |
 | `previewScene` | `table` (default) stops on the player's first turn. `midhand` uses autoplay to fill the rivers, then stops autoplay before capture. `results` plays a rigged Riichi mahjong win and captures its settlement. `replay` ends that match and captures its replay in the middle and at the end of the hand. |
 | `previewSizes` | Comma-separated windows as `width`x`height`@`GUI scale`; the default covers 480 x 270, 640 x 360, 427 x 240, 480 x 300 and 640 x 270 GUI sizes |
 | `previewLanguage` | Client language, `zh_cn` by default |

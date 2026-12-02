@@ -1,7 +1,6 @@
 plugins {
     id 'java-library'
-    id 'org.jetbrains.kotlin.jvm' version "${kotlin_version}"
-    id 'com.gradleup.shadow' version "${shadow_version}"
+    id 'org.jetbrains.kotlin.jvm'
 }
 
 group = rootProject.maven_group
@@ -28,35 +27,3 @@ kotlin.jvmToolchain(java_version.toInteger())
 tasks.named('compileJava', JavaCompile) { options.release = 17 }
 tasks.named('compileKotlin') { compilerOptions.jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 }
 test { useJUnitPlatform(); maxHeapSize = '1G' }
-
-shadowJar {
-    addMultiReleaseAttribute = false
-    duplicatesStrategy = DuplicatesStrategy.INCLUDE
-    archiveClassifier = ''
-    relocate 'mahjongutils', 'top.skyeyefast.mchjong.internal.mahjongutils'
-    relocate 'top.skyeyefast.mcr', 'top.skyeyefast.mchjong.internal.mcr'
-    relocate 'top.skyeyefast.taiwan', 'top.skyeyefast.mchjong.internal.taiwan'
-    relocate 'top.skyeyefast.zungjung', 'top.skyeyefast.mchjong.internal.zungjung'
-    relocate 'kotlin', 'top.skyeyefast.mchjong.internal.kotlin'
-    relocate 'kotlinx', 'top.skyeyefast.mchjong.internal.kotlinx'
-    dependencies {
-        // Engine records also pass through Minecraft's Gson and share its type adapters.
-        exclude(dependency('com.google.code.gson:gson'))
-    }
-    exclude 'module-info.class', 'META-INF/versions/**/module-info.class'
-    exclude 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA'
-    exclude 'org/jetbrains/annotations/**', 'org/intellij/lang/annotations/**', 'com/google/errorprone/annotations/**'
-    mergeServiceFiles()
-    manifest.attributes 'Automatic-Module-Name': 'top.skyeyefast.mchjong.engine', 'FMLModType': 'LIBRARY'
-}
-jar { archiveClassifier = 'unshaded' }
-
-// Loader distributions embed one artifact with its private runtime. Minecraft
-// supplies Gson.
-configurations {
-    embeddedEngine {
-        canBeConsumed = true
-        canBeResolved = false
-        outgoing.artifact(tasks.named('shadowJar'))
-    }
-}

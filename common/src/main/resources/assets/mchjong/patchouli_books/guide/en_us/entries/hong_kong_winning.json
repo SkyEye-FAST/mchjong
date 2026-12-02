@@ -1,0 +1,35 @@
+{
+  "name": "manual.mchjong.entry.hong_kong_winning.name",
+  "category": "mchjong:hong_kong",
+  "icon": "mchjong:mahjong_tile",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_winning.shape"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_winning.shape.continued_1"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_winning.minimum",
+      "anchor": "minimum"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_winning.minimum.continued_1"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_winning.missed",
+      "anchor": "missed"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_winning.last",
+      "anchor": "last"
+    }
+  ]
+}

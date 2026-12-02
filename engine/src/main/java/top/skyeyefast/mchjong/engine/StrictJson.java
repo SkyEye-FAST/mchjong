@@ -19,12 +19,12 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-final class StrictJson {
+public final class StrictJson {
     private static final Gson JSON = new GsonBuilder().disableJdkUnsafe().serializeNulls().create();
 
     private StrictJson() {}
 
-    static <T> T decode(String json, Class<T> type, int limit) {
+    public static <T> T decode(String json, Class<T> type, int limit) {
         if (json == null || json.isEmpty() || json.length() > limit) throw new IllegalArgumentException("Invalid document size");
         try {
             validateDocument(json);
@@ -67,7 +67,7 @@ final class StrictJson {
         }
     }
 
-    static void requireFields(JsonElement value, Type type) {
+    public static void requireFields(JsonElement value, Type type) {
         if (value.isJsonNull()) {
             if (type instanceof Class<?> field && field.isPrimitive()) throw new JsonParseException("Null primitive");
             return;

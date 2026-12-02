@@ -1,0 +1,42 @@
+{
+  "name": "manual.mchjong.entry.hong_kong_pattern_more.name",
+  "category": "mchjong:hong_kong",
+  "icon": "mchjong:mahjong_tile",
+  "sortnum": 8,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_more.intro"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_more.half_flush",
+      "anchor": "half_flush"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_more.all_triplets",
+      "anchor": "all_triplets"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_more.small_three_dragons",
+      "anchor": "small_three_dragons"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_more.small_flower_win",
+      "anchor": "small_flower_win"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_more.big_three_dragons",
+      "anchor": "big_three_dragons"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_pattern_more.full_flush",
+      "anchor": "full_flush"
+    }
+  ]
+}

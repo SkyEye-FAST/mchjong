@@ -6,15 +6,15 @@ import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.*;
 
 /** Rule adapters supply receipts; the result widget owns their common presentation. */
-record TableResultState(Component heading, int viewerSeat, List<Seat> seats, List<Win> wins,
+public record TableResultState(Component heading, int viewerSeat, List<Seat> seats, List<Win> wins,
                         List<? extends Number> deltas, List<Integer> finalRanks, List<Double> finalUma,
                         List<Double> finalScores, List<Component> payments) {
-    record Seat(long points, List<Integer> hand, List<Meld> melds, boolean exposed, Component name,
+    public record Seat(long points, List<Integer> hand, List<Meld> melds, boolean exposed, Component name,
                 boolean occupied, boolean bot, boolean entityBot, Component status, MahjongVariant variant) {
         MeldLayout layout(Meld meld, int owner) { return MeldLayout.of(meld, owner, variant, exposed); }
     }
-    record Row(Component label, Component badge, String voice) {}
-    record Win(int seat, int tile, Component source, Component score, List<Row> rows, Component grade,
+    public record Row(Component label, Component badge, String voice) {}
+    public record Win(int seat, int tile, Component source, Component score, List<Row> rows, Component grade,
                String limitVoice, List<Integer> indicators, List<Integer> ura) {}
     Component name(int seat) { return seats.get(seat).name(); }
     static TableResultState riichi(RiichiView view) {
@@ -79,7 +79,7 @@ record TableResultState(Component heading, int viewerSeat, List<Seat> seats, Lis
             if (index >= 0 && v.wall().get(index) >= 0) tiles.add(v.wall().get(index)); }
         return List.copyOf(tiles);
     }
-    static List<Integer> ranks(List<Seat> seats) {
+    public static List<Integer> ranks(List<Seat> seats) {
         return seats.stream().map(s -> 1 + (int) seats.stream().filter(other -> other.points() > s.points()).count()).toList();
     }
 }

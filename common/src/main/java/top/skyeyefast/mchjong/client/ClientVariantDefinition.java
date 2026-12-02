@@ -14,7 +14,7 @@ import top.skyeyefast.mchjong.network.TableViewPayload;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 /** Client presentation and screen routing for a registered table variant. */
-interface ClientVariantDefinition {
+public interface ClientVariantDefinition {
     MahjongVariant variant();
 
     default void receive(TableViewPayload payload) {

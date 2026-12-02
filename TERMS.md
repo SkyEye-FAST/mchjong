@@ -203,6 +203,7 @@ authorize a shortened Chinese label.
 | Sichuan mahjong | 四川麻将/四川麻將 | 四川麻雀 | Sichuan mahjong |
 | Taiwanese mahjong | 台湾麻将/台灣麻將 | 台湾麻雀 | Taiwanese mahjong |
 | Zung Jung mahjong | 中庸麻将/中庸麻將 | 中庸麻雀 | Zung Jung mahjong |
+| Hong Kong mahjong | 香港麻将/香港麻將 | 香港麻雀 | Hong Kong mahjong |
 
 The MCR scoring table follows the first edition of the World Mahjong Organization's
 Mahjong Competition Rules (December 2014), as implemented by the mcr-mahjong library.
@@ -222,6 +223,19 @@ Chinese as in the other variants and `么` in Japanese as in the designer's list
 winning hand without patterns is `鸡和/雞和` in Chinese and `チキンハンド` in
 Japanese. Zung Jung has no prevailing wind, so round labels count hands without
 naming a wind.
+
+Hong Kong mahjong follows the Hong Kong Mahjong Association's 《香港麻雀總例》 (2025).
+English may shorten the game to Hong Kong in a list of variants; the place name
+alone never names the game in prose, and Chinese and Japanese always keep
+`香港麻将`/`香港麻將`/`香港麻雀`. Pattern names follow the association's Chinese
+names, such as `平糊`, `对对糊`/`對對糊`, `坎坎糊`, `十八罗汉`/`十八羅漢` and
+`九子连环`/`九子連環`, with `幺` for terminals as in the other variants. Japanese uses
+the established Japanese name where the pattern has the same conditions (`混老頭`,
+`字一色`, `四暗刻`, `国士無双`) and otherwise keeps the Chinese name; `地糊` stays
+distinct from `地和`, whose conditions differ. The two parts of the association's
+`風牌` are named `门风`/`門風` (`自風`) and `圈风`/`圈風` (`場風`) so that a hand scoring
+both shows them apart. Chinese descriptions use `食糊`, `自摸`, `出铳`/`出銃` and
+`包牌` in their locale-appropriate forms.
 
 SBR is the English abbreviation of Sichuan Bloody Rules, the ruleset called `血战到底`
 in Chinese and `血戦到底` in Japanese. It is an English abbreviation only: like MCR,
@@ -265,6 +279,7 @@ different quantities. Identify which one a field represents before translating i
 | Scoring in Sichuan mahjong | 番 and 分 | 飜 and 点 | fan and points |
 | Scoring in Taiwanese mahjong | 台种/台種, 台, 底 | 役, 台, 底 | tai patterns, tai, base |
 | Scoring in Zung Jung mahjong | 和种/和種; 分 for points | 役, 点 | patterns, points |
+| Scoring in Hong Kong mahjong | 番种/番種, 番; 分 for points | 役, 飜, 点 | patterns, faan, points |
 
 In Chinese descriptions of MCR, `8番起和` states the minimum qualification, while
 `合计8分` can describe a scoring total. A code identifier containing `fan` does
@@ -289,14 +304,14 @@ progression when choosing a translation.
 Honors include both wind tiles and dragon tiles. Use Dragons only for the three
 dragon types, not for the whole honor-tile category.
 
-A hand of play is `局` in Japanese. Chinese descriptions use `一局` in Riichi
-mahjong, Taiwanese mahjong and Zung Jung mahjong, and `一盘/一盤` in MCR. One rotation of dealer
-positions is a round: Chinese descriptions use `场/場` in Riichi mahjong and
-`圈` in MCR and Taiwanese mahjong. A complete MCR match is formally `一局`.
-Competition rules for Sichuan mahjong use `副` for one hand. Resolve the counter
-before translating a field named `hand`, `round` or `game`. Honba in Riichi mahjong
-and dealer repeats in Taiwanese mahjong are not interchangeable. Neither refers
-to a riichi deposit.
+A hand of play is `局` in Japanese. Chinese descriptions use `一局` in Riichi mahjong,
+Taiwanese mahjong, Zung Jung mahjong and Hong Kong mahjong, and `一盘/一盤` in MCR. One
+rotation of dealer positions is a round: Chinese descriptions use `场/場` in Riichi
+mahjong and `圈` in MCR, Taiwanese mahjong and Hong Kong mahjong. A complete MCR
+match is formally `一局`. Competition rules for Sichuan mahjong use `副` for one hand.
+Resolve the counter before translating a field named `hand`, `round` or `game`.
+Honba in Riichi mahjong and dealer repeats in Taiwanese mahjong are not
+interchangeable. Neither refers to a riichi deposit.
 
 ## Red tiles and dora
 
@@ -361,7 +376,7 @@ Identical-looking names do not establish identical rules. In particular:
 
 | Distinction | Project convention |
 | --- | --- |
-| English call names | Riichi mahjong keeps the Japanese loanwords Chi, Pon and Kan. MCR, Sichuan mahjong and Taiwanese mahjong use Chow, Pung and Kong, the terms of the official English MCR rules and of English guides to Taiwanese mahjong. Do not write Chi or Pong for the Chinese variants. |
+| English call names | Riichi mahjong keeps the Japanese loanwords Chi, Pon and Kan. MCR, Sichuan mahjong, Taiwanese mahjong, Zung Jung mahjong and Hong Kong mahjong use Chow, Pung and Kong, the terms of the official English MCR rules and of English guides to Taiwanese mahjong, even where a source's English writes kan. Do not write Chi or Pong for the Chinese variants. |
 | Chinese sequence-pair names | 一杯口/二杯口; Japanese uses 一盃口/二盃口 |
 | Nine Gates | Riichi mahjong uses 九莲宝灯/九蓮寶燈 in Chinese and 九蓮宝燈 in Japanese. MCR uses 九連宝灯 in Japanese. |
 | Seven Pairs | Riichi mahjong uses 七对子/七對子 in Chinese and 七対子 in Japanese. MCR uses 七对/七對 in Chinese and 七対 in Japanese. Sichuan mahjong uses 七対子 in Japanese. |

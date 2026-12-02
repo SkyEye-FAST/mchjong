@@ -18,7 +18,7 @@ import top.skyeyefast.mchjong.network.TableSessionControlPayload;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 /** One preparation flow for every rule, with independent variant navigation and a single next step. */
-final class RoomLobby {
+public final class RoomLobby {
     private final Screen parent;
     private final BlockPos pos;
     private final Runnable rebuild;
@@ -31,7 +31,7 @@ final class RoomLobby {
     private Layout layout;
     private RoomVariantList variantList;
 
-    record Option(Component label, Component value, Boolean checked, boolean enabled, Component description, Runnable action) {
+    public record Option(Component label, Component value, Boolean checked, boolean enabled, Component description, Runnable action) {
         Component message() {
             return value.getString().equals("›") ? label : Component.translatable("settings.mchjong.toggle", label,
                 checked == null ? value : Component.translatable(checked ? "options.on" : "options.off"));
@@ -320,7 +320,7 @@ final class RoomLobby {
         return RoomMembers.botName(room, RoomMembers.externalBots(table()), seat);
     }
 
-    static boolean host(TableRoomView room) { return room.viewerSeat() >= 0 && room.viewerSeat() == room.host() && room.exitVote() == null; }
+    public static boolean host(TableRoomView room) { return room.viewerSeat() >= 0 && room.viewerSeat() == room.host() && room.exitVote() == null; }
 
     static List<Option> options(Screen parent, BlockPos pos, TableRoomView room) {
         var client = Minecraft.getInstance();

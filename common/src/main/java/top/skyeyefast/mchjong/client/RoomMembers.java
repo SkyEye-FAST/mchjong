@@ -9,7 +9,7 @@ import top.skyeyefast.mchjong.engine.TableRoomView;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 /** Shared member labels for the preparation roster, match roster, HUD and replays. */
-final class RoomMembers {
+public final class RoomMembers {
     private RoomMembers() {}
 
     static List<ExternalBot> externalBots(MahjongTableBlockEntity table) {
@@ -25,7 +25,7 @@ final class RoomMembers {
      * Companions are recorded under their entity name's translation key, including in replays, which do not mark
      * companions. Names with a client translation are translated; other names are shown as written.
      */
-    static Component name(String name) {
+    public static Component name(String name) {
         return Language.getInstance().has(name) ? Component.translatable(name) : Component.literal(name);
     }
 
