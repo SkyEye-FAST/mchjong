@@ -9,13 +9,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- Add Hong Kong mahjong: the Hong Kong Mahjong Association's general rules with a three-faan minimum, a ten-faan limit and liability payments, four players with 144 tiles including flowers or 136 tiles without them, sixteen-hand matches paid with scoring cards, built-in computer players, manual tile handling at ordinary tables, replays, statistics and a handbook chapter.
 - Add Zung Jung mahjong: Alan Kwan's standard v3.3 scoring with 44 patterns, four players with 136 tiles and no flowers, sixteen-hand matches paid with scoring cards, built-in computer players, manual tile handling at ordinary tables, replays, statistics and a handbook chapter.
 - Add operator commands for autoplay, decision and result timing, unattended play, deterministic shuffles, prepared Riichi mahjong walls, computer-only matches, and seating players and maid companions before starting a match in place.
 - Keep per-player statistics for every variant on the server, filled once from existing replays, with a profile page and server-wide leaderboards opened from the lobby or with `/mchjong profile` and `/mchjong leaderboard`.
 
 ### Changed
 
-- Refine the built-in Riichi mahjong computer player heuristics with unseen-tile wait-risk decomposition, connected-shape and dora-adjacency tiebreakers, closed-hand opening discipline, opportunity-weighted wait and ippatsu evaluation, kan indicator externalities and placement-aware endgame decisions.
+- Refine the built-in Riichi mahjong computer player heuristics with unseen-tile wait-risk decomposition, connected-shape and dora-adjacency tiebreakers, closed-hand opening discipline, opportunity-weighted wait and ippatsu evaluation, kan indicator externalities and placement-aware endgame decisions. In three-player Riichi mahjong, evaluate distant hands faster, preserve connected shapes and account for the extra draw from North extraction.
 - Save replays and tables in a format that earlier versions of MChjong cannot open. Replays and tables saved by earlier versions remain readable.
 - Size the tiles of each variant after the tile sets used on real automatic tables, and fit hands, walls, rivers and melds to the new sizes.
 - Give each table sound effect its own subtitle written like the vanilla subtitles of each language, instead of reusing action labels and terms such as the former Chinese wording for placing called tiles.
@@ -37,6 +38,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- Keep the scoring-card drawer button clear of an expanded settlement at ordinary tables, where a full payments page covered it.
 - Keep the replay browser usable when an index entry is unreadable by skipping the affected entry.
 - Count the point sticks and scoring cards already in the stick drawers when checking whether the mahjong boxes can supply a new match, as the drawers are only topped up to the starting kit.
 - Show maid companions by their translated names in the room roster, the seat cards and replays, instead of raw translation keys.

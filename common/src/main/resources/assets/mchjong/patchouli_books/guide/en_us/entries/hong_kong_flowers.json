@@ -1,0 +1,33 @@
+{
+  "name": "manual.mchjong.entry.hong_kong_flowers.name",
+  "category": "mchjong:hong_kong",
+  "icon": "mchjong:mahjong_tile",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_flowers.flowers"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_flowers.flowers.continued_1"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_flowers.scoring"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_flowers.flower_win",
+      "anchor": "flower_win"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_flowers.flower_win.continued_1"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.hong_kong_flowers.flower_win.continued_2"
+    }
+  ]
+}

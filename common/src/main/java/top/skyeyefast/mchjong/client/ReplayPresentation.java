@@ -7,13 +7,13 @@ import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.*;
 
 /** Authorized replay records adapted to the same controls, table and receipts for every variant. */
-record ReplayPresentation(List<Frame> frames, List<Decision> decisions, TableResultState result,
+public record ReplayPresentation(List<Frame> frames, List<Decision> decisions, TableResultState result,
                           List<Integer> wall, List<List<Integer>> wallSlots, int deadStart,
                           List<Integer> doraSlots, List<Integer> uraSlots, List<Integer> wallDrawOrder) {
-    record Frame(TableBoardState board, Component caption, boolean settled, List<Integer> dora, int rawCursor, int replacements) {}
+    public record Frame(TableBoardState board, Component caption, boolean settled, List<Integer> dora, int rawCursor, int replacements) {}
     /** A choice the {@code seat} made, shown at frame {@code cursor}. */
-    record Decision(int cursor, int seat) {}
-    static List<TableParticipant> participants(ReplayMatch match) {
+    public record Decision(int cursor, int seat) {}
+    public static List<TableParticipant> participants(ReplayMatch match) {
         return match.participants().stream().map(p -> new TableParticipant(p.id(), p.name(), p.bot(), false, BotDifficulty.EASY, null, false)).toList();
     }
     static Component roundLabel(ReplayMatch match, int index) {
@@ -22,7 +22,7 @@ record ReplayPresentation(List<Frame> frames, List<Decision> decisions, TableRes
     static ReplayPresentation of(ReplayMatch match, int index) {
         return ClientVariantDefinitions.get(match.variant()).replay(match, index);
     }
-    static Component caption(ReplayMatch match, int seat, String key) {
+    public static Component caption(ReplayMatch match, int seat, String key) {
         return seat < 0 ? Component.translatable(key) : Component.translatable("replay.mchjong.player_action", RoomMembers.name(match.participants().get(seat).name()), Component.translatable(key));
     }
     private static List<List<Integer>> slots(int size, int players, int breakOffset) {

@@ -14,7 +14,7 @@ public interface ReplayPayload {
     ReplayPayload append(Hand hand);
 
     record Standings(List<Double> scores, List<Integer> ranks, List<Long> exactScores) {
-        static Standings fromPoints(List<Integer> points) {
+        public static Standings fromPoints(List<Integer> points) {
             return new Standings(points.stream().map(Integer::doubleValue).toList(), ranksOf(points), List.of());
         }
 

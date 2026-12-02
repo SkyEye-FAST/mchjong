@@ -24,7 +24,7 @@ public record MeldLayout(List<Part> parts, double width, TileDimensions dimensio
         return nativeMeld(meld, owner, TileDimensions.SMALL, false);
     }
 
-    static MeldLayout chinese(Meld meld, int owner, boolean reveal, TileDimensions dimensions) {
+    public static MeldLayout chinese(Meld meld, int owner, boolean reveal, TileDimensions dimensions) {
         var layout = ChineseMeldLayout.of(meld, owner, reveal, dimensions);
         return new MeldLayout(layout.parts().stream().map(p -> new Part(p.tile(), p.x(), p.z(), p.sideways(), p.back())).toList(),
             layout.width(), dimensions);

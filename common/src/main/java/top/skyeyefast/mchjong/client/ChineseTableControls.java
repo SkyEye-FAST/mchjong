@@ -12,7 +12,7 @@ import top.skyeyefast.mchjong.engine.TableRoomView;
 import top.skyeyefast.mchjong.engine.TimeControl;
 
 /** Projects a variant's recipient view onto the controls and settlement of a Chinese table. */
-interface ChineseTableControls {
+public interface ChineseTableControls {
     /** The index identifies the action in the server-issued decision, before filtering for display. */
     record Button(int index, Component label, List<Integer> tiles, boolean primary) {}
     record Status(Component label, int color) {}

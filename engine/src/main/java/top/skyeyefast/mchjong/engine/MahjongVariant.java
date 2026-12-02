@@ -31,7 +31,7 @@ public final class MahjongVariant {
     }
 
     /** Declares an identity for an engine definition to register. */
-    static synchronized MahjongVariant declare(String name) {
+    public static synchronized MahjongVariant declare(String name) {
         if (!name.matches("[A-Z][A-Z0-9_]*")) throw new IllegalArgumentException("Invalid variant name: " + name);
         return DECLARED.computeIfAbsent(name, MahjongVariant::new);
     }

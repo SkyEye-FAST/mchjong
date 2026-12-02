@@ -1,0 +1,47 @@
+plugins {
+    id 'java'
+    id 'com.gradleup.shadow' version "${shadow_version}"
+}
+
+group = rootProject.maven_group
+version = rootProject.mod_version
+base.archivesName = 'mchjong-engine'
+
+// Loaders embed one library jar that holds the engine, the bundled variant modules and their
+// private runtime under one relocation pass. Minecraft supplies Gson.
+dependencies {
+    implementation project(':engine')
+    implementation project(':hongkong')
+}
+
+jar { archiveClassifier = 'empty' }
+
+shadowJar {
+    archiveClassifier = ''
+    addMultiReleaseAttribute = false
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    relocate 'mahjongutils', 'top.skyeyefast.mchjong.internal.mahjongutils'
+    relocate 'top.skyeyefast.mcr', 'top.skyeyefast.mchjong.internal.mcr'
+    relocate 'top.skyeyefast.taiwan', 'top.skyeyefast.mchjong.internal.taiwan'
+    relocate 'top.skyeyefast.zungjung', 'top.skyeyefast.mchjong.internal.zungjung'
+    relocate 'top.skyeyefast.hongkong', 'top.skyeyefast.mchjong.internal.hongkong'
+    relocate 'kotlin', 'top.skyeyefast.mchjong.internal.kotlin'
+    relocate 'kotlinx', 'top.skyeyefast.mchjong.internal.kotlinx'
+    dependencies {
+        // Engine records also pass through Minecraft's Gson and share its type adapters.
+        exclude(dependency('com.google.code.gson:gson'))
+    }
+    exclude 'module-info.class', 'META-INF/versions/**/module-info.class'
+    exclude 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA'
+    exclude 'org/jetbrains/annotations/**', 'org/intellij/lang/annotations/**', 'com/google/errorprone/annotations/**'
+    mergeServiceFiles()
+    manifest.attributes 'Automatic-Module-Name': 'top.skyeyefast.mchjong.engine', 'FMLModType': 'LIBRARY'
+}
+
+configurations {
+    embeddedEngine {
+        canBeConsumed = true
+        canBeResolved = false
+        outgoing.artifact(tasks.named('shadowJar'))
+    }
+}

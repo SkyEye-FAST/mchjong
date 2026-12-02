@@ -4,7 +4,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.TimeControl;
 
-final class TablePayloadCodecs {
+public final class TablePayloadCodecs {
     private static final int VARIANT_LIMIT = 64;
 
     private TablePayloadCodecs() {}
@@ -17,16 +17,16 @@ final class TablePayloadCodecs {
         buffer.writeUtf(variant.name(), VARIANT_LIMIT);
     }
 
-    static TimeControl readClock(FriendlyByteBuf buffer) {
+    public static TimeControl readClock(FriendlyByteBuf buffer) {
         return new TimeControl(buffer.readVarInt(), buffer.readVarInt());
     }
 
-    static void writeClock(FriendlyByteBuf buffer, TimeControl control) {
+    public static void writeClock(FriendlyByteBuf buffer, TimeControl control) {
         buffer.writeVarInt(control.reserveSeconds());
         buffer.writeVarInt(control.moveSeconds());
     }
 
-    static boolean readBoolean(FriendlyByteBuf buffer) {
+    public static boolean readBoolean(FriendlyByteBuf buffer) {
         return switch (buffer.readUnsignedByte()) {
             case 0 -> false;
             case 1 -> true;

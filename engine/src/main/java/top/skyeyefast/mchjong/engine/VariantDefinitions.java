@@ -1,6 +1,6 @@
 package top.skyeyefast.mchjong.engine;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -8,33 +8,42 @@ import java.util.UUID;
 import top.skyeyefast.mchjong.engine.stats.MatchSummary;
 
 public final class VariantDefinitions {
-    private static final List<VariantDefinition> ALL = List.of(
-        new RiichiDefinition(),
-        new McrDefinition(),
-        new SichuanDefinition(),
-        new TaiwanDefinition(),
-        new ZungJungDefinition()
-    );
-    private static final Map<MahjongVariant, VariantDefinition> BY_VARIANT = new HashMap<>();
-    private static final List<MahjongVariant> VARIANTS;
+    private static final Map<MahjongVariant, VariantDefinition> BY_VARIANT = new LinkedHashMap<>();
+    private static List<MahjongVariant> variants;
+    private static List<VariantDefinition> definitions;
 
     static {
-        for (var definition : ALL) {
-            var variant = Objects.requireNonNull(definition.variant(), "Missing variant identity");
-            if (BY_VARIANT.putIfAbsent(variant, definition) != null)
-                throw new IllegalStateException("Duplicate variant definition: " + variant);
-        }
-        VARIANTS = ALL.stream().map(VariantDefinition::variant).toList();
+        register(new RiichiDefinition());
+        register(new McrDefinition());
+        register(new SichuanDefinition());
+        register(new TaiwanDefinition());
+        register(new ZungJungDefinition());
     }
 
     private VariantDefinitions() {}
 
-    static VariantDefinition get(MahjongVariant variant) {
+    /** Adds a definition during loader initialization, before the first registry read. */
+    public static synchronized void register(VariantDefinition definition) {
+        if (definitions != null) throw new IllegalStateException("Variant definitions are frozen");
+        var variant = Objects.requireNonNull(definition.variant(), "Missing variant identity");
+        // MahjongVariant.declare interns persisted names, so this also rejects duplicate names.
+        if (BY_VARIANT.putIfAbsent(variant, definition) != null)
+            throw new IllegalStateException("Duplicate variant definition: " + variant);
+    }
+
+    private static void freeze() {
+        if (definitions != null) return;
+        variants = List.copyOf(BY_VARIANT.keySet());
+        definitions = List.copyOf(BY_VARIANT.values());
+    }
+
+    static synchronized VariantDefinition get(MahjongVariant variant) {
+        freeze();
         return Objects.requireNonNull(BY_VARIANT.get(variant), "Missing variant definition");
     }
 
-    static List<VariantDefinition> all() { return ALL; }
-    static List<MahjongVariant> variants() { return VARIANTS; }
+    static synchronized List<VariantDefinition> all() { freeze(); return definitions; }
+    static synchronized List<MahjongVariant> variants() { freeze(); return variants; }
 
     public static TableSession createDefaultSession(UUID tableId, long seed) {
         return new RiichiSession(tableId, RiichiSession.initialRules(), seed);
@@ -49,7 +58,7 @@ public final class VariantDefinitions {
     }
 
     public static List<String> debugRigs() {
-        return ALL.stream().flatMap(definition -> definition.debugRigs().stream()).distinct().toList();
+        return all().stream().flatMap(definition -> definition.debugRigs().stream()).distinct().toList();
     }
 
     public static List<Integer> seatCounts(MahjongVariant variant) {

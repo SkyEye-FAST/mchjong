@@ -16,6 +16,8 @@ import net.minecraftforge.event.server.ServerStartingEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.registries.DeferredRegister;
+import top.skyeyefast.mchjong.hongkong.HongKongModule;
+import top.skyeyefast.mchjong.hongkong.client.HongKongClientModule;
 import top.skyeyefast.mchjong.item.MahjongCatalog;
 import top.skyeyefast.mchjong.item.MahjongSupplies;
 import top.skyeyefast.mchjong.item.TileData;
@@ -27,8 +29,11 @@ import top.skyeyefast.mchjong.world.SeatEntity;
 @Mod(MahjongContent.MOD_ID)
 public final class MchjongForge {
     public MchjongForge(FMLJavaModLoadingContext context) {
-        if (net.minecraftforge.fml.loading.FMLEnvironment.dist == net.minecraftforge.api.distmarker.Dist.CLIENT)
+        HongKongModule.register();
+        if (net.minecraftforge.fml.loading.FMLEnvironment.dist == net.minecraftforge.api.distmarker.Dist.CLIENT) {
+            HongKongClientModule.register();
             MchjongForgeClient.registerConfigScreen(context);
+        }
         var bus = context.getModEventBus();
         MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.AddReloadListenerEvent event) ->
             event.addListener(new top.skyeyefast.mchjong.config.YakuSets()));

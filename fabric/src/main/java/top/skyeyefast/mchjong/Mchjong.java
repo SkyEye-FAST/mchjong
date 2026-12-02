@@ -15,6 +15,7 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import top.skyeyefast.mchjong.hongkong.HongKongModule;
 import top.skyeyefast.mchjong.item.MahjongSupplies;
 import top.skyeyefast.mchjong.item.TileData;
 import top.skyeyefast.mchjong.item.TileMaterial;
@@ -39,6 +40,7 @@ public class Mchjong implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        HongKongModule.register();
         net.fabricmc.fabric.api.resource.ResourceManagerHelper.get(net.minecraft.server.packs.PackType.SERVER_DATA)
             .registerReloadListener(new net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener() {
                 @Override public net.minecraft.resources.ResourceLocation getFabricId() { return MahjongContent.id("yaku_sets"); }

@@ -47,20 +47,21 @@ public record MatchSummary(UUID matchId, MahjongVariant variant, int players, lo
         return null;
     }
 
-    static class Totals {
-        final int seat;
-        int dealerHands, dealIns, calledHands, drawHands, readyAtDraw;
-        int riichiHands, doubleRiichiHands, riichiWins, openWins, closedWins;
-        long finalPoints, dealInPoints;
+    public static class Totals {
+        protected final int seat;
+        protected int dealerHands, dealIns, calledHands, drawHands, readyAtDraw;
+        int riichiHands, doubleRiichiHands, riichiWins;
+        protected int openWins, closedWins;
+        protected long finalPoints, dealInPoints;
         private int wins, selfDrawWins;
         private long winPoints;
         private BestWin bestWin;
         private final Map<String, Integer> patterns = new HashMap<>();
         private final Map<String, YakuSet.Text> customPatternNames = new HashMap<>();
 
-        Totals(int seat) { this.seat = seat; }
+        protected Totals(int seat) { this.seat = seat; }
 
-        final MatchSummary finish(ReplayMatch match) {
+        protected final MatchSummary finish(ReplayMatch match) {
             int rank = 0;
             double finalScore = finalPoints;
             if (match.complete()) {
@@ -75,7 +76,7 @@ public record MatchSummary(UUID matchId, MahjongVariant variant, int players, lo
                 customPatternNames);
         }
 
-        final void win(boolean selfDraw, BestWin win) {
+        protected final void win(boolean selfDraw, BestWin win) {
             wins++;
             if (selfDraw) selfDrawWins++;
             winPoints += win.points();

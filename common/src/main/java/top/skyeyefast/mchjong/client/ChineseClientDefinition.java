@@ -13,7 +13,7 @@ import top.skyeyefast.mchjong.network.TableViewPayload;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 /** Shared live client entry points for variants using a Chinese table. */
-interface ChineseClientDefinition extends ClientVariantDefinition {
+public interface ChineseClientDefinition extends ClientVariantDefinition {
     interface Snapshot extends ClientTableState.Snapshot {
         ChineseTableControls controls();
         ChineseTableModel model();

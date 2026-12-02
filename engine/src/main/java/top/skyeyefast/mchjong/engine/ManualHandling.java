@@ -3,11 +3,11 @@ package top.skyeyefast.mchjong.engine;
 import java.util.List;
 
 /** Physical handling only; the existing engine still judges claims and settles points. */
-final class ManualHandling {
-    enum Stage { SHUFFLE, BUILD_WALL, DEAL, DRAW, NONE }
-    enum Action { SHUFFLE, BUILD_WALL, PICK_UP_DICE, ROLL_DICE, TAKE_PACKET, DRAW }
+public final class ManualHandling {
+    public enum Stage { SHUFFLE, BUILD_WALL, DEAL, DRAW, NONE }
+    public enum Action { SHUFFLE, BUILD_WALL, PICK_UP_DICE, ROLL_DICE, TAKE_PACKET, DRAW }
 
-    interface Host {
+    public interface Host {
         Stage stage();
         int seats();
         int dealer();
@@ -30,6 +30,10 @@ final class ManualHandling {
     boolean kan;
     boolean diceHeld;
 
+    public int builtWalls() { return builtWalls; }
+    public int packetsTaken() { return packets; }
+    public boolean diceHeld() { return diceHeld; }
+
     record Saved(int builtWalls, int packets, boolean replacement, boolean kan, boolean diceHeld) {}
 
     Saved save() { return new Saved(builtWalls, packets, replacement, kan, diceHeld); }
@@ -44,12 +48,12 @@ final class ManualHandling {
         return handling;
     }
 
-    void reset() {
+    public void reset() {
         builtWalls = packets = 0;
         replacement = kan = diceHeld = false;
     }
 
-    List<Action> actions(Host game, int seat) {
+    public List<Action> actions(Host game, int seat) {
         return switch (game.stage()) {
             case SHUFFLE -> seat == game.dealer() ? List.of(Action.SHUFFLE) : List.of();
             case BUILD_WALL -> builtWalls == (1 << game.seats()) - 1
@@ -62,7 +66,7 @@ final class ManualHandling {
     }
 
 
-    void act(Host game, int seat, Action action) {
+    public void act(Host game, int seat, Action action) {
         switch (action) {
             case SHUFFLE -> { game.shuffled(); game.phase(Stage.BUILD_WALL); }
             case BUILD_WALL -> {

@@ -93,9 +93,9 @@ dependencies {
             exclude group: 'net.fabricmc.fabric-api'
         }
     }
-    implementation project(path: ':engine', configuration: 'embeddedEngine')
+    implementation project(path: ':bundle', configuration: 'embeddedEngine')
     compileOnly "org.jetbrains.kotlin:kotlin-stdlib:${kotlin_version}"
-    include project(path: ':engine', configuration: 'embeddedEngine')
+    include project(path: ':bundle', configuration: 'embeddedEngine')
     testImplementation platform("org.junit:junit-bom:${junit_version}")
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -110,6 +110,7 @@ test {
 
 sourceSets.main {
     java.srcDir '../common/src/main/java'
+    java.srcDir '../hongkong/common/src/main/java'
     resources.srcDir '../common/src/main/resources'
     resources.srcDir rootProject.file('art/generated/assets')
     resources.srcDir rootProject.layout.buildDirectory.dir('generated/data')
