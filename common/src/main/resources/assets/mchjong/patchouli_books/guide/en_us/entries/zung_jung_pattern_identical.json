@@ -1,0 +1,32 @@
+{
+  "name": "manual.mchjong.entry.zung_jung_pattern_identical.name",
+  "category": "mchjong:zung_jung",
+  "icon": "mchjong:mahjong_tile",
+  "sortnum": 9,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_identical.intro"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_identical.two_identical_sequences",
+      "anchor": "two_identical_sequences"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_identical.two_identical_sequences_twice",
+      "anchor": "two_identical_sequences_twice"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_identical.three_identical_sequences",
+      "anchor": "three_identical_sequences"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_identical.four_identical_sequences",
+      "anchor": "four_identical_sequences"
+    }
+  ]
+}

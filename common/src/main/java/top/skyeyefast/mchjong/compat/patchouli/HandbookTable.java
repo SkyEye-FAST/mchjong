@@ -30,7 +30,10 @@ public final class HandbookTable implements ICustomComponent {
     private static final int PADDING = 1;
     private static final int BLOCK_GAP = 6;
 
-    private record Block(Component caption, List<List<List<FormattedCharSequence>>> rows, int[] widths) {}
+    private record Row(List<List<FormattedCharSequence>> cells, int height) {}
+    private record Block(Component caption, List<Row> rows, int[] widths) {
+        int captionHeight() { return caption == null ? 0 : LINE_HEIGHT + PADDING; }
+    }
 
     private transient String text;
     private transient List<Block> blocks = List.of();
@@ -52,23 +55,34 @@ public final class HandbookTable implements ICustomComponent {
         for (Block block : blocks) {
             if (block.caption != null) {
                 graphics.text(font, block.caption, LEFT, y, context.getHeaderColor(), false);
-                y += LINE_HEIGHT + PADDING;
+                y += block.captionHeight();
             }
             for (int r = 0; r < block.rows.size(); r++) {
-                int height = 0;
+                Row row = block.rows.get(r);
                 int x = LEFT;
                 for (int c = 0; c < block.widths.length; c++) {
-                    var lines = block.rows.get(r).get(c);
+                    var lines = row.cells.get(c);
                     for (int i = 0; i < lines.size(); i++)
                         graphics.text(font, lines.get(i), x, y + PADDING + i * LINE_HEIGHT, context.getTextColor(), false);
-                    height = Math.max(height, lines.size() * LINE_HEIGHT);
                     x += block.widths[c] + GAP;
                 }
-                y += height + PADDING * 2;
+                y += row.height;
                 graphics.fill(LEFT, y - 1, LEFT + WIDTH, y, r == 0 ? 0xaa4c686b : 0x554c686b);
             }
             y += BLOCK_GAP;
         }
+    }
+
+    /** Reports the occupied height after layout, in table text lines beyond the page boundary. */
+    public int textOverflowLines(int pageHeight) {
+        int bottom = TOP;
+        for (int b = 0; b < blocks.size(); b++) {
+            if (b > 0) bottom += BLOCK_GAP;
+            Block block = blocks.get(b);
+            bottom += block.captionHeight();
+            for (Row row : block.rows) bottom += row.height;
+        }
+        return Math.ceilDiv(Math.max(0, bottom - pageHeight), LINE_HEIGHT);
     }
 
     private static Block layout(String block, Style base) {
@@ -89,7 +103,7 @@ public final class HandbookTable implements ICustomComponent {
             for (int c = 0; c < cells.get(r).size(); c++)
                 for (String line : cells.get(r).get(c)) natural[c] = Math.max(natural[c], font.width(cell(line, r == 0, base)));
         int[] widths = share(natural, WIDTH - GAP * (columns - 1));
-        List<List<List<FormattedCharSequence>>> rows = new ArrayList<>();
+        List<Row> rows = new ArrayList<>();
         for (int r = 0; r < cells.size(); r++) {
             List<List<FormattedCharSequence>> row = new ArrayList<>();
             for (int c = 0; c < columns; c++) {
@@ -97,7 +111,8 @@ public final class HandbookTable implements ICustomComponent {
                 if (c < cells.get(r).size()) for (String line : cells.get(r).get(c)) wrapped.addAll(font.split(cell(line, r == 0, base), widths[c]));
                 row.add(wrapped);
             }
-            rows.add(row);
+            int lineCount = row.stream().mapToInt(List::size).max().orElse(0);
+            rows.add(new Row(row, lineCount * LINE_HEIGHT + PADDING * 2));
         }
         return new Block(caption, rows, widths);
     }

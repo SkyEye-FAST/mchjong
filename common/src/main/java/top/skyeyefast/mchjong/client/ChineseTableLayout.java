@@ -1,8 +1,10 @@
 package top.skyeyefast.mchjong.client;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import net.minecraft.world.phys.Vec3;
+import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.world.TableGeometry;
 
 /** Fixed-size public tiles use the space actually vacated by the physical wall. */
@@ -21,19 +23,26 @@ final class ChineseTableLayout {
         return new Bounds(center, yaw, size.width(), flat ? size.height() : size.depth());
     }
 
-    /** Pack present groups and individual flowers along one left-hand baseline, then wrap. */
-    static PublicArea publicArea(List<MeldLayout> layouts, int flowers, int handCount, boolean drawn,
-                                 int seat, List<Bounds> occupied, TileDimensions size) {
+    static int handCapacity(MahjongVariant variant, int melds) {
+        return ClientVariantDefinitions.get(variant).concealedHandSize() + 1 - 3 * melds;
+    }
+
+    /** Pack public tiles against the left rail, reserving room for a draw after the current melds. */
+    static PublicArea publicArea(List<MeldLayout> layouts, int flowers, int handCount, boolean drawn, boolean flatHand,
+                                 int seat, List<Bounds> occupied, TileDimensions size, MahjongVariant variant) {
         double w = size.width(), h = size.height(), baseline = handZ(size);
         double handWidth = handCount * w + (drawn ? RiichiTableScene.DRAW_GAP : 0);
-        double handLeft = -(handWidth - w) / 2;
+        double rackWidth = handCapacity(variant, layouts.size()) * w + RiichiTableScene.DRAW_GAP;
+        double rackLeft = -(rackWidth - w) / 2;
         double right = baseline - h / 2 - .025;
         double leftEdge = -right;
-        double cursor = leftEdge;
+        double[] cursors = new double[5];
+        Arrays.fill(cursors, leftEdge);
         int row = 0;
         var meldOrigins = new ArrayList<Vec3>();
         var flowerOrigins = new ArrayList<Vec3>();
         for (int group = 0; group < layouts.size() + flowers; group++) {
+            if (group == layouts.size()) row = 0;
             boolean flower = group >= layouts.size();
             var layout = flower ? null : layouts.get(group);
             double width = flower ? w : layout.width();
@@ -41,24 +50,27 @@ final class ChineseTableLayout {
                 .mapToDouble(part -> part.z() - (part.sideways() ? w : h) / 2).min().orElseThrow();
             double maxZ = h / 2;
             Vec3 origin = null;
-            for (; row < 5; row++, cursor = leftEdge) {
+            for (; row < cursors.length; row++) {
                 double z = baseline - row * (h + .04);
-                double end = row == 0 && handCount > 0 ? right - handWidth - .04 : .45;
-                for (; cursor + width <= end + 1e-7; cursor += w / 4) {
+                double end = row == 0 ? right - rackWidth - .04 : .45;
+                for (double cursor = cursors[row]; cursor + width <= end + 1e-7; cursor += w / 4) {
                     var bound = box(cursor + width / 2, z + (minZ + maxZ) / 2, width, maxZ - minZ, seat);
                     if (!clear(bound, occupied)) continue;
                     origin = new Vec3(cursor, 0, z);
                     occupied.add(bound);
+                    cursors[row] = cursor + width + (flower ? 0 : .02);
                     break;
                 }
                 if (origin != null) break;
             }
             if (origin == null) throw new IllegalStateException("No public group fits for seat " + seat);
-            if (row == 0 && handCount > 0) handLeft = Math.max(handLeft, cursor + width + .04 + w / 2);
+            if (row == 0) rackLeft = Math.max(rackLeft, origin.x + width + .04 + w / 2);
             if (flower) flowerOrigins.add(origin.add(w / 2, 0, 0));
             else meldOrigins.add(origin);
-            cursor += width + (flower ? 0 : .02);
         }
+        if (handCount > 0)
+            occupied.add(box(rackLeft + (rackWidth - w) / 2, baseline, rackWidth, flatHand ? h : size.depth(), seat));
+        double handLeft = Math.max(-(handWidth - w) / 2, rackLeft);
         return new PublicArea(List.copyOf(meldOrigins), List.copyOf(flowerOrigins), handLeft);
     }
 

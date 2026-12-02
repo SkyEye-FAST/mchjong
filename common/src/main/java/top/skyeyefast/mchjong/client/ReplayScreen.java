@@ -226,8 +226,9 @@ public final class ReplayScreen extends Screen {
     /** The viewpoint's hand on the rail along the foot of the immersive table. */
     private void layoutHand() {
         var player = frame().board().replay(viewer).seats().get(viewer);
-        viewerHand = new TableHand(player.hand(), player.drawn(), player.melds(), player.norths().size(), viewer,
-            TableCanvas.WIDTH, TableCanvas.HEIGHT - 30, 58, true, match.variant());
+        viewerHand = new TableHand(player.hand(), player.drawn(), player.melds(), player.norths(), viewer,
+            TableCanvas.WIDTH, TableCanvas.HEIGHT - 30, TableHand.IMMERSIVE_TILE_WIDTH, true, match.variant(), player.exposed(),
+            TableCanvas.toggleColumnRight());
     }
 
     private TableCanvas canvas() { return new TableCanvas(width, height, true); }
@@ -383,7 +384,7 @@ public final class ReplayScreen extends Screen {
                 if (!wallOpen) {
                     var state = frame().board().replay(viewer);
                     board.render(graphics, state, PRESET, Tile.ABSENT, top.skyeyefast.mchjong.item.TileMaterial.BONE,
-                        null, TileBackPresets.DEFAULT, null, null, 0, this::artwork);
+                        null, TileBackPresets.DEFAULT, null, null, 0, this::artwork, true);
                     renderPlayerPlates(graphics, state, tableX, tableY, mouseX, mouseY);
                 }
                 viewerHand.render(graphics, Tile.ABSENT, Tile.ABSENT, ignored -> 0, Tile.ABSENT, PRESET, top.skyeyefast.mchjong.item.TileMaterial.BONE,

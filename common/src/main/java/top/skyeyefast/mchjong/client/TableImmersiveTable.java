@@ -1,10 +1,12 @@
 package top.skyeyefast.mchjong.client;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.Vec3;
 import top.skyeyefast.mchjong.item.TileFacePreset;
 import top.skyeyefast.mchjong.item.TileMaterial;
 
@@ -81,34 +83,25 @@ final class TableImmersiveTable {
 
     void render(GuiGraphicsExtractor graphics, TableBoardState view, TileFacePreset preset, int suppressed,
                 TileMaterial material, net.minecraft.world.item.DyeColor dye, Identifier backPreset,
-                net.minecraft.world.item.DyeColor cloth, TableDeal deal, long now, java.util.function.IntUnaryOperator artwork) {
+                net.minecraft.world.item.DyeColor cloth, TableDeal deal, long now, java.util.function.IntUnaryOperator artwork,
+                boolean foregroundHand) {
         mesh.begin(graphics, preset, material, dye, backPreset, artwork);
         points.clear(); widths.clear(); rivers.clear(); publicAreas.clear(); riverPositions.clear();
         if (ClientVariantDefinitions.get(view.seats().getFirst().variant()).usesChinesePublicArea()) {
-            var occupied = new java.util.ArrayList<ChineseTableLayout.Bounds>();
-            occupied.add(new ChineseTableLayout.Bounds(net.minecraft.world.phys.Vec3.ZERO, 0, .53, .53));
+            var occupied = new ArrayList<ChineseTableLayout.Bounds>();
+            occupied.add(new ChineseTableLayout.Bounds(Vec3.ZERO, 0, .53, .53));
             var positions = ChineseTableLayout.rivers(view.seats().stream().map(player ->
                 (int) player.river().stream().filter(d -> !d.called()).count()).toList(), dimensions);
             occupied.addAll(ChineseTableLayout.riverBounds(positions, dimensions));
             for (int seat = 0; seat < players; seat++) {
+                if (seat == viewer && foregroundHand) continue;
                 var player = view.seats().get(seat);
                 int owner = seat;
                 var layouts = player.melds().stream().map(meld -> layout(player, meld, owner)).toList();
-                if (seat == viewer) {
-                    var handTiles = new java.util.ArrayList<>(player.hand());
-                    if (player.drawn() >= 0 && handTiles.remove(Integer.valueOf(player.drawn()))) handTiles.add(player.drawn());
-                    var hand = new TableHand(handTiles, player.drawn(), player.melds(), player.norths().size(),
-                        seat, TableCanvas.WIDTH, TableCanvas.HEIGHT - 60, 58, true, player.variant());
-                    foregroundClearance(occupied, seat, hand.span(), hand.top());
-                }
                 var area = ChineseTableLayout.publicArea(layouts, player.norths().size(), player.hand().size(),
-                    player.drawn() != top.skyeyefast.mchjong.engine.Tile.ABSENT, seat, occupied, dimensions);
+                    player.drawn() != top.skyeyefast.mchjong.engine.Tile.ABSENT, player.exposed() || view.layHandsOpen(),
+                    seat, occupied, dimensions, player.variant());
                 publicAreas.put(seat, area);
-                for (int i = 0; i < player.hand().size(); i++) occupied.add(ChineseTableLayout.bounds(
-                    top.skyeyefast.mchjong.world.TableGeometry.orient(area.handLeft() + i * dimensions.width()
-                        + (i == player.hand().size() - 1 && player.drawn() != top.skyeyefast.mchjong.engine.Tile.ABSENT
-                            ? RiichiTableScene.DRAW_GAP : 0), 0,
-                        ChineseTableLayout.handZ(dimensions), seat), seat * 90, player.exposed() || view.layHandsOpen(), dimensions));
             }
             for (int seat = 0; seat < players; seat++) riverPositions.put(seat, positions.get(seat));
         }
@@ -129,7 +122,7 @@ final class TableImmersiveTable {
             mesh.flat(side(view.turn()), -57, 81, 57, 88, 8.5, MahjongUi.ACCENT);
         for (int seat = 0; seat < players; seat++) {
             if (seat != viewer) outer(view.seats().get(seat), seat, view.layHandsOpen(), deal, now);
-            else {
+            else if (!foregroundHand) {
                 norths(seat, view.seats().get(seat));
                 melds(seat, view.seats().get(seat));
             }
@@ -213,49 +206,6 @@ final class TableImmersiveTable {
         }
     }
 
-    /** Reserve only the screen band needed by the present private hand at its rightmost position. */
-    private static void foregroundClearance(java.util.List<ChineseTableLayout.Bounds> occupied,
-                                            int seat, int span, int handTop) {
-        if (span == 0) return;
-        double screenY = (handTop - TableProjection.CENTER_Y) / TableProjection.ZOOM;
-        double z = screenY / (.72 + .694 * screenY / 1500) / WORLD_SCALE;
-        double edge = top.skyeyefast.mchjong.world.TableGeometry.FELT_HALF_WIDTH;
-        double screenX = TableCanvas.WIDTH - 24 - span - 8 - 640;
-        double x = Math.min(screenX / TableProjection.scale(z * WORLD_SCALE, 0),
-            screenX / TableProjection.scale(edge * WORLD_SCALE, 0)) / TableProjection.ZOOM / WORLD_SCALE;
-        occupied.add(new ChineseTableLayout.Bounds(top.skyeyefast.mchjong.world.TableGeometry.orient(
-            (x + edge) / 2, 0, (z + edge) / 2, seat), seat * 90, edge - x, edge - z));
-    }
-
-    /** Move the enlarged foreground rack only past public bodies that reach its screen band. */
-    static int foregroundLeft(java.util.List<top.skyeyefast.mchjong.engine.Meld> melds, int flowers,
-                              int handCount, boolean drawn, int owner, top.skyeyefast.mchjong.engine.MahjongVariant variant,
-                              int centered, int span, int handTop) {
-        var size = dimensions(variant);
-        var layouts = melds.stream().map(m -> MeldLayout.of(m, owner, variant, true).scaled(TILE_SCALE)).toList();
-        var occupied = new java.util.ArrayList<ChineseTableLayout.Bounds>();
-        foregroundClearance(occupied, owner, span, handTop);
-        var area = ChineseTableLayout.publicArea(layouts, flowers, handCount, drawn, owner, occupied, size);
-        var boxes = new java.util.ArrayList<double[]>();
-        for (int group = 0; group < layouts.size(); group++) {
-            var origin = area.melds().get(group);
-            for (var part : layouts.get(group).parts()) boxes.add(new double[]{origin.x + part.x(), origin.z + part.z(),
-                part.sideways() ? size.height() : size.width(), part.sideways() ? size.width() : size.height()});
-        }
-        for (var flower : area.flowers()) boxes.add(new double[]{flower.x, flower.z, size.width(), size.height()});
-        double left = centered;
-        for (var box : boxes) {
-            double minX = Double.POSITIVE_INFINITY, maxX = Double.NEGATIVE_INFINITY, maxY = Double.NEGATIVE_INFINITY;
-            for (int x : new int[]{-1, 1}) for (int z : new int[]{-1, 1}) for (int h : new int[]{0, 1}) {
-                var point = TableProjection.seat(0, (box[0] + x * box[2] / 2) * WORLD_SCALE,
-                    (box[1] + z * box[3] / 2) * WORLD_SCALE, h * size.depth() * WORLD_SCALE);
-                minX = Math.min(minX, point.x()); maxX = Math.max(maxX, point.x()); maxY = Math.max(maxY, point.y());
-            }
-            if (maxY >= handTop && minX < left + span && maxX + 8 > left) left = maxX + 8;
-        }
-        return (int) Math.ceil(left);
-    }
-
     static double meldCorner(int side) { return (side % 2 == 0 ? 510 : 425) - 3; }
 
     static double outerRail(int side) {
@@ -268,9 +218,8 @@ final class TableImmersiveTable {
         if (ClientVariantDefinitions.get(player.variant()).usesChinesePublicArea()) {
             var layouts = player.melds().stream().map(meld -> layout(player, meld, seat)).toList();
             return ChineseTableLayout.publicArea(layouts, player.norths().size(), player.hand().size(),
-                player.drawn() != top.skyeyefast.mchjong.engine.Tile.ABSENT, seat, new java.util.ArrayList<>(),
-                dimensions(player.variant())).handLeft() * WORLD_SCALE - w / 2;
-
+                player.drawn() != top.skyeyefast.mchjong.engine.Tile.ABSENT, player.exposed(), seat, new ArrayList<>(),
+                dimensions(player.variant()), player.variant()).handLeft() * WORLD_SCALE - w / 2;
         }
         double meldLeft = meldCorner(side);
         for (var meld : player.melds()) meldLeft -= layout(player, meld, seat).width() * WORLD_SCALE + 5;

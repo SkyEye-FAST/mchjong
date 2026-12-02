@@ -112,6 +112,10 @@ final class TableHud {
         return new ScreenRectangle(0, 0, width, RiichiHud.SEATED_CARD_BOTTOM);
     }
 
+    static int seatedHeaderWidth(int width) {
+        return TableToolbar.left(width, false) - 8 - 4;
+    }
+
     static void status(Font font, GuiGraphicsExtractor g, Component message, int color, int width, int height,
                        boolean immersive, List<ScreenRectangle> occupied) {
         if (immersive) {
@@ -134,13 +138,15 @@ final class TableHud {
                        int mouseX, int mouseY, java.util.function.IntUnaryOperator artwork) {
         var settings = TableSettings.get();
         if (!immersive && (settings.show(TableSettings.Information.ROUND) || settings.show(TableSettings.Information.REMAINING))) {
-            int header = Math.min(280, Math.max(84, width - 224));
+            Component round = settings.show(TableSettings.Information.ROUND)
+                ? state.indicator() == null ? state.roundLabel() : state.indicator().title() : Component.empty();
+            Component remaining = settings.show(TableSettings.Information.REMAINING)
+                ? Component.translatable("ui.mchjong.remaining.short", state.remaining()) : Component.empty();
+            int header = Math.min(seatedHeaderWidth(width), Math.max(font.width(round), font.width(remaining)) + 14);
             MahjongUi.panel(g, 8, 6, header, RiichiHud.HEADER_HEIGHT);
             occupied.add(new ScreenRectangle(8, 6, header, RiichiHud.HEADER_HEIGHT));
-            if (settings.show(TableSettings.Information.ROUND)) MahjongUi.text(g, font,
-                state.indicator() == null ? state.roundLabel() : state.indicator().title(), 14, 12, header - 14, MahjongUi.TEXT, false, true);
-            if (settings.show(TableSettings.Information.REMAINING)) MahjongUi.text(g, font,
-                Component.translatable("ui.mchjong.remaining.short", state.remaining()), 14, 22, header - 14, MahjongUi.MUTED, false, true);
+            MahjongUi.text(g, font, round, 14, 12, header - 14, MahjongUi.TEXT, false, true);
+            MahjongUi.text(g, font, remaining, 14, 22, header - 14, MahjongUi.MUTED, false, true);
         }
         boolean visible = settings.show(TableSettings.Information.NAMES) || settings.show(TableSettings.Information.POINTS)
             || settings.show(TableSettings.Information.WINDS)

@@ -1,0 +1,52 @@
+{
+  "name": "manual.mchjong.entry.zung_jung_pattern_bonuses.name",
+  "category": "mchjong:zung_jung",
+  "icon": "mchjong:mahjong_tile",
+  "sortnum": 12,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_bonuses.intro"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_bonuses.final_draw",
+      "anchor": "final_draw"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_bonuses.final_discard",
+      "anchor": "final_discard"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_bonuses.win_on_kong",
+      "anchor": "win_on_kong"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_bonuses.robbing_a_kong",
+      "anchor": "robbing_a_kong"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_bonuses.blessing_of_heaven",
+      "anchor": "blessing_of_heaven"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_bonuses.blessing_of_earth",
+      "anchor": "blessing_of_earth"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_bonuses.thirteen_terminals",
+      "anchor": "thirteen_terminals"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.zung_jung_pattern_bonuses.seven_pairs",
+      "anchor": "seven_pairs"
+    }
+  ]
+}

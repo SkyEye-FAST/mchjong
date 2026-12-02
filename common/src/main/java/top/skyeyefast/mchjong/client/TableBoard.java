@@ -156,13 +156,13 @@ final class TableBoard {
                 TileMaterial material, net.minecraft.world.item.DyeColor back,
                 net.minecraft.resources.Identifier backPreset, net.minecraft.world.item.DyeColor cloth,
                 TableDeal deal, long now) {
-        render(graphics, view, preset, suppressedTile, material, back, backPreset, cloth, deal, now, TileMesh::face);
+        render(graphics, view, preset, suppressedTile, material, back, backPreset, cloth, deal, now, TileMesh::face, false);
     }
 
     void render(GuiGraphicsExtractor graphics, TableBoardState view, TileFacePreset preset, int suppressedTile,
                 TileMaterial material, net.minecraft.world.item.DyeColor back,
                 net.minecraft.resources.Identifier backPreset, net.minecraft.world.item.DyeColor cloth,
-                TableDeal deal, long now, java.util.function.IntUnaryOperator artwork) {
+                TableDeal deal, long now, java.util.function.IntUnaryOperator artwork, boolean foregroundHand) {
         this.artwork = artwork;
         this.material = material;
         this.back = back;
@@ -170,7 +170,8 @@ final class TableBoard {
         tiles.clear();
         tileWidths.clear();
         if (immersive != null) {
-            immersive.render(graphics, view, preset, suppressedTile, material, back, backPreset, cloth, deal, now, artwork);
+            immersive.render(graphics, view, preset, suppressedTile, material, back, backPreset, cloth, deal, now, artwork,
+                foregroundHand);
             immersiveCenter(graphics, view);
             return;
         }
@@ -259,7 +260,7 @@ final class TableBoard {
         double scale = width / (double) dimensions.width();
         var layouts = player.melds().stream().map(meld -> player.layout(meld, seat)).toList();
         var area = ChineseTableLayout.publicArea(layouts, player.norths().size(), player.hand().size(),
-            player.drawn() != Tile.ABSENT, seat, new java.util.ArrayList<>(), dimensions);
+            player.drawn() != Tile.ABSENT, true, seat, new java.util.ArrayList<>(), dimensions, player.variant());
         double rail = ChineseTableLayout.handZ(dimensions);
         int cx = vertical ? side == 1 ? bounds.right() : bounds.x() : (bounds.x() + bounds.right()) / 2;
         int cy = vertical ? (bounds.y() + Math.min(bounds.bottom(), actionsTop)) / 2 : side == 2 ? bounds.y() : bounds.bottom();

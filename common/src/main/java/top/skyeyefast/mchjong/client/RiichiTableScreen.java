@@ -356,7 +356,8 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         int handHeight = layoutHeight - (immersive() ? TableResults.available(view) ? 116 : automation.available() ? 60 : 30 : 0);
         hand = immersive()
             && !view.seats().get(view.viewerSeat()).hand().isEmpty()
-            ? new TableHand(view.seats().get(view.viewerSeat()), view.viewerSeat(), layoutWidth, handHeight, 58, true) : null;
+            ? new TableHand(view.seats().get(view.viewerSeat()), view.viewerSeat(), layoutWidth, handHeight,
+                TableHand.IMMERSIVE_TILE_WIDTH, true, automation.immersiveHandClearance(layoutWidth)) : null;
         prepareImmersiveMotion(previous, view, handHeight, oldSelected, oldHovered);
         presentedView = view;
         if (!view.seats().get(view.viewerSeat()).hand().contains(selectedTile)) selectedTile = Tile.ABSENT;
@@ -493,7 +494,8 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             TableHand.Point source = null;
             int sourceWidth = 16;
             if (seat == next.viewerSeat()) {
-                var oldHand = new TableHand(previous.seats().get(seat), seat, TableCanvas.WIDTH, handHeight, 58, true);
+                var oldHand = new TableHand(previous.seats().get(seat), seat, TableCanvas.WIDTH, handHeight,
+                    TableHand.IMMERSIVE_TILE_WIDTH, true, automation.immersiveHandClearance(TableCanvas.WIDTH));
                 source = oldHand.point(discard.tile(), oldSelected, oldHovered);
                 if (source == null && discard.tsumogiri() && previous.seats().get(seat).drawn() != Tile.ABSENT)
                     source = oldHand.point(previous.seats().get(seat).drawn());
@@ -684,7 +686,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
 
     private SeatedTableProjection.Point projectHand(RiichiTableScene.Piece piece) {
         if (hand != null && hand.centerX(piece.tile()) >= 0)
-            return new SeatedTableProjection.Point(hand.centerX(piece.tile()), hand.top(), 1);
+            return new SeatedTableProjection.Point(hand.centerX(piece.tile()), hand.standingTop(), 1);
         return project(piece.position());
     }
 
@@ -811,7 +813,8 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             long now = Util.getMillis();
             int suppressed = immersiveDiscardActive(now) ? immersiveDiscard.tile() : Tile.ABSENT;
             if (board != null) board.render(graphics, TableBoardState.live(view), facePreset(), suppressed,
-                tileMaterial(), tileBack(), tileBackPreset(), clothColor(), dealing() ? animation() : null, now);
+                tileMaterial(), tileBack(), tileBackPreset(), clothColor(), dealing() ? animation() : null, now,
+                TileMesh::face, hand != null && results == null && view.exitVote() == null);
             renderImmersiveDiscard(graphics, now);
             renderImmersiveDraw(graphics, now);
         }
@@ -1270,7 +1273,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     private SeatedTableProjection.Point actionPoint(RiichiView view, RiichiAction action) {
         if (!immersive()) return project(anchor(view, action));
         int tile = view.focus() == null ? action.tiles().isEmpty() ? Tile.ABSENT : action.tiles().getFirst() : view.focus().tile();
-        if (hand != null && hand.centerX(tile) >= 0) return new SeatedTableProjection.Point(hand.centerX(tile), hand.top(), 1);
+        if (hand != null && hand.centerX(tile) >= 0) return new SeatedTableProjection.Point(hand.centerX(tile), hand.standingTop(), 1);
         var point = board == null ? null : board.point(tile);
         return point == null ? null : new SeatedTableProjection.Point(point.x(), point.y(), 1);
     }
