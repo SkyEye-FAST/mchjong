@@ -146,6 +146,29 @@ other variants are not a model for the manual.
 9. Break pages between paragraphs, never inside a single thought, and prefer
    shortening an entry to splitting it so that its conclusion lands on another page.
 
+## Chinese register
+
+Chinese text uses standard modern written Chinese, the register of published
+rulebooks and software manuals: formal and concise, neither classical nor
+conversational, and consistent within a sentence.
+
+- Prefer the written form of common words: `如何` rather than `怎么` or `怎样`,
+  `是否` and `能否` rather than `是不是`, `有没有` or `能不能`, `无人` and `尚未`
+  rather than `没有人` and `还没有`, and `此时` and `此后` rather than `这时` and
+  `这以后`.
+- Write conditions as `如果……，……`, `……时，……` or `如果……，则……`. Do not
+  chain `就` through a sentence.
+- Do not use classical forms that modern written Chinese no longer uses in free
+  prose: `之` for `的` outside fixed compounds such as `之后` and `之和`, `乃`,
+  `亦`, `皆`, `矣`, and a bare `此` before a noun such as `此台` (write `该台种` or
+  `这一台`).
+- Avoid conversational words: `就算`, `要么……要么`, `别人`, `啥`, `一下`, `弄`,
+  `搞`, `东西`, and a sentence-final `了` that adds nothing.
+- Avoid stiff officialese: `予以`, `加以`, `系`, `毋须`, `凡` and nominal phrases
+  built on `进行`.
+- Terms of art keep their established forms, such as `荣和`, `放铳`, `门前清`, `鸡和`
+  and `错和`; register rules do not rename terms.
+
 ## Chinese scoring language
 
 Describe the actual players and point changes. Do not mechanically translate
