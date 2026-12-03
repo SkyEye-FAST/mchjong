@@ -29,6 +29,7 @@ public final class ClientVariantDefinitions {
         register(new SichuanClientDefinition());
         register(new TaiwanClientDefinition());
         register(new ZungJungClientDefinition());
+        register(new HongKongClientDefinition());
     }
 
     private ClientVariantDefinitions() {}

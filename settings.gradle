@@ -11,4 +11,4 @@ plugins {
 }
 
 rootProject.name = 'mchjong'
-include 'engine', 'hongkong', 'bundle', 'fabric', 'neoforge', 'art'
+include 'engine', 'bundle', 'fabric', 'neoforge', 'art'
