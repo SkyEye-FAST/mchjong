@@ -54,6 +54,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Fix invitations in MCR, Sichuan mahjong, and Taiwanese mahjong rooms. Show player names in the scoring-card drawer at Sichuan mahjong and Taiwanese mahjong tables and return players to the table when they close it during play.
 - Center action-button captions and tile previews on the button face in the immersive view at MCR, Sichuan mahjong, and Taiwanese mahjong tables, so they clear the lower edge.
 - Keep the lobby's rule list at its scroll position and on the same page after changing the variant.
+- Show the personal presets' kinds in a side rail so they read as the level above the server and local sources.
 
 ## [0.10.0] - 2026-10-17
 
