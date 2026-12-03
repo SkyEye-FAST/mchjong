@@ -20,6 +20,7 @@ import java.util.function.ToIntFunction;
  * Mutable room lifecycle shared by the built-in rule runtimes; server adapters serialize access.
  * Seats are zero-based room positions, reassigned by the wind lottery before play.
  */
+@VariantApi
 public abstract class TableSession {
     public enum Lifecycle { LOBBY, PLAYING, FINISHED }
     public static final int AWAY_GRACE_TICKS = 5 * 20;

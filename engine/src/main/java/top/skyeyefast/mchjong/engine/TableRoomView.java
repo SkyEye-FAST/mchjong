@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /** Public room information and recipient-specific room controls; never contains rule-state tiles. */
+@VariantApi
 public record TableRoomView(UUID tableId, UUID incarnation, long revision, long decision,
                             MahjongVariant variant, TableSession.Lifecycle lifecycle,
                             int host, int viewerSeat, boolean manual, boolean equipped, boolean paused,

@@ -23,6 +23,7 @@ public final class StrictJson {
 
     private StrictJson() {}
 
+    @VariantApi
     public static <T> T decode(String json, Class<T> type, int limit) {
         if (json == null || json.isEmpty() || json.length() > limit) throw new IllegalArgumentException("Invalid document size");
         try {
@@ -66,6 +67,7 @@ public final class StrictJson {
         }
     }
 
+    @VariantApi
     public static void requireFields(JsonElement value, Type type) {
         if (value.isJsonNull()) {
             if (type instanceof Class<?> field && field.isPrimitive()) throw new JsonParseException("Null primitive");

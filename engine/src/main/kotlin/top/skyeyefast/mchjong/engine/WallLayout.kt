@@ -4,6 +4,7 @@ package top.skyeyefast.mchjong.engine
 object WallLayout {
     /** Count seats from the dealer, then skip diceSum stacks from that owner's right. */
     @JvmStatic
+    @VariantApi
     fun breakOffset(dealer: Int, diceSum: Int, size: Int, players: Int): Int {
         val stacksPerSide = size / (2 * players)
         val side = (dealer + diceSum - 1) % players
@@ -11,6 +12,7 @@ object WallLayout {
     }
 
     @JvmStatic
+    @VariantApi
     fun stack(index: Int, breakOffset: Int, size: Int): Int =
         Math.floorMod(breakOffset / 2 - index / 2, size / 2)
 

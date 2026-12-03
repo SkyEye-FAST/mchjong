@@ -3,6 +3,7 @@ package top.skyeyefast.mchjong.engine;
 import java.util.List;
 
 /** Physical handling only; the existing engine still judges claims and settles points. */
+@VariantApi
 public final class ManualHandling {
     public enum Stage { SHUFFLE, BUILD_WALL, DEAL, DRAW, NONE }
     public enum Action { SHUFFLE, BUILD_WALL, PICK_UP_DICE, ROLL_DICE, TAKE_PACKET, DRAW }

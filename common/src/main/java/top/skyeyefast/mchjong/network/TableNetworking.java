@@ -3,6 +3,7 @@ package top.skyeyefast.mchjong.network;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import net.minecraft.server.level.ServerPlayer;
+import top.skyeyefast.mchjong.engine.VariantApi;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 /**
@@ -12,6 +13,7 @@ import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 public final class TableNetworking {
     public static final Gson JSON = new GsonBuilder().disableHtmlEscaping().create();
     /** Maximum UTF length of one serialized game view in a clientbound payload. */
+    @VariantApi
     public static final int VIEW_LIMIT = 524288;
     private TableNetworking() {}
 

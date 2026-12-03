@@ -119,6 +119,7 @@
   "cards.mchjong.drawer": "计分卡抽屉",
   "cards.mchjong.seat": "计分卡抽屉%s",
   "cards.mchjong.title": "计分卡抽屉（座位%s）",
+  "disconnect.mchjong.missing_variants": "客户端尚未安装此服务器使用的以下麻将玩法：%s",
   "entity.mchjong.seat": "麻将座位",
   "flower.mchjong.autumn": "秋",
   "flower.mchjong.bamboo": "竹",

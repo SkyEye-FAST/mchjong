@@ -23,6 +23,7 @@ public final class VariantDefinitions {
     private VariantDefinitions() {}
 
     /** Adds a definition during loader initialization, before the first registry read. */
+    @VariantApi
     public static synchronized void register(VariantDefinition definition) {
         if (definitions != null) throw new IllegalStateException("Variant definitions are frozen");
         var variant = Objects.requireNonNull(definition.variant(), "Missing variant identity");

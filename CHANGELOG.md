@@ -11,6 +11,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Add Hong Kong mahjong: the Hong Kong Mahjong Association's general rules with a three-faan minimum, a ten-faan limit and liability payments, four players with 144 tiles including flowers or 136 tiles without them, sixteen-hand matches paid with scoring cards, built-in computer players, manual tile handling at ordinary tables, replays, statistics and a handbook chapter.
 - Add Zung Jung mahjong: Alan Kwan's standard v3.3 scoring with 44 patterns, four players with 136 tiles and no flowers, sixteen-hand matches paid with scoring cards, built-in computer players, manual tile handling at ordinary tables, replays, statistics and a handbook chapter.
+- Add an experimental API for other mods to add mahjong variants. MChjong discovers their variant modules at startup and disconnects a client that lacks a variant the server uses. When a variant's mod is removed, its statistics and replays are kept but hidden, the other records remain usable, and tables in a match of that variant return to the lobby.
 - Add operator commands for autoplay, decision and result timing, unattended play, deterministic shuffles, prepared Riichi mahjong walls, computer-only matches, and seating players and maid companions before starting a match in place.
 - Keep per-player statistics for every variant on the server, filled once from existing replays, with a profile page and server-wide leaderboards opened from the lobby or with `/mchjong profile` and `/mchjong leaderboard`.
 

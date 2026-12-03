@@ -6,6 +6,7 @@ import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.ExternalBot;
 import top.skyeyefast.mchjong.engine.PlayerPresence;
 import top.skyeyefast.mchjong.engine.TableRoomView;
+import top.skyeyefast.mchjong.engine.VariantApi;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 /** Shared member labels for the preparation roster, match roster, HUD and replays. */
@@ -25,6 +26,7 @@ public final class RoomMembers {
      * Companions are recorded under their entity name's translation key, including in replays, which do not mark
      * companions. Names with a client translation are translated; other names are shown as written.
      */
+    @VariantApi
     public static Component name(String name) {
         return Language.getInstance().has(name) ? Component.translatable(name) : Component.literal(name);
     }

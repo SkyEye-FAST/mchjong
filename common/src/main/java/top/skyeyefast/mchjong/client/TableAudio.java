@@ -8,6 +8,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import top.skyeyefast.mchjong.engine.Meld;
 import top.skyeyefast.mchjong.engine.Tile;
+import top.skyeyefast.mchjong.engine.VariantApi;
 import top.skyeyefast.mchjong.world.MahjongSounds;
 
 /** Shared positional tile effects; UI/receipt accents use a relative UI source. */
@@ -30,6 +31,7 @@ public final class TableAudio {
         effect("tile_call", pos, 10);
     }
 
+    @VariantApi
     public static void tiles(List<String> effects, int oldRiver, int river, int oldDraw, int draw,
                               int oldHand, int hand, List<Meld> oldMelds, List<Meld> melds) {
         if (river > oldRiver) effects.add("tile_discard");

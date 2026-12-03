@@ -9,7 +9,7 @@ final class ForgeNetworking {
     private ForgeNetworking() {}
 
     static void register() {
-        var channel = ChannelBuilder.named("mchjong:play").networkProtocolVersion(23)
+        var channel = ChannelBuilder.named("mchjong:play").networkProtocolVersion(24)
             .payloadChannel().protocol(NetworkProtocol.PLAY)
             .serverbound()
             .addMain(VoiceChoicePayload.TYPE, VoiceChoicePayload.CODEC, (payload, context) -> {
@@ -64,6 +64,8 @@ final class ForgeNetworking {
                 if (context.getSender() != null) TableNetworking.receive(context.getSender(), payload);
             })
             .clientbound()
+            .addMain(VariantListPayload.TYPE, VariantListPayload.CODEC,
+                (payload, context) -> top.skyeyefast.mchjong.client.ClientVariantDefinitions.receive(payload, context.getConnection()))
             .addMain(top.skyeyefast.mchjong.network.YakuSetsPayload.TYPE, top.skyeyefast.mchjong.network.YakuSetsPayload.CODEC,
                 (payload, context) -> top.skyeyefast.mchjong.client.ClientYakuSets.receive(payload))
             .addMain(VoiceAppearancePayload.TYPE, VoiceAppearancePayload.CODEC,

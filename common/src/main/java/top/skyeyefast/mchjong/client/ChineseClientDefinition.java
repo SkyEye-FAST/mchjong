@@ -8,11 +8,13 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.phys.Vec3;
+import top.skyeyefast.mchjong.engine.VariantApi;
 import top.skyeyefast.mchjong.item.ChineseDeck;
 import top.skyeyefast.mchjong.network.TableViewPayload;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 /** Shared live client entry points for variants using a Chinese table. */
+@VariantApi
 public interface ChineseClientDefinition extends ClientVariantDefinition {
     interface Snapshot extends ClientTableState.Snapshot {
         ChineseTableControls controls();

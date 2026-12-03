@@ -2,6 +2,7 @@ package top.skyeyefast.mchjong.engine
 
 import java.util.Locale
 
+@VariantApi
 enum class BotDifficulty {
     EASY,
     HARD,

@@ -119,6 +119,7 @@
   "cards.mchjong.drawer": "得点カード引き出し",
   "cards.mchjong.seat": "得点カード引き出し%s",
   "cards.mchjong.title": "得点カード引き出し（席%s）",
+  "disconnect.mchjong.missing_variants": "このサーバーで使われている次の麻雀の種類がクライアントにインストールされていません：%s",
   "entity.mchjong.seat": "麻雀の座席",
   "flower.mchjong.autumn": "秋",
   "flower.mchjong.bamboo": "竹",

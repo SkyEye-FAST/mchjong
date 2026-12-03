@@ -119,6 +119,7 @@
   "cards.mchjong.drawer": "Scoring-Card Drawer",
   "cards.mchjong.seat": "Scoring-Card Drawer %s",
   "cards.mchjong.title": "Scoring-Card Drawer (Seat %s)",
+  "disconnect.mchjong.missing_variants": "This server uses mahjong variants that are not installed on your client: %s",
   "entity.mchjong.seat": "Mahjong Seat",
   "flower.mchjong.autumn": "Autumn",
   "flower.mchjong.bamboo": "Bamboo",

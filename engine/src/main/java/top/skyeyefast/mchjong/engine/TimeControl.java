@@ -1,6 +1,7 @@
 package top.skyeyefast.mchjong.engine;
 
 /** A fresh move allowance followed by a shared reserve, replenished at each hand. */
+@VariantApi
 public record TimeControl(int reserveSeconds, int moveSeconds) {
     public static final TimeControl DEFAULT = new TimeControl(20, 5);
     public static final TimeControl MANUAL = new TimeControl(120, 30);

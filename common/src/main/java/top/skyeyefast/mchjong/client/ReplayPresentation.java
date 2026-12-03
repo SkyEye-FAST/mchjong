@@ -7,6 +7,7 @@ import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.*;
 
 /** Authorized replay records adapted to the same controls, table and receipts for every variant. */
+@VariantApi
 public record ReplayPresentation(List<Frame> frames, List<Decision> decisions, TableResultState result,
                           List<Integer> wall, List<List<Integer>> wallSlots, int deadStart,
                           List<Integer> doraSlots, List<Integer> uraSlots, List<Integer> wallDrawOrder) {

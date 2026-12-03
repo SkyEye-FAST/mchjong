@@ -5,6 +5,7 @@ import java.util.function.UnaryOperator;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import top.skyeyefast.mchjong.engine.VariantApi;
 
 /** Loader wire encoding; payload contents and authorization remain shared. */
 public final class PayloadPackets {
@@ -16,6 +17,7 @@ public final class PayloadPackets {
         PayloadPackets.encoder = Objects.requireNonNull(encoder);
     }
 
+    @VariantApi
     public static ServerboundCustomPayloadPacket serverbound(CustomPacketPayload payload) {
         return new ServerboundCustomPayloadPacket(encoder.apply(payload));
     }

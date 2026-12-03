@@ -1,6 +1,7 @@
 package top.skyeyefast.mchjong.engine;
 
 /** Public physical positions and dice, without concealed wall identities or seeds. */
+@VariantApi
 public record ManualHandlingView(int builtWalls, int sourceSlot, int packetSize, int diceOne, int diceTwo, int diceThree, boolean diceHeld) {
     /** A third die is zero for variants that roll two dice. */
     public ManualHandlingView {

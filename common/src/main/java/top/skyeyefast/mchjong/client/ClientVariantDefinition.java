@@ -11,11 +11,13 @@ import top.skyeyefast.mchjong.engine.Meld;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
 import top.skyeyefast.mchjong.engine.TableRoomView;
 import top.skyeyefast.mchjong.engine.Tile;
+import top.skyeyefast.mchjong.engine.VariantApi;
 import top.skyeyefast.mchjong.engine.stats.MatchSummary;
 import top.skyeyefast.mchjong.network.TableViewPayload;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 /** Client presentation and screen routing for a registered table variant. */
+@VariantApi
 public interface ClientVariantDefinition {
     MahjongVariant variant();
 

@@ -6,6 +6,7 @@ import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.*;
 
 /** Rule adapters supply receipts; the result widget owns their common presentation. */
+@VariantApi
 public record TableResultState(Component heading, int viewerSeat, List<Seat> seats, List<Win> wins,
                         List<? extends Number> deltas, List<Integer> finalRanks, List<Double> finalUma,
                         List<Double> finalScores, List<Component> payments) {

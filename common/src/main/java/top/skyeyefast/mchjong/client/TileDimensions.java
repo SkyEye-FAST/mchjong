@@ -3,8 +3,10 @@ package top.skyeyefast.mchjong.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.world.phys.AABB;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
+import top.skyeyefast.mchjong.engine.VariantApi;
 
 /** Physical envelope in blocks on the 2.625-block felt. */
+@VariantApi
 public record TileDimensions(float width, float height, float depth) {
     /** Reference geometry used by {@link TileMesh} before per-variant scaling. */
     static final TileDimensions CANONICAL = new TileDimensions(.104f, .160f, .0726f);

@@ -8,8 +8,10 @@ import net.minecraft.world.item.ItemStack;
 import top.skyeyefast.mchjong.engine.FlowerTile;
 import top.skyeyefast.mchjong.engine.RedFives;
 import top.skyeyefast.mchjong.engine.Tile;
+import top.skyeyefast.mchjong.engine.VariantApi;
 
 /** The composition and appearance of a uniform Chinese mahjong tile set. */
+@VariantApi
 public record ChineseDeck(Composition composition, TileMaterial material, DyeColor back,
                           TileFacePreset preset, ResourceLocation backPreset) {
     public enum Composition { WITH_FLOWERS, WITHOUT_FLOWERS, SUITED_ONLY }

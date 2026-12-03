@@ -2,6 +2,7 @@ package top.skyeyefast.mchjong.engine;
 
 import java.util.List;
 
+@VariantApi
 public record Meld(Type type, List<Integer> tiles, int fromSeat, int calledTile) {
     public enum Type { SEQUENCE, TRIPLET, OPEN_QUAD, CONCEALED_QUAD, ADDED_QUAD }
 

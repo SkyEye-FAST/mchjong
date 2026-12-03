@@ -20,6 +20,7 @@ public final class ReplayCodec {
         for (int index = 0; index < match.handCount(); index++) definition.validateReplayHand(match, index);
     }
 
+    @VariantApi
     public static void validateHistory(UUID table, MahjongVariant variant, ReplayMatch active, List<ReplayMatch> pending) {
         if (active != null) {
             if (active.variant() != variant || !active.tableId().equals(table))
