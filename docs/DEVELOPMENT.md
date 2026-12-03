@@ -34,8 +34,7 @@ for loader availability. Patchouli uses `-PwithPatchouli=true`. Dependency versi
 | --- | --- |
 | `engine` | Rules, scoring adapters, game and room state, bot decisions and replay records; no Minecraft dependency |
 | `common` | Shared Minecraft items, worlds, networking, menus, rendering and localization |
-| `hongkong` | Hong Kong mahjong as a variant module outside the core: its engine half in `hongkong/src` and its Minecraft half in `hongkong/common/src` |
-| `bundle` | The single library jar the loaders embed and Maven Central publishes for other mods: the engine, the variant modules' engine halves and their relocated private runtime |
+| `bundle` | The single library jar the loaders embed and Maven Central publishes for other mods: the engine and its relocated private runtime |
 | `fabric`, `forge`, `neoforge` | Platform registration and lifecycle adapters |
 | `art` | Asset and server-data generators |
 
@@ -49,17 +48,10 @@ MChjong integrates those libraries with its own game progression, room settings
 and physical tables. Consult the library documentation for scoring behavior
 instead of maintaining another copy here.
 
-A variant module depends on the core; `engine` and `common` never reference it. The
-module may use only core declarations marked `@VariantApi`, the experimental API that
-other mods use as well; see [Variant API](VARIANT_API.md). Marking another
-declaration for a module, or changing a marked one, changes that API, so record it
-in the changelog. A module's `VariantModule` and `ClientVariantModule` are listed in
-`META-INF/services`, and the loaders' entry points call them before anything reads a
-variant registry: the first read freezes a registry, and a later registration fails.
-Keep a module's engine and Minecraft halves in different packages, because the engine
-half ships in the embedded library jar and Forge and NeoForge reject a package split
-across two jars. Language strings of a bundled module stay in the shared language
-files, which hold one file per locale.
+Other mods add variants through the declarations marked `@VariantApi`, the
+experimental API described in [Variant API](VARIANT_API.md). Marking another
+declaration or changing a marked one changes that API, so record it in the
+changelog.
 
 Client actions are requests, not authority to change a game or inventory. The
 server must identify the sender and validate the table, permissions and current

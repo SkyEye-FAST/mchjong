@@ -14,6 +14,7 @@ dependencies {
     implementation "top.skyeyefast:mcr-mahjong:${mcr_mahjong_version}"
     implementation "top.skyeyefast:taiwan-mahjong:${taiwan_mahjong_version}"
     implementation "top.skyeyefast:zung-jung-mahjong:${zung_jung_mahjong_version}"
+    implementation "top.skyeyefast:hong-kong-mahjong:${hong_kong_mahjong_version}"
     implementation 'org.jetbrains.kotlinx:kotlinx-serialization-core-jvm'
     testImplementation platform("org.junit:junit-bom:${junit_version}")
     testImplementation 'org.junit.jupiter:junit-jupiter'

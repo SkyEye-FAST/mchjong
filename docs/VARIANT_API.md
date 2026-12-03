@@ -2,8 +2,7 @@
 
 Another mod can add a mahjong variant to MChjong. The new variant then appears in
 the table lobby and keeps replays and statistics like the built-in variants. This
-guide is for authors of such mods. The [Hong Kong mahjong module](../hongkong) in
-this repository uses only this API and serves as the complete example.
+guide is for authors of such mods.
 
 ## Stability
 

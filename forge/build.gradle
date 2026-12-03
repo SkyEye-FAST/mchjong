@@ -51,7 +51,6 @@ sourceSets.main {
     // Forge scans the directory containing mods.toml for annotated entry points.
     output.resourcesDir = layout.buildDirectory.dir('classes/java/main').get().asFile
     java.srcDir '../common/src/main/java'
-    java.srcDir '../hongkong/common/src/main/java'
     java.exclude 'top/skyeyefast/mchjong/compat/ponder/**'
     java.exclude 'top/skyeyefast/mchjong/compat/patchouli/**'
     java.exclude 'top/skyeyefast/mchjong/compat/emi/**'
