@@ -40,8 +40,7 @@ final class RoomLobbyControls {
             }
         }).selected(room.variant() == choice);
         button.active = room.variant() == choice || room.viewerSeat() == room.host() && room.viewerSeat() >= 0
-            && room.seating() == RoomSeating.Stage.GATHERING
-            && room.seats().stream().noneMatch(seat -> seat.participant().bot());
+            && room.seating() == RoomSeating.Stage.GATHERING;
         if (!button.active) button.setTooltip(Tooltip.create(label.copy().append("\n").append(Component.translatable(
             "lobby.mchjong.variant_host_only"))));
         return button;

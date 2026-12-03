@@ -253,7 +253,7 @@
   "lobby.mchjong.stage.drawing": "Draw Seats",
   "lobby.mchjong.stage.gathering": "Set Up the Game",
   "lobby.mchjong.stage.positioning": "Ready to Play",
-  "lobby.mchjong.variant_host_only": "Only the host can change the variant before seat assignment, with no computer opponents in the room.",
+  "lobby.mchjong.variant_host_only": "Only the host can change the variant before seat assignment.",
   "lobby.mchjong.wait_players": "Waiting for Players",
   "manual.mchjong.category.equipment.description": "Covers crafting and using tables, stools, table cloths, tiles, dice and scoring supplies, and how automatic tables work.",
   "manual.mchjong.category.equipment.name": "Tables and Equipment",

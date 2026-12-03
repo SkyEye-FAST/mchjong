@@ -60,6 +60,20 @@ class RoomSeatingTest {
         for (int seat = 0; seat < 3; seat++) assertEquals(seat, returned.seatOf(id(seat)));
     }
 
+    @Test void variantSwitchKeepsComputerPlayersAndReleasesCompanions() {
+        var riichi = room(false, 1);
+        UUID maid = id(8);
+        assertTrue(riichi.joinEntityBot(id(0), maid, "Reimu", 1));
+        act(riichi, id(0), RoomAction.Type.SET_BOT, 2, BotDifficulty.HARD.ordinal());
+        var mcr = riichi.selectVariant(id(0), riichi.incarnation(), riichi.decision(), MahjongVariant.MCR);
+        assertInstanceOf(McrSession.class, mcr);
+        assertEquals(0, mcr.seatOf(id(0)));
+        assertEquals(-1, mcr.seatOf(maid));
+        assertFalse(mcr.occupied(1));
+        assertTrue(mcr.trainingSeat(2));
+        assertEquals(BotDifficulty.EASY, mcr.roomView(null).seats().get(2).participant().difficulty());
+    }
+
     @Test void variantSwitchKeepsOneRoomAndRestoresOneMcrMatch() {
         UUID tableId = UUID.randomUUID();
         var riichi = new RiichiSession(tableId, RiichiPreset.TENHOU_4, 71);

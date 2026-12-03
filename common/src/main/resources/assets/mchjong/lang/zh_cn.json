@@ -253,7 +253,7 @@
   "lobby.mchjong.stage.drawing": "抽取座位",
   "lobby.mchjong.stage.gathering": "准备对局",
   "lobby.mchjong.stage.positioning": "准备开始",
-  "lobby.mchjong.variant_host_only": "只有房主能切换玩法，且必须在分配座位前、房间内没有电脑玩家时操作。",
+  "lobby.mchjong.variant_host_only": "只有房主能切换玩法，且必须在分配座位前操作。",
   "lobby.mchjong.wait_players": "等待玩家入座",
   "manual.mchjong.category.equipment.description": "本章介绍麻将桌、麻将凳、桌布、麻将牌、骰子和计分道具的制作与使用，以及自动麻将桌等内容。",
   "manual.mchjong.category.equipment.name": "牌桌与器材",

@@ -253,7 +253,7 @@
   "lobby.mchjong.stage.drawing": "風牌を引く",
   "lobby.mchjong.stage.gathering": "対局の準備",
   "lobby.mchjong.stage.positioning": "開始の準備",
-  "lobby.mchjong.variant_host_only": "ホストは、座席割り当て前にCPUがいない場合のみ麻雀の種類を変更できます。",
+  "lobby.mchjong.variant_host_only": "ホストは、座席割り当て前のみ麻雀の種類を変更できます。",
   "lobby.mchjong.wait_players": "参加者を待っています",
   "manual.mchjong.category.equipment.description": "麻雀卓・スツール・マット・麻雀牌・サイコロ・得点用具の作り方と使い方、全自動麻雀卓などについて説明します。",
   "manual.mchjong.category.equipment.name": "麻雀卓と道具",

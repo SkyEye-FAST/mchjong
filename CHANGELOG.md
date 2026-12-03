@@ -32,6 +32,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Shorten messages and descriptions that listed conditions, defaults and consequences beyond what the controls show, such as the table placement message and the end-match confirmation.
 - Keep the replays closed while the player is seated in a match in progress, and drop the replay button from the table menu.
 - Show the hand on the result page with the tiles' body below their faces, in the middle of a taller result frame.
+- Let the host change the variant while computer players are seated. Computer players stay as the new variant's built-in computer player, and maid companions leave their seats unless the new variant accepts them.
 
 ### Removed
 
