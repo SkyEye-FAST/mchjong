@@ -7,7 +7,7 @@ import java.util.function.Consumer;
 import org.slf4j.LoggerFactory;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 
-/** Loads variant providers in presentation order before the registries freeze. */
+/** Registers discovered variant providers by fully qualified class name before the registries freeze. */
 public final class VariantModules {
     private VariantModules() {}
 
@@ -17,9 +17,7 @@ public final class VariantModules {
     }
 
     public static <T> void register(Class<T> service, Consumer<T> register) {
-        Comparator<ServiceLoader.Provider<T>> order = Comparator
-            .comparing((ServiceLoader.Provider<T> provider) -> !provider.type().getName().startsWith("top.skyeyefast.mchjong."))
-            .thenComparing(provider -> provider.type().getName());
+        Comparator<ServiceLoader.Provider<T>> order = Comparator.comparing(provider -> provider.type().getName());
         for (var provider : ServiceLoader.load(service, service.getClassLoader()).stream().sorted(order).toList()) {
             try {
                 register.accept(provider.get());
