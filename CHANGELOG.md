@@ -32,6 +32,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Shorten messages and descriptions that listed conditions, defaults and consequences beyond what the controls show, such as the table placement message and the end-match confirmation.
 - Keep the replays closed while the player is seated in a match in progress, and drop the replay button from the table menu.
 - Show the hand on the result page with the tiles' body below their faces, in the middle of a taller result frame.
+- Let the host change the variant while computer players are seated. Computer players stay as the new variant's built-in computer player, and maid companions leave their seats unless the new variant accepts them.
 
 ### Removed
 
@@ -52,6 +53,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Keep quick toggles visible throughout active hands in every variant, and keep announcements, status messages, and turn controls clear of the seated player cards.
 - Fix invitations in MCR, Sichuan mahjong, and Taiwanese mahjong rooms. Show player names in the scoring-card drawer at Sichuan mahjong and Taiwanese mahjong tables and return players to the table when they close it during play.
 - Center action-button captions and tile previews on the button face in the immersive view at MCR, Sichuan mahjong, and Taiwanese mahjong tables, so they clear the lower edge.
+- Keep the lobby's rule list at its scroll position and on the same page after changing the variant.
+- Show the personal presets' kinds in a side rail so they read as the level above the server and local sources.
 
 ## [0.10.0] - 2026-10-17
 
