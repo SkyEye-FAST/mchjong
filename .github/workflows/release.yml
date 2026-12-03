@@ -132,6 +132,79 @@ jobs:
             test -f "compat-26.1.2/${loader}/build/libs/mchjong-${loader}-26.1.2-${version}.jar"
           done
 
+      - name: Publish engines to Maven Central
+        shell: bash
+        env:
+          CENTRAL_PORTAL_USERNAME: ${{ secrets.CENTRAL_PORTAL_USERNAME }}
+          CENTRAL_PORTAL_PASSWORD: ${{ secrets.CENTRAL_PORTAL_PASSWORD }}
+          MAVEN_CENTRAL_SIGNING_KEY: ${{ secrets.MAVEN_CENTRAL_SIGNING_KEY }}
+          MAVEN_CENTRAL_SIGNING_PASSWORD: ${{ secrets.MAVEN_CENTRAL_SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for secret in CENTRAL_PORTAL_USERNAME CENTRAL_PORTAL_PASSWORD MAVEN_CENTRAL_SIGNING_KEY MAVEN_CENTRAL_SIGNING_PASSWORD; do
+            if [[ ! "${!secret}" =~ [^[:space:]] ]]; then
+              echo "Missing Maven Central secret ${secret}" >&2
+              exit 1
+            fi
+          done
+
+          token="$(printf '%s:%s' "${CENTRAL_PORTAL_USERNAME}" "${CENTRAL_PORTAL_PASSWORD}" | base64 -w0)"
+          portal=https://central.sonatype.com/api/v1/publisher
+          central_get() {
+            curl --fail --silent --show-error --retry 3 --max-time 30 --get \
+              --header "Authorization: Bearer ${token}" "$@"
+          }
+
+          for tree in . compat-1.20.1 compat-26.1.2; do
+            minecraft="$(sed -n 's/^minecraft_version=//p' "${tree}/gradle.properties")"
+            version="${GITHUB_REF_NAME}+${minecraft:?Missing minecraft_version}"
+            coordinate="top.skyeyefast:mchjong-engine:${version}"
+            published="$(central_get "${portal}/published" --data-urlencode namespace=top.skyeyefast \
+              --data-urlencode name=mchjong-engine --data-urlencode "version=${version}" \
+              | jq -r '.published | if type == "boolean" then . else error("Missing Central publication status") end')"
+            if [[ "${published}" == true ]]; then
+              echo "Skipping ${coordinate}: already published on Maven Central"
+              continue
+            fi
+
+            page=0
+            while true; do
+              deployments="$(central_get "${portal}/deployments" --data-urlencode "page=${page}")"
+              state="$(jq -r --arg coordinate "${coordinate}" --arg version "${version}" '
+                first(.deployments[]
+                  | select(.deploymentState | IN("PENDING", "VALIDATING", "VALIDATED", "PUBLISHING", "PUBLISHED"))
+                  | select(any(.deploymentComponents[]?;
+                      (.path // "" | rtrimstr("/")) == ("top/skyeyefast/mchjong-engine/" + $version)
+                      or .purl == ("pkg:maven/top.skyeyefast/mchjong-engine@" + $version)
+                      or .purl == ("pkg:maven/top.skyeyefast/mchjong-engine@" + ($version | @uri)))
+                    or (.deploymentName == $coordinate and (.deploymentComponents | length) == 0))
+                  | .deploymentState) // empty
+              ' <<< "${deployments}")"
+              pages="$(jq -er '.pageCount | numbers' <<< "${deployments}")"
+              page=$((page + 1))
+              if [[ -n "${state}" ]] || (( page >= pages )); then
+                break
+              fi
+            done
+            if [[ -n "${state}" ]]; then
+              echo "Skipping ${coordinate}: Central Portal deployment is ${state}"
+              continue
+            fi
+
+            (
+              cd "${tree}"
+              export JAVA_HOME="${JAVA_HOME_21_X64}"
+              if [[ "${tree}" == compat-26.1.2 ]]; then
+                export JAVA_HOME="${JAVA_HOME_25_X64}"
+                export ORG_GRADLE_PROJECT_neo_maven_url=https://maven.neoforged.net/releases
+                export ORG_GRADLE_PROJECT_loom_resources_base=https://resources.download.minecraft.net/
+                export ORG_GRADLE_PROJECT_loom_version_manifests=https://piston-meta.mojang.com/mc/game/version_manifest_v2.json
+              fi
+              export PATH="${JAVA_HOME}/bin:${PATH}"
+              bash gradlew :bundle:nmcpPublishAggregationToCentralPortal --warning-mode fail --no-daemon -Pmod_version="${GITHUB_REF_NAME}"
+            )
+          done
+
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
