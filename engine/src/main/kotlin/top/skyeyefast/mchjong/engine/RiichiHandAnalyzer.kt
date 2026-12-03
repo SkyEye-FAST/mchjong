@@ -1,5 +1,6 @@
 package top.skyeyefast.mchjong.engine
 
+import mahjongutils.CalcContext
 import mahjongutils.hora.HoraHandPattern
 import mahjongutils.hora.HoraOptions
 import mahjongutils.hanhu.HanHuOptions
@@ -31,8 +32,11 @@ object RiichiHandAnalyzer {
     // mahjong-utils 0.7.7's move-suggestion API incorrectly suggests declaring those
     // quads again. Keep fixed melds out of the move search until upstream excludes
     // already-declared quads, and attach them to scoring patterns instead.
-    private fun analyze(hand: List<Int>, melds: List<Meld>, best: Boolean, goodShape: Boolean = false): UnionShantenResult {
-        val result = MahjongUtilsInterop.analyze(CommonShantenArgs(tiles(hand), bestShantenOnly = best), goodShape)
+    private fun analyze(hand: List<Int>, melds: List<Meld>, best: Boolean, goodShape: Boolean = false,
+                        context: CalcContext? = null): UnionShantenResult {
+        val args = CommonShantenArgs(tiles(hand), bestShantenOnly = best)
+        val result = context?.memo(args to goodShape) { MahjongUtilsInterop.analyze(args, goodShape) }
+            ?: MahjongUtilsInterop.analyze(args, goodShape)
         if (melds.isEmpty()) return result
         val declared = furo(melds)
         val patterns = result.regular.hand.patterns.map { it.copy(k = 4, furo = declared) }
@@ -148,9 +152,14 @@ object RiichiHandAnalyzer {
      */
     @JvmStatic
     fun score(hand: List<Int>, melds: List<Meld>, winningTile: Int, tsumo: Boolean,
-              selfWind: Int, roundWind: Int, dora: Int, extra: List<String>, rules: RiichiRules): HandScore? {
+              selfWind: Int, roundWind: Int, dora: Int, extra: List<String>, rules: RiichiRules): HandScore? =
+        score(hand, melds, winningTile, tsumo, selfWind, roundWind, dora, extra, rules, null)
+
+    internal fun score(hand: List<Int>, melds: List<Meld>, winningTile: Int, tsumo: Boolean,
+                       selfWind: Int, roundWind: Int, dora: Int, extra: List<String>, rules: RiichiRules,
+                       context: CalcContext?): HandScore? {
         val complete = if (hand.size + melds.size * 3 == 13) hand + winningTile else hand
-        val analysis = analyze(complete, melds, true)
+        val analysis = analyze(complete, melds, true, context = context)
         if (analysis.shantenInfo.shantenNum != -1) return null
         val options = options(rules)
         val yakus = Yakus(options)

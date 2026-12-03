@@ -396,7 +396,7 @@ internal class BotAnalysis(private val view: RiichiView, private val level: BotD
     }
 
     private fun shapeBonus(state: State, shanten: Int, potential: BotValue.Potential, remaining: IntArray): Double {
-        if (level != BotDifficulty.HARD || shanten == 0 || view.rules().sanma()) return 0.0
+        if (level != BotDifficulty.HARD || shanten == 0) return 0.0
         val plan = potential.routes.plan
         if (plan.startsWith("chiitoitsu") || plan.startsWith("kokushi")) return 0.0
         val counts = IntArray(34)
@@ -451,6 +451,7 @@ internal class BotAnalysis(private val view: RiichiView, private val level: BotD
 
     companion object {
         const val SEARCH_ROOTS = 3
+        private const val SHANTEN_UTILITY = 55.0
 
         @JvmStatic
         fun face(tile: Int): Int = Tile.kind(tile) + if (Tile.red(tile)) 34 else 0
@@ -459,11 +460,14 @@ internal class BotAnalysis(private val view: RiichiView, private val level: BotD
 
         fun live(kinds: Set<Int>, remaining: IntArray): Int = kinds.sumOf { remaining[it] + remaining[it + 34] }
 
+        fun advanceUtility(shape: TileEfficiency, remaining: IntArray): Double =
+            SHANTEN_UTILITY * (live(shape.improving, remaining) / maxOf(1, remaining.sum()).toDouble())
+
         private fun speed(shape: TileEfficiency, remaining: IntArray): Double {
             // One exchangeable draw can advance at most one shanten. Raw ukeire
             // must not be worth arbitrarily many steps in a smaller playing set.
             val mass = maxOf(1, remaining.sum()).toDouble()
-            return 55 * (live(shape.improving, remaining) / mass - shape.shanten)
+            return SHANTEN_UTILITY * (live(shape.improving, remaining) / mass - shape.shanten)
         }
 
         private fun removedFace(before: State, after: State): Int =
