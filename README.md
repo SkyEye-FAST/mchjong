@@ -38,8 +38,8 @@ The variant determines which tile set you need:
 | Mahjong Competition Rules (MCR) | 4 | 144 tiles, including eight flowers |
 | Sichuan mahjong | 4 | 108 suited tiles |
 | Taiwanese mahjong | 4 | Pocket preset: 144 tiles with flowers; Southern preset: 136 tiles without flowers |
-| Zung Jung mahjong | 4 | 136 tiles without flowers |
 | Hong Kong mahjong | 4 | 144 tiles with flowers; 136 tiles when the Flowers rule is off |
+| Zung Jung mahjong | 4 | 136 tiles without flowers |
 
 The three-player Riichi mahjong set excludes the character tiles numbered two
 through eight. Every variant requires a complete set with matching material,

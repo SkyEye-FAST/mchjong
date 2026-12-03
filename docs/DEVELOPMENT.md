@@ -39,11 +39,11 @@ for loader availability. Patchouli uses `-PwithPatchouli=true`. Dependency versi
 | `art` | Asset and server-data generators |
 
 Hand-analysis changes start at the engine's analyzer adapters. The algorithms and
-scoring definitions for MCR, Taiwanese, Zung Jung and Hong Kong mahjong are
+scoring definitions for MCR, Taiwanese, Hong Kong and Zung Jung mahjong are
 maintained in [mcr-mahjong](https://github.com/SkyEye-FAST/mcr-mahjong),
 [taiwan-mahjong](https://github.com/SkyEye-FAST/taiwan-mahjong),
-[zung-jung-mahjong](https://github.com/SkyEye-FAST/zung-jung-mahjong) and
-[hong-kong-mahjong](https://github.com/SkyEye-FAST/hong-kong-mahjong), respectively.
+[hong-kong-mahjong](https://github.com/SkyEye-FAST/hong-kong-mahjong) and
+[zung-jung-mahjong](https://github.com/SkyEye-FAST/zung-jung-mahjong), respectively.
 MChjong integrates those libraries with its own game progression, room settings
 and physical tables. Consult the library documentation for scoring behavior
 instead of maintaining another copy here.
@@ -119,7 +119,7 @@ properties select what is captured:
 
 | Property | Effect |
 | --- | --- |
-| `previewVariant` | `riichi` (default), `mcr`, `sichuan`, `taiwan`, `zung_jung` or `hong_kong` |
+| `previewVariant` | `riichi` (default), `mcr`, `sichuan`, `taiwan`, `hong_kong` or `zung_jung` |
 | `previewScene` | `table` (default) stops on the player's first turn. `midhand` uses autoplay to fill the rivers, then stops autoplay before capture. `results` plays a rigged Riichi mahjong win and captures its settlement. `replay` ends that match and captures its replay in the middle and at the end of the hand. |
 | `previewSizes` | Comma-separated windows as `width`x`height`@`GUI scale`; the default covers 480 x 270, 640 x 360, 427 x 240, 480 x 300 and 640 x 270 GUI sizes |
 | `previewLanguage` | Client language, `zh_cn` by default |
