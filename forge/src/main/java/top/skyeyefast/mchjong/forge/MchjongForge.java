@@ -16,12 +16,13 @@ import net.minecraftforge.event.server.ServerStartingEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.registries.DeferredRegister;
-import top.skyeyefast.mchjong.hongkong.HongKongModule;
-import top.skyeyefast.mchjong.hongkong.client.HongKongClientModule;
+import top.skyeyefast.mchjong.client.ClientVariantModule;
 import top.skyeyefast.mchjong.item.MahjongCatalog;
 import top.skyeyefast.mchjong.item.MahjongSupplies;
 import top.skyeyefast.mchjong.item.TileData;
 import top.skyeyefast.mchjong.item.TileMaterial;
+import top.skyeyefast.mchjong.network.VariantListPayload;
+import top.skyeyefast.mchjong.variant.VariantModules;
 import top.skyeyefast.mchjong.world.MahjongContent;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 import top.skyeyefast.mchjong.world.SeatEntity;
@@ -29,9 +30,9 @@ import top.skyeyefast.mchjong.world.SeatEntity;
 @Mod(MahjongContent.MOD_ID)
 public final class MchjongForge {
     public MchjongForge(FMLJavaModLoadingContext context) {
-        HongKongModule.register();
+        VariantModules.registerCommon();
         if (net.minecraftforge.fml.loading.FMLEnvironment.dist == net.minecraftforge.api.distmarker.Dist.CLIENT) {
-            HongKongClientModule.register();
+            VariantModules.register(ClientVariantModule.class, ClientVariantModule::register);
             MchjongForgeClient.registerConfigScreen(context);
         }
         var bus = context.getModEventBus();
@@ -53,6 +54,7 @@ public final class MchjongForge {
             top.skyeyefast.mchjong.stats.StatisticsServer.stop(event.getServer()));
         MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) -> {
             if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
+                VariantListPayload.send(player);
                 top.skyeyefast.mchjong.config.ServerPresets.send(player);
                 if (net.minecraftforge.fml.ModList.get().isLoaded("patchouli"))
                     top.skyeyefast.mchjong.compat.patchouli.ManualGift.give(player);

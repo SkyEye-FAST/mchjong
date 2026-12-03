@@ -14,6 +14,7 @@ import java.util.Map;
 
 /** Canonical identity of a mahjong variant. */
 @JsonAdapter(MahjongVariant.NameAdapter.class)
+@VariantApi
 public final class MahjongVariant {
     private static final Map<String, MahjongVariant> DECLARED = new HashMap<>();
 
@@ -46,7 +47,28 @@ public final class MahjongVariant {
     /** Resolves an exact persisted name among the registered definitions. */
     public static MahjongVariant valueOf(String name) {
         for (var variant : values()) if (variant.name.equals(name)) return variant;
-        throw new IllegalArgumentException("Unknown mahjong variant: " + name);
+        if (name == null || !name.matches("[A-Z][A-Z0-9_]*"))
+            throw new IllegalArgumentException("Invalid mahjong variant name: " + name);
+        throw new UnknownName(name);
+    }
+
+    /** A well-formed name with no registered engine definition. */
+    public static final class UnknownName extends IllegalArgumentException {
+        private final String variantName;
+
+        private UnknownName(String variantName) {
+            super("Unknown mahjong variant: " + variantName);
+            this.variantName = variantName;
+        }
+
+        public String variantName() { return variantName; }
+
+        /** Finds the missing name through codec or storage exception wrappers. */
+        public static boolean caused(Throwable failure) {
+            for (var cause = failure; cause != null; cause = cause.getCause())
+                if (cause instanceof UnknownName) return true;
+            return false;
+        }
     }
 
     static final class NameAdapter extends TypeAdapter<MahjongVariant> {

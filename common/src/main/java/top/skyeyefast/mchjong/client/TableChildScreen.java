@@ -1,8 +1,10 @@
 package top.skyeyefast.mchjong.client;
 
 import net.minecraft.client.gui.screens.Screen;
+import top.skyeyefast.mchjong.engine.VariantApi;
 
 /** Keeps nested table pages attached to the screen that owns their synchronized state. */
+@VariantApi
 public interface TableChildScreen {
     Screen parent();
 

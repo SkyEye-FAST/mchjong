@@ -1,12 +1,10 @@
 package top.skyeyefast.mchjong.client;
 
-import java.util.List;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import top.skyeyefast.mchjong.client.StatisticsLabels.Group;
 import top.skyeyefast.mchjong.engine.stats.LeaderboardView;
 import top.skyeyefast.mchjong.text.CountedText;
 
@@ -15,7 +13,6 @@ import top.skyeyefast.mchjong.text.CountedText;
  * from the server. The viewer's own position stays visible below the list.
  */
 public final class LeaderboardScreen extends Screen {
-    private static final List<Group> GROUPS = StatisticsLabels.groups();
     private static final int ROW = 24;
     private final Screen parent;
     private final LeaderboardView view;
@@ -46,8 +43,9 @@ public final class LeaderboardScreen extends Screen {
         left = (width - span) / 2;
         top = (height - panelHeight) / 2;
         int x = left, y = top + 34;
-        int groupWidth = (span - 4 * (GROUPS.size() - 1)) / GROUPS.size();
-        for (var group : GROUPS) {
+        var groups = StatisticsLabels.groups();
+        int groupWidth = (span - 4 * (groups.size() - 1)) / groups.size();
+        for (var group : groups) {
             boolean selected = group.variant() == view.variant() && group.players() == view.players();
             addRenderableWidget(MahjongButton.create(StatisticsLabels.variantName(group.variant(), group.players()),
                     ignored -> ClientStatistics.leaderboard(group.variant(), group.players()))

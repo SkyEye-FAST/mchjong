@@ -6,6 +6,7 @@ import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.*;
 
 /** Presentation primitives copied from an already authorized live view or replay frame. */
+@VariantApi
 public record TableBoardState(int viewerSeat, int players, int dealer, int round, int honba, int riichiSticks,
                        int turn, int remaining, List<Seat> seats, Focus focus,
                        boolean markTedashi, boolean dimTsumogiri, boolean layHandsOpen, Component roundLabel, Indicator indicator) {

@@ -11,6 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.DyeColor;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.TableRoomView;
+import top.skyeyefast.mchjong.engine.VariantApi;
 import top.skyeyefast.mchjong.item.DeckAdmission;
 import top.skyeyefast.mchjong.item.TileFacePreset;
 import top.skyeyefast.mchjong.item.TileMaterial;
@@ -19,6 +20,7 @@ import top.skyeyefast.mchjong.world.MahjongContent;
 import top.skyeyefast.mchjong.world.WorldSettings;
 
 /** The public table appearance, room settings and recipient-safe match projection. */
+@VariantApi
 public record TableViewPayload(BlockPos pos, TableRoomView room, DeckAdmission.Appearance deck, DyeColor cloth,
                                boolean open, boolean controlReply, boolean leaveDecision, WorldSettings.Policy world,
                                Body body) implements MahjongPayload {
@@ -29,22 +31,35 @@ public record TableViewPayload(BlockPos pos, TableRoomView room, DeckAdmission.A
     private static final int ROOM_LIMIT = 8192;
     private static final int POLICY_LIMIT = 8192;
     private static final int RESOURCE_ID_LIMIT = 32767;
+    private static final Body UNKNOWN_VARIANT = () -> null;
+    private static final TableViewPayload IGNORED =
+        new TableViewPayload(BlockPos.ZERO, null, null, null, false, false, false, null, UNKNOWN_VARIANT);
 
     public TableViewPayload {
         pos = Objects.requireNonNull(pos).immutable();
-        Objects.requireNonNull(room);
-        Objects.requireNonNull(cloth);
-        Objects.requireNonNull(world);
-        if (room.variant() != body.variant()) throw new IllegalArgumentException("Table view variant does not match its room");
+        if (body != UNKNOWN_VARIANT) {
+            Objects.requireNonNull(room);
+            Objects.requireNonNull(cloth);
+            Objects.requireNonNull(world);
+            if (room.variant() != body.variant()) throw new IllegalArgumentException("Table view variant does not match its room");
+        }
     }
 
     public MahjongVariant variant() { return body.variant(); }
+    boolean ignored() { return this == IGNORED; }
 
     public static final ResourceLocation TYPE = ResourceIds.of(MahjongContent.MOD_ID, "table_view");
 
     public static TableViewPayload decode(FriendlyByteBuf buffer) {
         var pos = buffer.readBlockPos();
-        var variant = TablePayloadVariants.get(TablePayloadCodecs.readVariant(buffer));
+        TablePayloadVariants.Variant variant;
+        try {
+            variant = TablePayloadVariants.get(TablePayloadCodecs.readVariant(buffer));
+        } catch (MahjongVariant.UnknownName missing) {
+            // A view can arrive before the variant handshake. Its body has no local codec.
+            buffer.skipBytes(buffer.readableBytes());
+            return IGNORED;
+        }
         var room = readJson(buffer, ROOM_LIMIT, TableRoomView.class);
         var deck = readDeck(buffer);
         var cloth = buffer.readEnum(DyeColor.class);
@@ -57,6 +72,7 @@ public record TableViewPayload(BlockPos pos, TableRoomView room, DeckAdmission.A
     }
 
     @Override public void write(FriendlyByteBuf buffer) {
+        if (ignored()) throw new IllegalArgumentException("Cannot send an ignored table view");
         buffer.writeBlockPos(pos());
         TablePayloadCodecs.writeVariant(buffer, variant());
         buffer.writeUtf(TableNetworking.JSON.toJson(room()), ROOM_LIMIT);

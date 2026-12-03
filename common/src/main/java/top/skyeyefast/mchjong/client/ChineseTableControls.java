@@ -10,8 +10,10 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.TableRoomView;
 import top.skyeyefast.mchjong.engine.TimeControl;
+import top.skyeyefast.mchjong.engine.VariantApi;
 
 /** Projects a variant's recipient view onto the controls and settlement of a Chinese table. */
+@VariantApi
 public interface ChineseTableControls {
     /** The index identifies the action in the server-issued decision, before filtering for display. */
     record Button(int index, Component label, List<Integer> tiles, boolean primary) {}

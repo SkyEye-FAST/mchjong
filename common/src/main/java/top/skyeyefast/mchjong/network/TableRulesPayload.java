@@ -7,9 +7,11 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.TableRules;
+import top.skyeyefast.mchjong.engine.VariantApi;
 import top.skyeyefast.mchjong.platform.ResourceIds;
 import top.skyeyefast.mchjong.world.MahjongContent;
 
+@VariantApi
 public record TableRulesPayload(BlockPos pos, UUID tableId, UUID incarnation, long decision, Proposal proposal)
     implements MahjongPayload {
     public interface Proposal {

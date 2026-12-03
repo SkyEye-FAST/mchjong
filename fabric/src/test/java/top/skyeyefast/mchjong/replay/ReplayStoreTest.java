@@ -1,6 +1,7 @@
 package top.skyeyefast.mchjong.replay;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -139,6 +140,28 @@ class ReplayStoreTest {
         assertThrows(IllegalArgumentException.class, () -> store.save(match(UUID.randomUUID(), 0)));
     }
 
+    @Test void statisticsKeepUnavailableMatchesWhenRecordingNewOnes() throws Exception {
+        var store = new StatisticsStore(directory, json);
+        var prior = MatchSummary.of(match(new UUID(4, 1), 1), owner);
+        var current = MatchSummary.of(match(new UUID(4, 2), 1), owner);
+        store.upsert(owner, "Owner", prior);
+        Path archiveFile = directory.resolve(owner + ".json");
+        var archive = JsonParser.parseString(Files.readString(archiveFile)).getAsJsonObject();
+        var unavailable = archive.getAsJsonArray("matches").get(0).getAsJsonObject();
+        unavailable.addProperty("variant", "UNINSTALLED_VARIANT");
+        Files.writeString(archiveFile, archive.toString());
+
+        assertNull(store.load(owner));
+        assertEquals(List.of(current), store.upsert(owner, "Owner", current).matches());
+        assertEquals(List.of(current), store.load(owner).matches());
+        var rewritten = JsonParser.parseString(Files.readString(archiveFile)).getAsJsonObject();
+        assertEquals(unavailable, rewritten.getAsJsonArray("matches").get(0));
+
+        rewritten.getAsJsonArray("matches").get(0).getAsJsonObject().addProperty("variant", prior.variant().name());
+        Files.writeString(archiveFile, rewritten.toString());
+        assertEquals(List.of(prior, current), store.load(owner).matches());
+    }
+
     @Test void archiveListSkipsMalformedIndexEntries() throws Exception {
         var store = new ReplayStore(directory);
         var first = match(new UUID(3, 1), 1);
@@ -149,6 +172,33 @@ class ReplayStoreTest {
         Files.writeString(index.resolve(new UUID(3, 3) + ".json"), "{broken");
 
         assertEquals(List.of(first.header(), second.header()), store.list(owner, 0, "", false).matches());
+    }
+
+    @Test void unavailableVariantReplaysStayOnDiskAndAreHiddenFromTheBrowser() throws Exception {
+        var store = new ReplayStore(directory);
+        var available = match(new UUID(3, 1), 1);
+        var unavailable = match(new UUID(3, 2), 1);
+        store.save(available);
+        store.save(unavailable);
+        Path archive = directory.resolve(unavailable.id() + ".json");
+        Path header = directory.resolve("by-player").resolve(owner.toString()).resolve(unavailable.id() + ".json");
+        String originalArchive = Files.readString(archive);
+        String originalHeader = Files.readString(header);
+        String hiddenArchive = originalArchive.replace("\"variant\":\"RIICHI\"", "\"variant\":\"UNINSTALLED_VARIANT\"");
+        String hiddenHeader = originalHeader.replace("\"variant\":\"RIICHI\"", "\"variant\":\"UNINSTALLED_VARIANT\"");
+        Files.writeString(archive, hiddenArchive);
+        assertThrows(IOException.class, () -> store.load(owner, unavailable.id()));
+        Files.writeString(header, hiddenHeader);
+        assertEquals(List.of(available.header()), store.list(owner, 0, "", false).matches());
+        Files.writeString(archive, originalArchive);
+        assertThrows(IOException.class, () -> store.load(owner, unavailable.id()));
+        Files.writeString(archive, hiddenArchive);
+        assertEquals(hiddenArchive, Files.readString(archive));
+        assertEquals(hiddenHeader, Files.readString(header));
+
+        Files.writeString(archive, originalArchive);
+        Files.writeString(header, originalHeader);
+        assertEquals(unavailable, store.load(owner, unavailable.id()));
     }
 
     @Test void deletionIsPrivateDurableAndNotUndoneByLaterHands() throws Exception {

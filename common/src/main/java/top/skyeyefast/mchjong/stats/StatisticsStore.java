@@ -1,17 +1,24 @@
 package top.skyeyefast.mchjong.stats;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonNull;
+import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.Comparator;
-import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 import java.util.UUID;
+import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
+import top.skyeyefast.mchjong.engine.StrictJson;
 import top.skyeyefast.mchjong.engine.stats.MatchSummary;
 import top.skyeyefast.mchjong.replay.ReplayStore;
 
@@ -28,10 +35,20 @@ public final class StatisticsStore {
 
     public record Archive(int format, String name, List<MatchSummary> matches) {
         public Archive {
-            if (format != FORMAT || name == null || ReplayMatch.isBlankName(name) || name.length() > 128 || matches.isEmpty()
-                || matches.stream().map(MatchSummary::matchId).distinct().count() != matches.size())
+            validateHeader(format, name, matches);
+            if (matches.stream().map(MatchSummary::matchId).distinct().count() != matches.size())
                 throw new IllegalArgumentException("Invalid statistics archive");
             matches = List.copyOf(matches);
+        }
+    }
+
+    private record StoredArchive(int format, String name, List<JsonObject> matches) {
+        StoredArchive { validateHeader(format, name, matches); }
+    }
+
+    private record Loaded(String name, Map<UUID, MatchSummary> summaries, Map<UUID, JsonObject> unavailable) {
+        Archive visible() {
+            return summaries.isEmpty() ? null : new Archive(FORMAT, name, List.copyOf(summaries.values()));
         }
     }
 
@@ -40,17 +57,44 @@ public final class StatisticsStore {
 
     private final Path root;
     private final Gson json;
+    private final Gson archiveWriter;
 
     public StatisticsStore(Path root, Gson json) {
         this.root = root;
         this.json = json;
+        archiveWriter = json.newBuilder().serializeNulls().create();
     }
 
     public Archive load(UUID player) throws IOException {
+        return read(player).visible();
+    }
+
+    private Loaded read(UUID player) throws IOException {
+        var summaries = new LinkedHashMap<UUID, MatchSummary>();
+        var unavailable = new LinkedHashMap<UUID, JsonObject>();
         try {
-            return Objects.requireNonNull(json.fromJson(Files.readString(file(player)), Archive.class));
+            var archive = Objects.requireNonNull(json.fromJson(Files.readString(file(player)), StoredArchive.class));
+            var ids = new HashSet<UUID>();
+            for (var record : archive.matches()) {
+                UUID id;
+                try {
+                    var summary = Objects.requireNonNull(json.fromJson(record, MatchSummary.class));
+                    id = summary.matchId();
+                    summaries.put(id, summary);
+                } catch (RuntimeException invalid) {
+                    if (!MahjongVariant.UnknownName.caused(invalid)) throw invalid;
+                    // Older writers can omit the nullable best win. Keep the original tree for writing.
+                    var fields = record.deepCopy();
+                    if (!fields.has("bestWin")) fields.add("bestWin", JsonNull.INSTANCE);
+                    StrictJson.requireFields(fields, MatchSummary.class);
+                    id = Objects.requireNonNull(json.fromJson(record.get("matchId"), UUID.class));
+                    unavailable.put(id, record);
+                }
+                if (!ids.add(id)) throw new IllegalArgumentException("Duplicate statistics match ID: " + id);
+            }
+            return new Loaded(archive.name(), summaries, unavailable);
         } catch (NoSuchFileException missing) {
-            return null;
+            return new Loaded(null, summaries, unavailable);
         } catch (RuntimeException invalid) {
             throw new IOException("Invalid statistics archive for " + player, invalid);
         }
@@ -61,16 +105,14 @@ public final class StatisticsStore {
     }
 
     Write upsert(UUID player, List<Update> updates) throws IOException {
-        Archive before = load(player);
-        var summaries = new HashMap<UUID, MatchSummary>();
-        String name = before == null ? null : before.name();
-        long latestStart = 0;
-        if (before != null) for (var summary : before.matches()) {
-            summaries.put(summary.matchId(), summary);
-            latestStart = Math.max(latestStart, summary.startedAt());
-        }
+        var stored = read(player);
+        Archive before = stored.visible();
+        var summaries = new TreeMap<>(stored.summaries());
+        String name = stored.name();
+        long latestStart = summaries.values().stream().mapToLong(MatchSummary::startedAt).max().orElse(0);
         for (var update : updates) {
             var summary = update.summary();
+            if (stored.unavailable().containsKey(summary.matchId())) continue;
             var previous = summaries.get(summary.matchId());
             if (previous != null && new Revision(summary).compareTo(new Revision(previous)) < 0) continue;
             summaries.put(summary.matchId(), summary);
@@ -79,11 +121,18 @@ public final class StatisticsStore {
                 latestStart = summary.startedAt();
             }
         }
-        var after = new Archive(FORMAT, name, summaries.values().stream()
-            .sorted(Comparator.comparing(MatchSummary::matchId)).toList());
-        if (after.equals(before)) return new Write(before, false);
-        ReplayStore.atomicWrite(file(player), json.toJson(after).getBytes(StandardCharsets.UTF_8));
+        var after = summaries.isEmpty() ? null : new Archive(FORMAT, name, List.copyOf(summaries.values()));
+        if (Objects.equals(after, before)) return new Write(before, false);
+        var records = new TreeMap<>(stored.unavailable());
+        summaries.forEach((id, summary) -> records.put(id, json.toJsonTree(summary).getAsJsonObject()));
+        var output = new StoredArchive(FORMAT, name, List.copyOf(records.values()));
+        ReplayStore.atomicWrite(file(player), archiveWriter.toJson(output).getBytes(StandardCharsets.UTF_8));
         return new Write(after, true);
+    }
+
+    private static void validateHeader(int format, String name, List<?> matches) {
+        if (format != FORMAT || name == null || ReplayMatch.isBlankName(name) || name.length() > 128 || matches.isEmpty())
+            throw new IllegalArgumentException("Invalid statistics archive");
     }
 
     private Path file(UUID player) { return root.resolve(player + ".json"); }

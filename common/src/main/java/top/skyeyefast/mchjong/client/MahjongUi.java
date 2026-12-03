@@ -6,6 +6,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import top.skyeyefast.mchjong.engine.VariantApi;
 import top.skyeyefast.mchjong.platform.ResourceIds;
 
 /**
@@ -33,6 +34,7 @@ public final class MahjongUi {
     /** A row picked out from its list without being the viewer's own. */
     public static final int SELECTED = 0xff1c4a3f;
     public static final int TEXT = 0xfff1ead6;
+    @VariantApi
     public static final int MUTED = 0xffaac6b8;
     public static final int DISABLED = 0xff7f948c;
     /** Brass: names set apart inside text, first place, scroll thumbs and focus. */
@@ -304,6 +306,7 @@ public final class MahjongUi {
         g.pose().popPose();
     }
 
+    @VariantApi
     public static void text(GuiGraphics g, Font font, Component message, int x, int y, int width, int color, boolean centered) {
         text(g, font, message, x, y, width, color, centered, false);
     }

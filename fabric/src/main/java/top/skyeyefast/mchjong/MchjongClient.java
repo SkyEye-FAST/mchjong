@@ -5,17 +5,20 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import top.skyeyefast.mchjong.client.ClientRiichiNetworking;
+import top.skyeyefast.mchjong.client.ClientVariantDefinitions;
+import top.skyeyefast.mchjong.client.ClientVariantModule;
 import top.skyeyefast.mchjong.client.MahjongTableRenderer;
 import top.skyeyefast.mchjong.client.SeatRenderer;
-import top.skyeyefast.mchjong.hongkong.client.HongKongClientModule;
 import top.skyeyefast.mchjong.network.RiichiViewPayload;
 import top.skyeyefast.mchjong.network.TablePayloadVariants;
 import top.skyeyefast.mchjong.network.TableViewPayload;
+import top.skyeyefast.mchjong.network.VariantListPayload;
+import top.skyeyefast.mchjong.variant.VariantModules;
 import top.skyeyefast.mchjong.world.MahjongContent;
 
 public final class MchjongClient implements ClientModInitializer {
     @Override public void onInitializeClient() {
-        HongKongClientModule.register();
+        VariantModules.register(ClientVariantModule.class, ClientVariantModule::register);
         boolean patchouli = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("patchouli");
         if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("touhou_little_maid"))
             top.skyeyefast.mchjong.compat.maid.client.MaidSeatMounts.register();
@@ -65,6 +68,10 @@ public final class MchjongClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(TableViewPayload.TYPE, (client, handler, buffer, sender) -> {
             var payload = TableViewPayload.decode(buffer);
             client.execute(() -> TablePayloadVariants.receive(payload));
+        });
+        ClientPlayNetworking.registerGlobalReceiver(VariantListPayload.TYPE, (client, handler, buffer, sender) -> {
+            var payload = VariantListPayload.decode(buffer);
+            client.execute(() -> ClientVariantDefinitions.receive(payload, handler.getConnection()));
         });
         ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.VoiceAppearancePayload.TYPE, (client, handler, buffer, sender) -> {
             var payload = top.skyeyefast.mchjong.network.VoiceAppearancePayload.decode(buffer);

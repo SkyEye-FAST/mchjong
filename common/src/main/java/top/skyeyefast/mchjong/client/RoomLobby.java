@@ -14,6 +14,7 @@ import top.skyeyefast.mchjong.engine.PlayerPresence;
 import top.skyeyefast.mchjong.engine.RoomAction;
 import top.skyeyefast.mchjong.engine.RoomSeating;
 import top.skyeyefast.mchjong.engine.TableRoomView;
+import top.skyeyefast.mchjong.engine.VariantApi;
 import top.skyeyefast.mchjong.network.TableSessionControlPayload;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
@@ -30,6 +31,7 @@ public final class RoomLobby {
     private boolean pending;
     private Layout layout;
 
+    @VariantApi
     public record Option(Component label, Component value, Boolean checked, boolean enabled, Component description, Runnable action) {
         Component message() {
             return value.getString().equals("›") ? label : Component.translatable("settings.mchjong.toggle", label,
@@ -115,7 +117,7 @@ public final class RoomLobby {
 
         // Left column: the rules stand as tiles, the chosen one face up; the links below are rows of one list.
         var variants = new ArrayList<MahjongButton>();
-        var definitions = ClientVariantDefinitions.all();
+        var definitions = ClientVariantDefinitions.available();
         for (var definition : definitions) {
             var button = RoomLobbyControls.variantButton(pos, room, definition, 0, 0, side,
                 () -> { pending = true; rebuild.run(); }).navigation();
@@ -314,6 +316,7 @@ public final class RoomLobby {
         return RoomMembers.botName(room, RoomMembers.externalBots(table()), seat);
     }
 
+    @VariantApi
     public static boolean host(TableRoomView room) { return room.viewerSeat() >= 0 && room.viewerSeat() == room.host() && room.exitVote() == null; }
 
     static List<Option> options(Screen parent, BlockPos pos, TableRoomView room) {

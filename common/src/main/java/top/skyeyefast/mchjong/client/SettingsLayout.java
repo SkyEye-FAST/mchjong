@@ -3,8 +3,10 @@ package top.skyeyefast.mchjong.client;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import top.skyeyefast.mchjong.engine.VariantApi;
 
 /** Shared floating panel, category rail, option rows and footer geometry. */
+@VariantApi
 public record SettingsLayout(int left, int top, int span, int rail, int height) {
     public static SettingsLayout of(int width, int height, int navigationHeight, int contentHeight) {
         int span = Math.min(464, width - 32);

@@ -39,7 +39,7 @@ public final class YakuSetCodec {
         validate(json);
         var root = JsonParser.parseString(json).getAsJsonObject();
         fields(root, Set.of("variant", "name", "awards"), Set.of());
-        var variant = MahjongVariant.valueOf(string(root.get("variant")).toUpperCase(Locale.ROOT));
+        String variantName = string(root.get("variant")).toUpperCase(Locale.ROOT);
         var awards = new ArrayList<YakuSet.Definition>();
         for (var entry : root.getAsJsonArray("awards")) {
             var a = entry.getAsJsonObject();
@@ -55,7 +55,8 @@ public final class YakuSetCodec {
                 condition(a.getAsJsonObject("when")), new YakuSet.Reward(unit, closed, open),
                 a.has("excludes") ? strings(a.get("excludes")) : List.of()));
         }
-        var value = new YakuSet(id, variant, text(root.get("name")), awards);
+        var name = text(root.get("name"));
+        var value = new YakuSet(id, MahjongVariant.valueOf(variantName), name, awards);
         encode(value);
         return value;
     }

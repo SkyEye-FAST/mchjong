@@ -1,23 +1,30 @@
 plugins {
     id 'java'
+    id 'maven-publish'
+    id 'signing'
     id 'com.gradleup.shadow' version "${shadow_version}"
+    id 'com.gradleup.nmcp' version "${nmcp_version}"
+    id 'com.gradleup.nmcp.aggregation' version "${nmcp_version}"
 }
 
 group = rootProject.maven_group
 version = rootProject.mod_version
 base.archivesName = 'mchjong-engine'
+java.toolchain.languageVersion = JavaLanguageVersion.of(java_version.toInteger())
 
 // Loaders embed one library jar that holds the engine, the bundled variant modules and their
 // private runtime under one relocation pass. Minecraft supplies Gson.
 dependencies {
     implementation project(':engine')
     implementation project(':hongkong')
+    nmcpAggregation project(':bundle')
 }
 
 jar { archiveClassifier = 'empty' }
 
 shadowJar {
     archiveClassifier = ''
+    from(rootProject.files('LICENSE', 'NOTICE.md'))
     addMultiReleaseAttribute = false
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
     relocate 'mahjongutils', 'top.skyeyefast.mchjong.internal.mahjongutils'
@@ -44,4 +51,116 @@ configurations {
         canBeResolved = false
         outgoing.artifact(tasks.named('shadowJar'))
     }
+}
+
+def engineSources = files({
+    [project(':engine'), project(':hongkong')].collect { module ->
+        module.sourceSets.main.allSource.matching { include '**/*.java', '**/*.kt' }
+    }
+})
+
+tasks.register('sourcesJar', Jar) {
+    archiveClassifier = 'sources'
+    from(engineSources, rootProject.files('LICENSE', 'NOTICE.md'))
+}
+
+javadoc {
+    source engineSources
+    include '**/*.java'
+    classpath = configurations.runtimeClasspath
+    options.encoding = 'UTF-8'
+    options.addStringOption('Xdoclint:none', '-quiet')
+}
+
+tasks.register('javadocJar', Jar) {
+    archiveClassifier = 'javadoc'
+    from(tasks.named('javadoc'), rootProject.files('LICENSE', 'NOTICE.md'))
+}
+
+def engineVersion = "${mod_version}+${minecraft_version}"
+def repositoryUrl = 'https://github.com/SkyEye-FAST/mchjong'
+publishing {
+    publications {
+        engine(MavenPublication) {
+            groupId = 'top.skyeyefast'
+            artifactId = 'mchjong-engine'
+            version = engineVersion
+            artifact tasks.named('shadowJar')
+            artifact tasks.named('sourcesJar')
+            artifact tasks.named('javadocJar')
+            pom {
+                name = 'MChjong Engine'
+                description = 'Mahjong rules, scoring, and variant APIs for MChjong.'
+                url = repositoryUrl
+                licenses {
+                    license {
+                        name = 'Apache License 2.0'
+                        url = 'https://www.apache.org/licenses/LICENSE-2.0'
+                        distribution = 'repo'
+                    }
+                }
+                developers {
+                    developer {
+                        id = 'SkyEye-FAST'
+                        name = 'SkyEye_FAST'
+                        email = 'skyeyefast@foxmail.com'
+                        url = 'https://github.com/SkyEye-FAST'
+                    }
+                }
+                scm {
+                    connection = "scm:git:${repositoryUrl}.git"
+                    developerConnection = 'scm:git:ssh://git@github.com/SkyEye-FAST/mchjong.git'
+                    url = repositoryUrl
+                }
+            }
+        }
+    }
+}
+
+def centralCredentialVariables = [
+    centralPortalUsername: 'CENTRAL_PORTAL_USERNAME',
+    centralPortalPassword: 'CENTRAL_PORTAL_PASSWORD',
+    signingKey: 'MAVEN_CENTRAL_SIGNING_KEY',
+    signingPassword: 'MAVEN_CENTRAL_SIGNING_PASSWORD'
+]
+def centralCredentials = centralCredentialVariables.collectEntries { property, variable ->
+    [(property): providers.gradleProperty(property).orElse(providers.environmentVariable(variable))]
+}
+
+def requireCentralCredentials = {
+    def missing = centralCredentials.findAll { property, value -> value.getOrElse('').isBlank() }.keySet()
+    if (missing) {
+        def names = missing.collect { property -> "${centralCredentialVariables[property]} or ${property}" }
+        throw new GradleException('Missing Maven Central credentials. Set ' + names.join(', '))
+    }
+}
+
+tasks.register('verifyCentralPublishingCredentials') {
+    group = 'verification'
+    description = 'Checks the Central Portal token and in-memory signing credentials.'
+    doLast { requireCentralCredentials() }
+}
+
+nmcpAggregation {
+    centralPortal {
+        username.set(centralCredentials.centralPortalUsername.orElse(''))
+        password.set(centralCredentials.centralPortalPassword.orElse(''))
+        publishingType.set('AUTOMATIC')
+        publicationName.set("top.skyeyefast:mchjong-engine:${engineVersion}")
+    }
+}
+
+def uploadingToCentral = { gradle.taskGraph.hasTask("${project.path}:nmcpPublishAggregationToCentralPortal") }
+gradle.taskGraph.whenReady {
+    if (uploadingToCentral() && !gradle.startParameter.dryRun) {
+        requireCentralCredentials()
+    }
+}
+signing {
+    useInMemoryPgpKeys(centralCredentials.signingKey.orNull, centralCredentials.signingPassword.orNull)
+    required = uploadingToCentral
+    sign publishing.publications.engine
+}
+tasks.withType(Sign).configureEach {
+    onlyIf('signing is reserved for Central Portal uploads') { uploadingToCentral() }
 }

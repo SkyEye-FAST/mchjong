@@ -7,6 +7,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.game.ServerboundCustomPayloadPacket;
+import top.skyeyefast.mchjong.engine.VariantApi;
 
 /** Loader wire encoding; payload contents and authorization remain shared. */
 public final class PayloadPackets {
@@ -23,6 +24,7 @@ public final class PayloadPackets {
         PayloadPackets.clientbound = Objects.requireNonNull(clientbound);
     }
 
+    @VariantApi
     public static Packet<?> serverbound(MahjongPayload payload) { return serverbound.apply(payload); }
     public static Packet<?> clientbound(MahjongPayload payload) { return clientbound.apply(payload); }
 

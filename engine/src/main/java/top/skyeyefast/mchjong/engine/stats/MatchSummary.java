@@ -7,11 +7,13 @@ import java.util.Objects;
 import java.util.UUID;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
+import top.skyeyefast.mchjong.engine.VariantApi;
 import top.skyeyefast.mchjong.engine.VariantDefinitions;
 import top.skyeyefast.mchjong.engine.YakuSelection;
 import top.skyeyefast.mchjong.engine.YakuSet;
 
 /** A player's settled hands in one match, including snapshots of unfinished matches. */
+@VariantApi
 public record MatchSummary(UUID matchId, MahjongVariant variant, int players, long startedAt, long updatedAt,
                            boolean complete, int seat, int rank, double finalScore, long finalPoints,
                            int hands, int dealerHands, int wins, int selfDrawWins, int dealIns,
