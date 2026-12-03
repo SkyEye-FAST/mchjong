@@ -35,8 +35,7 @@ for loader availability. Patchouli uses `-PwithPatchouli=true`. Dependency versi
 | --- | --- |
 | `engine` | Rules, scoring adapters, game and room state, bot decisions and replay records; no Minecraft dependency |
 | `common` | Shared Minecraft items, worlds, networking, menus, rendering and localization |
-| `hongkong` | Hong Kong mahjong variant module with its engine half in `hongkong/src` and its Minecraft half in `hongkong/common/src` |
-| `bundle` | The embedded library JAR published to Maven Central, containing the engine, the variant modules' engine halves and their relocated private runtime |
+| `bundle` | The embedded library JAR published to Maven Central, containing the engine and its relocated private runtime |
 | `fabric`, `forge` | Platform registration and lifecycle adapters |
 | `art` | Asset and server-data generators |
 
@@ -50,17 +49,10 @@ MChjong integrates those libraries with its own game progression, room settings
 and physical tables. Consult the library documentation for scoring behavior
 instead of maintaining another copy here.
 
-Variant modules depend on the core. Keep `engine` and `common` free of module
-references. A module may use only core declarations marked `@VariantApi`, the
-experimental [Variant API](VARIANT_API.md) available to other mods. Record
-additions and changes to marked declarations in the changelog. List a module's
-`VariantModule` and `ClientVariantModule` in `META-INF/services`. The loaders'
-entry points call them before anything reads a variant registry. The first read
-freezes the registry, and later registrations fail. Keep a module's engine and
-Minecraft halves in different packages. The engine half goes into the bundle,
-and Forge profiles that load it as a separate library JAR reject split packages.
-Language strings of a bundled module stay in the shared language files, which
-hold one file per locale.
+Other mods add variants through the declarations marked `@VariantApi`, the
+experimental API described in [Variant API](VARIANT_API.md). Marking another
+declaration or changing a marked one changes that API, so record it in the
+changelog.
 
 This profile uses native ItemStack NBT, recipe serializers and payload buffers
 for Minecraft 1.20.1. Fabric publishes a remapped JAR; Forge publishes a

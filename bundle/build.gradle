@@ -12,11 +12,10 @@ version = rootProject.mod_version
 base.archivesName = 'mchjong-engine'
 java.toolchain.languageVersion = JavaLanguageVersion.of(java_version.toInteger())
 
-// Loaders embed one library jar that holds the engine, the bundled variant modules and their
-// private runtime under one relocation pass. Minecraft supplies Gson.
+// Loaders embed one library jar that holds the engine and its relocated private runtime.
+// Minecraft supplies Gson.
 dependencies {
     implementation project(':engine')
-    implementation project(':hongkong')
     nmcpAggregation project(':bundle')
 }
 
@@ -54,9 +53,7 @@ configurations {
 }
 
 def engineSources = files({
-    [project(':engine'), project(':hongkong')].collect { module ->
-        module.sourceSets.main.allSource.matching { include '**/*.java', '**/*.kt' }
-    }
+    project(':engine').sourceSets.main.allSource.matching { include '**/*.java', '**/*.kt' }
 })
 
 tasks.register('sourcesJar', Jar) {

@@ -21,6 +21,7 @@ public final class TablePayloadVariants {
         register(MahjongVariant.SICHUAN, new SichuanTablePayloads());
         register(MahjongVariant.TAIWAN, new TaiwanTablePayloads());
         register(top.skyeyefast.mchjong.engine.ZungJungDefinition.ZUNG_JUNG, new ZungJungTablePayloads());
+        register(top.skyeyefast.mchjong.engine.HongKongDefinition.HONG_KONG, new HongKongTablePayloads());
     }
 
     private TablePayloadVariants() {}
