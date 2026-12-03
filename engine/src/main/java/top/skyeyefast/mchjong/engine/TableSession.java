@@ -333,22 +333,26 @@ public abstract class TableSession {
     /**
      * Creates a lobby session for another variant without changing this session; the caller installs it.
      * Retains human identities at seats within the new capacity, the host, seed, world policy and hint setting.
+     * Built-in and external computer players become the new variant's default built-in computer player when the
+     * world allows them. Companions leave; their entities rejoin by themselves where the new variant accepts them.
      * Presence is not copied; rules, equipment and seating preparation start fresh with a new incarnation.
      * Returns null for an unchanged variant or a rejected request. Only the current host may switch a
-     * bot-free lobby in the gathering stage, using its current incarnation and room decision.
+     * lobby in the gathering stage, using its current incarnation and room decision.
      */
     public TableSession selectVariant(UUID actor, UUID incarnation, long expectedDecision, MahjongVariant selected) {
         if (!this.incarnation.equals(incarnation) || selected == null || selected == variant || !lobby() || !isHost(actor)
             || expectedDecision != decision || exitVote != null
             || seating.stage != RoomSeating.Stage.GATHERING) return null;
-        for (Participant participant : participants) if (participant.bot) return null;
         TableSession replacement = VariantDefinitions.get(selected).createSession(tableId, seed);
-        for (int seat = 0; seat < replacement.capacity; seat++)
-            if (seat < capacity && participants[seat].id != null)
-                replacement.participants[seat] = Participant.restore(participants[seat].snapshot());
+        replacement.worldPolicy = worldPolicy;
+        for (int seat = 0; seat < Math.min(capacity, replacement.capacity); seat++) {
+            var member = participants[seat];
+            if (member.id == null || member.entityBot) continue;
+            if (!member.bot) replacement.participants[seat] = Participant.restore(member.snapshot());
+            else if (replacement.allowsBots()) replacement.setBot(seat, BotDifficulty.EASY);
+        }
         replacement.hostId = hostId;
         replacement.removedPlayers.addAll(removedPlayers);
-        replacement.worldPolicy = worldPolicy;
         replacement.debug = debug;
         replacement.configureEquipment(manual, List.of());
         replacement.revision = revision;

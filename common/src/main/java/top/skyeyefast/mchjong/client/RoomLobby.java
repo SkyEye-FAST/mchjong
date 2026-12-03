@@ -20,6 +20,13 @@ import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 /** One preparation flow for every rule, with independent variant navigation and a single next step. */
 public final class RoomLobby {
+    /**
+     * The view of the last lobby shown. Changing the variant replaces the lobby screen, and the next lobby of the same
+     * table continues from this view.
+     */
+    private record View(BlockPos pos, int tab, int variantScroll) {}
+    private static View lastView;
+
     private final Screen parent;
     private final BlockPos pos;
     private final Runnable rebuild;
@@ -81,7 +88,13 @@ public final class RoomLobby {
         this.parent = parent;
         this.pos = pos;
         this.rebuild = rebuild;
+        if (lastView != null && lastView.pos().equals(pos)) {
+            tab = lastView.tab();
+            variantScroll = lastView.variantScroll();
+        }
     }
+
+    private void remember() { lastView = new View(pos, tab, variantScroll); }
 
     void receivedView() { pending = false; }
 
@@ -125,7 +138,7 @@ public final class RoomLobby {
             variants.add(button);
         }
         var variantList = new RoomVariantList(left, layout.contentTop(), side, layout.linksTop() - 8 - layout.contentTop(),
-            variants, variantScroll, value -> variantScroll = value);
+            variants, variantScroll, value -> { variantScroll = value; remember(); });
         if (selectedVariant != room.variant()) variantList.reveal(definitions.indexOf(ClientVariantDefinitions.get(room.variant())));
         selectedVariant = room.variant();
         buttons.add(variantList);
@@ -133,7 +146,7 @@ public final class RoomLobby {
         int linkY = layout.linksTop(), other = 1 - tab;
         var more = Component.literal("›");
         buttons.add(RoomLobbyControls.button(Component.translatable(other == 0 ? "room.mchjong.participants" : "lobby.mchjong.match_settings"),
-            left, linkY, side, Layout.LINK, () -> { tab = other; this.page = 0; rebuild.run(); })
+            left, linkY, side, Layout.LINK, () -> { tab = other; this.page = 0; remember(); rebuild.run(); })
             .option(Component.translatable(other == 0 ? "room.mchjong.participants" : "lobby.mchjong.match_settings"), more));
         var invite = RoomLobbyControls.button(Component.translatable("ui.mchjong.invite"), left, linkY + Layout.LINK, side, Layout.LINK,
             () -> client.setScreen(new TableInviteScreen(parent, pos))).option(Component.translatable("ui.mchjong.invite"), more);

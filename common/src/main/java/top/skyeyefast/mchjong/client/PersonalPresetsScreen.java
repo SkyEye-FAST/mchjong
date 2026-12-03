@@ -31,23 +31,24 @@ public final class PersonalPresetsScreen extends Screen implements TableChildScr
     @Override protected void init() {
         clearWidgets();
         presetRevision = PresetSource.revision();
-        layout = SettingsLayout.of(width, height, 0, 48 + Math.max(1, choices().size()) * 22);
+        layout = SettingsLayout.of(width, height, 2 * 24, 24 + Math.max(1, choices().size()) * 22);
         contentLeft = layout.bodyLeft();
         contentSpan = layout.bodyWidth();
         previewWidth = tab == 0 ? Math.min(88, contentSpan / 4) : 0;
+        // The preset kind is the category rail; the source only filters the list beside it.
         for (int category = 0; category < 2; category++) {
             int index = category;
             addRenderableWidget(MahjongButton.create(Component.translatable(category == 0 ? "settings.mchjong.stick_preset" : "settings.mchjong.voice_preset"), ignored -> {
                 tab = index; page = 0; init();
-            }).bounds(contentLeft + category * (contentSpan + 4) / 2, layout.contentTop(), (contentSpan - 4) / 2, 20)
+            }).bounds(layout.left(), layout.contentTop() + category * 24, layout.rail(), 22)
                 .build().navigation().selected(tab == category));
         }
         for (int origin = 0; origin < 2; origin++) {
             PresetSource choice = origin == 0 ? PresetSource.SERVER : PresetSource.LOCAL;
             addRenderableWidget(MahjongButton.create(choice.label(), ignored -> {
                 source = choice; page = 0; init();
-            }).bounds(contentLeft + origin * (contentSpan + 4) / 2, layout.contentTop() + 24, (contentSpan - 4) / 2, 20)
-                .build().navigation().selected(source == choice));
+            }).bounds(contentLeft + origin * (contentSpan + 4) / 2, layout.contentTop(), (contentSpan - 4) / 2, 20)
+                .build().selected(source == choice));
         }
         var choices = choices();
         int rows = rows();
@@ -119,7 +120,7 @@ public final class PersonalPresetsScreen extends Screen implements TableChildScr
         return (tab == 0 ? RiichiStickPresets.choices() : VoicePresets.choices()).stream()
             .filter(id -> source.includes(tab == 0 ? RiichiStickPresets.source(id) : VoicePresets.source(id))).toList();
     }
-    private int listTop() { return layout.contentTop() + 48; }
+    private int listTop() { return layout.contentTop() + 24; }
     private int rows() { return Math.max(1, (layout.paging() - listTop()) / 22); }
     @Override public void tick() { if (presetRevision != PresetSource.revision()) init(); }
     @Override public void onClose() { minecraft.setScreen(parent); }
