@@ -82,7 +82,7 @@ registries freeze at their first read, and a registration after that fails. For
 the same reason, do not call the registries from your own mod's initializer, and
 do not read them during initialization, for example through
 `MahjongVariant.values()`. MChjong's own variants come first, followed by other
-mods' variants in the order of their module class names.
+mods' variants in order of their fully qualified module class names.
 
 ## Language strings
 

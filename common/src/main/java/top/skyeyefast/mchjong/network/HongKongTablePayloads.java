@@ -13,6 +13,8 @@ import top.skyeyefast.mchjong.engine.TableSession;
 import top.skyeyefast.mchjong.engine.TimeControl;
 
 public final class HongKongTablePayloads implements TablePayloadVariants.Variant {
+    HongKongTablePayloads() {}
+
     public record View(String view, HongKongRules rules, TimeControl timeControl) implements TableViewPayload.Body {
         public View {
             Objects.requireNonNull(view);

@@ -14,7 +14,7 @@ class ZungJungSessionTest {
     @Test void fourBotsCompleteSixteenHandsWithConsistentScoresAndReplay() {
         var variant = ZungJungDefinition.ZUNG_JUNG;
         var variants = MahjongVariant.values();
-        assertEquals(variant, variants.get(variants.indexOf(MahjongVariant.TAIWAN) + 1));
+        assertEquals(variant, variants.get(variants.indexOf(HongKongDefinition.HONG_KONG) + 1));
         var session = (ZungJungSession) VariantDefinitions.createDebugSession(TABLE, 31, variant, "");
         assertEquals(PaymentMedium.SCORING_CARDS, session.paymentMedium());
         assertEquals(2, session.diceCount());

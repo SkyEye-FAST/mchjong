@@ -16,7 +16,7 @@ class HongKongSessionTest {
 
     @Test void theRegistryFreezesAtItsFirstRead() {
         var names = MahjongVariant.values().stream().map(MahjongVariant::name).toList();
-        assertEquals(List.of("RIICHI", "MCR", "SICHUAN", "TAIWAN", "ZUNG_JUNG", "HONG_KONG"), names);
+        assertEquals(List.of("RIICHI", "MCR", "SICHUAN", "TAIWAN", "HONG_KONG", "ZUNG_JUNG"), names);
         var failure = assertThrows(IllegalStateException.class, () -> VariantDefinitions.register(new HongKongDefinition()));
         assertEquals("Variant definitions are frozen", failure.getMessage());
         assertSame(HongKongDefinition.HONG_KONG, MahjongVariant.valueOf("HONG_KONG"));
