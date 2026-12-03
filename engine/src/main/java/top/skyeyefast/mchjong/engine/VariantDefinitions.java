@@ -17,8 +17,8 @@ public final class VariantDefinitions {
         register(new McrDefinition());
         register(new SichuanDefinition());
         register(new TaiwanDefinition());
-        register(new ZungJungDefinition());
         register(new HongKongDefinition());
+        register(new ZungJungDefinition());
     }
 
     private VariantDefinitions() {}

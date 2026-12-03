@@ -10,16 +10,10 @@ public final class HongKongCodec {
 
     private HongKongCodec() {}
 
-    public static String save(HongKongGame game) { return JSON.toJson(game.save()); }
+    static String save(HongKongGame game) { return JSON.toJson(game.save()); }
 
-    public static HongKongGame restore(String json) {
+    static HongKongGame restore(String json) {
         return HongKongGame.restore(StrictJson.decode(json, HongKongGameState.class, POSITION_LIMIT));
-    }
-
-    public static String encodeView(HongKongView view) { return JSON.toJson(view); }
-
-    public static HongKongView decodeView(String json) {
-        return StrictJson.decode(json, HongKongView.class, POSITION_LIMIT);
     }
 
     public static String encodeSessionView(HongKongSession.View view) { return JSON.toJson(view); }

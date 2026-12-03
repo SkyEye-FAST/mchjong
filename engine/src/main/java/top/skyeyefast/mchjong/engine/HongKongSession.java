@@ -24,7 +24,7 @@ public final class HongKongSession extends TableSession {
     private ReplayMatch replay;
     private final List<ReplayMatch> archiveQueue = new ArrayList<>();
 
-    public HongKongSession(UUID tableId, long seed) {
+    HongKongSession(UUID tableId, long seed) {
         this(tableId, seed, HongKongRules.DEFAULT);
     }
 
