@@ -5,8 +5,10 @@ import java.util.List;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.Meld;
 import top.skyeyefast.mchjong.engine.Tile;
+import top.skyeyefast.mchjong.engine.VariantApi;
 
 /** Shared ordering and geometry for the table mesh, HUD and action previews. */
+@VariantApi
 public record MeldLayout(List<Part> parts, double width, TileDimensions dimensions) {
     public record Part(int tile, double x, double z, boolean sideways, boolean back) {}
 

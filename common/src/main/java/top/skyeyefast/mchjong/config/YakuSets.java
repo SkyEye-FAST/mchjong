@@ -21,7 +21,6 @@ public final class YakuSets implements ResourceManagerReloadListener {
 
     @Override public void onResourceManagerReload(ResourceManager resources) {
         var entries = resources.listResources("mchjong/yaku_sets", id -> id.getPath().endsWith(".json"));
-        if (entries.size() >= YakuSetsPayload.MAX_SETS) throw new IllegalArgumentException("Too many custom award sets");
         var sets = new ArrayList<YakuSet>();
         sets.add(top.skyeyefast.mchjong.engine.BuiltinYakuSets.MAHJONG_SOUL_ANCIENT);
         for (var id : entries.keySet().stream().sorted().toList()) {
@@ -31,6 +30,8 @@ public final class YakuSets implements ResourceManagerReloadListener {
                 int length = 0, read;
                 while (length < data.length && (read = reader.read(data, length, data.length - length)) != -1) length += read;
                 sets.add(YakuSetCodec.parse(setId, new String(data, 0, length)));
+            } catch (MahjongVariant.UnknownName missing) {
+                // The other data-pack entries remain selectable.
             } catch (Exception invalid) {
                 throw new IllegalArgumentException("Invalid custom award set " + id, invalid);
             }

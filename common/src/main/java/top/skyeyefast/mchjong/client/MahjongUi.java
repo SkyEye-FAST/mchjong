@@ -5,6 +5,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import top.skyeyefast.mchjong.engine.VariantApi;
 
 /**
  * Shared visual vocabulary, taken from the table itself. A panel is felt inside a wooden frame; groups sit in grooves
@@ -31,6 +32,7 @@ public final class MahjongUi {
     /** A row picked out from its list without being the viewer's own. */
     public static final int SELECTED = 0xff1c4a3f;
     public static final int TEXT = 0xfff1ead6;
+    @VariantApi
     public static final int MUTED = 0xffaac6b8;
     public static final int DISABLED = 0xff7f948c;
     /** Brass: names set apart inside text, first place, scroll thumbs and focus. */
@@ -286,6 +288,7 @@ public final class MahjongUi {
         g.pose().popMatrix();
     }
 
+    @VariantApi
     public static void text(GuiGraphicsExtractor g, Font font, Component message, int x, int y, int width, int color, boolean centered) {
         text(g, font, message, x, y, width, color, centered, false);
     }

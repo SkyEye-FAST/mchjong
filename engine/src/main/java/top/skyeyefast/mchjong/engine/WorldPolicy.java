@@ -1,6 +1,7 @@
 package top.skyeyefast.mchjong.engine;
 
 /** Minecraft-independent runtime restrictions imposed by the hosting world. */
+@VariantApi
 public record WorldPolicy(boolean allowConvenienceHints, boolean allowExperienceRewards,
                           boolean deductNegativeExperience, int maxExperienceChange,
                           boolean replaysEnabled, boolean allowBots, boolean allowCompanionPlayers,

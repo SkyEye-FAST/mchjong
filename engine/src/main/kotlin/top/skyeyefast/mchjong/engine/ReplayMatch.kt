@@ -6,6 +6,7 @@ import java.util.UUID
 /** Completed hands only. Rule-specific records live in their own payloads. */
 @JvmRecord
 @JsonAdapter(ReplayJson.MatchAdapter::class)
+@VariantApi
 data class ReplayMatch(
     val id: UUID,
     val tableId: UUID,

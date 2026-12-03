@@ -35,7 +35,7 @@ for loader availability. Patchouli uses `-PwithPatchouli=true`. Dependency versi
 | `engine` | Rules, scoring adapters, game and room state, bot decisions and replay records; no Minecraft dependency |
 | `common` | Shared Minecraft items, worlds, networking, menus, rendering and localization |
 | `hongkong` | Hong Kong mahjong as a variant module outside the core: its engine half in `hongkong/src` and its Minecraft half in `hongkong/common/src` |
-| `bundle` | The single library jar the loaders embed: the engine, the variant modules and their relocated private runtime |
+| `bundle` | The single library jar the loaders embed and Maven Central publishes for other mods: the engine, the variant modules' engine halves and their relocated private runtime |
 | `fabric`, `neoforge` | Platform registration and lifecycle adapters |
 | `art` | Asset and server-data generators |
 
@@ -50,14 +50,16 @@ and physical tables. Consult the library documentation for scoring behavior
 instead of maintaining another copy here.
 
 A variant module depends on the core; `engine` and `common` never reference it. The
-module may use only core members that are public or protected, so widening a member
-for a module is a deliberate change to that boundary. The loaders' entry points
-register each module's engine definition and table payloads, and on the client its
-client definition, before anything reads a variant registry: the first read freezes
-a registry, and a later registration fails. Keep a module's engine and Minecraft
-halves in different packages, because the engine half ships in the embedded library
-jar and Forge and NeoForge reject a package split across two jars. Language strings
-stay in the shared language files, which hold one file per locale.
+module may use only core declarations marked `@VariantApi`, the experimental API that
+other mods use as well; see [Variant API](VARIANT_API.md). Marking another
+declaration for a module, or changing a marked one, changes that API, so record it
+in the changelog. A module's `VariantModule` and `ClientVariantModule` are listed in
+`META-INF/services`, and the loaders' entry points call them before anything reads a
+variant registry: the first read freezes a registry, and a later registration fails.
+Keep a module's engine and Minecraft halves in different packages, because the engine
+half ships in the embedded library jar and Forge and NeoForge reject a package split
+across two jars. Language strings of a bundled module stay in the shared language
+files, which hold one file per locale.
 
 Client actions are requests, not authority to change a game or inventory. The
 server must identify the sender and validate the table, permissions and current
@@ -194,6 +196,11 @@ links, and leave an empty Unreleased section for subsequent development.
 
 The [release workflow](https://github.com/SkyEye-FAST/mchjong/blob/main/.github/workflows/release.yml) removes the snapshot
 suffix for the published artifacts. It builds the tagged `main` revision and
-both pinned ports, then publishes to GitHub Releases, Modrinth and CurseForge.
-Publishing requires the `MODRINTH_TOKEN` and `CURSEFORGE_TOKEN` repository secrets.
+both pinned ports, uploads the engine of each Minecraft version to Maven Central
+as `top.skyeyefast:mchjong-engine:x.y.z+<Minecraft version>`, then publishes to
+GitHub Releases, Modrinth and CurseForge. Publishing requires the `MODRINTH_TOKEN`
+and `CURSEFORGE_TOKEN` repository secrets, and for Maven Central the
+`CENTRAL_PORTAL_USERNAME`, `CENTRAL_PORTAL_PASSWORD`, `MAVEN_CENTRAL_SIGNING_KEY`
+and `MAVEN_CENTRAL_SIGNING_PASSWORD` secrets. A rerun skips any engine version
+that Central already has or is still publishing.
 After publication, advance `main` to the next patch snapshot for development.

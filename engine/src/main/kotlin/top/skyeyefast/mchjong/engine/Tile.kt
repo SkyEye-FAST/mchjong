@@ -1,6 +1,7 @@
 package top.skyeyefast.mchjong.engine
 
 /** A tile ID identifies one physical tile. Ordinary kinds and flowers have separate domains. */
+@VariantApi
 object Tile {
     private const val RED_FLAG = 256
 

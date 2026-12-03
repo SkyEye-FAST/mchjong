@@ -3,6 +3,7 @@ package top.skyeyefast.mchjong.engine
 import java.util.Locale
 
 /** Composition of the full physical set, before removing 2–8 characters for sanma. */
+@VariantApi
 enum class RedFives(private val man: Int, private val pin: Int, private val sou: Int) {
     NONE(0, 0, 0),
     THREE(1, 1, 1),

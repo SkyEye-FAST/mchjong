@@ -16,8 +16,8 @@ import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import top.skyeyefast.mchjong.client.ClientRiichiNetworking;
-import top.skyeyefast.mchjong.hongkong.HongKongModule;
-import top.skyeyefast.mchjong.hongkong.client.HongKongClientModule;
+import top.skyeyefast.mchjong.client.ClientVariantDefinitions;
+import top.skyeyefast.mchjong.client.ClientVariantModule;
 import top.skyeyefast.mchjong.item.MahjongSupplies;
 import top.skyeyefast.mchjong.item.TileData;
 import top.skyeyefast.mchjong.item.TileMaterial;
@@ -30,6 +30,8 @@ import top.skyeyefast.mchjong.network.TableClockPayload;
 import top.skyeyefast.mchjong.network.TablePayloadVariants;
 import top.skyeyefast.mchjong.network.TableRulesPayload;
 import top.skyeyefast.mchjong.network.TableViewPayload;
+import top.skyeyefast.mchjong.network.VariantListPayload;
+import top.skyeyefast.mchjong.variant.VariantModules;
 import top.skyeyefast.mchjong.world.MahjongContent;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 import top.skyeyefast.mchjong.world.SeatEntity;
@@ -37,9 +39,9 @@ import top.skyeyefast.mchjong.world.SeatEntity;
 @Mod(MahjongContent.MOD_ID)
 public final class MchjongNeoForge {
     public MchjongNeoForge(IEventBus bus, net.neoforged.fml.ModContainer container) {
-        HongKongModule.register();
+        VariantModules.registerCommon();
         if (net.neoforged.fml.loading.FMLEnvironment.getDist() == net.neoforged.api.distmarker.Dist.CLIENT) {
-            HongKongClientModule.register();
+            VariantModules.register(ClientVariantModule.class, ClientVariantModule::register);
             MchjongNeoForgeClient.registerConfigScreen(container);
         }
         top.skyeyefast.mchjong.compat.maid.MaidData.register(bus);
@@ -61,6 +63,7 @@ public final class MchjongNeoForge {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
             (net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) -> {
                 if (event.getEntity() instanceof ServerPlayer player) {
+                    VariantListPayload.send(player);
                     top.skyeyefast.mchjong.config.ServerPresets.send(player);
                     if (net.neoforged.fml.ModList.get().isLoaded("patchouli"))
                         top.skyeyefast.mchjong.compat.patchouli.ManualGift.give(player);
@@ -128,7 +131,9 @@ public final class MchjongNeoForge {
     }
 
     private void payloads(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("20");
+        var registrar = event.registrar("21");
+        registrar.playToClient(VariantListPayload.TYPE, VariantListPayload.CODEC,
+            (payload, context) -> ClientVariantDefinitions.receive(payload, context.connection()));
         registrar.playToServer(top.skyeyefast.mchjong.network.VoiceChoicePayload.TYPE, top.skyeyefast.mchjong.network.VoiceChoicePayload.CODEC,
             (payload, context) -> { if (context.player() instanceof ServerPlayer player) payload.handle(player); });
         registrar.playToClient(top.skyeyefast.mchjong.network.VoiceAppearancePayload.TYPE, top.skyeyefast.mchjong.network.VoiceAppearancePayload.CODEC,

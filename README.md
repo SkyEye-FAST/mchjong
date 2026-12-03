@@ -274,7 +274,8 @@ without opening a table screen. Replays are also available through `/mchjong rep
 ## Documentation
 
 To add tile designs, recordings or custom scoring awards, see
-[Custom content](docs/ASSETS.md). For source builds and contributions, start with
+[Custom content](docs/ASSETS.md). To add a mahjong variant from another mod, see
+[Variant API](docs/VARIANT_API.md). For source builds and contributions, start with
 [Development](docs/DEVELOPMENT.md) and [AGENTS.md](AGENTS.md). Interface changes
 follow [UI guidance](docs/UI_STYLE.md), and localization follows [TERMS.md](TERMS.md).
 

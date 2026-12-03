@@ -23,6 +23,7 @@ import top.skyeyefast.mchjong.engine.TableRoomView;
 import top.skyeyefast.mchjong.engine.TableRules;
 import top.skyeyefast.mchjong.engine.TableSession;
 import top.skyeyefast.mchjong.engine.TimeControl;
+import top.skyeyefast.mchjong.engine.VariantApi;
 import top.skyeyefast.mchjong.network.NextHandPayload;
 import top.skyeyefast.mchjong.network.RiichiActionPayload;
 import top.skyeyefast.mchjong.network.TableActionPayload;
@@ -310,6 +311,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     }
 
     public ClientTableState clientState() { return clientState; }
+    @VariantApi
     public TableRoomView clientRoom() { return clientState == null ? null : clientState.room(); }
     public boolean acceptClientState(TableRoomView room, ClientTableState.Snapshot snapshot) {
         if (level == null || !level.isClientSide()) throw new IllegalStateException("Client table snapshot on server");
@@ -1013,6 +1015,11 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
                     .decode(java.nio.ByteBuffer.wrap(saved)).toString();
                 host = TableHost.restore(encoded);
                 unreadableSave = null;
+            } catch (MahjongVariant.UnknownName missing) {
+                host = null;
+                unreadableSave = null;
+                sentRevision = -1;
+                LOGGER.warn("Dropped mahjong table session at {} for missing variant {}", worldPosition, missing.variantName());
             } catch (RuntimeException | java.nio.charset.CharacterCodingException error) {
                 unreadableSave = saved;
                 host = null;

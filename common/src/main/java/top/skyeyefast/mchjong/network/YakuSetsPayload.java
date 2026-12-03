@@ -5,6 +5,7 @@ import java.util.List;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.YakuSet;
 import top.skyeyefast.mchjong.engine.YakuSetCodec;
 import top.skyeyefast.mchjong.world.MahjongContent;
@@ -32,7 +33,11 @@ public record YakuSetsPayload(List<YakuSet> sets) implements CustomPacketPayload
                 String json = buffer.readUtf(YakuSetCodec.MAX_CHARS);
                 total += json.length();
                 if (total > MAX_TOTAL_CHARS) throw new IllegalArgumentException("Custom award catalog exceeds limit");
-                sets.add(YakuSetCodec.decode(json));
+                try {
+                    sets.add(YakuSetCodec.decode(json));
+                } catch (IllegalArgumentException invalid) {
+                    if (!MahjongVariant.UnknownName.caused(invalid)) throw invalid;
+                }
             }
             return new YakuSetsPayload(sets);
         }

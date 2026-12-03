@@ -4,6 +4,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /** Public roster metadata. Presence is observed separately and is never persisted here. */
+@VariantApi
 public record TableParticipant(UUID id, String name, boolean bot, boolean entityBot,
                                BotDifficulty difficulty, String externalBotId, boolean ready) {
     public TableParticipant(UUID id, String name) {

@@ -11,6 +11,7 @@ import java.util.Locale;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
 import top.skyeyefast.mchjong.engine.ReplayCodec;
 
@@ -44,10 +45,13 @@ public final class ReplayStore {
 
     public ReplayMatch load(UUID player, UUID matchId) throws IOException {
         // The index is an early reject, not the authorization check.
-        if (Files.exists(deleted(player, matchId)) || !Files.isRegularFile(index(player).resolve(matchId + ".json")))
+        Path headerFile = index(player).resolve(matchId + ".json");
+        if (Files.exists(deleted(player, matchId)) || !Files.isRegularFile(headerFile))
             throw new IOException("Replay is not available to this player");
+        var header = read(headerFile, ReplayMatch.Header.class, 16 * 1024);
         ReplayMatch match = read(root.resolve(matchId + ".json"), ReplayMatch.class, MAX_BYTES);
-        if (!match.id().equals(matchId) || !match.permits(player) || match.handCount() == 0)
+        if (!header.id().equals(matchId) || header.variant() != match.variant()
+            || !match.id().equals(matchId) || !match.permits(player) || match.handCount() == 0)
             throw new IOException("Replay is not available to this player");
         try { ReplayCodec.validate(match); }
         catch (RuntimeException invalid) { throw new IOException("Invalid replay timeline", invalid); }
@@ -77,7 +81,8 @@ public final class ReplayStore {
                 try {
                     header = read(file, ReplayMatch.Header.class, 16 * 1024);
                 } catch (IOException invalid) {
-                    LOGGER.warn("Skipping unreadable replay index file {}", file, invalid);
+                    if (!MahjongVariant.UnknownName.caused(invalid))
+                        LOGGER.warn("Skipping unreadable replay index file {}", file, invalid);
                     continue;
                 }
                 if (!Files.exists(deleted(player, header.id())) && (query.isEmpty()

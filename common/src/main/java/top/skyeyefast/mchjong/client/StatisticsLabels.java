@@ -16,7 +16,7 @@ final class StatisticsLabels {
     private StatisticsLabels() {}
 
     static List<Group> groups() {
-        return ClientVariantDefinitions.all().stream().flatMap(definition -> VariantDefinitions.seatCounts(definition.variant())
+        return ClientVariantDefinitions.available().stream().flatMap(definition -> VariantDefinitions.seatCounts(definition.variant())
             .reversed().stream().map(players -> new Group(definition.variant(), players))).toList();
     }
 

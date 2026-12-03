@@ -8,8 +8,10 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.TableRules;
+import top.skyeyefast.mchjong.engine.VariantApi;
 import top.skyeyefast.mchjong.world.MahjongContent;
 
+@VariantApi
 public record TableRulesPayload(BlockPos pos, UUID tableId, UUID incarnation, long decision, Proposal proposal)
     implements CustomPacketPayload {
     public interface Proposal {

@@ -20,6 +20,7 @@ import java.util.WeakHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.LoggerFactory;
+import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
 import top.skyeyefast.mchjong.engine.TableSession;
 import top.skyeyefast.mchjong.engine.stats.MatchSummary;
@@ -282,6 +283,7 @@ final class StatisticsPersistence {
         } catch (NoSuchFileException missing) {
             return null;
         } catch (CharacterCodingException | RuntimeException malformed) {
+            if (MahjongVariant.UnknownName.caused(malformed)) return null;
             var invalid = file.resolveSibling(file.getFileName() + "." + UUID.randomUUID() + ".invalid");
             Files.move(file, invalid, StandardCopyOption.ATOMIC_MOVE);
             LOGGER.warn("Quarantined malformed mahjong statistics journal {}", invalid, malformed);

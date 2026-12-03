@@ -8,6 +8,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import top.skyeyefast.mchjong.client.ClientVariantDefinitions;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.TableSession;
+import top.skyeyefast.mchjong.engine.VariantApi;
 
 /** Registers each variant that uses the shared table view and rules packets. */
 public final class TablePayloadVariants {
@@ -25,6 +26,7 @@ public final class TablePayloadVariants {
     private TablePayloadVariants() {}
 
     /** Adds a payload variant during loader initialization, before the first lookup. */
+    @VariantApi
     public static synchronized void register(MahjongVariant variant, Variant codec) {
         if (frozen) throw new IllegalStateException("Table payload variants are frozen");
         Objects.requireNonNull(variant, "Missing table payload variant identity");
@@ -56,9 +58,10 @@ public final class TablePayloadVariants {
 
     /** Called by the client receiver on the game thread. */
     public static void receive(TableViewPayload payload) {
-        ClientVariantDefinitions.receive(payload);
+        if (!payload.ignored()) ClientVariantDefinitions.receive(payload);
     }
 
+    @VariantApi
     public interface Variant {
         TableViewPayload.Body project(TableSession session, UUID viewer);
         TableViewPayload.Body readView(RegistryFriendlyByteBuf buffer);

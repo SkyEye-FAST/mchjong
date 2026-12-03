@@ -3,6 +3,7 @@ package top.skyeyefast.mchjong.engine;
 import java.util.List;
 
 /** Completed hand records and standings for one ruleset. */
+@VariantApi
 public interface ReplayPayload {
     interface Hand {}
 

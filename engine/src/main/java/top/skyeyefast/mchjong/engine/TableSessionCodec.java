@@ -53,6 +53,8 @@ public final class TableSessionCodec {
     public static TableSession restore(String encoded) {
         try {
             return restoreEnvelope(parse(encoded).getAsJsonObject());
+        } catch (MahjongVariant.UnknownName missing) {
+            throw missing;
         } catch (RuntimeException invalid) {
             throw new IllegalArgumentException("Invalid table session save", invalid);
         }
@@ -63,14 +65,25 @@ public final class TableSessionCodec {
             || !envelope.get("format").toString().equals(Integer.toString(FORMAT))
             || !envelope.get("state").isJsonObject() || !envelope.get("replays").isJsonObject())
             throw new IllegalArgumentException("Unsupported table session save");
-        MahjongVariant variant = MahjongVariant.valueOf(envelope.get("variant").getAsString());
+        var name = envelope.get("variant");
+        if (!name.isJsonPrimitive() || !name.getAsJsonPrimitive().isString())
+            throw new IllegalArgumentException("Invalid table variant name");
         var state = envelope.getAsJsonObject("state");
         checkStateSize(state);
+        MahjongVariant variant = MahjongVariant.valueOf(name.getAsString());
+        return restoreState(envelope, state, variant);
+    }
+
+    private static TableSession restoreState(JsonObject envelope, JsonObject state, MahjongVariant variant) {
         var definition = VariantDefinitions.get(variant);
-        restoreHistory(state, definition, envelope.getAsJsonObject("replays"));
-        TableSession session = definition.restoreTable(state);
-        if (session.variant() != variant) throw new IllegalArgumentException("Table variant does not match its state");
-        return session;
+        try {
+            restoreHistory(state, definition, envelope.getAsJsonObject("replays"));
+            TableSession session = definition.restoreTable(state);
+            if (session.variant() != variant) throw new IllegalArgumentException("Table variant does not match its state");
+            return session;
+        } catch (MahjongVariant.UnknownName missing) {
+            throw new IllegalArgumentException("Invalid variant in table session state", missing);
+        }
     }
 
     private static void checkStateSize(JsonObject state) {

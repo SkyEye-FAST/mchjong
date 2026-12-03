@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.List;
 import net.minecraft.world.phys.Vec3;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
+import top.skyeyefast.mchjong.engine.VariantApi;
 import top.skyeyefast.mchjong.world.TableGeometry;
 
 /** Fixed-size public tiles use the space actually vacated by the physical wall. */
@@ -16,6 +17,7 @@ public final class ChineseTableLayout {
 
     static double handZ(TileDimensions size) { return TableGeometry.FELT_HALF_WIDTH - size.height() / 2.0 - .015; }
 
+    @VariantApi
     public static double wallZ(TileDimensions size, int stacks, int column) {
         return TiltedWallLayout.compact(stacks, size.width(), size.height()).position(column).z;
     }

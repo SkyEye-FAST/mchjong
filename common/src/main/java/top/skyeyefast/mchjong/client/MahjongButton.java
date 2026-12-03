@@ -5,6 +5,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
+import top.skyeyefast.mchjong.engine.VariantApi;
 
 /**
  * A tile-shaped button with native focus, keyboard activation, sound, tooltip and narration. Buttons that belong to a
@@ -12,6 +13,7 @@ import net.minecraft.network.chat.Component;
  * The tooltip is the one a caller sets; without one, the button offers its label only while the label is not fully
  * visible, so a readable caption is never repeated.
  */
+@VariantApi
 public class MahjongButton extends Button {
     static final int CAPTION_PADDING = 8;
 
