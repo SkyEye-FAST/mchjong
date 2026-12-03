@@ -1,11 +1,15 @@
 package top.skyeyefast.mchjong.engine
 
+import mahjongutils.CalcContext
+
 /** Complete hands use the engine scorer. Incomplete hands have explicitly heuristic potential. */
 internal class BotValue(private val view: RiichiView) {
     @JvmField
     val dora: IntArray = HandBonuses.indicators(view.wall(), view.rules().sanma())
 
     private val scores = HashMap<ScoreKey, HandScore?>()
+    // Ron, tsumo and riichi can score the same decomposition differently.
+    private val scoreContext = CalcContext()
     private val potentialPayments = HashMap<Int, Double>()
     private val routes = BotYakuPotential(view.rules(), ::yakuhai)
 
@@ -116,6 +120,7 @@ internal class BotValue(private val view: RiichiView) {
                 bonus,
                 extra,
                 view.rules(),
+                scoreContext,
             )
         }
         return scores[key]
