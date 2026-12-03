@@ -91,7 +91,7 @@ internal class TrainingBot private constructor(
                 OPEN_KAN, CLOSED_KAN, ADDED_KAN, NUKI -> {
                     val next = declaration(action)
                     val shape = analysis.shape(next)
-                    val cost = declarationCost(action, next)
+                    val cost = declarationCost(action, next, shape)
                     choices += choice(i, next, shape, Tile.ABSENT, true, -cost)
                 }
                 else -> Unit
@@ -158,21 +158,25 @@ internal class TrainingBot private constructor(
             }
             eligible += candidate
         }
-        val general = eligible.filter { searchDecision && (it.replacement || analysis.canReachNextTurn(it.state)) &&
-            !(it.evaluation.shanten == 1 && !it.replacement) }
+        val preferImmediateShape = view.rules().sanma() && level == BotDifficulty.HARD
+        // Far from tenpai, rank Sanma discards by current efficiency and shape.
+        // Declarations still need a forecast for their immediate replacement draw.
+        fun searchesNextTurn(candidate: Choice): Boolean = searchDecision && (candidate.replacement ||
+            analysis.canReachNextTurn(candidate.state) && (!preferImmediateShape || candidate.evaluation.shanten < 2))
+        val general = eligible.filter { searchesNextTurn(it) && (it.replacement || it.evaluation.shanten != 1) }
         val frontier = general.filter { candidate -> general.none { it !== candidate && dominates(it, candidate) } }
         val roots = selectRoots(frontier, general, baseline, fold)
         var bestScore = Double.NEGATIVE_INFINITY
         var best = baseline
         for (candidate in eligible) {
-            val nextTurn = candidate.replacement || analysis.canReachNextTurn(candidate.state)
-            val oneShanten = searchDecision && nextTurn && candidate.evaluation.shanten == 1 && !candidate.replacement
-            if (searchDecision && nextTurn && !oneShanten && candidate !in roots) continue
-            val forecast = if (searchDecision && nextTurn) analysis.forward(candidate.state, candidate.evaluation, candidate.replacement)
+            val search = searchesNextTurn(candidate)
+            val oneShanten = candidate.evaluation.shanten == 1 && !candidate.replacement
+            if (search && !oneShanten && candidate !in roots) continue
+            val forecast = if (search) analysis.forward(candidate.state, candidate.evaluation, candidate.replacement)
                 else BotAnalysis.Forecast(candidate.evaluation.utility, 0.0, defence.reserve(candidate.state), 0.0, 0.0)
             var totalForecast = forecast.total()
             if (level == BotDifficulty.HARD && view.phase() == RiichiView.Phase.REACTION &&
-                defence.pressure() >= 0.4 && searchDecision && nextTurn && !candidate.replacement) {
+                defence.pressure() >= 0.4 && search && !candidate.replacement) {
                 val type = view.actions()[candidate.index].type()
                 if (type == PASS || type == CHI || type == PON) {
                     val hazard = 0.06 * minOf(2.0, defence.pressure())
@@ -339,7 +343,7 @@ internal class TrainingBot private constructor(
         )
     }
 
-    private fun declarationCost(action: RiichiAction, after: BotAnalysis.State): Double {
+    private fun declarationCost(action: RiichiAction, after: BotAnalysis.State, shape: TileEfficiency): Double {
         val tile = action.tiles().first()
         val nuki = action.type() == NUKI
         var risk = if (action.type() == OPEN_KAN) 0.0 else defence.danger(tile)
@@ -348,6 +352,11 @@ internal class TrainingBot private constructor(
         }
         if (nuki && !view.rules().robNorthWithoutKokushi()) risk *= 0.08
         var cost = risk * 15 + if (nuki) 0.0 else defence.pressure() * 3
+        if (nuki && level == BotDifficulty.HARD && defence.pressure() < 0.5 && shape.shanten > 0 &&
+            view.remaining() > analysis.distance(after)) {
+            // Value the tempo of drawing before opponents when another turn remains.
+            cost -= BotAnalysis.advanceUtility(shape, analysis.unseen)
+        }
         if (!nuki && view.rules().kanDora()) cost += newIndicatorCost(action.type(), after)
         return cost
     }

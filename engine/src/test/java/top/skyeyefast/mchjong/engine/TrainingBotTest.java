@@ -492,6 +492,24 @@ class TrainingBotTest {
                 "Raw ukeire cannot justify an unsearched offensive retreat");
     }
 
+    @Test void sanmaTakesAnEarlyNorthReplacementFromAHandFarFromTenpai() {
+        var game = hand("1199m69p2678s2464z", RiichiPreset.TENHOU_3.config());
+        game.wall.liveEnd = game.wall.cursor + 54;
+        game.wall.tiles.set(game.wall.dora.getFirst(), Tile.id(Tile.parseKind("7s"), 3, false));
+        game.options.set(0, LegalActions.onTurn(game, 0));
+        assertEquals(RiichiAction.Type.NUKI, choice(game, BotDifficulty.HARD).type());
+    }
+
+    @Test void sanmaKeepsConnectedShapesAtTwoShanten() {
+        var game = hand("1346789p2466s77z7s", RiichiPreset.TENHOU_3.config());
+        game.dealer = 2;
+        game.wall.liveEnd = game.wall.cursor + 51;
+        game.wall.tiles.set(game.wall.dora.getFirst(), Tile.id(Tile.parseKind("3p"), 3, false));
+        game.players[0].norths.addAll(TestHands.tiles("44z"));
+        game.players[2].river.add(new RiichiDiscard(Tile.id(Tile.SOUTH, 3, false), false, false, false));
+        assertEquals(Tile.parseKind("1p"), Tile.kind(choice(game, BotDifficulty.HARD).tiles().getFirst()));
+    }
+
     @Test void ruleAndInformationStateInvariantsAreRespected() {
         // 1. Sanma 1m/9m cannot gain phantom sequence risk against unseen 2m-8m.
         var sanma = hand("19m19p19s1234567z4z", RiichiPreset.MAHJONG_SOUL_3.config());
