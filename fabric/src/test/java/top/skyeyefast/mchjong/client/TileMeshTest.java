@@ -159,6 +159,10 @@ class TileMeshTest {
         TileMesh.drawBack(pose, mesh, true, 0, top.skyeyefast.mchjong.item.TileMaterial.BONE,
             net.minecraft.world.item.DyeColor.BLUE);
         var face = mesh.vertices.subList(mesh.vertices.size() - 12, mesh.vertices.size());
+        var band = mesh.vertices.subList(0, mesh.vertices.size() - 12);
+        assertTrue(band.stream().anyMatch(vertex -> vertex.u > .1f && vertex.u < .9f),
+            "Dyed back bands sample across the plain back texture");
+        assertTrue(band.stream().allMatch(vertex -> vertex.v == 0f || vertex.v == 1f));
         assertTrue(face.stream().allMatch(vertex -> vertex.position.y > 0.036 && vertex.normal.y > 0.99));
         for (var vertex : face) {
             assertEquals(.5f + vertex.position.x / (TileDimensions.CANONICAL.width() - .003f), vertex.u, 1e-6);

@@ -279,11 +279,6 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             hovered = transform.contains(mouseX, mouseY) ? pick(mx, my) : Tile.ABSENT;
             float s = contentScale();
             informationBounds.clear();
-            if (table().clientRoom().exitVote() == null || immersive()) {
-                var occupied = TableHud.exclusions(this, privateHandBounds(), null, board);
-                renderSeats(g, controls, mx, my, occupied);
-                controls.renderStatus(g, font, uiWidth(), uiHeight(), immersive(), occupied, table().clientRoom(), this::tileLabel);
-            }
             if (hand != null) {
                 var deck = state().deck();
                 int focus = hovered;
@@ -294,6 +289,11 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
                 var deck = state().deck();
                 TableAnimation.of(table()).render(g, board, hand, TableHand.LIVE_IMMERSIVE_BOTTOM, Util.getMillis(),
                     deck.preset(), deck.material(), deck.back(), deck.backPreset(), tile -> TileMesh.artwork(deck.tile(tile)));
+            }
+            if (table().clientRoom().exitVote() == null || immersive()) {
+                var occupied = TableHud.exclusions(this, privateHandBounds(), null, board);
+                renderSeats(g, controls, mx, my, occupied);
+                controls.renderStatus(g, font, uiWidth(), uiHeight(), immersive(), occupied, table().clientRoom(), this::tileLabel);
             }
             g.pose().pushPose(); g.pose().translate(0, 0, 600);
             TableExitControls.renderVote(g, font, table().clientRoom(), uiWidth(), uiHeight(), s);

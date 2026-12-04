@@ -810,15 +810,13 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         transform.begin(graphics);
         int layoutWidth = uiWidth(), layoutHeight = uiHeight();
         try {
+        long now = Util.getMillis();
         if (immersive()) {
             graphics.fill(0, 0, layoutWidth, layoutHeight, MahjongUi.INPUT);
-            long now = Util.getMillis();
             int suppressed = immersiveDiscardActive(now) ? immersiveDiscard.tile() : Tile.ABSENT;
             if (board != null) board.render(graphics, TableBoardState.live(view), facePreset(), suppressed,
                 tileMaterial(), tileBack(), tileBackPreset(), clothColor(), dealing() ? animation() : null, now,
                 TileMesh::face, hand != null && results == null && view.exitVote() == null);
-            renderImmersiveDiscard(graphics, now);
-            renderImmersiveDraw(graphics, now);
         }
         if (view.exitVote() != null) {
             presentation.releasePointHold();
@@ -826,8 +824,6 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             super.render(graphics, drawMouseX, drawMouseY, partialTick);
             return;
         }
-        if (!TableResults.available(view) || immersive() && results == null)
-            information.render(font, graphics, view, room(), botService(), layoutWidth, facePreset(), tileMaterial(), tileBack(), tileBackPreset(), board, TablePointDisplay.active(pos));
         var dicePoint = !immersive() ? project(new Vec3(0, TableGeometry.FELT_Y + .075, -.06)) : null;
         int diceX = dicePoint == null ? -100 : (int) dicePoint.x();
         int diceY = dicePoint == null ? -100 : (int) dicePoint.y();
@@ -871,6 +867,12 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
                 (int) handDragY - tileHeight / 2, tileWidth, false, false, false, false,
                 Math.max(2, tileWidth / 8), facePreset(), tileMaterial(), tileBack(), tileBackPreset());
         }
+        if (immersive()) {
+            renderImmersiveDiscard(graphics, now);
+            renderImmersiveDraw(graphics, now);
+        }
+        if (!TableResults.available(view) || immersive() && results == null)
+            information.render(font, graphics, view, room(), botService(), layoutWidth, facePreset(), tileMaterial(), tileBack(), tileBackPreset(), board, TablePointDisplay.active(pos));
         updateHints(view);
         if (!TableResults.available(view)) information.renderFocus(font, graphics, view, layoutWidth, layoutHeight, immersive(),
             TableHud.exclusions(this, privateHandBounds, hints.popupBounds(), board), facePreset());

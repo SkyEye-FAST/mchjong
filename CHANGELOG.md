@@ -16,12 +16,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Show a Riichi mahjong winner's hand points in the settlement's large points, with honba and riichi deposit points listed separately below them.
 - Circle the explanation marks beside settlement scoring rows, and add a Result Explanation Marks option to hide them.
+- Texture the back and body layers on the sides of tiles in the immersive view, in interface tiles with visible thickness and on dyed tile backs in the world.
 
 ### Fixed
 
 - Keep lobby variant labels visible and clip and fade sliding player rows within their panels.
 - Space enlarged Riichi mahjong rivers in the immersive view from the scaled tile width so adjacent corners do not overlap, and align top-left dora indicator tiles flush without gaps.
 - Give furniture shadow block models explicit face UVs within the wood sprite so oversized table cuboids do not sample neighboring block-atlas textures, expand table renderer bounding boxes across the full 3x3 table footprint on NeoForge and Forge to prevent view-angle culling, and pre-register dyed table-cloth textures during client resource reload instead of inside render-state setup.
+- Draw a discarded tile above every hand throughout its flight to the river in the immersive view, instead of beneath the player's own hand or behind the opposite player's hand.
 
 ## [0.11.0] - 2026-12-04
 

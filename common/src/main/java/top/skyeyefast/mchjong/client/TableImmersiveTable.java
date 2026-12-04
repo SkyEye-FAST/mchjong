@@ -45,7 +45,7 @@ final class TableImmersiveTable {
     private double thickness(double width) { return mesh.thickness(width); }
     private final Map<Integer, TableBoard.Point> points = new HashMap<>();
     private final Map<Integer, Integer> widths = new HashMap<>();
-    private record RiverPose(int side, double x, double z) {}
+    private record RiverPose(int side, double x, double z, boolean standing) {}
     private final Map<Integer, RiverPose> rivers = new HashMap<>();
     private final int viewer, players;
     private final int[] rows = new int[4];
@@ -244,6 +244,7 @@ final class TableImmersiveTable {
 
     private void river(TableBoardState view, int seat, int suppressed) {
         var river = view.seats().get(seat).river().stream().filter(d -> !d.called()).toList();
+        boolean standing = !view.seats().get(seat).exposed() && !view.layHandsOpen();
         for (int i = 0; i < river.size(); i++) {
             int row = i / 6, start = row * 6;
             double x = -3 * tileWidth;
@@ -257,7 +258,7 @@ final class TableImmersiveTable {
                 x = position.x * WORLD_SCALE - width / 2;
                 z = position.z * WORLD_SCALE;
             }
-            rivers.put(discard.tile(), new RiverPose(side(seat), x + width / 2, z));
+            rivers.put(discard.tile(), new RiverPose(side(seat), x + width / 2, z, standing));
             anchor(discard.tile(), side(seat), x + width / 2, z, thickness(tileWidth), tileWidth);
             if (discard.tile() == suppressed) continue;
             boolean focus = view.focus() != null && view.focus().tile() == discard.tile();
@@ -290,19 +291,19 @@ final class TableImmersiveTable {
             double localX = riichi ? v.z() : v.x(), localZ = riichi ? -v.x() : v.z();
             double x = localX * Math.cos(angle) - localZ * Math.sin(angle);
             double z = localX * Math.sin(angle) + localZ * Math.cos(angle);
-            var end = TableProjection.seat(target.side(), target.x() + x, target.z() + z, v.h());
-            TableProjection.Point start;
-            if (source != null) {
-                double scale = sourceWidth / (double) tileWidth;
-                start = new TableProjection.Point((float) (source.x() + localX * scale),
-                    (float) (source.y() + localZ * scale + (thickness(tileWidth) - v.h())
-                        / thickness(tileWidth) * Math.max(2, sourceWidth / 8)));
-            } else {
-                double scale = 1;
-                start = TableProjection.seat(target.side(), opponentX + localX * scale,
-                    (publicAreas.isEmpty() ? outerRail(target.side()) : ChineseTableLayout.handZ(dimensions) * WORLD_SCALE) + (thickness(tileWidth) / 2 - v.h()) * scale,
-                    (tileWidth * ratio / 2 - localZ) * scale);
+            if (source == null) {
+                double handZ = publicAreas.isEmpty() ? outerRail(target.side()) : ChineseTableLayout.handZ(dimensions) * WORLD_SCALE;
+                double startH = target.standing() ? tileWidth * ratio * .55 : 0;
+                double cx = opponentX + (target.x() - opponentX) * progress;
+                double cz = handZ + (target.z() - handZ) * progress;
+                double ch = startH * (1 - progress) + Math.sin(Math.PI * Math.clamp(fraction, 0, 1)) * (tsumogiri ? 20 : 42);
+                return TableProjection.seat(target.side(), cx + x, cz + z, ch + v.h());
             }
+            var end = TableProjection.seat(target.side(), target.x() + x, target.z() + z, v.h());
+            double scale = sourceWidth / (double) tileWidth;
+            var start = new TableProjection.Point((float) (source.x() + localX * scale),
+                (float) (source.y() + localZ * scale + (thickness(tileWidth) - v.h())
+                    / thickness(tileWidth) * Math.max(2, sourceWidth / 8)));
             return ImmersiveMotion.interpolate(start, end, progress, fraction, tsumogiri);
         }, face -> {
             double depth = 0;
