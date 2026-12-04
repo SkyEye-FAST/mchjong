@@ -8,9 +8,11 @@ import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import top.skyeyefast.mchjong.item.FurnitureWood;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
+import top.skyeyefast.mchjong.world.TableGeometry;
 
 public final class MahjongTableRenderer
         implements BlockEntityRenderer<MahjongTableBlockEntity, MahjongTableRenderer.State> {
@@ -54,4 +56,6 @@ public final class MahjongTableRenderer
 
     @Override public boolean shouldRenderOffScreen() { return true; }
     @Override public int getViewDistance() { return 32; }
+    // Implements NeoForge's IBlockEntityRendererExtension hook so the 3x3 table is not frustum-culled by its center block.
+    public AABB getRenderBoundingBox(MahjongTableBlockEntity table) { return TableGeometry.renderBounds(table.getBlockPos()); }
 }
