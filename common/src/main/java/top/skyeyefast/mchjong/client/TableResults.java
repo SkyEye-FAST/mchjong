@@ -573,8 +573,7 @@ public final class TableResults extends AbstractWidget {
         if (button == 0 && page == Page.HAND && view.wins().size() > 1 && localY >= 0 && localY < 22) {
             int tabWidth = Math.min(110, contentWidth / view.wins().size());
             if (localX >= 0 && localX < tabWidth * view.wins().size()) {
-                if (readout != null) readout.finish(Util.getMillis());
-                RiichiAudio.finishResult();
+                RiichiAudio.finishResult(readout);
                 winner = Math.min(view.wins().size() - 1, (int) localX / tabWidth);
                 helpRow = 0;
                 return true;

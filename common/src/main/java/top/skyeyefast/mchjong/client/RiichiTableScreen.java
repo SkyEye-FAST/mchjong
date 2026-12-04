@@ -111,10 +111,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         lobby.botMenu().dismiss();
         presentation.clearInput();
         handDrag = null;
-        if (RiichiAudio.result(presentedView) != null) {
-            RiichiAudio.finishResult();
-            VoicePresets.stop();
-        }
+        RiichiAudio.finishResult(pos, presentedView);
     }
     @Override public BlockPos tablePos() { return pos; }
     @Override public boolean immersive() { return presentation.immersive(); }
@@ -344,7 +341,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         }
         if (view.phase() == RiichiView.Phase.MATCH_END
             && view.settlementTicks() <= RiichiGame.SETTLEMENT_TICKS && !finalSummaryShown) {
-            RiichiAudio.finishResult();
+            RiichiAudio.finishResult(pos, view);
             resultPage = TableResults.Page.MATCH;
             resultsExpanded = true;
             finalSummaryShown = true;
@@ -435,7 +432,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             var tableButton = resultsExpanded ? frame.tableButton()
                 : new net.minecraft.client.gui.navigation.ScreenRectangle(Math.round(10 * scale), uiHeight() - Math.round(48 * scale), boxWidth, Math.round(20 * scale));
             addRenderableWidget(MahjongButton.create(Component.translatable(resultsExpanded ? "ui.mchjong.view_table" : "ui.mchjong.view_results"),
-                ignored -> { RiichiAudio.finishResult(); resultsExpanded = !resultsExpanded; rebuild(); })
+                ignored -> { RiichiAudio.finishResult(pos, view); resultsExpanded = !resultsExpanded; rebuild(); })
                 .bounds(tableButton.left(), tableButton.top(), tableButton.width(), tableButton.height()).build());
             if (resultsExpanded) {
                 presentation.releasePointHold();
@@ -446,7 +443,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
                 for (int i = 0; i < pages.size(); i++) {
                     var page = pages.get(i);
                     var button = MahjongButton.create(ResultFrame.tabLabel(page), ignored -> {
-                        RiichiAudio.finishResult();
+                        RiichiAudio.finishResult(pos, view);
                         resultPage = page; results = null; rebuild();
                     }).bounds(frame.tabX(i, tabWidth), frame.top(), tabWidth, frame.tabHeight()).build();
                     button.selected(page == resultPage);
@@ -455,7 +452,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
                 var body = frame.body();
                 results = addRenderableWidget(new TableResults(font, view, facePreset(), tileMaterial(), tileBack(), tileBackPreset(),
                     body.left(), body.top(), body.width(), body.height(),
-                    selectedWinner, resultPage, resultStarted, scale).readout(RiichiAudio.result(view)));
+                    selectedWinner, resultPage, resultStarted, scale).readout(RiichiAudio.result(pos, view)));
             }
         }
         addRenderableWidget(turnClock);
@@ -559,7 +556,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             int viewWidth = Math.round((font.width(Component.translatable(viewKey)) + 14) * scale);
             boolean drawer = view.handling() != null;
             int countdownWidth = uiWidth() - Math.round(24 * scale) - viewWidth - (drawer ? Math.round(76 * scale) : 0);
-            var readout = RiichiAudio.result(view);
+            var readout = RiichiAudio.result(pos, view);
             boolean reading = !view.wins().isEmpty() && ticks - (standings ? RiichiGame.SETTLEMENT_TICKS : 0) > RiichiGame.SETTLEMENT_TICKS;
             Component caption = Component.translatable(key, seconds);
             Component help = Component.translatable(skip < 0 || skipped
@@ -641,7 +638,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         if (dealing() || TableResults.available(snapshot) && Util.getMillis() - resultStarted < 500
             || minecraft.getConnection() == null) return;
         if (index >= 0 && index < snapshot.actions().size()
-            && snapshot.actions().get(index).type() == RiichiAction.Type.SKIP_SETTLEMENT && RiichiAudio.finishResult()) {
+            && snapshot.actions().get(index).type() == RiichiAction.Type.SKIP_SETTLEMENT && RiichiAudio.finishResult(pos, snapshot)) {
             rebuild();
             return;
         }

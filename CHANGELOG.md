@@ -27,6 +27,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Draw dora indicators and face-down indicator slots with the table's tile material and back color, so hidden indicators no longer look like white dragons.
 - Size the round caption on the immersive console of Chinese variants to the console face so it stays legible at small window sizes.
 - Cancel the tile selection together with a hand drag when Esc is pressed in Riichi mahjong.
+- Keep updates from other nearby tables from cutting off voice recordings and skipping the dora announcements of a Riichi mahjong settlement.
 
 ## [0.11.0] - 2026-12-04
 
