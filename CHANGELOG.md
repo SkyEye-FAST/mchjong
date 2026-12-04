@@ -40,6 +40,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- Improve supporting text contrast on hovered interface rows.
 - Open computer player choices beside the seat's button without leaving the lobby.
 - Turn the computer player button's triangle upward while its menu is open, and make hovered lobby links stand out from the felt.
 - Keep the scoring-card drawer button clear of an expanded settlement at ordinary tables, where a full payments page covered it.
