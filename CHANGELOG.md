@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- Give furniture shadow block models explicit face UVs within the wood sprite so oversized table cuboids do not sample neighboring block-atlas textures, expand table renderer bounding boxes across the full 3x3 table footprint on NeoForge and Forge to prevent view-angle culling, and pre-register dyed table-cloth textures during client resource reload instead of inside render-state setup.
+
 ## [0.11.0] - 2026-12-04
 
 ### Added

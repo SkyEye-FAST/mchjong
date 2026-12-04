@@ -111,6 +111,7 @@ public final class TileFacePresets {
         localTextures = Set.copyOf(dynamic);
         local = Map.copyOf(loaded);
         localNames = Map.copyOf(names);
+        TileRenderTypes.reloadCloth();
         update();
     }
 

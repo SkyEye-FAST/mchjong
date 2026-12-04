@@ -1031,4 +1031,9 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         equipment.writeAppearance(tag);
     }
 
+    // Implements Forge's IForgeBlockEntity hook so the 3x3 table is not frustum-culled by its center block.
+    public AABB getRenderBoundingBox() {
+        return TableGeometry.renderBounds(worldPosition);
+    }
+
 }

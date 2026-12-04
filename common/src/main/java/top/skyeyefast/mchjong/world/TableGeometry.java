@@ -59,4 +59,10 @@ public final class TableGeometry {
         for (int side = 0; side < 4; side++) if (drawerBounds(side).inflate(.002).contains(relative)) return side;
         return -1;
     }
+
+    /** World-space bounds covering the complete table mesh, tiles and standing hands for renderer frustum culling. */
+    public static AABB renderBounds(BlockPos center) {
+        return new AABB(center.getX() - FOOTPRINT_RADIUS, center.getY(), center.getZ() - FOOTPRINT_RADIUS,
+            center.getX() + FOOTPRINT_RADIUS + 1, center.getY() + 2, center.getZ() + FOOTPRINT_RADIUS + 1);
+    }
 }
