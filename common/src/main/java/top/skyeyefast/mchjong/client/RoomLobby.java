@@ -1,14 +1,19 @@
 package top.skyeyefast.mchjong.client;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import top.skyeyefast.mchjong.engine.ExternalBot;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.PlayerPresence;
 import top.skyeyefast.mchjong.engine.RoomAction;
@@ -30,11 +35,14 @@ public final class RoomLobby {
     private final Screen parent;
     private final BlockPos pos;
     private final Runnable rebuild;
+    private final RoomBotMenu botMenu;
+    private final Map<Integer, MahjongButton> botButtons = new HashMap<>();
     private int tab;
     private int page;
     private int variantScroll;
     private MahjongVariant selectedVariant;
-    private long revision = -1;
+    private TableRoomView builtRoom;
+    private List<ExternalBot> builtBots = List.of();
     private boolean pending;
     private Layout layout;
 
@@ -62,12 +70,13 @@ public final class RoomLobby {
         int left() { return 16; }
         int right() { return width - 16; }
         int top() { return 15; }
+        int bottom() { return height - 16; }
         int contentTop() { return top() + 31; }
         /** Top of the footer buttons. */
-        int footer() { return height - 16 - 24; }
+        int footer() { return bottom() - 24; }
         int sidebarWidth() { return Math.clamp((width - 32) * 4 / 15, 96, 150); }
         /** The links sit at the bottom of the left column; the rule list takes the space above them. */
-        int linksTop() { return height - 16 - 4 * LINK; }
+        int linksTop() { return bottom() - 4 * LINK; }
         int bodyLeft() { return left() + sidebarWidth() + 10; }
         int bodyWidth() { return right() - bodyLeft(); }
         int bodyBottom() { return footer() - 6; }
@@ -88,6 +97,7 @@ public final class RoomLobby {
         this.parent = parent;
         this.pos = pos;
         this.rebuild = rebuild;
+        botMenu = new RoomBotMenu(parent);
         if (lastView != null && lastView.pos().equals(pos)) {
             tab = lastView.tab();
             variantScroll = lastView.variantScroll();
@@ -96,7 +106,42 @@ public final class RoomLobby {
 
     private void remember() { lastView = new View(pos, tab, variantScroll); }
 
-    void receivedView() { pending = false; }
+    boolean receivedView() {
+        pending = false;
+        // Periodic snapshots can repeat the same room. Do not interrupt a choice unless its source changed.
+        if (botMenu.visible && current(builtRoom)) return false;
+        botMenu.dismiss();
+        return true;
+    }
+
+    private boolean current(TableRoomView room) {
+        var table = table();
+        return table != null && room.equals(table.clientRoom()) && builtBots.equals(RoomMembers.externalBots(table));
+    }
+
+    RoomBotMenu botMenu() { return botMenu; }
+
+    int clearBotControls() {
+        botMenu.dismiss();
+        int focusedSeat = -1;
+        for (var entry : botButtons.entrySet()) {
+            if (entry.getValue() == parent.getFocused()) {
+                focusedSeat = entry.getKey();
+                parent.clearFocus();
+                break;
+            }
+        }
+        botButtons.clear();
+        return focusedSeat;
+    }
+
+    boolean mouseClicked(double x, double y, int button, BooleanSupplier lobbyClick) {
+        if (botMenu.mouseClicked(x, y, button)) return true;
+        boolean handled = lobbyClick.getAsBoolean();
+        // Vanilla focuses the clicked anchor after its callback opens the menu.
+        if (botMenu.visible) parent.setFocused(botMenu);
+        return handled;
+    }
 
     private MahjongTableBlockEntity table() {
         var client = Minecraft.getInstance();
@@ -104,8 +149,11 @@ public final class RoomLobby {
     }
 
     List<AbstractWidget> build(TableRoomView room, int width, int height) {
+        int focusedBotSeat = clearBotControls();
         layout = new Layout(width, height);
-        if (revision != room.revision()) { revision = room.revision(); pending = false; }
+        if (builtRoom == null || builtRoom.revision() != room.revision()) pending = false;
+        builtRoom = room;
+        builtBots = RoomMembers.externalBots(table());
         var buttons = new ArrayList<AbstractWidget>();
         var client = Minecraft.getInstance();
         if (room.exitVote() != null) return new ArrayList<>(TableExitControls.voteButtons(pos, room, width, height));
@@ -180,6 +228,7 @@ public final class RoomLobby {
             }
         }
         buildStage(buttons, room);
+        if (botButtons.containsKey(focusedBotSeat)) parent.setFocused(botButtons.get(focusedBotSeat));
         return buttons;
     }
 
@@ -194,9 +243,13 @@ public final class RoomLobby {
             if (!choices.isEmpty() && (participant.id() == null || participant.bot() || room.seats().get(seat).presence() == PlayerPresence.DISCONNECTED)) {
                 var label = choices.size() > 1 ? participant.bot() ? botName(room, seat) : Component.translatable("room.mchjong.add_bot")
                     : choices.getFirst().label();
-                var button = RoomLobbyControls.button(label, right - BOT_WIDTH, y, BOT_WIDTH, height, () -> chooseBot(room, choices));
+                var button = new MahjongButton(right - BOT_WIDTH, y, BOT_WIDTH, height, label, anchor -> {
+                    if (choices.size() == 1) send(room, choices.getFirst().action());
+                    else chooseBot(room, choices, (MahjongButton) anchor);
+                });
                 if (choices.size() > 1) button.dropdown();
                 button.active = !pending;
+                botButtons.put(seat, button);
                 buttons.add(button);
             } else if (seat != room.host() && host(room) && participant.id() != null && !participant.bot()) {
                 int transfer = RoomLobbyControls.find(room, RoomAction.Type.TRANSFER_HOST, List.of(seat));
@@ -292,6 +345,7 @@ public final class RoomLobby {
     }
 
     private void send(TableRoomView room, int action) {
+        botMenu.dismiss();
         if (pending || action < 0) return;
         pending = true;
         RoomLobbyControls.send(pos, room, action);
@@ -318,11 +372,12 @@ public final class RoomLobby {
         return choices;
     }
 
-    /** A single available change applies directly; several changes are listed explicitly. */
-    private void chooseBot(TableRoomView room, List<BotChoice> choices) {
-        if (choices.size() == 1) { send(room, choices.getFirst().action()); return; }
-        Minecraft.getInstance().setScreen(new TableChoiceScreen(parent, Component.translatable("room.mchjong.choose_bot"),
-            choices.stream().map(BotChoice::label).toList(), -1, index -> send(room, choices.get(index).action())));
+    private void chooseBot(TableRoomView room, List<BotChoice> choices, MahjongButton anchor) {
+        if (botMenu.dismiss() || pending || !current(room)) return;
+        botMenu.open(anchor, choices.stream().map(BotChoice::label).toList(), index -> {
+            if (current(room)) send(room, choices.get(index).action());
+            else botMenu.dismiss();
+        }, layout.left(), layout.top(), layout.bottom());
     }
 
     private Component botName(TableRoomView room, int seat) {
@@ -354,7 +409,16 @@ public final class RoomLobby {
         return options;
     }
 
-    void paint(GuiGraphics graphics, TableRoomView room, int width, int height, int mouseX, int mouseY) {
+    void render(GuiGraphics graphics, TableRoomView room, int width, int height, int mouseX, int mouseY, float partialTick,
+                Renderable widgets) {
+        // The menu captures hover as well as clicks, and is drawn after the lobby's controls.
+        int lobbyX = botMenu.visible ? -1 : mouseX, lobbyY = botMenu.visible ? -1 : mouseY;
+        paint(graphics, room, width, height, lobbyX, lobbyY);
+        widgets.render(graphics, lobbyX, lobbyY, partialTick);
+        botMenu.render(graphics, mouseX, mouseY, partialTick);
+    }
+
+    private void paint(GuiGraphics graphics, TableRoomView room, int width, int height, int mouseX, int mouseY) {
         if (layout == null) return;
         var font = Minecraft.getInstance().font;
         var l = layout;
