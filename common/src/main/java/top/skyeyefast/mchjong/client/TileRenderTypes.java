@@ -125,16 +125,18 @@ public final class TileRenderTypes extends RenderType {
                 .createCompositeState(false));
     }
 
-    public static RenderType cloth(net.minecraft.world.item.DyeColor dye, boolean folded) {
-        var location = top.skyeyefast.mchjong.platform.ResourceIds.of("mchjong", "cloth/" + dye.getName() + (folded ? "/folded" : "/table"));
-        return CLOTH.computeIfAbsent(location, key -> material("mchjong_cloth", new TextureStateShard(key, false, false) {
-            @Override public void setupRenderState() {
-                var textures = net.minecraft.client.Minecraft.getInstance().getTextureManager();
-                if (!(textures.getTexture(key, null) instanceof ClothTexture)) textures.register(key, new ClothTexture(dye, folded));
-                super.setupRenderState();
-            }
-        }));
+    private static ResourceLocation clothId(net.minecraft.world.item.DyeColor dye, boolean folded) {
+        return top.skyeyefast.mchjong.platform.ResourceIds.of("mchjong", "cloth/" + dye.getName() + (folded ? "/folded" : "/table"));
     }
-    private static final java.util.Map<ResourceLocation, RenderType> CLOTH = new java.util.HashMap<>();
+
+    public static RenderType cloth(net.minecraft.world.item.DyeColor dye, boolean folded) {
+        return RenderType.entityCutout(clothId(dye, folded));
+    }
+
+    public static void reloadCloth() {
+        var textures = net.minecraft.client.Minecraft.getInstance().getTextureManager();
+        for (var dye : net.minecraft.world.item.DyeColor.values()) for (boolean folded : new boolean[]{false, true})
+            textures.register(clothId(dye, folded), new ClothTexture(dye, folded));
+    }
 
 }

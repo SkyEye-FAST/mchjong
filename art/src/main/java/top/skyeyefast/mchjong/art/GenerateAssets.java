@@ -158,6 +158,13 @@ public final class GenerateAssets {
             for (String side : List.of("up", "down", "north", "south", "east", "west")) {
                 JsonObject face = new JsonObject();
                 face.addProperty("texture", "#particle");
+                // Oversized table cuboids extend outside 0..16, so explicit UVs keep sampling inside the wood sprite.
+                JsonArray uv = new JsonArray();
+                uv.add(0);
+                uv.add(0);
+                uv.add(16);
+                uv.add(16);
+                face.add("uv", uv);
                 faces.add(side, face);
             }
             element.add("faces", faces);
