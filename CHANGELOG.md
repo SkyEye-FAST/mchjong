@@ -40,6 +40,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- Open computer player choices beside the seat's button without leaving the lobby.
 - Keep the scoring-card drawer button clear of an expanded settlement at ordinary tables, where a full payments page covered it.
 - Keep the replay browser usable when an index entry is unreadable by skipping the affected entry.
 - Count the point sticks and scoring cards already in the stick drawers when checking whether the mahjong boxes can supply a new match, as the drawers are only topped up to the starting kit.
