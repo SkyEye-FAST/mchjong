@@ -5,13 +5,17 @@ import java.util.List;
 import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.*;
 
-/** Rule adapters supply receipts; the result widget owns their common presentation. */
+/** Rule adapters supply receipts and per-seat draw waits. Draws without a ready check supply an empty outer list. */
 @VariantApi
 public record TableResultState(Component heading, int viewerSeat, List<Seat> seats, List<Win> wins,
+                        List<List<Integer>> drawWaits,
                         List<? extends Number> deltas, List<Integer> finalRanks, List<Double> finalUma,
                         List<Double> finalScores, List<Component> payments, List<PointTransfer> transfers,
                         int dealer, int firstDealer, boolean sharedRanks) {
     public TableResultState {
+        if (!drawWaits.isEmpty() && drawWaits.size() != seats.size())
+            throw new IllegalArgumentException("Draw waits must cover every seat");
+        drawWaits = drawWaits.stream().map(List::copyOf).toList();
         transfers = List.copyOf(transfers);
     }
     public record Seat(long points, List<Integer> hand, List<Meld> melds, boolean exposed, Component name,
@@ -50,10 +54,9 @@ public record TableResultState(Component heading, int viewerSeat, List<Seat> sea
         return java.util.stream.IntStream.range(0, deltas.size()).filter(seat -> deltas.get(seat).longValue() < 0)
             .mapToObj(seat -> new PointTransfer(seat, winner, -deltas.get(seat).longValue())).toList();
     }
-    boolean exhaustiveRiichiDraw() {
-        return seats.getFirst().variant() == MahjongVariant.RIICHI && wins.isEmpty()
-            && heading.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents title
-            && title.getKey().equals("result.mchjong.exhaustive");
+    private static List<List<Integer>> riichiDrawWaits(List<Seat> seats, boolean exhaustive) {
+        if (!exhaustive) return List.of();
+        return seats.stream().map(seat -> RiichiDrawReveal.waits(seat.exposed(), seat.hand(), seat.melds(), seats.size() == 3)).toList();
     }
 
     static TableResultState riichi(RiichiView view) {
@@ -83,7 +86,7 @@ public record TableResultState(Component heading, int viewerSeat, List<Seat> sea
                 handPoints, riichiNotes(honbaPoints, depositPoints)));
         }
         return new TableResultState(Component.translatable("result.mchjong." + view.result()), view.viewerSeat(), seats,
-            List.copyOf(wins), view.deltas(), view.finalRanks(), view.finalUma(), view.finalScores(), List.of(),
+            List.copyOf(wins), riichiDrawWaits(seats, view.exhaustiveDraw()), view.deltas(), view.finalRanks(), view.finalUma(), view.finalScores(), List.of(),
             view.transfers(), view.dealer(), 0, view.rules().sharedRanks());
     }
     TableResultState withViewer(int viewer) {
@@ -93,17 +96,20 @@ public record TableResultState(Component heading, int viewerSeat, List<Seat> sea
                 return new Seat(p.points(),i == viewer ? p.hand() : java.util.Collections.nCopies(p.hand().size(),Tile.HIDDEN),
                     TableBoardState.hiddenClosedMelds(p.melds(),i,viewer),i == viewer,p.name(),p.occupied(),p.bot(),p.entityBot(),p.status(),p.variant());
             }).toList();
-            return new TableResultState(heading, viewer, visible, wins, deltas, finalRanks, finalUma, finalScores, payments,
+            var visibleWaits = drawWaits.isEmpty() ? drawWaits : java.util.stream.IntStream.range(0, seats.size())
+                .mapToObj(i -> i == viewer ? drawWaits.get(i) : List.<Integer>of()).toList();
+            return new TableResultState(heading, viewer, visible, wins, visibleWaits, deltas, finalRanks, finalUma, finalScores, payments,
                 transfers, dealer, firstDealer, sharedRanks);
         }
-        return new TableResultState(heading, viewer, seats, wins, deltas, finalRanks, finalUma, finalScores, payments,
+        return new TableResultState(heading, viewer, seats, wins, drawWaits, deltas, finalRanks, finalUma, finalScores, payments,
             transfers, dealer, firstDealer, sharedRanks);
     }
     static TableResultState replay(ReplayMatch match, ReplayHand hand, int viewer) {
+        boolean exhaustive = hand.result().equals("exhaustive") && hand.wins().isEmpty();
         var seats = java.util.stream.IntStream.range(0, hand.finalSeats().size()).mapToObj(i -> {
             var s = hand.finalSeats().get(i);
             return new Seat(s.points(), s.hand(), s.melds(), s.exposed(), RoomMembers.name(match.participants().get(i).name()),
-                s.occupied(), s.bot(), s.entityBot(), hand.result().equals("exhaustive") && hand.wins().isEmpty()
+                s.occupied(), s.bot(), s.entityBot(), exhaustive
                     ? RiichiDrawReveal.status(s.exposed()) : Component.translatable("ui.mchjong.no_winner"), MahjongVariant.RIICHI);
         }).toList();
         int players = hand.finalSeats().size();
@@ -126,7 +132,7 @@ public record TableResultState(Component heading, int viewerSeat, List<Seat> sea
                 handPoints, riichiNotes(honbaPoints, depositPoints));
         }).toList();
         var replay = match.payload(RiichiReplay.class);
-        return new TableResultState(Component.translatable("result.mchjong." + hand.result()), viewer, seats, wins,
+        return new TableResultState(Component.translatable("result.mchjong." + hand.result()), viewer, seats, wins, riichiDrawWaits(seats, exhaustive),
             hand.deltas(), hand.finalRanks(), List.of(), hand.finalScores(), List.of(),
             java.util.Objects.requireNonNullElse(hand.transfers(), List.of()), hand.dealer(), replay.initialDealer(), replay.rules().sharedRanks());
     }

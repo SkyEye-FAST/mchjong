@@ -96,7 +96,7 @@ final class ZungJungTableAdapter {
             }
         }
         return new TableResultState(Component.translatable(wins.isEmpty() ? "result.mchjong.exhaustive" : "zung_jung.mchjong.results"),
-            viewer, seats, wins, game.result().deltas(), TableResultState.ranks(seats), List.of(), List.of(), payments,
+            viewer, seats, wins, List.of(), game.result().deltas(), TableResultState.ranks(seats), List.of(), List.of(), payments,
             win == null ? List.of() : TableResultState.singleWinnerTransfers(win.winner(), game.result().deltas()), game.dealer(), 0, true);
     }
 

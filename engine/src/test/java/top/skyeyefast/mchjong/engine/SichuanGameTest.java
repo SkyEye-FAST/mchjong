@@ -652,6 +652,13 @@ class SichuanGameTest {
         assertEquals(-24, game.result().deltas().stream().mapToInt(Integer::intValue).sum());
     }
 
+    @Test void drawWaitsListEveryCompletionAndRejectHandsHoldingTheVoidSuit() {
+        var hand = take(new ArrayList<>(Tile.sichuanSet()), "1m 1m 1m 5m 5m 5m 9m 9m 9m 1p 1p 9p 9p");
+        var rules = SichuanPreset.SBR_2025.config();
+        assertEquals(List.of(Tile.parseKind("1p"), Tile.parseKind("9p")), SichuanHandAnalyzer.waits(hand, List.of(), 2, rules));
+        assertTrue(SichuanHandAnalyzer.waits(hand, List.of(), 0, rules).isEmpty());
+    }
+
     @Test void drawPaymentsUseTheRecipientsLargestStructuralWinRatherThanLastTileBonus() {
         var game = position(new int[]{2, 2, 2, 2}, true,
             "1m 2m 4m 5m 7m 8m 1p 2p 4p 5p 7p 8p 9p 9p",

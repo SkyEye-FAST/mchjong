@@ -16,6 +16,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Hold winning-hand details after the readout in every variant, then open the point changes automatically. Show players at their table seats with their current ranks and arrows from each payer to each receiver.
 - After an exhaustive draw in Riichi mahjong, reveal the ready hands on the table with their waits floating above them before the settlement opens on the point changes, and hide the melds of players who are not ready in the settlement.
+- At a Sichuan mahjong exhaustive draw, show the waits of each ready hand on the settlement's hand page, as in Riichi mahjong.
 - Show a Riichi mahjong winner's hand points in the settlement's large points, with honba and riichi deposit points listed separately below them.
 - Circle the explanation marks beside settlement scoring rows, and add a Result Explanation Marks option to hide them.
 - Texture the back and body layers on the sides of tiles in the immersive view, in interface tiles with visible thickness and on dyed tile backs in the world.

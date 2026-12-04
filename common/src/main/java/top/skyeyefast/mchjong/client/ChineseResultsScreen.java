@@ -2,11 +2,16 @@ package top.skyeyefast.mchjong.client;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import top.skyeyefast.mchjong.engine.TableRoomView;
 import top.skyeyefast.mchjong.engine.TableSession;
 
 /** Presents and confirms the settlement of a Chinese mahjong hand. */
 final class ChineseResultsScreen extends TableResultsScreen {
     private final ChineseClientDefinition definition;
+    // Building a result computes the waits of ready hands, so it is rebuilt only for a new revision or room view.
+    private TableRoomView resultRoom;
+    private long resultRevision = Long.MIN_VALUE;
+    private TableResultState result;
 
     ChineseResultsScreen(ChineseClientDefinition definition, BlockPos pos, boolean immersive) {
         super(pos, immersive, Component.translatable(definition.key() + ".mchjong.results"));
@@ -29,7 +34,12 @@ final class ChineseResultsScreen extends TableResultsScreen {
         var controls = state.controls();
         var deck = state.deck();
         var room = table.clientRoom();
-        return new Presentation(controls.revision(), controls.decision(), controls.handNumber(), state.model().board(), controls.result(room), room,
+        if (room != resultRoom || controls.revision() != resultRevision) {
+            result = controls.result(room);
+            resultRoom = room;
+            resultRevision = controls.revision();
+        }
+        return new Presentation(controls.revision(), controls.decision(), controls.handNumber(), state.model().board(), result, room,
             deck.preset(), deck.material(), deck.back(), deck.backPreset(), state.cloth(),
             tile -> TileMesh.artwork(deck.tile(tile)), room.lifecycle() == TableSession.Lifecycle.FINISHED);
     }

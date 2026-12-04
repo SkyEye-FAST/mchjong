@@ -36,7 +36,6 @@ public final class TableResults extends AbstractWidget {
     private final Page page;
     private final long started;
     private final float contentScale;
-    private final List<List<Integer>> drawWaits;
     private int winner;
     private ResultReadout readout;
     private int paymentPage;
@@ -69,8 +68,6 @@ public final class TableResults extends AbstractWidget {
         this.font = font; this.source = view; this.view = view.withViewer(view.viewerSeat()); this.receipts = view.wins().stream().map(TableResultState.Win::rows).toList();
         this.preset = preset; this.material = material; this.dye = dye; this.backPreset = backPreset;
         this.page = page; this.started = started; this.contentScale = contentScale;
-        drawWaits = page == Page.HAND && view.exhaustiveRiichiDraw() ? view.seats().stream().map(seat ->
-            RiichiDrawReveal.waits(seat.exposed(), seat.hand(), seat.melds(), view.seats().size() == 3)).toList() : List.of();
         this.winner = Math.clamp(winner, 0, Math.max(0, view.wins().size() - 1));
     }
 
@@ -138,7 +135,7 @@ public final class TableResults extends AbstractWidget {
                 int body = height - top;
                 if (view.wins().isEmpty()) {
                     MahjongUi.big(graphics, font, getMessage(), 0, top, TEXT, 2, -1);
-                    if (drawWaits.isEmpty()) drawHands(graphics, 0, top + 24, width, body - 24);
+                    if (view.drawWaits().isEmpty()) drawHands(graphics, 0, top + 24, width, body - 24);
                     else exhaustiveHands(graphics, top + 24, width, body - 24);
                     return;
                 }
@@ -384,11 +381,11 @@ public final class TableResults extends AbstractWidget {
             else MahjongUi.groove(graphics, 0, top, span, height);
             int textY = top + (height - 20) / 2;
             name(graphics, seat, view.name(seat), 8, textY, labelWidth - 14, TEXT);
-            graphics.drawString(font, player.status(), 8, textY + 11, RiichiDrawReveal.color(player.exposed()), true);
+            var waits = view.drawWaits().get(seat);
+            graphics.drawString(font, player.status(), 8, textY + 11, waits.isEmpty() ? MUTED : MahjongUi.POSITIVE, true);
             if (!player.exposed()) continue;
 
-            var waits = drawWaits.get(seat);
-            var dimensions = TileDimensions.SMALL;
+            var dimensions = TileDimensions.of(player.variant());
             int tileWidth = 22, pad = waits.isEmpty() ? 0 : 3;
             int raise, depth, tileHeight;
             while (true) {

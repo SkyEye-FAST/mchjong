@@ -133,8 +133,14 @@ final class SichuanTableAdapter {
         }).toList();
         var transfers = result.ledger().stream().filter(entry -> entry.recipient() >= 0)
             .map(entry -> new PointTransfer(entry.payer(), entry.recipient(), entry.amount())).toList();
+        List<List<Integer>> drawWaits = result.exhaustive() ? IntStream.range(0, seats.size()).mapToObj(seat -> {
+            if (result.drawStatus().get(seat) != SichuanSettlement.DrawStatus.READY) return List.<Integer>of();
+            var player = players.get(seat);
+            return SichuanHandAnalyzer.waits(player.hand(), player.melds(), player.voidSuit(), rules).stream()
+                .map(kind -> kind * 4).toList();
+        }).toList() : List.of();
         return new TableResultState(Component.translatable(result.exhaustive() ? "sichuan.mchjong.exhaustive" : "sichuan.mchjong.three_winners"),
-            viewer, seats, wins, result.deltas(), ranks(seats), List.of(), List.of(), payments, transfers, dealer, 0, true);
+            viewer, seats, wins, drawWaits, result.deltas(), ranks(seats), List.of(), List.of(), payments, transfers, dealer, 0, true);
     }
 
     static List<String> between(SichuanView before, SichuanView after) {

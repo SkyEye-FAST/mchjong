@@ -83,7 +83,10 @@ public final class ReplayScreen extends Screen {
         playbackControls.clear(); resultControls.clear();
         if (viewer < 0) viewer = localViewer();
         if (playback == null) playback = ReplayPresentation.of(match, handIndex);
-        if (resultPage == null) resultPage = playback.result().exhaustiveRiichiDraw() ? TableResults.Page.POINTS : TableResults.Page.HAND;
+        if (resultPage == null) {
+            var result = playback.result();
+            resultPage = result.wins().isEmpty() && !result.drawWaits().isEmpty() ? TableResults.Page.POINTS : TableResults.Page.HAND;
+        }
         cursor = Math.clamp(cursor, 0, steps());
         layoutHand();
 

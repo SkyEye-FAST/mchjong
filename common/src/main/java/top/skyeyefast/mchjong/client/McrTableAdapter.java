@@ -91,7 +91,7 @@ final class McrTableAdapter {
         var penalties = handPenalties.stream().<Component>map(p ->
             Component.translatable("mcr.mchjong.penalty", participants.get(p.offender()).name(), p.deltas().get(p.offender()))).toList();
         return new TableResultState(Component.translatable(wins.isEmpty() ? "mcr.mchjong.draw_result" : "mcr.mchjong.results"),
-            viewer, seats, wins, deltas, ranks(seats), List.of(), List.of(), penalties, transfers, game.dealer(), 0, true);
+            viewer, seats, wins, List.of(), deltas, ranks(seats), List.of(), List.of(), penalties, transfers, game.dealer(), 0, true);
     }
 
     static List<String> between(McrView before, McrView after) {

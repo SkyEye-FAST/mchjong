@@ -77,12 +77,26 @@ object SichuanHandAnalyzer {
      */
     @JvmStatic
     fun readyValue(hand: List<Int>, melds: List<Meld>, voidSuit: Int, rules: SichuanRules): Int {
+        var value = 0
+        forEachCompletion(hand, melds, voidSuit, rules) { _, score -> value = maxOf(value, score.value()) }
+        return value
+    }
+
+    /** Tile kinds that score under the same completion rules as [readyValue]. */
+    @JvmStatic
+    fun waits(hand: List<Int>, melds: List<Meld>, voidSuit: Int, rules: SichuanRules): List<Int> = buildList {
+        forEachCompletion(hand, melds, voidSuit, rules) { kind, _ -> add(kind) }
+    }
+
+    private inline fun forEachCompletion(hand: List<Int>, melds: List<Meld>, voidSuit: Int, rules: SichuanRules,
+                                         accept: (Int, SichuanSettlement.Score) -> Unit) {
         val owned = hand + melds.flatMap { it.tiles() }
-        if (voidSuit < 0 || owned.any { Tile.kind(it) / 9 == voidSuit } || hand.size + melds.size * 3 != 13) return 0
-        return (0..<27).filter { it / 9 != voidSuit && owned.count { tile -> Tile.kind(tile) == it } < 4 }
-            .maxOfOrNull { kind ->
-                val tile = (kind * 4..<kind * 4 + 4).first { it !in owned }
-                score(hand + tile, melds, rules, false, false, false, false)?.value() ?: 0
-            } ?: 0
+        if (voidSuit < 0 || owned.any { Tile.kind(it) / 9 == voidSuit } || hand.size + melds.size * 3 != 13) return
+        for (kind in 0..<27) {
+            if (kind / 9 == voidSuit || owned.count { Tile.kind(it) == kind } >= 4) continue
+            val tile = (kind * 4..<kind * 4 + 4).first { it !in owned }
+            val completion = score(hand + tile, melds, rules, false, false, false, false) ?: continue
+            accept(kind, completion)
+        }
     }
 }
