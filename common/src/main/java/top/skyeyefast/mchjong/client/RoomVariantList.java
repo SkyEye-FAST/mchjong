@@ -23,12 +23,14 @@ public final class RoomVariantList extends AbstractWidget {
     private final IntConsumer changed;
     private final int rows;
     private int first;
+    private boolean scrolling;
 
     RoomVariantList(int x, int y, int width, int height, List<MahjongButton> buttons, int first, IntConsumer changed) {
         super(x, y, width, Math.max(ROW, height), Component.empty());
         this.buttons = buttons;
         this.changed = changed;
-        rows = Math.max(1, this.height / ROW);
+        // Row n ends at y + 2 + (n - 1) * ROW + TILE = y + n * ROW - 2, so the bottom gap is not required for the last whole row.
+        rows = Math.max(1, (this.height + 2) / ROW);
         scrollTo(first);
     }
 
@@ -41,6 +43,12 @@ public final class RoomVariantList extends AbstractWidget {
 
     private int maximum() { return Math.max(0, buttons.size() - rows); }
     private int thumbHeight() { return Math.max(12, height * rows / buttons.size()); }
+
+    /** The next rule peeking out below the last whole row, or {@code null} when no clipped row is visible. */
+    private MahjongButton peek() {
+        int peekTop = getY() + rows * ROW;
+        return maximum() > 0 && first + rows < buttons.size() && peekTop < getY() + height ? buttons.get(first + rows) : null;
+    }
 
     private void scrollTo(int row) {
         first = Math.clamp(row, 0, maximum());
@@ -59,11 +67,17 @@ public final class RoomVariantList extends AbstractWidget {
     @Override protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         if (maximum() == 0) return;
         // The next rule peeks out below the last whole row, cut at the list's lower edge.
-        int peekTop = getY() + 2 + rows * ROW;
-        if (first + rows < buttons.size() && peekTop < getY() + height) {
-            MahjongUi.scissor(graphics, getX() - 2, getY(), getX() + width, getY() + height);
-            MahjongUi.tile(graphics, getX(), peekTop, width - SCROLLBAR, TILE, MahjongUi.Style.DOWN, false, false, false);
-            graphics.disableScissor();
+        var peek = peek();
+        if (peek != null) {
+            MahjongUi.scissor(graphics, getX() - 2, getY(), getX() + width - 2, getY() + height);
+            peek.visible = true;
+            try {
+                boolean inside = isMouseOver(mouseX, mouseY) && mouseX < getX() + width - SCROLLBAR;
+                peek.render(graphics, inside ? mouseX : Integer.MIN_VALUE, inside ? mouseY : Integer.MIN_VALUE, partialTick);
+            } finally {
+                if (peek() == peek) peek.visible = false;
+                graphics.disableScissor();
+            }
         }
         int thumb = thumbHeight(), top = getY() + first * (height - thumb) / maximum();
         MahjongUi.scrollThumb(graphics, getX() + width - 2, getY(), height, top, thumb);
@@ -80,14 +94,29 @@ public final class RoomVariantList extends AbstractWidget {
     }
 
     @Override public boolean mouseClicked(double x, double y, int button) {
-        if (button != 0 || maximum() == 0 || !isMouseOver(x, y) || x < getX() + width - SCROLLBAR) return false;
+        if (button != 0 || maximum() == 0 || !isMouseOver(x, y)) return false;
+        if (x >= getX() + width - SCROLLBAR) {
+            scrolling = true;
+            scrollAt(y);
+            return true;
+        }
+        var peek = peek();
+        if (peek != null && y >= peek.getY() - 2 && y < getY() + height && x >= peek.getX() && x < peek.getRight()) {
+            scrollTo(first + 1);
+            return true;
+        }
+        return false;
+    }
+
+    @Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        if (button != 0 || !scrolling || maximum() == 0) return false;
         scrollAt(y);
         return true;
     }
 
-    @Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
-        if (button != 0 || maximum() == 0) return false;
-        scrollAt(y);
+    @Override public boolean mouseReleased(double x, double y, int button) {
+        if (button != 0 || !scrolling) return false;
+        scrolling = false;
         return true;
     }
 
