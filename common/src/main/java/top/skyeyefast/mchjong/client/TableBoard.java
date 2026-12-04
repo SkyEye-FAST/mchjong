@@ -22,6 +22,7 @@ final class TableBoard {
 
     private static final String[] WINDS = {"east", "south", "west", "north"};
     private static final int RIVER_GAP = 4;
+    private static final int CONSOLE_TEXT_SCALE = 3, CONSOLE_TEXT_WIDTH = 48;
     static final int MIN_RIVER_WIDTH = 8;
     static final int MIN_MELD_WIDTH = 10;
     private final Rect bounds, center;
@@ -391,11 +392,12 @@ final class TableBoard {
         graphics.pose().pushPose();
         graphics.pose().mulPose(TableProjection.surface(0, 0, 0, 8.5));
         graphics.pose().pushPose();
-        graphics.pose().scale(3, 3, 1);
+        graphics.pose().scale(CONSOLE_TEXT_SCALE, CONSOLE_TEXT_SCALE, 1);
         if (settings.show(TableSettings.Information.ROUND)) MahjongUi.text(graphics, font,
-            view.roundLabel(), -24, -9, 48, MahjongUi.ACCENT, true);
+            view.roundLabel(), -CONSOLE_TEXT_WIDTH / 2, -9, CONSOLE_TEXT_WIDTH, MahjongUi.ACCENT, true);
         if (settings.show(TableSettings.Information.REMAINING) && view.remaining() >= 0) MahjongUi.text(graphics, font,
-            Component.translatable("ui.mchjong.remaining.short", view.remaining()), -24, 1, 48, MahjongUi.TEXT, true);
+            Component.translatable("ui.mchjong.remaining.short", view.remaining()),
+            -CONSOLE_TEXT_WIDTH / 2, 1, CONSOLE_TEXT_WIDTH, MahjongUi.TEXT, true);
         graphics.pose().popPose();
         graphics.pose().popPose();
         consoleSides(graphics, view);
@@ -481,8 +483,13 @@ final class TableBoard {
         var font = Minecraft.getInstance().font;
         var indicator = view.indicator();
         if (settings.show(TableSettings.Information.ROUND)) {
-            graphics.pose().pushPose(); graphics.pose().mulPose(TableProjection.surface(0, 0, -14, 8.5)); graphics.pose().scale(1.4f, 1.4f, 1);
-            MahjongUi.text(graphics, font, indicator.title(), -40, -5, 80, MahjongUi.MUTED, true);
+            var caption = indicator.title();
+            int width = font.width(caption);
+            float scale = Math.min(CONSOLE_TEXT_SCALE, (float) (CONSOLE_TEXT_SCALE * CONSOLE_TEXT_WIDTH) / Math.max(1, width));
+            graphics.pose().pushPose();
+            graphics.pose().mulPose(TableProjection.surface(0, 0, -14, 8.5));
+            graphics.pose().scale(scale, scale, 1);
+            graphics.drawString(font, caption, -width / 2, -5, MahjongUi.MUTED, false);
             graphics.pose().popPose();
         }
         if (settings.show(TableSettings.Information.REMAINING) && view.remaining() >= 0) {

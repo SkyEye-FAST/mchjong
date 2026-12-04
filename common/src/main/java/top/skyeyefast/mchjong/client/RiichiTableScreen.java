@@ -860,13 +860,6 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             : immersiveDrawActive(Util.getMillis()) ? immersiveDraw.tile() : Tile.ABSENT,
             facePreset(), tileMaterial(), tileBack(), tileBackPreset(),
             dealing() ? animation() : null, board == null ? null : board.drawSource(), Util.getMillis());
-        if (handDrag != null && handDragMoved) {
-            int tileWidth = hand == null ? Math.min(32, Math.max(16, uiWidth() / 14)) : hand.tileWidth();
-            int tileHeight = Math.round(tileWidth * TileDimensions.SMALL.height() / TileDimensions.SMALL.width());
-            TileGui.tile3d(graphics, handDragTile, (int) handDragX - tileWidth / 2,
-                (int) handDragY - tileHeight / 2, tileWidth, false, false, false, false,
-                Math.max(2, tileWidth / 8), facePreset(), tileMaterial(), tileBack(), tileBackPreset());
-        }
         if (immersive()) {
             renderImmersiveDiscard(graphics, now);
             renderImmersiveDraw(graphics, now);
@@ -876,6 +869,13 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         updateHints(view);
         if (!TableResults.available(view)) information.renderFocus(font, graphics, view, layoutWidth, layoutHeight, immersive(),
             TableHud.exclusions(this, privateHandBounds, hints.popupBounds(), board), facePreset());
+        if (handDrag != null && handDragMoved) {
+            int tileWidth = hand == null ? Math.min(32, Math.max(16, uiWidth() / 14)) : hand.tileWidth();
+            int tileHeight = Math.round(tileWidth * TileDimensions.SMALL.height() / TileDimensions.SMALL.width());
+            TileGui.tile3d(graphics, handDragTile, (int) handDragX - tileWidth / 2,
+                (int) handDragY - tileHeight / 2, tileWidth, false, false, false, false,
+                Math.max(2, tileWidth / 8), facePreset(), tileMaterial(), tileBack(), tileBackPreset());
+        }
         informationTooltip = information.tooltip(drawMouseX, drawMouseY);
         if (results != null) new ResultFrame(layoutWidth, layoutHeight, TableCanvas.interfaceScale(immersive())).paint(graphics);
         super.render(graphics, drawMouseX, drawMouseY, partialTick);
@@ -1257,8 +1257,10 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     @Override public boolean keyPressed(int key, int scanCode, int modifiers) {
         if (key == GLFW.GLFW_KEY_ESCAPE && lobby.botMenu().dismiss()) return true;
         if (key == GLFW.GLFW_KEY_ESCAPE && handlingDrag != null) { cancelHandling(); return true; }
-        if (key == GLFW.GLFW_KEY_ESCAPE && handDrag != null) { handDrag = null; return true; }
-        if (key == GLFW.GLFW_KEY_ESCAPE && (choosingRiichi || selectedTile >= 0)) { cancelSelection(); return true; }
+        if (key == GLFW.GLFW_KEY_ESCAPE && (handDrag != null || choosingRiichi || selectedTile >= 0)) {
+            cancelSelection();
+            return true;
+        }
         return super.keyPressed(key, scanCode, modifiers);
     }
 
@@ -1290,6 +1292,9 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     }
 
     private void cancelSelection() {
+        handDrag = null;
+        handDragTile = Tile.ABSENT;
+        handDragMoved = false;
         choosingRiichi = false;
         hints.clear();
         selectedTile = lastClickedTile = Tile.ABSENT;
@@ -1332,7 +1337,8 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
                 graphics.pose().pushPose();
                 graphics.pose().translate(x, getY() + (height - Math.round(14 * scale)) / 2, 0);
                 graphics.pose().scale(scale, scale, 1);
-                if (preview.meld() != null) TileGui.meld(graphics, preview.meld(), view.viewerSeat(), 0, 0, 9, facePreset());
+                if (preview.meld() != null) TileGui.meld(graphics, preview.meld(), view.viewerSeat(), 0, 0, 9,
+                    facePreset(), tileMaterial(), tileBack(), tileBackPreset());
                 else for (int i = 0; i < preview.tiles().size(); i++)
                     TileGui.tile(graphics, preview.tiles().get(i), i * 13, 0, 9, false, false, false, facePreset());
                 graphics.pose().popPose();

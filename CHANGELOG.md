@@ -24,6 +24,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Space enlarged Riichi mahjong rivers in the immersive view from the scaled tile width so adjacent corners do not overlap, and align top-left dora indicator tiles flush without gaps.
 - Give furniture shadow block models explicit face UVs within the wood sprite so oversized table cuboids do not sample neighboring block-atlas textures, expand table renderer bounding boxes across the full 3x3 table footprint on NeoForge and Forge to prevent view-angle culling, and pre-register dyed table-cloth textures during client resource reload instead of inside render-state setup.
 - Draw a discarded tile above every hand throughout its flight to the river in the immersive view, instead of beneath the player's own hand or behind the opposite player's hand.
+- Draw dora indicators and face-down indicator slots with the table's tile material and back color, so hidden indicators no longer look like white dragons.
+- Size the round caption on the immersive console of Chinese variants to the console face so it stays legible at small window sizes.
+- Cancel the tile selection together with a hand drag when Esc is pressed in Riichi mahjong.
 
 ## [0.11.0] - 2026-12-04
 

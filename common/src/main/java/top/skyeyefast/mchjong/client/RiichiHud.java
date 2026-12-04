@@ -8,15 +8,18 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.DyeColor;
 import top.skyeyefast.mchjong.engine.PlayerPresence;
 import top.skyeyefast.mchjong.engine.TableRoomView;
 import top.skyeyefast.mchjong.engine.RiichiView;
 import top.skyeyefast.mchjong.item.TileFacePreset;
+import top.skyeyefast.mchjong.item.TileMaterial;
 import top.skyeyefast.mchjong.world.BotServiceState;
 
 /** Edge-aligned, compact information. Detailed counts and status belong in hover text, not over the hand. */
 final class RiichiHud {
     private static final String[] WINDS = {"east", "south", "west", "north"};
+    private static final int INDICATOR_DEPTH = 2;
     private record Region(int x, int y, int width, int height, Component text) {
         boolean contains(double px, double py) { return px >= x && px < x + width && py >= y && py < y + height; }
     }
@@ -43,14 +46,14 @@ final class RiichiHud {
      * interface units so it keeps the seated size.
      */
     private void immersiveHeader(Font font, GuiGraphics graphics, RiichiView view, List<Integer> indicators, Component details,
-                                 TileFacePreset preset) {
+                                 TileFacePreset preset, TileMaterial material, DyeColor dye, ResourceLocation backPreset) {
         var settings = TableSettings.get();
         boolean deposits = settings.show(TableSettings.Information.DEPOSITS), dora = settings.show(TableSettings.Information.DORA);
         if (!dora && !deposits) return;
         // Five indicator slots, face down until revealed; each deposit is a short stick with its count.
         float unit = TableCanvas.interfaceScale(true);
         int tile = 11, slots = 5, stick = 16;
-        int tileHeight = Math.round(tile * TileDimensions.LARGE.height() / TileDimensions.LARGE.width());
+        int tileHeight = Math.round(tile * TileDimensions.LARGE.ratio()) + INDICATOR_DEPTH;
         String honba = "×" + view.honba(), riichiSticks = "×" + view.riichiSticks();
         int tiles = dora ? slots * tile : 0;
         int sticks = deposits ? 2 * (stick + 2) + font.width(honba) + 6 + font.width(riichiSticks) : 0;
@@ -65,7 +68,8 @@ final class RiichiHud {
         if (dora) {
             for (int slot = 0; slot < slots; slot++) {
                 boolean shown = slot < indicators.size();
-                TileGui.tile(graphics, shown ? indicators.get(slot) : -1, (width - tiles) / 2 + slot * tile, y, tile, !shown, false, false, preset);
+                TileGui.tile3d(graphics, shown ? indicators.get(slot) : -1, (width - tiles) / 2 + slot * tile, y, tile,
+                    !shown, false, false, false, INDICATOR_DEPTH, preset, material, dye, backPreset);
             }
             y += tileHeight + 4;
         }
@@ -86,6 +90,7 @@ final class RiichiHud {
     }
 
     private void seatedHeader(Font font, GuiGraphics graphics, RiichiView view, int available, TileFacePreset preset,
+                              TileMaterial material, DyeColor dye, ResourceLocation backPreset,
                               List<Integer> indicators, Component details) {
         var settings = TableSettings.get();
         Component title = settings.show(TableSettings.Information.ROUND) ? Component.translatable("ui.mchjong.round.short",
@@ -144,10 +149,11 @@ final class RiichiHud {
         if (!indicators.isEmpty()) {
             int tileY = 12, x = indicatorX;
             for (int tile : indicators) {
-                TileGui.tile(graphics, tile, x, tileY, indicatorWidth, false, false, false, preset);
+                TileGui.tile3d(graphics, tile, x, tileY, indicatorWidth, false, false, false, false,
+                    INDICATOR_DEPTH, preset, material, dye, backPreset);
                 x += indicatorWidth;
             }
-            regions.addFirst(new Region(indicatorX, tileY, indicatorSpan, Math.round(indicatorWidth * TileDimensions.LARGE.ratio()),
+            regions.addFirst(new Region(indicatorX, tileY, indicatorSpan, Math.round(indicatorWidth * TileDimensions.LARGE.ratio()) + INDICATOR_DEPTH,
                 Component.translatable("ui.mchjong.result_indicators")));
         }
     }
@@ -168,14 +174,13 @@ final class RiichiHud {
     }
 
     void render(Font font, GuiGraphics graphics, RiichiView view, TableRoomView room, int width, TileFacePreset preset, TableBoard board) {
-        render(font, graphics, view, room, null, width, preset, top.skyeyefast.mchjong.item.TileMaterial.BONE, null,
+        render(font, graphics, view, room, null, width, preset, TileMaterial.BONE, null,
             TileBackPresets.DEFAULT, board, false);
     }
 
     void render(Font font, GuiGraphics graphics, RiichiView view, TableRoomView room, BotServiceState botService,
                 int width, TileFacePreset preset,
-                top.skyeyefast.mchjong.item.TileMaterial material, net.minecraft.world.item.DyeColor dye,
-                net.minecraft.resources.ResourceLocation backPreset, TableBoard board, boolean differences) {
+                TileMaterial material, DyeColor dye, ResourceLocation backPreset, TableBoard board, boolean differences) {
         clear();
         TableSettings settings = TableSettings.get();
         Component details = Component.translatable(view.rules().translationKey()).append("\n").append(RiichiTableScreen.roundName(view))
@@ -187,8 +192,9 @@ final class RiichiHud {
         }
         boolean seated = board == null;
         if (!TableResults.available(view)) {
-            if (seated) seatedHeader(font, graphics, view, TableHud.seatedHeaderWidth(width), preset, indicators, details);
-            else immersiveHeader(font, graphics, view, indicators, details, preset);
+            if (seated) seatedHeader(font, graphics, view, TableHud.seatedHeaderWidth(width),
+                preset, material, dye, backPreset, indicators, details);
+            else immersiveHeader(font, graphics, view, indicators, details, preset, material, dye, backPreset);
         }
         int cardWidth = (width - 16 - (view.seats().size() - 1) * 4) / view.seats().size();
         int top = CARD_TOP;
