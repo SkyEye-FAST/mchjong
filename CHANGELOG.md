@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-04
+
 ### Added
 
 - Add Hong Kong mahjong: the Hong Kong Mahjong Association's general rules with a three-faan minimum, a ten-faan limit and liability payments, four players with 144 tiles including flowers or 136 tiles without them, sixteen-hand matches paid with scoring cards, built-in computer players, manual tile handling at ordinary tables, replays, statistics and a handbook chapter.
@@ -611,7 +613,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Deterministic high-resolution tile artwork generation and resource-pack tile-back customization.
 - GitHub Release automation for tagged versions, publishing both Fabric and NeoForge artifacts.
 
-[Unreleased]: https://github.com/SkyEye-FAST/mchjong/compare/0.10.0...HEAD
+[Unreleased]: https://github.com/SkyEye-FAST/mchjong/compare/0.11.0...HEAD
+[0.11.0]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.11.0
 [0.10.0]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.10.0
 [0.9.1]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.9.1
 [0.9.0]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.9.0
