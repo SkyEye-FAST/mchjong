@@ -54,6 +54,8 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     private RiichiView.Phase lastPhase;
     private TableResults.Page resultPage = TableResults.Page.HAND;
     private long resultStarted;
+    private long revealUntil;
+    private List<List<Integer>> drawWaits = List.of();
     private boolean finalSummaryShown;
     private Component informationTooltip;
     private final RiichiHud information = new RiichiHud();
@@ -316,6 +318,8 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             presentation.releasePointHold();
             presentedView = null;
             lastPhase = null;
+            revealUntil = 0;
+            drawWaits = List.of();
             results = null;
             board = null;
             hand = null;
@@ -334,13 +338,24 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             || !previous.tableId().equals(view.tableId()) || previous.handNumber() != view.handNumber()
             || !previous.wins().equals(view.wins()));
         if (newResult) {
-            resultsExpanded = true;
-            resultPage = TableResults.Page.HAND;
             resultStarted = Util.getMillis();
+            revealUntil = view.exhaustiveDraw() ? resultStarted + 3_000 : 0;
+            resultsExpanded = revealUntil == 0;
+            resultPage = view.exhaustiveDraw() ? TableResults.Page.POINTS : TableResults.Page.HAND;
+            drawWaits = view.exhaustiveDraw() ? view.seats().stream().map(seat ->
+                RiichiDrawReveal.waits(seat.exposed(), seat.hand(), seat.melds(), view.rules().sanma())).toList() : List.of();
             finalSummaryShown = false;
+        } else if (!TableResults.available(view)) {
+            revealUntil = 0;
+            drawWaits = List.of();
+        } else if (revealUntil != 0 && Util.getMillis() >= revealUntil && view.exitVote() == null) {
+            revealUntil = 0;
+            resultsExpanded = true;
         }
         if (view.phase() == RiichiView.Phase.MATCH_END
-            && view.settlementTicks() <= RiichiGame.SETTLEMENT_TICKS && !finalSummaryShown) {
+            && view.settlementTicks() <= RiichiGame.SETTLEMENT_TICKS && !finalSummaryShown
+            && (!view.exhaustiveDraw() || !newResult && resultsExpanded && revealUntil == 0
+                && previous.settlementTicks() > RiichiGame.SETTLEMENT_TICKS)) {
             RiichiAudio.finishResult(pos, view);
             resultPage = TableResults.Page.MATCH;
             resultsExpanded = true;
@@ -432,8 +447,8 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             var tableButton = resultsExpanded ? frame.tableButton()
                 : new net.minecraft.client.gui.navigation.ScreenRectangle(Math.round(10 * scale), uiHeight() - Math.round(48 * scale), boxWidth, Math.round(20 * scale));
             addRenderableWidget(MahjongButton.create(Component.translatable(resultsExpanded ? "ui.mchjong.view_table" : "ui.mchjong.view_results"),
-                ignored -> { RiichiAudio.finishResult(pos, view); resultsExpanded = !resultsExpanded; rebuild(); })
-                .bounds(tableButton.left(), tableButton.top(), tableButton.width(), tableButton.height()).build());
+                ignored -> { revealUntil = 0; RiichiAudio.finishResult(pos, view); resultsExpanded = !resultsExpanded; rebuild(); })
+                .bounds(tableButton.left(), tableButton.top(), tableButton.width(), tableButton.height()).build().textScale(scale));
             if (resultsExpanded) {
                 presentation.releasePointHold();
                 var pages = view.phase() == RiichiView.Phase.MATCH_END
@@ -559,6 +574,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             var readout = RiichiAudio.result(pos, view);
             boolean reading = !view.wins().isEmpty() && ticks - (standings ? RiichiGame.SETTLEMENT_TICKS : 0) > RiichiGame.SETTLEMENT_TICKS;
             Component caption = Component.translatable(key, seconds);
+            if (immersive() && view.exhaustiveDraw()) countdownWidth = Math.min(countdownWidth, Math.round((font.width(caption) + 22) * scale));
             Component help = Component.translatable(skip < 0 || skipped
                 ? "ui.mchjong.readout_waiting" : "action.mchjong.skip_settlement");
             if (skip >= 0 && !skipped && reading) help = help.copy().append("\n").append(Component.translatable(
@@ -794,7 +810,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         lobby.botMenu().dismiss();
         RiichiView view = view();
         if (view == null) return;
-        if (view.revision() != lastRevision) rebuild();
+        if (view.revision() != lastRevision || revealUntil != 0 && Util.getMillis() >= revealUntil && view.exitVote() == null) rebuild();
         updateScene();
         information.clear();
         boolean canvas = immersive();
@@ -861,8 +877,9 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             renderImmersiveDiscard(graphics, now);
             renderImmersiveDraw(graphics, now);
         }
-        if (!TableResults.available(view) || immersive() && results == null)
+        if (!TableResults.available(view) || results == null && (immersive() || view.exhaustiveDraw()))
             information.render(font, graphics, view, room(), botService(), layoutWidth, facePreset(), tileMaterial(), tileBack(), tileBackPreset(), board, TablePointDisplay.active(pos));
+        if (view.exhaustiveDraw() && results == null) renderDrawWaits(graphics, view);
         updateHints(view);
         if (!TableResults.available(view)) information.renderFocus(font, graphics, view, layoutWidth, layoutHeight, immersive(),
             TableHud.exclusions(this, privateHandBounds, hints.popupBounds(), board), facePreset());
@@ -919,23 +936,29 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
 
     private ScreenRectangle privateHandBounds(RiichiView view) {
         if (hand != null) return new ScreenRectangle(0, hand.top(), uiWidth(), uiHeight() - hand.top());
+        return seatedHandBounds(view.viewerSeat(), settledFrames, projection());
+    }
+
+    private ScreenRectangle seatedHandBounds(int seat, List<RiichiAnimation.Frame> poses, SeatedTableProjection projection) {
         double top = Double.POSITIVE_INFINITY, bottom = Double.NEGATIVE_INFINITY;
         double left = Double.POSITIVE_INFINITY, right = Double.NEGATIVE_INFINITY;
-        boolean standing = settledFrames.stream().anyMatch(frame -> frame.piece().seat() == view.viewerSeat()
+        boolean standing = poses.stream().anyMatch(frame -> frame.piece().seat() == seat
             && frame.piece().area() == RiichiTableScene.Area.HAND && !frame.piece().flat());
-        for (var frame : settledFrames) {
+        for (var frame : poses) {
             var piece = frame.piece();
-            if (piece.seat() != view.viewerSeat() || piece.area() != RiichiTableScene.Area.HAND
+            if (piece.seat() != seat || piece.area() != RiichiTableScene.Area.HAND
                 || standing && piece.flat()) continue;
             // Project the hand at its table position, reserving the maximum selection lift.
+            var size = RiichiTableScene.DIMENSIONS;
+            int maxLift = !piece.flat() || selected(pos, piece) ? 1 : 0;
             var transform = new org.joml.Matrix4f().translation((float) piece.position().x,
                 (float) piece.position().y, (float) piece.position().z)
                 .rotateY((float) Math.toRadians(piece.yaw())).rotateX((float) Math.toRadians(frame.pitch()));
             for (int x = -1; x <= 1; x += 2) for (int y = -1; y <= 1; y += 2) for (int z = -1; z <= 1; z += 2) {
-                var corner = transform.transformPosition(new org.joml.Vector3f(x * TileDimensions.SMALL.width() / 2,
-                    y * TileDimensions.SMALL.height() / 2, z * TileDimensions.SMALL.depth() / 2));
-                for (int lift = 0; lift <= (piece.area() == RiichiTableScene.Area.HAND ? 1 : 0); lift++) {
-                    var point = project(new Vec3(corner.x, corner.y + lift * .035, corner.z));
+                var corner = transform.transformPosition(new org.joml.Vector3f(x * size.width() / 2,
+                    y * size.height() / 2, z * size.depth() / 2));
+                for (int lift = 0; lift <= maxLift; lift++) {
+                    var point = projection.project(new Vec3(corner.x, corner.y + lift * .035, corner.z), .05);
                     if (point != null) {
                         top = Math.min(top, point.y());
                         bottom = Math.max(bottom, point.y());
@@ -950,6 +973,34 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         int x = (int) Math.max(0, Math.floor(left)), y = (int) Math.max(0, Math.floor(top));
         return new ScreenRectangle(x, y, (int) Math.min(uiWidth(), Math.ceil(right)) - x,
             (int) Math.min(uiHeight(), Math.ceil(bottom)) - y);
+    }
+
+    private void renderDrawWaits(GuiGraphics graphics, RiichiView view) {
+        if (drawWaits.stream().allMatch(List::isEmpty)) return;
+        int width = uiWidth(), height = uiHeight(), viewer = view.viewerSeat();
+        boolean immersive = immersive();
+        float scale = TableCanvas.interfaceScale(immersive);
+        var projection = immersive ? null : projection();
+        var own = immersive ? privateHandBounds(view) : seatedHandBounds(viewer, frames, projection);
+        var occupied = TableHud.exclusions(this, own.height() > 0 ? own : null, null, board);
+        occupied.addAll(information.bounds());
+        var revealed = new ScreenRectangle[drawWaits.size()];
+        for (int seat = 0; seat < revealed.length; seat++) {
+            if (board != null && TableSettings.get().showRiver) {
+                var river = board.riverArea(seat);
+                occupied.add(new ScreenRectangle(river.x(), river.y(), river.width(), river.height()));
+            }
+            if (!view.seats().get(seat).exposed()) continue;
+            revealed[seat] = seat == viewer ? own : immersive ? board.exposedHand(seat) : seatedHandBounds(seat, frames, projection);
+            if (seat != viewer && revealed[seat] != null && revealed[seat].height() > 0) occupied.add(revealed[seat]);
+        }
+        for (int seat = 0; seat < drawWaits.size(); seat++) {
+            var bounds = revealed[seat];
+            if (drawWaits.get(seat).isEmpty() || bounds == null || bounds.height() == 0) continue;
+            int center = seat == viewer && hand != null ? hand.centerX() : bounds.left() + bounds.width() / 2;
+            RiichiDrawReveal.render(graphics, drawWaits.get(seat), center, bounds.top(),
+                width, height, scale, occupied, facePreset(), tileMaterial(), tileBack(), tileBackPreset());
+        }
     }
 
     private void renderStatuses(GuiGraphics graphics, RiichiView view) {

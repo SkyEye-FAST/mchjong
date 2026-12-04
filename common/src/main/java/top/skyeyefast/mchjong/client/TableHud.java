@@ -38,29 +38,36 @@ final class TableHud {
      */
     static boolean immersiveSeat(GuiGraphics g, Font font, ScreenRectangle box, Component name, Component seatLabel,
                                  int nameColor, boolean own, boolean turn, boolean opposite, Portrait portrait) {
+        return immersiveSeat(g, font, box, name, Component.empty(), seatLabel, nameColor, own, turn, opposite, portrait);
+    }
+
+    static boolean immersiveSeat(GuiGraphics g, Font font, ScreenRectangle box, Component name, Component status,
+                                 Component seatLabel, int nameColor, boolean own, boolean turn, boolean opposite, Portrait portrait) {
         float unit = TableCanvas.interfaceScale(true);
         int size = Math.round(TableCanvas.PORTRAIT * unit), gap = Math.round(2 * unit);
         boolean row = own || opposite;
         boolean stacked = !row && TableCanvas.labelsOnCards();
         int stripUnits = row ? TableCanvas.NAME_STRIP : TableCanvas.sideStripHeight();
         int stripHeight = Math.round(stripUnits * unit);
+        int statusWidth = font.width(status);
+        int statusSpace = row && statusWidth > 0 ? Math.round((statusWidth + 4) * unit) : 0;
         int nameWidth = font.width(name), labelWidth = font.width(seatLabel);
         int separation = nameWidth > 0 && labelWidth > 0 ? font.width(" ") : 0;
         int preferredWidth = Math.round((stacked ? Math.max(nameWidth, labelWidth) + 4
             : nameWidth + separation + labelWidth + 6) * unit);
-        if (row && labelWidth == 0 && box.width() <= size + gap) {
+        if (row && labelWidth == 0 && statusWidth == 0 && box.width() <= size + gap) {
             // Too narrow a canvas leaves only the portrait; the seat's tooltip names the player.
             portrait.draw(box.left(), box.top(), size);
             return nameWidth > 0;
         }
         // When a row cannot fit both the portrait and the seat information, give the strip the full row.
-        boolean portraitFits = !row || labelWidth == 0 || box.width() - size - gap >= Math.round((labelWidth + 3) * unit);
+        boolean portraitFits = !row || labelWidth == 0 || box.width() - statusSpace - size - gap >= Math.round((labelWidth + 3) * unit);
         int stripX, stripY, stripWidth;
         if (row) {
             if (portraitFits) portrait.draw(box.left(), box.top(), size);
             stripX = box.left() + (portraitFits ? size + gap : 0);
             stripY = box.top() + (size - stripHeight) / 2;
-            stripWidth = Math.min(preferredWidth, box.right() - stripX);
+            stripWidth = Math.max(0, Math.min(preferredWidth, box.right() - statusSpace - stripX));
         } else {
             portrait.draw(box.left() + (box.width() - size) / 2, box.top(), size);
             // Keep the strip at least as wide as the portrait.
@@ -89,6 +96,15 @@ final class TableHud {
                 stacked ? TableCanvas.NAME_STRIP : 0, turn ? MahjongUi.ACCENT : MahjongUi.TEXT, true);
         }
         g.pose().popPose();
+        if (statusWidth > 0) {
+            float statusX = row ? stripX + stripWidth + 4 * unit : box.left() + (box.width() - statusWidth * unit) / 2;
+            float statusY = row ? stripY + unit : box.bottom() + 2 * unit;
+            g.pose().pushPose();
+            g.pose().translate(statusX, statusY, 0);
+            g.pose().scale(unit, unit, 1);
+            g.drawString(font, status, 0, 0, MahjongUi.TEXT, true);
+            g.pose().popPose();
+        }
         return nameWidth > nameSpace;
     }
 

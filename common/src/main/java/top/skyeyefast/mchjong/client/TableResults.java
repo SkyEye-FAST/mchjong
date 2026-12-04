@@ -35,6 +35,7 @@ public final class TableResults extends AbstractWidget {
     private final Page page;
     private final long started;
     private final float contentScale;
+    private final List<List<Integer>> drawWaits;
     private int winner;
     private ResultReadout readout;
     private int paymentPage;
@@ -67,6 +68,8 @@ public final class TableResults extends AbstractWidget {
         this.font = font; this.source = view; this.view = view.withViewer(view.viewerSeat()); this.receipts = view.wins().stream().map(TableResultState.Win::rows).toList();
         this.preset = preset; this.material = material; this.dye = dye; this.backPreset = backPreset;
         this.page = page; this.started = started; this.contentScale = contentScale;
+        drawWaits = page == Page.HAND && view.exhaustiveRiichiDraw() ? view.seats().stream().map(seat ->
+            RiichiDrawReveal.waits(seat.exposed(), seat.hand(), seat.melds(), view.seats().size() == 3)).toList() : List.of();
         this.winner = Math.clamp(winner, 0, Math.max(0, view.wins().size() - 1));
     }
 
@@ -120,7 +123,11 @@ public final class TableResults extends AbstractWidget {
         switch (page) {
             case PAYMENTS -> payments(graphics, width, height);
             case MATCH -> standings(graphics, 0, 0, width, height);
-            case POINTS -> pointChanges(graphics, 0, 0, width, height);
+            case POINTS -> {
+                int top = view.exhaustiveRiichiDraw() ? 24 : 0;
+                if (top > 0) MahjongUi.big(graphics, font, getMessage(), 0, 0, TEXT, 2, -1);
+                pointChanges(graphics, 0, top, width, height - top);
+            }
             case HAND -> {
                 int top = 0;
                 if (view.wins().size() > 1) {
@@ -139,7 +146,8 @@ public final class TableResults extends AbstractWidget {
                 int body = height - top;
                 if (view.wins().isEmpty()) {
                     MahjongUi.big(graphics, font, getMessage(), 0, top, TEXT, 2, -1);
-                    drawHands(graphics, 0, top + 24, width, body - 24);
+                    if (drawWaits.isEmpty()) drawHands(graphics, 0, top + 24, width, body - 24);
+                    else exhaustiveHands(graphics, top + 24, width, body - 24);
                     return;
                 }
                 // Shrink the tiles, then tighten the receipt's rows, then shrink the tiles further, before scaling the
@@ -373,7 +381,55 @@ public final class TableResults extends AbstractWidget {
         return labelWidth + tiles.size() * 16;
     }
 
-    /** An exhaustive draw: every hand in a groove, with the ready state as a word in its color. */
+    /** Hands and waits share one tile row, with a gap between the waits and the hand. */
+    private void exhaustiveHands(GuiGraphics graphics, int y, int span, int available) {
+        int count = view.seats().size(), row = available / count, height = row - 4;
+        int labelWidth = Math.clamp(span / 4, 76, 126);
+        for (int seat = 0; seat < count; seat++) {
+            var player = view.seats().get(seat);
+            int top = y + seat * row;
+            if (seat == view.viewerSeat()) MahjongUi.ownGroove(graphics, 0, top, span, height);
+            else MahjongUi.groove(graphics, 0, top, span, height);
+            int textY = top + (height - 20) / 2;
+            name(graphics, seat, view.name(seat), 8, textY, labelWidth - 14, TEXT);
+            graphics.drawString(font, player.status(), 8, textY + 11, RiichiDrawReveal.color(player.exposed()), true);
+            if (!player.exposed()) continue;
+
+            var waits = drawWaits.get(seat);
+            var dimensions = TileDimensions.SMALL;
+            int tileWidth = 22;
+            int raise, depth, tileHeight;
+            while (true) {
+                raise = raise(player, seat, tileWidth);
+                depth = Math.max(1, tileWidth / 8);
+                tileHeight = Math.round(tileWidth * dimensions.ratio());
+                int waitWidth = waits.isEmpty() ? 0 : waits.size() * tileWidth + 8;
+                if (tileWidth <= 4 || raise + tileHeight + depth <= height - 4
+                    && handWidth(player.hand().size(), player, seat, tileWidth, false) + waitWidth <= span - labelWidth - 8) break;
+                tileWidth--;
+            }
+            int x = labelWidth, tileY = top + (height - raise - tileHeight - depth) / 2 + raise;
+            for (int tile : player.hand()) {
+                TileGui.tileArtwork(graphics, tile, x, tileY, tileWidth, false, false, false, false, depth,
+                    preset, material, dye, backPreset, artwork, dimensions);
+                x += tileWidth;
+            }
+            for (var meld : player.melds()) {
+                x += separation(tileWidth);
+                var layout = player.layout(meld, seat);
+                TileGui.meldArtwork(graphics, layout, x, tileY, tileWidth, depth, preset, material, dye, backPreset, artwork);
+                x += TileGui.meldWidth(layout, tileWidth);
+            }
+            x += 8;
+            for (int tile : waits) {
+                TileGui.tileArtwork(graphics, tile, x, tileY, tileWidth, false, false, false, false, depth,
+                    preset, material, dye, backPreset, artwork, dimensions);
+                x += tileWidth;
+            }
+        }
+    }
+
+    /** The generic no-winner page used by other draws. */
     private void drawHands(GuiGraphics graphics, int x, int y, int span, int available) {
         int columns = 2, rows = (view.seats().size() + 1) / 2;
         int cardWidth = span / columns, cardHeight = available / rows;

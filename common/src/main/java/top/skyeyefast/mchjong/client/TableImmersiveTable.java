@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import top.skyeyefast.mchjong.item.TileFacePreset;
@@ -44,6 +45,7 @@ final class TableImmersiveTable {
     }
     private double thickness(double width) { return mesh.thickness(width); }
     private final Map<Integer, TableBoard.Point> points = new HashMap<>();
+    private final ScreenRectangle[] exposedHands = new ScreenRectangle[4];
     private final Map<Integer, Integer> widths = new HashMap<>();
     private record RiverPose(int side, double x, double z, boolean standing) {}
     private final Map<Integer, RiverPose> rivers = new HashMap<>();
@@ -69,6 +71,7 @@ final class TableImmersiveTable {
 
     private int side(int seat) { return TableBoard.side(seat, viewer, players); }
     TableBoard.Point point(int tile) { return points.get(tile); }
+    ScreenRectangle exposedHand(int seat) { return exposedHands[seat]; }
     int width(int tile, int fallback) { return widths.getOrDefault(tile, fallback); }
     int riverWidth(int seat, int row) {
         var a = TableProjection.seat(side(seat), -tileWidth / 2, riverStart + row * tileWidth * ratio, thickness(tileWidth));
@@ -95,6 +98,7 @@ final class TableImmersiveTable {
                 boolean foregroundHand) {
         mesh.begin(graphics, preset, material, dye, backPreset, artwork);
         points.clear(); widths.clear(); rivers.clear(); publicAreas.clear(); riverPositions.clear();
+        java.util.Arrays.fill(exposedHands, null);
         if (ClientVariantDefinitions.get(view.seats().getFirst().variant()).usesChinesePublicArea()) {
             var occupied = new ArrayList<ChineseTableLayout.Bounds>();
             occupied.add(new ChineseTableLayout.Bounds(Vec3.ZERO, 0, .53, .53));
@@ -144,6 +148,7 @@ final class TableImmersiveTable {
         double w = tileWidth;
         double rail = publicAreas.containsKey(seat) ? ChineseTableLayout.handZ(dimensions) * WORLD_SCALE : outerRail(side);
         double handX = publicAreas.containsKey(seat) ? publicAreas.get(seat).handLeft() * WORLD_SCALE - w / 2.0 : handLeft(player, seat, side);
+        double left = handX;
         for (int index = 0; index < player.hand().size(); index++) {
             int tile = player.hand().get(index);
             if (index == player.hand().size() - 1 && player.drawn() != top.skyeyefast.mchjong.engine.Tile.ABSENT)
@@ -155,6 +160,17 @@ final class TableImmersiveTable {
                 else mesh.standing(tile, side, handX + w / 2.0, rail, w);
             }
             handX += w;
+        }
+        if (player.exposed() && handX > left) {
+            float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+            for (double x : new double[]{left, handX}) for (double z : new double[]{rail - w * ratio / 2, rail + w * ratio / 2})
+                for (double h : new double[]{0, thickness(w)}) {
+                    var p = TableProjection.seat(side, x, z, h);
+                    minX = Math.min(minX, p.x()); maxX = Math.max(maxX, p.x());
+                    minY = Math.min(minY, p.y()); maxY = Math.max(maxY, p.y());
+                }
+            int x = (int) Math.floor(minX), y = (int) Math.floor(minY);
+            exposedHands[seat] = new ScreenRectangle(x, y, (int) Math.ceil(maxX) - x, (int) Math.ceil(maxY) - y);
         }
         melds(seat, player);
         norths(seat, player);

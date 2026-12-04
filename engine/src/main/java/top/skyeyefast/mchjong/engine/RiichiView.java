@@ -30,6 +30,8 @@ public record RiichiView(UUID tableId, long revision, long decision, int handNum
     public record Win(int seat, int from, int tile, HandScore score) {}
     /** A declaration or discard is public, even while its reaction window is open. */
     public record Focus(int seat, int tile, boolean declaration, int index) {}
+    public boolean exhaustiveDraw() { return result.equals("exhaustive") && wins.isEmpty(); }
+
     public RiichiView {
         wall = List.copyOf(wall); seats = List.copyOf(seats); actions = List.copyOf(actions);
         wins = List.copyOf(wins); deltas = List.copyOf(deltas); finalScores = List.copyOf(finalScores);
@@ -43,11 +45,13 @@ public record RiichiView(UUID tableId, long revision, long decision, int handNum
     static RiichiView project(RiichiGame game, int viewer, SpectatorHandVisibility spectatorVisibility) {
         var seats = new ArrayList<RiichiView.Seat>();
         RiichiView.Focus focus = null;
+        // The draw reveals only tenpai hands publicly, even in rooms that allow looking at other hands during play.
+        boolean reveal = game.result.equals("exhaustive") && game.wins.isEmpty();
         for (int seat = 0; seat < game.rules.players(); seat++) {
             RiichiPlayerState player = game.players[seat];
-            boolean visible = game.openHands || seat == viewer || game.exposed[seat]
+            boolean visible = seat == viewer || game.exposed[seat] || !reveal && (game.openHands
                 || viewer >= 0 && game.playerHandVisibility.reveals(game.players[viewer].riichi)
-                || viewer < 0 && spectatorVisibility.reveals(game.playerHandVisibility);
+                || viewer < 0 && spectatorVisibility.reveals(game.playerHandVisibility));
             List<Integer> hand = new ArrayList<>(player.hand);
             if (game.manual || player.autoPlay.sort()) hand.sort(Tile.ORDER);
             if (player.drawn >= 0 && (seat != viewer || game.manual || player.autoPlay.sort())

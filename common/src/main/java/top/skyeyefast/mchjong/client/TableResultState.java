@@ -27,12 +27,18 @@ public record TableResultState(Component heading, int viewerSeat, List<Seat> sea
         }
     }
     Component name(int seat) { return seats.get(seat).name(); }
+    boolean exhaustiveRiichiDraw() {
+        return seats.getFirst().variant() == MahjongVariant.RIICHI && wins.isEmpty()
+            && heading.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents title
+            && title.getKey().equals("result.mchjong.exhaustive");
+    }
+
     static TableResultState riichi(RiichiView view) {
         var seats = java.util.stream.IntStream.range(0, view.seats().size()).mapToObj(i -> {
             var s = view.seats().get(i);
             return new Seat(s.points(), s.hand(), s.melds(), s.exposed(), RiichiTableScreen.playerName(view, i),
-                s.occupied(), s.bot(), s.entityBot(), Component.translatable(view.result().equals("exhaustive")
-                    ? s.exposed() ? "ui.mchjong.tenpai" : "ui.mchjong.noten" : "ui.mchjong.no_winner"), MahjongVariant.RIICHI);
+                s.occupied(), s.bot(), s.entityBot(), view.exhaustiveDraw() ? RiichiDrawReveal.status(s.exposed())
+                    : Component.translatable("ui.mchjong.no_winner"), MahjongVariant.RIICHI);
         }).toList();
         var wins = new java.util.ArrayList<Win>(view.wins().size());
         boolean nagashi = view.result().equals("nagashi");
@@ -71,8 +77,8 @@ public record TableResultState(Component heading, int viewerSeat, List<Seat> sea
         var seats = java.util.stream.IntStream.range(0, hand.finalSeats().size()).mapToObj(i -> {
             var s = hand.finalSeats().get(i);
             return new Seat(s.points(), s.hand(), s.melds(), s.exposed(), RoomMembers.name(match.participants().get(i).name()),
-                s.occupied(), s.bot(), s.entityBot(), Component.translatable(hand.result().equals("exhaustive")
-                    ? s.exposed() ? "ui.mchjong.tenpai" : "ui.mchjong.noten" : "ui.mchjong.no_winner"), MahjongVariant.RIICHI);
+                s.occupied(), s.bot(), s.entityBot(), hand.result().equals("exhaustive") && hand.wins().isEmpty()
+                    ? RiichiDrawReveal.status(s.exposed()) : Component.translatable("ui.mchjong.no_winner"), MahjongVariant.RIICHI);
         }).toList();
         int players = hand.finalSeats().size();
         var wins = hand.wins().stream().map(w -> {

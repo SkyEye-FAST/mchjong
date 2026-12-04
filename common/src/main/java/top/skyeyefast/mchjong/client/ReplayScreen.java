@@ -49,7 +49,7 @@ public final class ReplayScreen extends Screen {
     private MahjongButton nextDecision;
     private RoundList rounds;
     private TableResults result;
-    private TableResults.Page resultPage = TableResults.Page.HAND;
+    private TableResults.Page resultPage;
     private boolean resultExpanded = true;
     private final java.util.List<AbstractWidget> resultControls = new ArrayList<>();
     private ReplayWallPanel wallPanel;
@@ -83,6 +83,7 @@ public final class ReplayScreen extends Screen {
         playbackControls.clear(); resultControls.clear();
         if (viewer < 0) viewer = localViewer();
         if (playback == null) playback = ReplayPresentation.of(match, handIndex);
+        if (resultPage == null) resultPage = playback.result().exhaustiveRiichiDraw() ? TableResults.Page.POINTS : TableResults.Page.HAND;
         cursor = Math.clamp(cursor, 0, steps());
         layoutHand();
 
@@ -303,7 +304,7 @@ public final class ReplayScreen extends Screen {
     private void changeHandTo(int index) {
         int next = Math.clamp(index, 0, match.handCount() - 1);
         if (next == handIndex && playback != null) { roundsOpen = false; refresh(); return; }
-        resultPage = TableResults.Page.HAND; resultExpanded = true;
+        resultPage = null; resultExpanded = true;
         handIndex = next; playback = null;
         cursor = 0;
         playing = false;

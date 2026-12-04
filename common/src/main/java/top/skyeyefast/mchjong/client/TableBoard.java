@@ -138,6 +138,9 @@ final class TableBoard {
     }
 
     Point point(int tile) { return immersive == null ? tiles.get(tile) : immersive.point(tile); }
+    net.minecraft.client.gui.navigation.ScreenRectangle exposedHand(int seat) {
+        return immersive == null ? null : immersive.exposedHand(seat);
+    }
     void discard(GuiGraphics graphics, int tile, TableHand.Point source, int sourceWidth, double opponentX,
                  boolean tsumogiri, boolean riichi, double fraction) {
         if (immersive != null) immersive.discard(graphics, tile, source, sourceWidth, opponentX, tsumogiri, riichi, fraction);
