@@ -151,12 +151,20 @@ public final class MahjongUi {
 
     /** A groove cut into the felt: dark top and left, lit bottom and right. */
     public static void groove(GuiGraphics g, int x, int y, int width, int height) {
-        groove(g, x, y, width, height, SURFACE, INPUT, EDGE);
+        groove(g, x, y, width, height, 1);
+    }
+
+    public static void groove(GuiGraphics g, int x, int y, int width, int height, float alpha) {
+        groove(g, x, y, width, height, fade(SURFACE, alpha), fade(INPUT, alpha), fade(EDGE, alpha));
     }
 
     /** The viewer's own row: a groove tinted with lacquer. */
     public static void ownGroove(GuiGraphics g, int x, int y, int width, int height) {
-        groove(g, x, y, width, height, OWN, 0xff3a120c, OWN_FRAME);
+        ownGroove(g, x, y, width, height, 1);
+    }
+
+    public static void ownGroove(GuiGraphics g, int x, int y, int width, int height, float alpha) {
+        groove(g, x, y, width, height, fade(OWN, alpha), fade(0xff3a120c, alpha), fade(OWN_FRAME, alpha));
     }
 
     private static void groove(GuiGraphics g, int x, int y, int width, int height, int fill, int dark, int light) {
@@ -184,19 +192,23 @@ public final class MahjongUi {
      * sits two pixels higher with a deeper shadow. Hovering lightens the face; focus adds a brass outline.
      */
     public static void tile(GuiGraphics g, int x, int y, int width, int height, Style style, boolean lifted, boolean hover, boolean focused) {
+        tile(g, x, y, width, height, style, lifted, hover, focused, 1);
+    }
+
+    static void tile(GuiGraphics g, int x, int y, int width, int height, Style style, boolean lifted, boolean hover, boolean focused, float alpha) {
         if (width <= 2 || height <= 2) return;
         int edge = Math.clamp(height / 7, 2, 4);
         if (lifted) y -= 2;
         int depth = lifted ? 3 : 1;
-        g.fill(x + depth, y + depth, x + width + depth, y + height + depth, SHADOW);
-        g.fill(x, y, x + width, y + height, TILE_EDGE);
+        g.fill(x + depth, y + depth, x + width + depth, y + height + depth, fade(SHADOW, alpha));
+        g.fill(x, y, x + width, y + height, fade(TILE_EDGE, alpha));
         int faceBottom = y + height - 1 - edge;
-        g.fill(x + 1, faceBottom, x + width - 1, y + height - 1, style.body);
+        g.fill(x + 1, faceBottom, x + width - 1, y + height - 1, fade(style.body, alpha));
         int face = hover ? mix(style.face, 0xffffffff, 0.14f) : style.face;
-        g.fill(x + 1, y + 1, x + width - 1, faceBottom, face);
-        g.fill(x + 1, y + 1, x + width - 1, y + 2, hover ? mix(style.highlight, 0xffffffff, 0.14f) : style.highlight);
-        g.fill(x + 1, faceBottom - 1, x + width - 1, faceBottom, style.shade);
-        if (focused) g.renderOutline(x - 1, y - 1, width + 2, height + 2, BRASS);
+        g.fill(x + 1, y + 1, x + width - 1, faceBottom, fade(face, alpha));
+        g.fill(x + 1, y + 1, x + width - 1, y + 2, fade(hover ? mix(style.highlight, 0xffffffff, 0.14f) : style.highlight, alpha));
+        g.fill(x + 1, faceBottom - 1, x + width - 1, faceBottom, fade(style.shade, alpha));
+        if (focused) g.renderOutline(x - 1, y - 1, width + 2, height + 2, fade(BRASS, alpha));
     }
 
     /** Vertical offset of a tile's caption so it is centered on the face rather than on face and body. */

@@ -977,10 +977,15 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             if (started >= 0) {
                 // A call slides in as brass words on their own, then fades before the cue expires.
                 float enter = UiMotion.progress(started, 200), leave = UiMotion.progress(started + 800, 300);
-                float alpha = UiMotion.alpha(enter) * (1 - leave);
+                float alpha = UiMotion.alpha(enter) * (1 - UiMotion.easeIn(leave));
                 int span = Math.round(bounds.width() / scale);
-                if (alpha > 0.03f) MahjongUi.text(graphics, font, captions.get(line), -UiMotion.slide(enter, 24), line * 13,
-                    span, MahjongUi.fade(MahjongUi.ACCENT, alpha), true, true);
+                if (alpha > 0.03f) {
+                    graphics.pose().pushPose();
+                    graphics.pose().translate(-UiMotion.slideOffset(enter, 24), 0, 0);
+                    MahjongUi.text(graphics, font, captions.get(line), 0, line * 13,
+                        span, MahjongUi.fade(MahjongUi.ACCENT, alpha), true, true);
+                    graphics.pose().popPose();
+                }
             } else MahjongUi.text(graphics, font, captions.get(line), 0, line * 13,
                 Math.round(bounds.width() / scale), MahjongUi.MUTED, true, true);
         }

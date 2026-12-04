@@ -102,6 +102,7 @@ public class MahjongButton extends Button {
     }
 
     @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        if (alpha <= 0.03f) return;
         renderSurface(g);
         var font = Minecraft.getInstance().font;
         if (optionLabel != null) {
@@ -120,11 +121,11 @@ public class MahjongButton extends Button {
         var style = style();
         int captionY = MahjongUi.faceCenter(getY(), height, lifted());
         int mark = dropdown ? 16 : 0;
-        if (dropdown) MahjongUi.dropdown(g, getX() + width - 17, captionY + 2, style.caption(), dropdownOpen);
+        if (dropdown) MahjongUi.dropdown(g, getX() + width - 17, captionY + 2, MahjongUi.fade(style.caption(), alpha), dropdownOpen);
         if (navigation) {
             int available = width - 16 - mark;
             captionFits(font.width(getMessage()) <= available);
-            MahjongUi.text(g, font, caption(available), getX() + 8, captionY, available, style.caption(), false, style.shadow());
+            MahjongUi.text(g, font, caption(available), getX() + 8, captionY, available, MahjongUi.fade(style.caption(), alpha), false, style.shadow());
             return;
         }
         g.pose().pushPose();
@@ -132,7 +133,7 @@ public class MahjongButton extends Button {
         g.pose().scale(textScale, textScale, 1);
         int captionWidth = (int) ((width - CAPTION_PADDING - mark) / textScale);
         captionFits(font.width(getMessage()) <= captionWidth);
-        MahjongUi.text(g, font, caption(captionWidth), -captionWidth / 2, -4, captionWidth, style.caption(), true, style.shadow());
+        MahjongUi.text(g, font, caption(captionWidth), -captionWidth / 2, -4, captionWidth, MahjongUi.fade(style.caption(), alpha), true, style.shadow());
         g.pose().popPose();
     }
 
@@ -162,7 +163,7 @@ public class MahjongButton extends Button {
             }
             return;
         }
-        MahjongUi.tile(g, getX(), getY(), width, height, style(), lifted(), active && isHovered(), active && isFocused());
+        MahjongUi.tile(g, getX(), getY(), width, height, style(), lifted(), active && isHovered(), active && isFocused(), alpha);
     }
 
     public static Factory create(Component message, OnPress action) { return new Factory(message, action); }
