@@ -14,6 +14,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.DyeColor;
 import top.skyeyefast.mchjong.engine.RiichiView;
@@ -85,15 +86,6 @@ public final class TableResults extends AbstractWidget {
     public int selectedWinner() { return readout != null && !readout.complete() ? readout.winner() : winner; }
     public TileMaterial material() { return material; }
     public DyeColor dye() { return dye; }
-    /** Every result page presents the same once-per-settlement score transition. */
-    public long displayedPoints(int seat) {
-        long delta = seat < view.deltas().size() ? view.deltas().get(seat).longValue() : 0;
-        long pointsAt = readout == null ? started : readout.pointsAt();
-        double progress = pointsAt < 0 ? 0 : TableSettings.get().animations
-            ? Math.clamp((Util.getMillis() - pointsAt - 250) / 900.0, 0, 1) : 1;
-        return view.seats().get(seat).points() - delta + Math.round(delta * (double) UiMotion.easeOut((float) progress));
-    }
-    private boolean pointsVisible() { return readout == null || readout.pointsAt() >= 0; }
     public static boolean available(RiichiView view) {
         return view.phase() == RiichiView.Phase.HAND_END || view.phase() == RiichiView.Phase.MATCH_END;
     }
@@ -124,9 +116,9 @@ public final class TableResults extends AbstractWidget {
             case PAYMENTS -> payments(graphics, width, height);
             case MATCH -> standings(graphics, 0, 0, width, height);
             case POINTS -> {
-                int top = view.exhaustiveRiichiDraw() ? 24 : 0;
+                int top = view.wins().isEmpty() ? 24 : 0;
                 if (top > 0) MahjongUi.big(graphics, font, getMessage(), 0, 0, TEXT, 2, -1);
-                pointChanges(graphics, 0, top, width, height - top);
+                pointChanges(graphics, top, width, height - top);
             }
             case HAND -> {
                 int top = 0;
@@ -519,51 +511,137 @@ public final class TableResults extends AbstractWidget {
         graphics.disableScissor();
     }
 
-    /** Point changes of the settlement in seat order: one groove per player, the viewer's red. */
-    private void pointChanges(GuiGraphics graphics, int x, int y, int span, int available) {
-        int[] ends = {span * 40 / 100, span * 60 / 100, span * 78 / 100, span - 10};
-        String[] labels = {"ui.mchjong.player", "ui.mchjong.before", "ui.mchjong.change", "ui.mchjong.after"};
-        for (int i = 0; i < labels.length; i++) {
-            Component label = Component.translatable(labels[i]);
-            int start = i == 0 ? 10 : ends[i - 1] + 4;
-            if (i == 0) line(graphics, label, x + start, y + 2, ends[i] - start - 4, MUTED);
-            else tableNumber(graphics, label, x + start, y + 2, ends[i] - start - 4, MUTED);
+    private void pointChanges(GuiGraphics graphics, int top, int width, int height) {
+        int count = view.seats().size();
+        int cardWidth = Math.min(144, width / 3 - 5), cardHeight = 52;
+        int middleX = width / 2, middleY = top + height / 2;
+        var boxes = new ScreenRectangle[] {
+            new ScreenRectangle(middleX - cardWidth / 2, top + height - cardHeight, cardWidth, cardHeight),
+            new ScreenRectangle(width - cardWidth, middleY - cardHeight / 2, cardWidth, cardHeight),
+            new ScreenRectangle(middleX - cardWidth / 2, top, cardWidth, cardHeight),
+            new ScreenRectangle(0, middleY - cardHeight / 2, cardWidth, cardHeight)
+        };
+        long[][] amounts = new long[4][4];
+        for (var transfer : view.transfers()) {
+            int from = TableBoard.side(transfer.payer(), view.viewerSeat(), count);
+            int to = TableBoard.side(transfer.receiver(), view.viewerSeat(), count);
+            amounts[from][to] += transfer.points();
         }
-        int count = view.seats().size(), gap = 4;
-        int rowHeight = Math.clamp((available - 16 - gap * (count - 1)) / Math.max(1, count), 18, 40);
-        boolean large = rowHeight >= 30;
-        MahjongUi.scissor(graphics, x, y + 16, x + span, y + available);
+        var arrows = new ArrayList<PaymentArrow>();
+        for (int from = 0; from < 4; from++) for (int to = 0; to < 4; to++) {
+            if (amounts[from][to] > 0) arrows.add(paymentArrow(boxes, from, to, middleX, middleY, amounts[from][to]));
+        }
+        long arrowsAt = UiMotion.stagger(started, count - 1, UiMotion.STAGGER) + UiMotion.SLIDE;
+        long countAt = arrows.isEmpty() ? arrowsAt : UiMotion.stagger(arrowsAt, arrows.size() - 1, 24) + UiMotion.SLIDE;
+        float tally = UiMotion.easeOut(UiMotion.progress(countAt, 750));
+        MahjongUi.scissor(graphics, 0, top, width, top + height);
         for (int seat = 0; seat < count; seat++) {
-            var player = view.seats().get(seat);
-            long delta = seat < view.deltas().size() ? view.deltas().get(seat).longValue() : 0;
+            int side = TableBoard.side(seat, view.viewerSeat(), count);
             float enter = UiMotion.progress(UiMotion.stagger(started, seat, UiMotion.STAGGER), UiMotion.SLIDE);
-            float alpha = UiMotion.alpha(enter), offset = UiMotion.slideOffset(enter, 40);
-            if (alpha <= 0.03f) continue;
-            int bx = x, cy = y + 16 + seat * (rowHeight + gap);
-            graphics.pose().pushPose();
-            graphics.pose().translate(offset, 0, 0);
-            if (seat == view.viewerSeat()) MahjongUi.ownGroove(graphics, bx, cy, span, rowHeight, alpha);
-            else MahjongUi.groove(graphics, bx, cy, span, rowHeight, alpha);
-            int textY = cy + (rowHeight - 8) / 2;
-            name(graphics, seat, view.name(seat), bx + 10, textY, ends[0] - 14, MahjongUi.fade(TEXT, alpha), alpha);
-            long before = player.points() - delta, after = displayedPoints(seat);
-            tableNumber(graphics, Component.literal(Long.toString(before)), bx + ends[0] + 4, textY, ends[1] - ends[0] - 8, MahjongUi.fade(MUTED, alpha));
-            tableNumber(graphics, Component.literal(pointsVisible() ? String.format(Locale.ROOT, "%+d", delta) : "—"),
-                bx + ends[1] + 4, textY, ends[2] - ends[1] - 8, MahjongUi.fade(delta < 0 ? MahjongUi.NEGATIVE : delta > 0 ? MahjongUi.POSITIVE : MUTED, alpha));
-            if (large) MahjongUi.big(graphics, font, Component.literal(Long.toString(after)), bx + ends[3], cy + (rowHeight - 16) / 2, MahjongUi.fade(TEXT, alpha), 2, 1);
-            else tableNumber(graphics, Component.literal(Long.toString(after)), bx + ends[2] + 4, textY, ends[3] - ends[2] - 4, MahjongUi.fade(TEXT, alpha));
-            graphics.pose().popPose();
-            int hitX = x + Math.round(offset);
-            hits.add(new Hit(hitX, cy, Math.max(0, x + span - hitX), rowHeight, view.name(seat).copy().append("  ")
-                .append(Component.literal(before + " → " + player.points() + " (" + String.format(Locale.ROOT, "%+d", delta) + ")"))));
+            pointBox(graphics, boxes[side], seat, side, enter, tally);
+        }
+        for (int i = 0; i < arrows.size(); i++) {
+            float alpha = UiMotion.alpha(UiMotion.progress(UiMotion.stagger(arrowsAt, i, 24), UiMotion.SLIDE));
+            if (alpha > 0.03f) drawArrow(graphics, arrows.get(i), alpha);
         }
         graphics.disableScissor();
     }
 
-    private void tableNumber(GuiGraphics graphics, Component value, int x, int y, int span, int color) {
-        int measured = font.width(value);
-        MahjongUi.text(graphics, font, value, x + Math.max(0, span - measured), y, span, color, false, true);
-        if (measured > span) hits.add(new Hit(x, y, span, 10, value));
+    private void pointBox(GuiGraphics graphics, ScreenRectangle box,
+                          int seat, int side, float enter, float tally) {
+        float alpha = UiMotion.alpha(enter);
+        if (alpha <= 0.03f) return;
+        int x = box.left(), y = box.top(), right = box.right() - 5;
+        float offset = UiMotion.slideOffset(enter, 8);
+        graphics.pose().pushPose();
+        graphics.pose().translate(side == 1 ? offset : side == 3 ? -offset : 0,
+            side == 0 ? offset : side == 2 ? -offset : 0, 0);
+        if (seat == view.viewerSeat()) MahjongUi.ownGroove(graphics, x, y, box.width(), box.height(), alpha);
+        else MahjongUi.groove(graphics, x, y, box.width(), box.height(), alpha);
+        var player = view.seats().get(seat);
+        int rank = view.rank(seat, false), previous = view.rank(seat, true);
+        Component rankText = Component.translatable("ui.mchjong.rank", rank);
+        Component wind = ChineseTableControls.seatWind(seat, view.dealer(), null);
+        int rankWidth = font.width(rankText);
+        boolean compact = font.width(wind) + rankWidth + 39 > box.width();
+        int portrait = compact ? 15 : 21, nameX = x + portrait + 10;
+        if (player.occupied()) PlayerPortrait.draw(graphics, player.entityBot(), player.bot(), player.name().getString(), x + 5, y + 5, portrait, alpha);
+        line(graphics, player.name(), nameX, y + 5, right - nameX, MahjongUi.fade(TEXT, alpha));
+        int windX = compact ? x + 5 : nameX, windY = y + (compact ? 22 : 17);
+        int rankColor = rank < previous ? MahjongUi.POSITIVE : rank > previous ? MahjongUi.NEGATIVE : MahjongUi.rankColor(rank);
+        line(graphics, wind, windX, windY, Math.max(0, right - windX - 3 - rankWidth), MahjongUi.fade(MUTED, alpha));
+        MahjongUi.big(graphics, font, rankText, right, windY, MahjongUi.fade(rankColor, alpha), 1, 1);
+
+        long delta = view.delta(seat), before = view.points(seat, true);
+        Component points = Component.literal(Long.toString(before + Math.round(delta * (double) tally)));
+        Component change = Component.literal(delta > 0 ? "+" + delta : Long.toString(delta));
+        int scoreWidth = Math.max(font.width(Long.toString(before)), font.width(Long.toString(player.points())));
+        int scoreScale = !compact && scoreWidth * 2 <= box.width() - 10 ? 2 : 1;
+        int changeY = scoreWidth * scoreScale + font.width(change) + 4 <= box.width() - 10 ? y + 34 : y + 42;
+        int pointsY = compact ? y + 34 : changeY == y + 34 ? y + 34 - (scoreScale - 1) * 4 : y + 27;
+        MahjongUi.big(graphics, font, points, x + 5, pointsY, MahjongUi.fade(TEXT, alpha), scoreScale, -1);
+        MahjongUi.big(graphics, font, change, right, changeY, MahjongUi.fade(
+            delta < 0 ? MahjongUi.NEGATIVE : delta > 0 ? MahjongUi.POSITIVE : MUTED, alpha), 1, 1);
+        graphics.pose().popPose();
+    }
+
+    private record Point(int x, int y) {}
+    private record PaymentArrow(Point start, Point bend, Point tip, Point label, long amount) {}
+
+    private static PaymentArrow paymentArrow(ScreenRectangle[] boxes,
+                                             int from, int to, int x, int y, long amount) {
+        if ((from & 1) == (to & 1)) {
+            if ((from & 1) == 0) {
+                boolean down = from == 2;
+                int lane = x + (down ? -10 : 10);
+                var top = new Point(lane, boxes[2].bottom() + 2);
+                var bottom = new Point(lane, boxes[0].top() - 2);
+                return new PaymentArrow(down ? top : bottom, null, down ? bottom : top,
+                    new Point(x + (down ? -34 : 34), y + (down ? -22 : 22)), amount);
+            }
+            boolean right = from == 3;
+            int lane = y + (right ? -6 : 6);
+            var left = new Point(boxes[3].right() + 2, lane);
+            var east = new Point(boxes[1].left() - 2, lane);
+            return new PaymentArrow(right ? left : east, null, right ? east : left,
+                new Point(x + (right ? -25 : 25), y + (right ? -14 : 14)), amount);
+        }
+        // Adjacent seats use the empty corner between their boxes, with a lane for each direction.
+        boolean fromSide = (from & 1) == 1;
+        int side = fromSide ? from : to, end = fromSide ? to : from;
+        var sideBox = boxes[side];
+        var endBox = boxes[end];
+        boolean left = side == 3, top = end == 2;
+        int laneX = left ? sideBox.left() + sideBox.width() * (fromSide ? 1 : 2) / 3
+            : sideBox.right() - sideBox.width() * (fromSide ? 1 : 2) / 3;
+        int laneY = top ? endBox.top() + (fromSide ? 14 : 38) : endBox.bottom() - (fromSide ? 14 : 38);
+        int endX = left ? endBox.left() - 2 : endBox.right() + 2;
+        var sidePoint = new Point(laneX, top ? sideBox.top() - 2 : sideBox.bottom() + 2);
+        var endPoint = new Point(endX, laneY);
+        return new PaymentArrow(fromSide ? sidePoint : endPoint, new Point(laneX, laneY),
+            fromSide ? endPoint : sidePoint, new Point((laneX + endX) / 2, laneY + (top ? -7 : 7)), amount);
+    }
+
+    private void drawArrow(GuiGraphics graphics, PaymentArrow arrow, float alpha) {
+        int color = MahjongUi.fade(GOLD, alpha);
+        Point last = arrow.bend() == null ? arrow.start() : arrow.bend();
+        if (arrow.bend() != null) arrowLine(graphics, arrow.start(), last, color);
+        Point tip = arrow.tip();
+        arrowLine(graphics, last, tip, color);
+        int dx = Integer.compare(tip.x(), last.x()), dy = Integer.compare(tip.y(), last.y());
+        for (int step = 1; step <= 5; step++) {
+            int px = tip.x() - dx * step, py = tip.y() - dy * step, half = (step + 1) / 2;
+            graphics.fill(px - Math.abs(dy) * half, py - Math.abs(dx) * half,
+                px + Math.abs(dy) * half + 1, py + Math.abs(dx) * half + 1, color);
+        }
+        var label = arrow.label();
+        MahjongUi.big(graphics, font, Component.literal(Long.toString(arrow.amount())), label.x(), label.y() - 4,
+            MahjongUi.fade(TEXT, alpha), 1, 0);
+    }
+
+    private static void arrowLine(GuiGraphics graphics, Point from, Point to, int color) {
+        graphics.fill(Math.min(from.x(), to.x()), Math.min(from.y(), to.y()),
+            Math.max(from.x(), to.x()) + 1, Math.max(from.y(), to.y()) + 1, color);
     }
 
     private void name(GuiGraphics graphics, int seat, Component name, int x, int y, int span, int color) {

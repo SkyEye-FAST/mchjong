@@ -202,7 +202,7 @@ class TablePresentationTest {
             List.of(new RiichiView.Win(2, 1, 0, richScore), new RiichiView.Win(3, 1, 0, secondScore)),
             "ron", List.of(0, -13500, 5500, 8000), List.of(), List.of(), base.timeControl(), base.clocks(),
             List.of(), base.playerHandVisibility(), false, null, null, null, false, 0, java.util.Map.of(),
-            base.externalBots(), 0, 0);
+            base.externalBots(), null, List.of());
         var ronResult = TableResultState.riichi(ron);
         var first = ronResult.wins().get(0);
         assertEquals(3900L, first.points());
@@ -222,7 +222,7 @@ class TablePresentationTest {
             List.of(new RiichiView.Win(1, -1, 0, tsumoScore)),
             "tsumo", List.of(-2100, 6300, -1100, -1100), List.of(), List.of(), base.timeControl(), base.clocks(),
             List.of(), base.playerHandVisibility(), false, null, null, null, false, 0, java.util.Map.of(),
-            base.externalBots(), 0, 0);
+            base.externalBots(), null, List.of());
         var tsumoResult = TableResultState.riichi(tsumo);
         var tsumoWin = tsumoResult.wins().getFirst();
         assertEquals(4000L, tsumoWin.points());

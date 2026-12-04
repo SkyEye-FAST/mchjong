@@ -76,12 +76,4 @@ record HongKongTableControls(HongKongSession.View view) implements ChineseTableC
     @Override public TableResultState result(TableRoomView room) {
         return HongKongTableAdapter.result(game(), view.participants(), game().viewerSeat());
     }
-    @Override public boolean finished() { return game().phase() == HongKongGame.Phase.MATCH_END; }
-    @Override public boolean canConfirm() { return view.canConfirmNextHand(); }
-    @Override public boolean confirmed() { return (view.confirmed() & 1 << game().viewerSeat()) != 0; }
-    @Override public Component progressText(long ageMillis) {
-        if (game().phase() != HongKongGame.Phase.HAND_END) return Component.empty();
-        int seconds = ChineseTableControls.settlementSeconds(view.settlementTicks(), paused(), ageMillis);
-        return Component.translatable("ui.mchjong.settlement_reading", Integer.bitCount(view.confirmed()), 4, seconds);
-    }
 }

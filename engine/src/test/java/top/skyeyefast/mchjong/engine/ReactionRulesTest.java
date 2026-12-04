@@ -42,7 +42,7 @@ class ReactionRulesTest {
         void start(int from, int drawn) {
             var rest = new ArrayDeque<>(Tile.set(game.rules.sanma(), game.rules.redFives()).stream().filter(t -> !owned.contains(t)).toList());
             for (int s = 0; s < game.rules.players(); s++) {
-                int count = s == from ? 14 : 13;
+                int count = (s == from ? 14 : 13) - 3 * game.players[s].melds.size();
                 while (game.players[s].hand.size() < count) {
                     int tile = rest.removeFirst(); owned.add(tile); game.players[s].hand.add(tile);
                 }
@@ -262,6 +262,7 @@ class ReactionRulesTest {
         Fixture f = new Fixture(RiichiPreset.TENHOU_4);
         f.hand(0, "123456789m111p55z");
         f.riichi(0);
+        f.game.honba = 2;
         int drawn = f.game.players[0].hand.getLast();
         f.start(0, drawn);
         assertTrue(f.game.session.configureAutomation(f.game.players[0].member.id, f.game.session.tableId(), f.game.session.incarnation(), f.game.decision(), MatchAutomation.Option.WIN, true));
@@ -272,6 +273,13 @@ class ReactionRulesTest {
         assertEquals(0, f.game.view(null).wins().getFirst().seat());
         assertTrue(f.game.players[0].river.isEmpty());
         assertTrue(f.game.players[0].hand.contains(drawn));
+        var result = f.game.view(null);
+        long payment = result.wins().getFirst().score().tsumoChild();
+        var transfers = new ArrayList<PointTransfer>();
+        for (int payer = 1; payer <= 3; payer++) transfers.add(new PointTransfer(payer, 0, payment));
+        for (int payer = 1; payer <= 3; payer++) transfers.add(new PointTransfer(payer, 0, 200));
+        assertEquals(transfers, result.transfers());
+        assertEquals(3 * (payment + 200) + 1000, result.deltas().getFirst().longValue());
     }
 
     @ParameterizedTest @EnumSource(value = RiichiPreset.class, names = {"MAHJONG_SOUL_4", "TENHOU_4", "M_LEAGUE", "JPML_A", "WRC"})
@@ -360,6 +368,46 @@ class ReactionRulesTest {
         f.act(1, RiichiAction.Type.RON);
 
         assertEquals(List.of(1, 2), f.game.view(null).wins().stream().map(RiichiView.Win::seat).toList());
+        var result = f.game.view(null);
+        assertEquals(result.wins().stream().map(w -> new PointTransfer(0, w.seat(), w.score().ron())).toList(), result.transfers());
+    }
+
+    @Test void paoRonRecordsBothLiableSeats() {
+        Fixture f = new Fixture(RiichiPreset.MAHJONG_SOUL_4);
+        f.hand(1, "12m11p");
+        for (String dragons : List.of("555z", "666z", "777z")) {
+            var tiles = f.take(dragons);
+            f.game.players[1].melds.add(new Meld(Meld.Type.TRIPLET, tiles, 2, tiles.getFirst()));
+        }
+        f.game.players[1].dragonPao = 2;
+        int discard = f.take("3m").getFirst();
+        f.game.players[0].hand.add(discard);
+        f.start(0, discard);
+        f.act(0, RiichiAction.Type.DISCARD, discard);
+        f.act(1, RiichiAction.Type.RON);
+        assertEquals(List.of(new PointTransfer(2, 1, 16000), new PointTransfer(0, 1, 16000)), f.game.view(null).transfers());
+    }
+
+    @Test void exhaustiveDrawRecordsEachNotReadySeatPayingEachReadySeat() {
+        Fixture f = new Fixture(RiichiPreset.TENHOU_4);
+        f.hand(0, "123456m234p678s1z");
+        f.hand(1, "123456p234s678m2z");
+        f.hand(2, "147m147p159s1234z");
+        f.hand(3, "258m258p258s5677z");
+        int drawn = f.take("4s").getFirst();
+        f.game.players[2].hand.add(drawn);
+        f.start(2, drawn);
+        f.game.players[2].hand.remove(Integer.valueOf(drawn));
+        f.game.players[2].drawn = Tile.ABSENT;
+        f.game.players[2].river.add(new RiichiDiscard(drawn, false, false, true));
+        f.game.recorder = null;
+        RiichiSettlement.exhaustive(f.game);
+        var result = f.game.view(null);
+        assertEquals(List.of(1500, 1500, -1500, -1500), result.deltas());
+        assertEquals(List.of(new PointTransfer(2, 0, 750), new PointTransfer(2, 1, 750),
+            new PointTransfer(3, 0, 750), new PointTransfer(3, 1, 750)), result.transfers());
+        assertEquals(result.transfers(), new com.google.gson.Gson().fromJson(
+            new com.google.gson.Gson().toJson(result), RiichiView.class).transfers());
     }
 
     @Test void equivalentPhysicalCopiesYieldOnePonChoice() {

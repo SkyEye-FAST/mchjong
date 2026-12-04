@@ -72,17 +72,26 @@ final class McrTableAdapter {
         var seats = IntStream.range(0, 4).mapToObj(i -> seat(board.seats().get(i), participants.get(i),
             Component.translatable("mcr.mchjong.flowers", game.seats().get(i).flowers().size()))).toList();
         var wins = new ArrayList<Win>();
+        var transfers = new ArrayList<PointTransfer>();
+        var deltas = new ArrayList<>(game.result().deltas());
         if (game.result() instanceof McrSettlement.Win w) {
+            transfers.addAll(TableResultState.singleWinnerTransfers(w.winner(), w.deltas()));
             var rows = w.score().fans().stream().map(f -> new Row(Component.translatable("mcr.mchjong.fan." + (f.mixedKongPair() ? "mixed_kong_pair" : f.id().toLowerCase(Locale.ROOT)))
                 .append(" ×" + f.count()), Component.literal(Integer.toString(f.points())), null)).toList();
             wins.add(new Win(w.winner(), w.tile(), w.fromSeat() < 0 ? Component.translatable("mcr.mchjong.action.self_drawn")
                 : Component.translatable("ui.mchjong.ron_from", seats.get(w.fromSeat()).name()),
                 Component.translatable("mcr.mchjong.total_fan", w.score().totalFan()), rows, Component.empty(), null, List.of(), List.of()));
         }
-        var penalties = game.penalties().stream().filter(p -> p.handNumber() == game.handNumber()).<Component>map(p ->
+        var handPenalties = game.penalties().stream().filter(p -> p.handNumber() == game.handNumber()).toList();
+        for (var penalty : handPenalties) for (int seat = 0; seat < deltas.size(); seat++) {
+            int delta = penalty.deltas().get(seat);
+            deltas.set(seat, deltas.get(seat) + delta);
+            if (delta > 0) transfers.add(new PointTransfer(penalty.offender(), seat, delta));
+        }
+        var penalties = handPenalties.stream().<Component>map(p ->
             Component.translatable("mcr.mchjong.penalty", participants.get(p.offender()).name(), p.deltas().get(p.offender()))).toList();
         return new TableResultState(Component.translatable(wins.isEmpty() ? "mcr.mchjong.draw_result" : "mcr.mchjong.results"),
-            viewer, seats, wins, game.result().deltas(), ranks(seats), List.of(), List.of(), penalties);
+            viewer, seats, wins, deltas, ranks(seats), List.of(), List.of(), penalties, transfers, game.dealer(), 0, true);
     }
 
     static List<String> between(McrView before, McrView after) {

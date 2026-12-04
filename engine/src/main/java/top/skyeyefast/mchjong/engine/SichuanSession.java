@@ -6,7 +6,6 @@ import java.util.Objects;
 import java.util.UUID;
 
 public final class SichuanSession extends TableSession {
-    private static final int SETTLEMENT_TICKS = 200;
     private SichuanRules rules = SichuanPreset.SBR_2025.config();
     private SichuanGame game;
     @Override protected long matchDecision() { return game == null ? decision : game.decision(); }
@@ -14,7 +13,6 @@ public final class SichuanSession extends TableSession {
     private TimeControl timeControl = TimeControl.DEFAULT;
     private final List<TimeControl.Clock> clocks = new ArrayList<>();
     private int age;
-    private int confirmed;
     private ReplayMatch replay;
     private SichuanReplayRecorder recorder;
     private final List<ReplayMatch> archiveQueue = new ArrayList<>();
@@ -95,26 +93,24 @@ public final class SichuanSession extends TableSession {
         // An ordinary-table hand is recorded from its finished deal.
         recorder = manual ? null : new SichuanReplayRecorder(game);
         for (int seat = 0; seat < 4; seat++) clocks.add(new TimeControl.Clock(timeControl.moveSeconds() * 20, timeControl.reserveSeconds() * 20, false));
-        age = 0; confirmed = 0; renewIncarnation();
+        age = 0; renewIncarnation();
     }
     protected void clearMatch() {
         if (replay != null && !replay.complete() && replay.handCount() > 0) queueReplay();
-        game = null; replay = null; recorder = null; clocks.clear(); age = 0; confirmed = 0;
+        game = null; replay = null; recorder = null; clocks.clear(); age = 0;
         configureWorld(worldPolicy);
     }
-    @Override public boolean confirmNextHand(UUID actor, UUID expectedTable, UUID expectedIncarnation, long expectedDecision) {
-        if (game == null || paused() || exitVote != null || game.phase() != SichuanGame.Phase.HAND_END) return false;
-        int seat = authorize(actor, expectedTable, expectedIncarnation, expectedDecision, game.decision());
-        if (seat < 0 || (confirmed & (1 << seat)) != 0) return false;
-        confirmed |= 1 << seat;
-        if (confirmed == 15) nextHand();
-        changed(false); return true;
+    @Override protected int settlementPresentationTicks() {
+        if (game == null || game.result() == null) return -1;
+        var wins = game.result().wins();
+        int rows = wins.stream().mapToInt(win -> Math.max(1, win.score().patterns().size())).sum();
+        return SettlementTiming.receiptTicks(rows, wins.size(), false);
     }
-    private void nextHand() {
+    @Override protected void nextHand() {
         resetAutomation();
         if (!game.nextHand(debug)) throw new IllegalStateException("Sichuan hand cannot advance");
         if (replay != null) recorder = manual ? null : new SichuanReplayRecorder(game);
-        age = 0; confirmed = 0;
+        age = 0;
         for (int seat = 0; seat < 4; seat++) clocks.set(seat,
             new TimeControl.Clock(timeControl.moveSeconds() * 20, timeControl.reserveSeconds() * 20, false));
         changed(false);
@@ -137,22 +133,14 @@ public final class SichuanSession extends TableSession {
             for (int target = 0; target < 4; target++) clocks.set(target,
                 new TimeControl.Clock(timeControl.moveSeconds() * 20, clocks.get(target).reserveTicks(), false));
         }
-        if (game.phase() == SichuanGame.Phase.HAND_END && !botOnlyMatch())
-            for (int bot = 0; bot < 4; bot++) if (participants[bot].bot) confirmed |= 1 << bot;
         if (game.phase() == SichuanGame.Phase.MATCH_END) lifecycle = Lifecycle.FINISHED;
         changed(false); return true;
     }
     public void tick() {
         if (!tickRoom()) return;
         if (game == null) { tickLobbyBots(); return; }
-        if (lifecycle == Lifecycle.FINISHED && !automatedMatchResult()) return;
+        if (tickSettlement()) return;
         age = Math.min(14_400, age + 1);
-        if (lifecycle == Lifecycle.FINISHED) { tickFinishedMatch(age, SETTLEMENT_TICKS); return; }
-        if (game.phase() == SichuanGame.Phase.HAND_END) {
-            if (age >= debug.resultTicks(SETTLEMENT_TICKS)) nextHand();
-            else if (age % 10 == 0) changed(false);
-            return;
-        }
         tickTurns(List.of(0, 1, 2, 3), clocks, () -> age, game::actions, this::clockActive,
             action -> action.type() == SichuanAction.Type.PASS || manual && (game.physicalPhase() || action.type() == SichuanAction.Type.DRAW),
             action -> action.type() == SichuanAction.Type.DISCARD ? action.tiles().get(0) : Tile.ABSENT,
@@ -193,8 +181,7 @@ public final class SichuanSession extends TableSession {
             var clock = clocks.get(seat);
             visibleClocks.add(new TimeControl.Clock(clock.moveTicks(), clock.reserveTicks(), !blocked && clockActive(seat)));
         }
-        return new View(tableId, incarnation, revision, blocked, visibleClocks, confirmed,
-            game.phase() == SichuanGame.Phase.HAND_END ? Math.max(1, debug.resultTicks(SETTLEMENT_TICKS) - age) : 0,
+        return new View(tableId, incarnation, revision, blocked, visibleClocks,
             SichuanView.project(game, viewerSeat(recipient), !blocked));
     }
     private void finishReplay() {
@@ -209,14 +196,14 @@ public final class SichuanSession extends TableSession {
     public List<ReplayMatch> pendingReplays() { return List.copyOf(archiveQueue); }
     public void acknowledgeReplay(UUID id) { archiveQueue.removeIf(match -> match.id().equals(id)); }
     public State save() {
-        return new State(State.FORMAT, saveRoom(), rules, stock, timeControl, clocks, age, confirmed,
+        return new State(State.FORMAT, saveRoom(), rules, stock, timeControl, clocks, age,
             game == null ? null : game.save(), replay, recorder == null ? null : recorder.save(), archiveQueue, manualTimeout);
     }
     public static SichuanSession restore(State state) {
         ReplayCodec.validateHistory(state.room().tableId(), MahjongVariant.SICHUAN, state.replay(), state.archiveQueue());
         var session = new SichuanSession(state.room().tableId(), state.room().seed());
         session.restoreRoom(state.room()); session.rules = state.rules(); session.stock = state.stock(); session.timeControl = state.timeControl();
-        session.clocks.addAll(state.clocks()); session.age = state.age(); session.confirmed = state.confirmed();
+        session.clocks.addAll(state.clocks()); session.age = state.age();
         session.manualTimeout = state.manualTimeout();
         session.game = state.game() == null ? null : SichuanGame.restore(state.game());
         session.replay = state.replay();
@@ -238,7 +225,7 @@ public final class SichuanSession extends TableSession {
         return session;
     }
     public record State(int format, TableSession.State room, SichuanRules rules, List<Integer> stock,
-                        TimeControl timeControl, List<TimeControl.Clock> clocks, int age, int confirmed, SichuanGame.State game,
+                        TimeControl timeControl, List<TimeControl.Clock> clocks, int age, SichuanGame.State game,
                         ReplayMatch replay, SichuanReplayRecorder.State recorder, List<ReplayMatch> archiveQueue, boolean manualTimeout) {
         public static final int FORMAT = 7;
         public State {
@@ -264,13 +251,9 @@ public final class SichuanSession extends TableSession {
                 || game != null && (!Tile.validSichuanSet(stock) || !game.rules().equals(rules)
                     || (room.lifecycle() == Lifecycle.FINISHED) != (game.phase() == SichuanGame.Phase.MATCH_END))
                 || clocks.size() != (game == null ? 0 : 4) || age < 0 || age > 14_400 || game == null && age != 0
-                || confirmed < 0 || confirmed >= 15 || (game == null || game.phase() != SichuanGame.Phase.HAND_END) && confirmed != 0
                 || room.participants().stream().anyMatch(player -> player.entityBot() || player.externalBotId() != null
                     || player.bot() && (player.difficulty() != BotDifficulty.EASY || !player.ready()))
                 || game != null && room.participants().stream().anyMatch(player -> player.id() == null)
-                || game != null && game.phase() == SichuanGame.Phase.HAND_END && room.hostId() != null
-                    && java.util.stream.IntStream.range(0, 4).anyMatch(seat -> room.participants().get(seat).bot()
-                        && (confirmed & (1 << seat)) == 0)
                 || clocks.stream().anyMatch(clock -> clock.active() || clock.moveTicks() < 0 || clock.moveTicks() > timeControl.moveSeconds() * 20
                     || clock.reserveTicks() < 0 || clock.reserveTicks() > timeControl.reserveSeconds() * 20))
                 throw new IllegalArgumentException("Invalid Sichuan session state");
@@ -280,21 +263,12 @@ public final class SichuanSession extends TableSession {
         return game.phase() == SichuanGame.Phase.SHUFFLE || game.phase() == SichuanGame.Phase.BUILD_WALL || game.phase() == SichuanGame.Phase.DEAL;
     }
     public record View(UUID tableId, UUID incarnation, long revision, boolean paused, List<TimeControl.Clock> clocks,
-                       int confirmed, int settlementTicks, SichuanView game) {
-        public boolean canConfirmNextHand() {
-            return !paused && game.phase() == SichuanGame.Phase.HAND_END && game.viewerSeat() >= 0
-                && (confirmed & (1 << game.viewerSeat())) == 0;
-        }
-        public int confirmedCount() { return Integer.bitCount(confirmed); }
+                       SichuanView game) {
         public View {
             Objects.requireNonNull(tableId); Objects.requireNonNull(incarnation); Objects.requireNonNull(game);
             clocks = List.copyOf(clocks);
             if (revision < 1 || clocks.size() != 4 || paused && (!game.actions().isEmpty() || clocks.stream().anyMatch(TimeControl.Clock::active)))
                 throw new IllegalArgumentException("Invalid Sichuan session view");
-            if (confirmed < 0 || confirmed >= 15 || settlementTicks < 0 || settlementTicks > SETTLEMENT_TICKS
-                || game.phase() != SichuanGame.Phase.HAND_END && (confirmed != 0 || settlementTicks != 0)
-                || game.phase() == SichuanGame.Phase.HAND_END && settlementTicks == 0)
-                throw new IllegalArgumentException("Invalid Sichuan settlement view");
         }
     }
 }

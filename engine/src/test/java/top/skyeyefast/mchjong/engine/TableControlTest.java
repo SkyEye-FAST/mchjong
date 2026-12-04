@@ -25,8 +25,10 @@ class TableControlTest {
         session.tick();
         assertEquals(1, assertInstanceOf(McrSettlement.Win.class, session.view(human).game().result()).winner());
         assertEquals(clocks, session.save().clocks());
-        assertEquals(14, session.view(human).confirmed());
         var end = session.view(human);
+        assertEquals(SettlementTiming.Stage.PRESENTATION, session.roomView(human).settlement().stage());
+        assertFalse(session.confirmNextHand(human, session.tableId(), end.incarnation(), end.game().decision()));
+        assertTrue(session.acknowledgeSettlement(human, session.tableId(), end.incarnation(), end.game().decision()));
         assertTrue(session.confirmNextHand(human, session.tableId(), end.incarnation(), end.game().decision()));
         assertEquals(2, session.view(human).game().handNumber());
     }
@@ -38,10 +40,10 @@ class TableControlTest {
         var seating = new RoomSeating();
         seating.positioned(4);
         var room = new TableSession.State(new UUID(71, 0), MahjongVariant.MCR, 4, human, roster, seating.save(),
-            TableSession.Lifecycle.PLAYING, 1, 1, 711, false, null, null, 0, 0, false, java.util.Collections.nCopies(4, MatchAutomation.DEFAULT));
+            TableSession.Lifecycle.PLAYING, 1, 1, 711, false, null, null, 0, 0, false, java.util.Collections.nCopies(4, MatchAutomation.DEFAULT), null);
         var control = TimeControl.DEFAULT;
         var clocks = java.util.Collections.nCopies(4, new TimeControl.Clock(control.moveSeconds() * 20, control.reserveSeconds() * 20, false));
-        var session = McrSession.restore(new McrSession.State(McrSession.State.FORMAT, room, Tile.standard144Set(), 0,
+        var session = McrSession.restore(new McrSession.State(McrSession.State.FORMAT, room, Tile.standard144Set(),
             control, clocks, 0, game.save(), false, null, null, java.util.List.of()));
         session.synchronizeSeats(java.util.Map.of(human, 0));
         return session;

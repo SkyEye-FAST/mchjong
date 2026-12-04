@@ -14,8 +14,7 @@ public record RiichiGameState(int handNumber, int age, List<RiichiPlayerState.Sa
                               boolean uninterrupted, boolean fourKanAbort, boolean dealerRepeats,
                               boolean drawResult, boolean abortResult, List<Boolean> exposed,
                               List<Integer> replies, List<List<RiichiAction>> options, List<RiichiView.Win> wins,
-                              long presentedDecision, int presentedSeats, long skippedDecision, int skippedSeats,
-                              String result, List<Integer> deltas, List<Double> finalScores,
+                              String result, List<Integer> deltas, List<PointTransfer> transfers, List<Double> finalScores,
                               List<Double> finalUma, List<Integer> finalRanks, ReplayMatch replay,
                               ReplayRecorderState recorder, List<Integer> moveTicks, List<Integer> reserveTicks,
                               ManualHandling.Saved handling) {
@@ -26,6 +25,7 @@ public record RiichiGameState(int handNumber, int age, List<RiichiPlayerState.Sa
         options = options.stream().map(List::copyOf).toList();
         wins = List.copyOf(wins);
         deltas = List.copyOf(deltas);
+        transfers = transfers == null ? List.of() : List.copyOf(transfers);
         finalScores = List.copyOf(finalScores);
         finalUma = List.copyOf(finalUma);
         finalRanks = List.copyOf(finalRanks);
@@ -36,7 +36,6 @@ public record RiichiGameState(int handNumber, int age, List<RiichiPlayerState.Sa
         Objects.requireNonNull(handling);
         if (handNumber < 1 || players.size() != 4 || exposed.size() != 4 || replies.size() != 4
             || options.size() != 4 || moveTicks.size() != 4 || reserveTicks.size() != 4
-            || presentedSeats < 0 || presentedSeats > 15 || skippedSeats < 0 || skippedSeats > 15
             || recorder != null && wall == null)
             throw new IllegalArgumentException("Invalid Riichi match state");
     }
@@ -48,12 +47,12 @@ public record RiichiGameState(int handNumber, int age, List<RiichiPlayerState.Sa
             game.lastTile, game.lastFrom, game.pending, game.uninterrupted, game.fourKanAbort, game.dealerRepeats, game.drawResult, game.abortResult,
             java.util.stream.IntStream.range(0, 4).mapToObj(i -> game.exposed[i]).toList(),
             Arrays.stream(game.replies).boxed().toList(), game.options, game.wins,
-            game.presentedDecision, game.presentedSeats, game.skippedDecision, game.skippedSeats, game.result, game.deltas,
+            game.result, game.deltas, game.transfers,
             game.finalScores, game.finalUma, game.finalRanks, game.replay, game.recorder == null ? null : game.recorder.save(),
             Arrays.stream(game.moveTicks).boxed().toList(), Arrays.stream(game.reserveTicks).boxed().toList(), game.handling.save());
     }
 
-    static RiichiGame restore(RiichiSession session, RiichiGameState state, long savedDecision) {
+    static RiichiGame restore(RiichiSession session, RiichiGameState state) {
         var game = new RiichiGame(session);
         game.handNumber = state.handNumber();
         game.age = state.age();
@@ -84,20 +83,15 @@ public record RiichiGameState(int handNumber, int age, List<RiichiPlayerState.Sa
         }
         game.options = new ArrayList<>(state.options());
         game.wins = new ArrayList<>(state.wins());
-        game.presentedDecision = state.presentedDecision();
-        game.presentedSeats = state.presentedSeats();
-        game.skippedDecision = state.skippedDecision();
-        game.skippedSeats = state.skippedSeats();
         game.result = state.result();
         game.deltas = new ArrayList<>(state.deltas());
+        game.transfers.addAll(state.transfers());
         game.finalScores = new ArrayList<>(state.finalScores());
         game.finalUma = new ArrayList<>(state.finalUma());
         game.finalRanks = new ArrayList<>(state.finalRanks());
         game.replay = state.replay();
         game.handling = ManualHandling.restore(state.handling());
         if (state.recorder() != null) game.recorder = ReplayRecorder.restore(game, state.recorder());
-        if (game.presentedDecision == savedDecision) game.presentedDecision = session.decision;
-        if (game.skippedDecision == savedDecision) game.skippedDecision = session.decision;
         validate(game);
         return game;
     }
@@ -110,6 +104,8 @@ public record RiichiGameState(int handNumber, int age, List<RiichiPlayerState.Sa
         game.rebindPlayers();
         if (game.session.capacity != game.rules.players() || game.session.variant != MahjongVariant.RIICHI)
             throw new IllegalStateException("Riichi rules do not match the room");
+        if (game.transfers.stream().anyMatch(transfer -> transfer.payer() >= game.rules.players() || transfer.receiver() >= game.rules.players()))
+            throw new IllegalStateException("Riichi payment uses an inactive seat");
         Objects.requireNonNull(game.tableId); Objects.requireNonNull(game.rules); Objects.requireNonNull(game.phase);
         if (game.session.lifecycle != (game.phase == RiichiGame.Phase.MATCH_END ? TableSession.Lifecycle.FINISHED : TableSession.Lifecycle.PLAYING))
             throw new IllegalStateException("Riichi phase does not match the room lifecycle");

@@ -138,29 +138,33 @@ class TimeControlTest {
         int[] reserve = restored.reserveTicks.clone();
         tick(restored, 99);
         restored = GameLifecycleTest.reloadMounted(restored);
-        assertEquals(101, restored.view(null).settlementTicks());
+        assertEquals(101, restored.view(null).settlement().ticks());
         tick(restored, 100);
         assertArrayEquals(reserve, restored.reserveTicks);
         assertEquals(RiichiGame.Phase.HAND_END, restored.phase());
         assertTrue(restored.view(null).clocks().stream().noneMatch(TimeControl.Clock::active));
         restored.tick();
         assertEquals(RiichiGame.Phase.TURN, restored.phase());
-        assertEquals(0, restored.view(null).settlementTicks());
+        assertNull(restored.view(null).settlement());
     }
 
     @Test void winningReceiptsKeepAFiniteServerDeadlineWithoutAcknowledgements() {
         RiichiGame game = game(2, 1);
-        RiichiSettlement.abort(game, "nine_terminals");
         game.wins = List.of(new RiichiView.Win(0, 1, 0,
             new HandScore(5, 40, 0, 12000, 0, 0, List.of(new HandScore.Yaku("Richi", 1, false), new HandScore.Yaku("Chanta", 2, false)), 2)));
+        RiichiSettlement.abort(game, "nine_terminals");
         int limit = ScoreAnnouncements.maximumTicks(game.wins);
         int[] reserve = game.reserveTicks.clone();
-        assertEquals(limit, game.view(null).settlementTicks());
-        tick(game, limit - 2);
+        assertTrue(limit >= SettlementTiming.DETAILS_HOLD_TICKS);
+        assertEquals(SettlementTiming.Stage.PRESENTATION, game.view(null).settlement().stage());
+        tick(game, limit - 1);
         game = GameLifecycleTest.reloadMounted(game);
         game.tick();
         assertEquals(RiichiGame.Phase.HAND_END, game.phase());
         assertArrayEquals(reserve, game.reserveTicks);
+        assertEquals(SettlementTiming.POINTS_TICKS, game.view(null).settlement().ticks());
+        tick(game, SettlementTiming.POINTS_TICKS - 1);
+        assertEquals(RiichiGame.Phase.HAND_END, game.phase());
         game.tick();
         assertEquals(RiichiGame.Phase.TURN, game.phase());
     }
@@ -170,12 +174,12 @@ class TimeControlTest {
         RiichiSettlement.abort(game, "nine_terminals");
         for (var player : game.players) assertTrue(game.act(player.member.id, game.decision(), 0));
         assertEquals(RiichiGame.Phase.HAND_END, game.phase());
-        tick(game, RiichiGame.SETTLEMENT_TICKS - 1);
+        tick(game, SettlementTiming.POINTS_TICKS - 1);
         assertEquals(RiichiGame.Phase.HAND_END, game.phase());
         game.tick();
         assertEquals(RiichiGame.Phase.SHUFFLE, game.phase());
         RiichiSettlement.abort(game, "nine_terminals");
-        tick(game, RiichiGame.SETTLEMENT_TICKS);
+        tick(game, SettlementTiming.POINTS_TICKS);
         assertEquals(RiichiGame.Phase.SHUFFLE, game.phase());
     }
 

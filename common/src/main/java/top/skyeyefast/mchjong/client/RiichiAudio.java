@@ -11,10 +11,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import top.skyeyefast.mchjong.engine.RiichiView;
-import top.skyeyefast.mchjong.engine.RiichiGame;
-import top.skyeyefast.mchjong.engine.RiichiAction;
-import top.skyeyefast.mchjong.network.PayloadPackets;
-import top.skyeyefast.mchjong.network.RiichiActionPayload;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 import top.skyeyefast.mchjong.world.SeatEntity;
 
@@ -35,7 +31,6 @@ public final class RiichiAudio {
     private static final class Settlement {
         private final ResultReadout readout;
         private boolean finalVoicePlayed;
-        private long acknowledged = -1;
 
         private Settlement(RiichiView view, boolean alreadyShowing) {
             long now = Util.getMillis();
@@ -84,7 +79,7 @@ public final class RiichiAudio {
         if (view.viewerSeat() >= 0 && TableResults.available(view)) {
             if (settlement == null || !settlement.readout.matches(view)) {
                 clearSpeech(pos);
-                settlement = new Settlement(view, before == null || TableResults.available(before));
+                settlement = new Settlement(view, view.settlement() != null && view.settlement().standings());
                 RESULTS.put(table, settlement);
             }
         } else if (settlement != null) {
@@ -132,8 +127,7 @@ public final class RiichiAudio {
             var settlement = RESULTS.get(table);
             if (settlement != null && settlement.readout.matches(view)) {
                 var result = settlement.readout;
-                boolean finalStage = view.phase() == RiichiView.Phase.MATCH_END
-                    && view.settlementTicks() <= RiichiGame.SETTLEMENT_TICKS;
+                boolean finalStage = view.settlement() != null && view.settlement().standings();
                 if (finalStage && !settlement.finalVoicePlayed) {
                     finishResult(pos, result);
                     if (!VoicePresets.playing()) {
@@ -151,14 +145,6 @@ public final class RiichiAudio {
                         }
                         if (event.voice() != null)
                             speak(speech(pos, view, view.wins().get(event.winner()).seat(), event.voice(), ticks));
-                    }
-                }
-                if (!finalStage && result.complete() && settlement.acknowledged != view.decision() && client.getConnection() != null) {
-                    for (int i = 0; i < view.actions().size(); i++) if (view.actions().get(i).type() == RiichiAction.Type.SETTLEMENT_DONE) {
-                        client.getConnection().send(PayloadPackets.serverbound(
-                            new RiichiActionPayload(table.getBlockPos(), view.tableId(), view.decision(), i)));
-                        settlement.acknowledged = view.decision();
-                        break;
                     }
                 }
             }
@@ -215,12 +201,6 @@ public final class RiichiAudio {
         VoicePresets.stop(table);
     }
 
-    /** First skip reveals the receipt locally; only a subsequent skip advances the server. */
-    public static boolean finishResult(BlockPos pos, RiichiView view) {
-        var readout = result(pos, view);
-        return readout != null && finishResult(pos, readout);
-    }
-
     static void finishResult(ResultReadout readout) {
         if (readout == null) return;
         for (var entry : RESULTS.entrySet()) {
@@ -232,11 +212,9 @@ public final class RiichiAudio {
         readout.finish(Util.getMillis());
     }
 
-    private static boolean finishResult(BlockPos table, ResultReadout result) {
-        boolean pending = !result.complete();
+    private static void finishResult(BlockPos table, ResultReadout result) {
         result.finish(Util.getMillis());
         clearSpeech(table);
-        return pending;
     }
 
     public static void preview() {

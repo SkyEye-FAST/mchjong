@@ -810,11 +810,14 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         sendView(player, false, false);
     }
 
-    /** Records the player's confirmation to advance to the next hand. */
+    /** Records the player's presentation acknowledgment or skip vote. */
     public void confirmNextHand(ServerPlayer player, NextHandPayload payload) {
         TableSession session = serverSession();
         if (session == null || !authorizedPlayer(player)) return;
-        if (session.confirmNextHand(player.getUUID(), payload.tableId(), payload.incarnation(), payload.decision())) {
+        boolean accepted = payload.presented()
+            ? session.acknowledgeSettlement(player.getUUID(), payload.tableId(), payload.incarnation(), payload.decision())
+            : session.confirmNextHand(player.getUUID(), payload.tableId(), payload.incarnation(), payload.decision());
+        if (accepted) {
             sentRevision = -1;
             setChanged();
         }

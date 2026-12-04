@@ -137,6 +137,7 @@ public final class TaiwanCodec {
     // Gson defaults missing primitive record fields to zero/false. Saves must be complete,
     // including explicit nulls, so missing chronology or passing fields cannot change resumed play.
     private static void requireFields(JsonElement value, Type type) {
+        if (type == TaiwanSession.State.class && value.isJsonObject()) TableSessionCodec.restoreSettlementFields(value, TaiwanSession.State.class);
         if (value.isJsonNull()) return;
         if (ReplayJson.requireFields(value, type, TaiwanCodec::requireFields)) return;
         if (type instanceof ParameterizedType list && (list.getRawType() == java.util.List.class || list.getRawType() == java.util.Set.class)) {

@@ -16,7 +16,7 @@ import top.skyeyefast.mchjong.network.PayloadPackets;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 import top.skyeyefast.mchjong.engine.RiichiAction;
-import top.skyeyefast.mchjong.engine.RiichiGame;
+import top.skyeyefast.mchjong.engine.SettlementTiming;
 import top.skyeyefast.mchjong.engine.RiichiView;
 import top.skyeyefast.mchjong.engine.RiichiRoomSettings;
 import top.skyeyefast.mchjong.engine.TableRoomView;
@@ -51,12 +51,9 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     private int lastClickedTile = Tile.ABSENT;
     private TableResults results;
     private boolean resultsExpanded = true;
-    private RiichiView.Phase lastPhase;
-    private TableResults.Page resultPage = TableResults.Page.HAND;
-    private long resultStarted;
+    private SettlementPresentation settlement;
     private long revealUntil;
     private List<List<Integer>> drawWaits = List.of();
-    private boolean finalSummaryShown;
     private Component informationTooltip;
     private final RiichiHud information = new RiichiHud();
     private int actionTop;
@@ -113,7 +110,6 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         lobby.botMenu().dismiss();
         presentation.clearInput();
         handDrag = null;
-        RiichiAudio.finishResult(pos, presentedView);
     }
     @Override public BlockPos tablePos() { return pos; }
     @Override public boolean immersive() { return presentation.immersive(); }
@@ -293,7 +289,19 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     @Override public void tick() {
         presentation.tick();
         if (minecraft.player == null || minecraft.level == null || minecraft.player.distanceToSqr(pos.getX()+0.5, pos.getY(), pos.getZ()+0.5) > 36
-            || !(minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity)) onClose();
+            || !(minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity)) { onClose(); return; }
+        var view = view();
+        if (view != null && TableResults.available(view) && view.exitVote() == null && settlement != null
+            && view.revision() == lastRevision) {
+            if (RiichiAudio.result(pos, view) != settlement.readout()) settlement.readout().tick(Util.getMillis(), false);
+            if (settlement.tick(view.settlement(), revealUntil != 0, () -> acknowledge(view))) rebuild();
+        }
+    }
+
+    private void acknowledge(RiichiView view) {
+        int index = findAction(view, RiichiAction.Type.SETTLEMENT_DONE, List.of());
+        if (index >= 0 && minecraft.getConnection() != null) minecraft.getConnection().send(PayloadPackets.serverbound(
+            new RiichiActionPayload(pos, view.tableId(), view.decision(), index)));
     }
 
     private boolean tileChoice(RiichiAction action) {
@@ -317,7 +325,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             presentation.immersive(false);
             presentation.releasePointHold();
             presentedView = null;
-            lastPhase = null;
+            settlement = null;
             revealUntil = 0;
             drawWaits = List.of();
             results = null;
@@ -334,36 +342,32 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         RiichiView previous = presentedView;
         int oldSelected = selectedTile, oldHovered = hoveredTile;
         refreshDecision(view);
-        boolean newResult = TableResults.available(view) && (lastPhase != view.phase() || previous == null
+        boolean newResult = TableResults.available(view) && (settlement == null || previous == null
+            || previous.phase() != view.phase()
             || !previous.tableId().equals(view.tableId()) || previous.handNumber() != view.handNumber()
             || !previous.wins().equals(view.wins()));
         if (newResult) {
-            resultStarted = Util.getMillis();
-            revealUntil = view.exhaustiveDraw() ? resultStarted + 3_000 : 0;
+            long now = Util.getMillis();
+            var readout = RiichiAudio.result(pos, view);
+            if (readout == null) readout = new ResultReadout(view, now);
+            settlement = new SettlementPresentation(readout, view.wins().isEmpty(), now);
+            revealUntil = view.exhaustiveDraw() ? now + SettlementTiming.DRAW_REVEAL_TICKS * 50L : 0;
             resultsExpanded = revealUntil == 0;
-            resultPage = view.exhaustiveDraw() ? TableResults.Page.POINTS : TableResults.Page.HAND;
             drawWaits = view.exhaustiveDraw() ? view.seats().stream().map(seat ->
                 RiichiDrawReveal.waits(seat.exposed(), seat.hand(), seat.melds(), view.rules().sanma())).toList() : List.of();
-            finalSummaryShown = false;
         } else if (!TableResults.available(view)) {
+            settlement = null;
             revealUntil = 0;
             drawWaits = List.of();
         } else if (revealUntil != 0 && Util.getMillis() >= revealUntil && view.exitVote() == null) {
             revealUntil = 0;
             resultsExpanded = true;
+            settlement.showDraw(Util.getMillis());
         }
-        if (view.phase() == RiichiView.Phase.MATCH_END
-            && view.settlementTicks() <= RiichiGame.SETTLEMENT_TICKS && !finalSummaryShown
-            && (!view.exhaustiveDraw() || !newResult && resultsExpanded && revealUntil == 0
-                && previous.settlementTicks() > RiichiGame.SETTLEMENT_TICKS)) {
-            RiichiAudio.finishResult(pos, view);
-            resultPage = TableResults.Page.MATCH;
-            resultsExpanded = true;
-            finalSummaryShown = true;
-        }
+        if (settlement != null && view.exitVote() == null)
+            settlement.tick(view.settlement(), revealUntil != 0, () -> acknowledge(view));
         int selectedWinner = results == null || newResult ? 0 : results.selectedWinner();
         results = null;
-        lastPhase = view.phase();
         lastRevision = view.revision();
         updateScene();
         board = null;
@@ -447,27 +451,29 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             var tableButton = resultsExpanded ? frame.tableButton()
                 : new net.minecraft.client.gui.navigation.ScreenRectangle(Math.round(10 * scale), uiHeight() - Math.round(48 * scale), boxWidth, Math.round(20 * scale));
             addRenderableWidget(MahjongButton.create(Component.translatable(resultsExpanded ? "ui.mchjong.view_table" : "ui.mchjong.view_results"),
-                ignored -> { revealUntil = 0; RiichiAudio.finishResult(pos, view); resultsExpanded = !resultsExpanded; rebuild(); })
+                ignored -> {
+                    if (revealUntil != 0) settlement.showDraw(Util.getMillis());
+                    revealUntil = 0; resultsExpanded = !resultsExpanded; rebuild();
+                })
                 .bounds(tableButton.left(), tableButton.top(), tableButton.width(), tableButton.height()).build().textScale(scale));
             if (resultsExpanded) {
                 presentation.releasePointHold();
-                var pages = view.phase() == RiichiView.Phase.MATCH_END
+                var pages = view.settlement() != null && view.settlement().standings()
                     ? List.of(TableResults.Page.HAND, TableResults.Page.POINTS, TableResults.Page.MATCH)
                     : List.of(TableResults.Page.HAND, TableResults.Page.POINTS);
                 int tabWidth = frame.tabWidth(font, pages, scale);
                 for (int i = 0; i < pages.size(); i++) {
                     var page = pages.get(i);
                     var button = MahjongButton.create(ResultFrame.tabLabel(page), ignored -> {
-                        RiichiAudio.finishResult(pos, view);
-                        resultPage = page; results = null; rebuild();
+                        settlement.select(page, () -> acknowledge(view)); rebuild();
                     }).bounds(frame.tabX(i, tabWidth), frame.top(), tabWidth, frame.tabHeight()).build();
-                    button.selected(page == resultPage);
+                    button.selected(page == settlement.page());
                     addRenderableWidget(button);
                 }
                 var body = frame.body();
                 results = addRenderableWidget(new TableResults(font, view, facePreset(), tileMaterial(), tileBack(), tileBackPreset(),
                     body.left(), body.top(), body.width(), body.height(),
-                    selectedWinner, resultPage, resultStarted, scale).readout(RiichiAudio.result(pos, view)));
+                    selectedWinner, settlement.page(), settlement.pageStarted(), scale).readout(settlement.readout()));
             }
         }
         addRenderableWidget(turnClock);
@@ -560,32 +566,28 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     private void buildToolbar(RiichiView view) {
         if (TableResults.available(view)) {
             int skip = findAction(view, RiichiAction.Type.SKIP_SETTLEMENT, List.of());
-            boolean skipped = (view.settlementSkippedSeats() & (1 << view.viewerSeat())) != 0;
-            int ticks = view.settlementTicks();
-            boolean standings = view.phase() == RiichiView.Phase.MATCH_END && ticks > RiichiGame.SETTLEMENT_TICKS;
-            int seconds = (Math.max(0, ticks - (standings ? RiichiGame.SETTLEMENT_TICKS : 0)) + 19) / 20;
-            String key = view.phase() == RiichiView.Phase.HAND_END ? "ui.mchjong.next_hand"
-                : standings ? "ui.mchjong.final_scores" : "ui.mchjong.lobby";
+            var timing = view.settlement();
+            boolean skipped = timing != null && (timing.skipped() & (1 << view.viewerSeat())) != 0;
             float scale = TableCanvas.interfaceScale(immersive());
             String viewKey = immersive() ? "ui.mchjong.view_seated" : "ui.mchjong.view_immersive";
             int viewWidth = Math.round((font.width(Component.translatable(viewKey)) + 14) * scale);
             boolean drawer = view.handling() != null;
             int countdownWidth = uiWidth() - Math.round(24 * scale) - viewWidth - (drawer ? Math.round(76 * scale) : 0);
-            var readout = RiichiAudio.result(pos, view);
-            boolean reading = !view.wins().isEmpty() && ticks - (standings ? RiichiGame.SETTLEMENT_TICKS : 0) > RiichiGame.SETTLEMENT_TICKS;
-            Component caption = Component.translatable(key, seconds);
+            Component caption = SettlementPresentation.action(timing, view.phase() == RiichiView.Phase.MATCH_END, skipped);
             if (immersive() && view.exhaustiveDraw()) countdownWidth = Math.min(countdownWidth, Math.round((font.width(caption) + 22) * scale));
-            Component help = Component.translatable(skip < 0 || skipped
-                ? "ui.mchjong.readout_waiting" : "action.mchjong.skip_settlement");
-            if (skip >= 0 && !skipped && reading) help = help.copy().append("\n").append(Component.translatable(
-                readout != null && !readout.complete() ? "ui.mchjong.readout_active" : "ui.mchjong.readout_waiting"));
             // With the settlement open the countdown is the frame's primary action; over the table it spans the top.
             boolean framed = resultsExpanded && TableSettings.get().show(TableSettings.Information.RESULTS);
             var frame = new ResultFrame(uiWidth(), uiHeight(), scale);
             var bounds = framed ? frame.primary() : new net.minecraft.client.gui.navigation.ScreenRectangle(Math.round(10 * scale), Math.round(8 * scale), countdownWidth, Math.round(20 * scale));
-            var countdown = MahjongButton.create(caption, ignored -> send(view, skip))
+            var countdown = MahjongButton.create(caption, ignored -> {
+                if (revealUntil != 0) {
+                    revealUntil = 0; resultsExpanded = true; settlement.showDraw(Util.getMillis());
+                }
+                settlement.skip(() -> acknowledge(view), () -> send(view, skip));
+                rebuild();
+            })
                 .bounds(bounds.left(), bounds.top(), bounds.width(), bounds.height())
-                .tooltip(Tooltip.create(help)).build().textScale(scale).primary();
+                .tooltip(Tooltip.create(Component.translatable("action.mchjong.skip_settlement"))).build().textScale(scale).primary();
             countdown.active = skip >= 0 && !skipped;
             addRenderableWidget(countdown);
             if (drawer) addRenderableWidget(framed
@@ -651,13 +653,8 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     void send(RiichiView snapshot, int index) {
         RiichiView current = view();
         refreshDecision(current);
-        if (dealing() || TableResults.available(snapshot) && Util.getMillis() - resultStarted < 500
+        if (dealing() || TableResults.available(snapshot) && settlement != null && Util.getMillis() - settlement.started() < 500
             || minecraft.getConnection() == null) return;
-        if (index >= 0 && index < snapshot.actions().size()
-            && snapshot.actions().get(index).type() == RiichiAction.Type.SKIP_SETTLEMENT && RiichiAudio.finishResult(pos, snapshot)) {
-            rebuild();
-            return;
-        }
         if (!decision.submit(snapshot, index)) return;
         minecraft.getConnection().send(PayloadPackets.serverbound(new RiichiActionPayload(pos, snapshot.tableId(), snapshot.decision(), index)));
         callouts.forEach(button -> button.active = false);
@@ -847,7 +844,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         renderHandling(graphics, view, drawMouseX, drawMouseY);
         TableSettings settings = TableSettings.get();
         boolean inputEnabled = !decision.pending() && !dealing()
-            && (!TableResults.available(view) || Util.getMillis() - resultStarted >= 500);
+            && (settlement == null || Util.getMillis() - settlement.started() >= 500);
         callouts.forEach(button -> button.active = inputEnabled);
         for (CalloutButton button : callouts) {
             boolean guide = settings.guideLines == TableSettings.GuideLines.ALWAYS

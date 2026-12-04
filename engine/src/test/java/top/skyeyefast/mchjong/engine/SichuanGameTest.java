@@ -88,6 +88,8 @@ class SichuanGameTest {
             view.game().actions().indexOf(new SichuanAction(WIN))));
         assertEquals(List.of(1, 2, 3), session.game().result().wins().stream().map(SichuanSettlement.Win::seat).toList());
         for (int seat = 0; seat < 4; seat++)
+            assertTrue(session.acknowledgeSettlement(id(seat), session.tableId(), session.incarnation(), session.game().decision()));
+        for (int seat = 0; seat < 4; seat++)
             assertTrue(session.confirmNextHand(id(seat), session.tableId(), session.incarnation(), session.game().decision()));
         for (int seat = 0; seat < 4; seat++) assertEquals(MatchAutomation.DEFAULT, session.roomView(id(seat)).automation());
 
@@ -738,33 +740,30 @@ class SichuanGameTest {
         }
         assertEquals(TableSession.Lifecycle.PLAYING, session.lifecycle());
         var end = session.view(id(0));
-        assertTrue(end.canConfirmNextHand());
-        assertEquals(0, end.confirmedCount());
+        assertEquals(SettlementTiming.Stage.PRESENTATION, session.roomView(id(0)).settlement().stage());
         var clocks = session.save().clocks();
         assertFalse(session.confirmNextHand(UUID.randomUUID(), session.tableId(), end.incarnation(), end.game().decision()));
+        for (int seat = 0; seat < 4; seat++)
+            assertTrue(session.acknowledgeSettlement(id(seat), session.tableId(), end.incarnation(), end.game().decision()));
+        session.tick();
         assertTrue(session.confirmNextHand(id(0), session.tableId(), end.incarnation(), end.game().decision()));
         assertFalse(session.confirmNextHand(id(0), session.tableId(), end.incarnation(), end.game().decision()));
-        assertFalse(session.view(id(0)).canConfirmNextHand());
-        assertEquals(1, session.view(id(1)).confirmedCount());
+        assertEquals(1, session.roomView(id(1)).settlement().skipped());
         assertTrue(session.requestExit(id(1)));
-        assertFalse(session.view(id(2)).canConfirmNextHand());
         assertFalse(session.confirmNextHand(id(2), session.tableId(), end.incarnation(), end.game().decision()));
-        int reading = session.view(id(0)).settlementTicks();
+        int reading = session.roomView(id(0)).settlement().ticks();
         session.tick();
-        assertEquals(reading, session.view(id(0)).settlementTicks());
+        assertEquals(reading, session.roomView(id(0)).settlement().ticks());
         long vote = session.roomView(id(0)).exitVote().id();
         assertTrue(session.answerExit(id(2), vote, false));
-        assertTrue(session.view(id(2)).canConfirmNextHand());
         for (int tick = 0; tick < 199; tick++) session.tick();
         assertEquals(clocks, session.save().clocks());
         var restored = SichuanCodec.restoreSession(SichuanCodec.saveSession(session));
-        assertTrue(restored.paused());
-        assertEquals(1, restored.view(id(0)).settlementTicks());
-        assertEquals(1, restored.view(id(0)).confirmed());
-        restored.tick(); assertEquals(1, restored.game().handNumber());
+        assertEquals(1, restored.roomView(id(0)).settlement().ticks());
+        assertEquals(1, restored.roomView(id(0)).settlement().skipped());
         restored.synchronizeSeats(Map.of(id(0), 0), java.util.Set.of(id(0), id(1), id(2), id(3)));
         restored.tick(); assertEquals(2, restored.game().handNumber());
-        assertEquals(0, restored.view(id(0)).confirmed());
+        assertNull(restored.roomView(id(0)).settlement());
         assertEquals(end.game().scores(), restored.game().scores());
         assertFalse(restored.confirmNextHand(id(0), restored.tableId(), end.incarnation(), end.game().decision()));
         assertTrue(restored.view(id(0)).game().seats().get(1).hand().stream().allMatch(tile -> tile == Tile.HIDDEN));
@@ -777,6 +776,8 @@ class SichuanGameTest {
         choose(game, 1, WIN, -1); choose(game, 2, WIN, -1); choose(game, 3, WIN, -1);
         var session = session(game);
         var view = session.view(id(0));
+        for (int seat = 0; seat < 4; seat++)
+            assertTrue(session.acknowledgeSettlement(id(seat), session.tableId(), view.incarnation(), view.game().decision()));
         for (int seat = 0; seat < 4; seat++)
             assertTrue(session.confirmNextHand(id(seat), session.tableId(), view.incarnation(), view.game().decision()));
         assertEquals(2, session.game().handNumber());
@@ -796,7 +797,7 @@ class SichuanGameTest {
         }
         assertEquals(TableSession.Lifecycle.FINISHED, session.lifecycle());
         assertEquals(SichuanGame.Phase.MATCH_END, session.game().phase());
-        assertFalse(session.view(id(0)).canConfirmNextHand());
+        assertEquals(SettlementTiming.Stage.PRESENTATION, session.roomView(id(0)).settlement().stage());
         assertFalse(session.confirmNextHand(id(0), session.tableId(), session.incarnation(), session.game().decision()));
         var completed = session.save().game(); session.tick(); assertEquals(completed, session.save().game());
         assertEquals(session.game().scores(), SichuanCodec.restoreSession(SichuanCodec.saveSession(session)).game().scores());
@@ -809,11 +810,11 @@ class SichuanGameTest {
         var seating = new RoomSeating(); seating.positioned(4);
         var room = new TableSession.State(new UUID(41, 1), MahjongVariant.SICHUAN, 4, id(0), roster, seating.save(),
             game.phase() == SichuanGame.Phase.MATCH_END ? TableSession.Lifecycle.FINISHED : TableSession.Lifecycle.PLAYING,
-            1, 1, 71, false, null, null, 0, 0, false, java.util.Collections.nCopies(4, MatchAutomation.DEFAULT));
+            1, 1, 71, false, null, null, 0, 0, false, java.util.Collections.nCopies(4, MatchAutomation.DEFAULT), null);
         var control = new TimeControl(1, 1);
         var clocks = Collections.nCopies(4, new TimeControl.Clock(20, 20, false));
         var session = SichuanSession.restore(new SichuanSession.State(SichuanSession.State.FORMAT, room, game.rules(), Tile.sichuanSet(),
-            control, clocks, 0, 0, game.save(), null, null, List.of(), false));
+            control, clocks, 0, game.save(), null, null, List.of(), false));
         session.synchronizeSeats(Map.of(id(0), 0, id(1), 1, id(2), 2, id(3), 3), java.util.Set.of(id(0), id(1), id(2), id(3)));
         return session;
     }

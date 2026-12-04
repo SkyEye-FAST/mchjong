@@ -209,14 +209,15 @@ class SichuanBotTest {
         for (int tick = 0; tick < 12; tick++) session.tick();
         assertEquals(List.of(1, 2, 3), session.game().result().wins().stream().map(SichuanSettlement.Win::seat).toList());
         assertEquals(clocks, session.save().clocks());
-        assertEquals(14, session.view(HUMAN).confirmed());
+        assertEquals(SettlementTiming.Stage.PRESENTATION, session.roomView(HUMAN).settlement().stage());
         session = SichuanCodec.restoreSession(SichuanCodec.saveSession(session));
         session.synchronizeSeats(Map.of(HUMAN, 0));
         var end = session.view(HUMAN);
+        assertTrue(session.acknowledgeSettlement(HUMAN, session.tableId(), end.incarnation(), end.game().decision()));
         assertTrue(session.confirmNextHand(HUMAN, session.tableId(), end.incarnation(), end.game().decision()));
         assertEquals(2, session.game().handNumber());
         assertFalse(session.confirmNextHand(HUMAN, session.tableId(), end.incarnation(), end.game().decision()));
-        assertEquals(0, session.view(HUMAN).confirmed());
+        assertNull(session.roomView(HUMAN).settlement());
     }
 
     private static SichuanView withRules(SichuanView view, SichuanRules rules) {
@@ -242,11 +243,11 @@ class SichuanBotTest {
             "Seat " + seat, seat >= humans, false, BotDifficulty.EASY, null, true));
         var seating = new RoomSeating(); seating.positioned(4);
         var room = new TableSession.State(new UUID(72, 0), MahjongVariant.SICHUAN, 4, HUMAN, roster, seating.save(),
-            TableSession.Lifecycle.PLAYING, 1, 1, 711, false, null, null, 0, 0, false, java.util.Collections.nCopies(4, MatchAutomation.DEFAULT));
+            TableSession.Lifecycle.PLAYING, 1, 1, 711, false, null, null, 0, 0, false, java.util.Collections.nCopies(4, MatchAutomation.DEFAULT), null);
         var control = TimeControl.DEFAULT;
         var clocks = Collections.nCopies(4, new TimeControl.Clock(control.moveSeconds() * 20, control.reserveSeconds() * 20, false));
         var session = SichuanSession.restore(new SichuanSession.State(SichuanSession.State.FORMAT, room, game.rules(), Tile.sichuanSet(),
-            control, clocks, 0, 0, game.save(), null, null, List.of(), false));
+            control, clocks, 0, game.save(), null, null, List.of(), false));
         session.synchronizeSeats(Map.of(HUMAN, 0)); return session;
     }
     private static SichuanGame turn(String... hands) {

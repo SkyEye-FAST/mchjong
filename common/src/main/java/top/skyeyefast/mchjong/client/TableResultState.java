@@ -9,7 +9,11 @@ import top.skyeyefast.mchjong.engine.*;
 @VariantApi
 public record TableResultState(Component heading, int viewerSeat, List<Seat> seats, List<Win> wins,
                         List<? extends Number> deltas, List<Integer> finalRanks, List<Double> finalUma,
-                        List<Double> finalScores, List<Component> payments) {
+                        List<Double> finalScores, List<Component> payments, List<PointTransfer> transfers,
+                        int dealer, int firstDealer, boolean sharedRanks) {
+    public TableResultState {
+        transfers = List.copyOf(transfers);
+    }
     public record Seat(long points, List<Integer> hand, List<Meld> melds, boolean exposed, Component name,
                 boolean occupied, boolean bot, boolean entityBot, Component status, MahjongVariant variant) {
         MeldLayout layout(Meld meld, int owner) { return MeldLayout.of(meld, owner, variant, exposed); }
@@ -27,6 +31,25 @@ public record TableResultState(Component heading, int viewerSeat, List<Seat> sea
         }
     }
     Component name(int seat) { return seats.get(seat).name(); }
+    long delta(int seat) { return seat < deltas.size() ? deltas.get(seat).longValue() : 0; }
+    long points(int seat, boolean before) { return seats.get(seat).points() - (before ? delta(seat) : 0); }
+
+    int rank(int seat, boolean before) {
+        if (!before && finalRanks.size() == seats.size()) return finalRanks.get(seat);
+        long points = points(seat, before);
+        int rank = 1;
+        for (int other = 0; other < seats.size(); other++) {
+            long compared = points(other, before);
+            if (compared > points || compared == points && !sharedRanks
+                && Math.floorMod(other - firstDealer, seats.size()) < Math.floorMod(seat - firstDealer, seats.size())) rank++;
+        }
+        return rank;
+    }
+
+    static List<PointTransfer> singleWinnerTransfers(int winner, List<? extends Number> deltas) {
+        return java.util.stream.IntStream.range(0, deltas.size()).filter(seat -> deltas.get(seat).longValue() < 0)
+            .mapToObj(seat -> new PointTransfer(seat, winner, -deltas.get(seat).longValue())).toList();
+    }
     boolean exhaustiveRiichiDraw() {
         return seats.getFirst().variant() == MahjongVariant.RIICHI && wins.isEmpty()
             && heading.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents title
@@ -60,7 +83,8 @@ public record TableResultState(Component heading, int viewerSeat, List<Seat> sea
                 handPoints, riichiNotes(honbaPoints, depositPoints)));
         }
         return new TableResultState(Component.translatable("result.mchjong." + view.result()), view.viewerSeat(), seats,
-            List.copyOf(wins), view.deltas(), view.finalRanks(), view.finalUma(), view.finalScores(), List.of());
+            List.copyOf(wins), view.deltas(), view.finalRanks(), view.finalUma(), view.finalScores(), List.of(),
+            view.transfers(), view.dealer(), 0, view.rules().sharedRanks());
     }
     TableResultState withViewer(int viewer) {
         if (ClientVariantDefinitions.get(seats.getFirst().variant()).hidesOtherReplayHands()) {
@@ -69,9 +93,11 @@ public record TableResultState(Component heading, int viewerSeat, List<Seat> sea
                 return new Seat(p.points(),i == viewer ? p.hand() : java.util.Collections.nCopies(p.hand().size(),Tile.HIDDEN),
                     TableBoardState.hiddenClosedMelds(p.melds(),i,viewer),i == viewer,p.name(),p.occupied(),p.bot(),p.entityBot(),p.status(),p.variant());
             }).toList();
-            return new TableResultState(heading,viewer,visible,wins,deltas,finalRanks,finalUma,finalScores,payments);
+            return new TableResultState(heading, viewer, visible, wins, deltas, finalRanks, finalUma, finalScores, payments,
+                transfers, dealer, firstDealer, sharedRanks);
         }
-        return new TableResultState(heading, viewer, seats, wins, deltas, finalRanks, finalUma, finalScores, payments);
+        return new TableResultState(heading, viewer, seats, wins, deltas, finalRanks, finalUma, finalScores, payments,
+            transfers, dealer, firstDealer, sharedRanks);
     }
     static TableResultState replay(ReplayMatch match, ReplayHand hand, int viewer) {
         var seats = java.util.stream.IntStream.range(0, hand.finalSeats().size()).mapToObj(i -> {
@@ -99,8 +125,10 @@ public record TableResultState(Component heading, int viewerSeat, List<Seat> sea
                 hand.dora(), hand.finalSeats().get(w.seat()).riichi() ? hand.ura() : List.of(),
                 handPoints, riichiNotes(honbaPoints, depositPoints));
         }).toList();
+        var replay = match.payload(RiichiReplay.class);
         return new TableResultState(Component.translatable("result.mchjong." + hand.result()), viewer, seats, wins,
-            hand.deltas(), hand.finalRanks(), List.of(), hand.finalScores(), List.of());
+            hand.deltas(), hand.finalRanks(), List.of(), hand.finalScores(), List.of(),
+            java.util.Objects.requireNonNullElse(hand.transfers(), List.of()), hand.dealer(), replay.initialDealer(), replay.rules().sharedRanks());
     }
     private static List<Component> riichiNotes(long honbaPoints, long depositPoints) {
         if (honbaPoints == 0 && depositPoints == 0) return List.of();

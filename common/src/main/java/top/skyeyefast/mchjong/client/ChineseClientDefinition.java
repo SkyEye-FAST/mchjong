@@ -40,7 +40,6 @@ public interface ChineseClientDefinition extends ClientVariantDefinition {
     }
 
     default Screen resultsScreen(BlockPos pos, boolean immersive) { return new ChineseResultsScreen(this, pos, immersive); }
-    default String confirmedKey() { return "ui.mchjong.confirmed"; }
 
     default Consumer<Boolean> rulesRefresh(Screen screen, BlockPos pos) { return null; }
 

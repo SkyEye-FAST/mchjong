@@ -21,6 +21,7 @@ final class RiichiCodec {
 
     static RiichiSession restore(JsonElement state) {
         try {
+            TableSessionCodec.restoreSettlementFields(state, RiichiSession.State.class);
             requireFields(state, RiichiSession.State.class);
             return RiichiSession.restore(JSON.fromJson(state, RiichiSession.State.class));
         } catch (RuntimeException invalid) {

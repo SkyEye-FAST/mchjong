@@ -476,10 +476,11 @@ class RoomSeatingTest {
         for (UUID human : roster)
             assertEquals(List.of(new RiichiAction(RiichiAction.Type.SKIP_SETTLEMENT)), game.view(human).actions());
         assertFalse(game.requestExit(id(2)));
-        for (int tick = 0; tick < RiichiGame.SETTLEMENT_TICKS; tick++) game.tick();
+        for (int tick = 0; tick < SettlementTiming.POINTS_TICKS; tick++) game.tick();
         assertEquals(RiichiView.Phase.MATCH_END, game.view(null).phase());
-        assertEquals(RiichiGame.SETTLEMENT_TICKS, game.view(null).settlementTicks());
-        for (int tick = 0; tick < RiichiGame.SETTLEMENT_TICKS - 1; tick++) game.tick();
+        assertTrue(game.view(null).settlement().standings());
+        assertEquals(SettlementTiming.POINTS_TICKS, game.view(null).settlement().ticks());
+        for (int tick = 0; tick < SettlementTiming.POINTS_TICKS - 1; tick++) game.tick();
         assertEquals(RiichiView.Phase.MATCH_END, game.view(null).phase());
         game.tick();
         assertTrue(game.roomView(null).lobby());

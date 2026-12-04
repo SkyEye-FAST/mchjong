@@ -230,11 +230,10 @@ class GameLifecycleTest {
         RiichiGame game = started(RiichiPreset.TENHOU_4, 205);
         game.players[1].points = -100;
         game.players[0].points += 25100;
-        RiichiSettlement.abort(game, "nine_terminals");
         game.wins = List.of(new RiichiView.Win(0, 1, 4,
             new HandScore(5, 30, 0, 12000, 0, 0, List.of(new HandScore.Yaku("Richi", 1, false)), 4)));
-        int maximum = ScoreAnnouncements.maximumTicks(game.wins);
-        assertEquals(maximum + RiichiGame.SETTLEMENT_TICKS, game.view(null).settlementTicks());
+        RiichiSettlement.abort(game, "nine_terminals");
+        assertEquals(SettlementTiming.Stage.PRESENTATION, game.view(null).settlement().stage());
         var deltas = List.copyOf(game.deltas);
         for (int seat = 0; seat < 4; seat++) {
             UUID id = game.players[seat].member.id;
@@ -243,24 +242,48 @@ class GameLifecycleTest {
             assertFalse(game.act(id, view.decision() - 1, done));
             assertTrue(game.act(id, view.decision(), done));
             game.tick();
-            if (seat < 3) assertTrue(game.view(null).settlementTicks() > RiichiGame.SETTLEMENT_TICKS * 2);
+            if (seat < 3) assertEquals(SettlementTiming.Stage.PRESENTATION, game.view(null).settlement().stage());
         }
-        assertEquals(RiichiGame.SETTLEMENT_TICKS * 2, game.view(null).settlementTicks());
+        assertEquals(SettlementTiming.Stage.POINTS, game.view(null).settlement().stage());
+        assertEquals(SettlementTiming.POINTS_TICKS, game.view(null).settlement().ticks());
         game = reloadMounted(game);
-        for (int i = 0; i < RiichiGame.SETTLEMENT_TICKS; i++) game.tick();
+        for (int i = 0; i < SettlementTiming.POINTS_TICKS; i++) game.tick();
         assertEquals(RiichiGame.Phase.MATCH_END, game.phase());
-        assertEquals(RiichiGame.SETTLEMENT_TICKS, game.view(null).settlementTicks());
+        assertTrue(game.view(null).settlement().standings());
+        assertEquals(SettlementTiming.POINTS_TICKS, game.view(null).settlement().ticks());
         assertEquals(deltas, game.deltas);
         assertFalse(game.view(game.players[0].member.id).actions().stream().anyMatch(a -> a.type() == RiichiAction.Type.SETTLEMENT_DONE));
-        assertEquals(RiichiGame.SETTLEMENT_TICKS, ScoreAnnouncements.maximumTicks(List.of()));
+    }
+
+    @Test void earlierSavesAndReplaysCanResumeAHandWithoutRecordedTransfers() {
+        var game = started(RiichiPreset.TENHOU_4, 209);
+        RiichiSettlement.abort(game, "nine_terminals");
+        var saved = JsonParser.parseString(TableSessionCodec.save(game.session)).getAsJsonObject();
+        var state = saved.getAsJsonObject("state");
+        state.getAsJsonObject("room").remove("settlement");
+        var hand = state.getAsJsonObject("game");
+        hand.remove("transfers");
+        hand.addProperty("presentedDecision", -1);
+        hand.addProperty("presentedSeats", 0);
+        hand.addProperty("skippedDecision", -1);
+        hand.addProperty("skippedSeats", 0);
+        for (var replay : saved.getAsJsonObject("replays").asMap().values()) {
+            replay.getAsJsonObject().getAsJsonObject("riichi").getAsJsonArray("hands")
+                .get(0).getAsJsonObject().remove("transfers");
+            assertEquals(1, ReplayCodec.decode(replay.toString(), ReplayMatch.class).handCount());
+        }
+        var restored = (RiichiSession) TableSessionCodec.restore(saved.toString());
+        assertEquals(RiichiView.Phase.HAND_END, restored.view(null).phase());
+        assertEquals(SettlementTiming.Stage.POINTS, restored.view(null).settlement().stage());
+        assertTrue(restored.view(null).transfers().isEmpty());
     }
 
     @Test void settlementWaitCanBeSkippedWithServerIssuedActions() {
         RiichiGame game = started(RiichiPreset.TENHOU_4, 204);
         UUID player = game.players[0].member.id;
-        RiichiSettlement.abort(game, "nine_terminals");
         game.wins = List.of(new RiichiView.Win(0, 1, 4,
             new HandScore(5, 30, 0, 12000, 0, 0, List.of(new HandScore.Yaku("Richi", 1, false)), 4)));
+        RiichiSettlement.abort(game, "nine_terminals");
         assertEquals(RiichiGame.Phase.HAND_END, game.phase());
         RiichiView hand = game.view(player);
         int skip = index(hand, RiichiAction.Type.SKIP_SETTLEMENT);
@@ -268,17 +291,20 @@ class GameLifecycleTest {
         assertTrue(skip >= 0);
         assertTrue(done > skip);
         assertFalse(game.act(player, hand.decision() - 1, skip));
+        assertFalse(game.act(player, hand.decision(), skip));
+        assertTrue(game.act(player, hand.decision(), done));
         assertTrue(game.act(player, hand.decision(), skip));
         assertEquals(RiichiGame.Phase.HAND_END, game.phase());
         assertEquals(skip, index(game.view(player), RiichiAction.Type.SKIP_SETTLEMENT));
         assertEquals(done, index(game.view(player), RiichiAction.Type.SETTLEMENT_DONE));
-        assertEquals(1, game.view(null).settlementSkippedSeats());
+        assertEquals(1, game.view(null).settlement().skipped());
         assertFalse(game.act(player, hand.decision(), skip));
         game = reloadMounted(game);
-        assertEquals(1, game.view(null).settlementSkippedSeats());
+        assertEquals(1, game.view(null).settlement().skipped());
         for (int seat = 1; seat < 4; seat++) {
             UUID id = game.players[seat].member.id;
             RiichiView view = game.view(id);
+            assertTrue(game.act(id, view.decision(), index(view, RiichiAction.Type.SETTLEMENT_DONE)));
             assertTrue(game.act(id, view.decision(), index(view, RiichiAction.Type.SKIP_SETTLEMENT)));
             if (seat < 3) assertEquals(RiichiGame.Phase.HAND_END, game.phase());
         }
@@ -289,15 +315,15 @@ class GameLifecycleTest {
         RiichiSettlement.abort(game, "nine_terminals");
         assertEquals(RiichiGame.Phase.MATCH_END, game.phase());
         RiichiView results = game.view(player);
-        assertEquals(RiichiGame.SETTLEMENT_TICKS * 2, game.view(null).settlementTicks());
+        assertEquals(SettlementTiming.Stage.POINTS, game.view(null).settlement().stage());
         for (int seat = 0; seat < 4; seat++) {
             UUID id = game.players[seat].member.id;
             RiichiView view = game.view(id);
             assertTrue(game.act(id, view.decision(), index(view, RiichiAction.Type.SKIP_SETTLEMENT)));
-            if (seat < 3) assertEquals(RiichiGame.SETTLEMENT_TICKS * 2, game.view(null).settlementTicks());
+            if (seat < 3) assertEquals(SettlementTiming.Stage.POINTS, game.view(null).settlement().stage());
         }
         assertEquals(RiichiGame.Phase.MATCH_END, game.phase());
-        assertEquals(RiichiGame.SETTLEMENT_TICKS, game.view(null).settlementTicks());
+        assertTrue(game.view(null).settlement().standings());
         assertFalse(game.act(player, results.decision(), index(results, RiichiAction.Type.SKIP_SETTLEMENT)));
         for (int seat = 0; seat < 4; seat++) {
             UUID id = game.players[seat].member.id;
@@ -406,8 +432,7 @@ class GameLifecycleTest {
                 assertPrivateViews(game);
             }
             if (game.phase() == RiichiGame.Phase.HAND_END) {
-                int remaining = game.view(null).settlementTicks();
-                for (int tick = 0; tick < remaining; tick++) game.tick();
+                while (game.phase() == RiichiGame.Phase.HAND_END) game.tick();
                 continue;
             }
             boolean acted = false;
