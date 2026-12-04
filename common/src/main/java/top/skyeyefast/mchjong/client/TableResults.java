@@ -373,7 +373,7 @@ public final class TableResults extends AbstractWidget {
         return labelWidth + tiles.size() * 16;
     }
 
-    /** Hands and waits share one tile row, with a gap between the waits and the hand. */
+    /** Hands and waits share one tile row; the waits stand apart in their own groove, as they float over the table. */
     private void exhaustiveHands(GuiGraphics graphics, int y, int span, int available) {
         int count = view.seats().size(), row = available / count, height = row - 4;
         int labelWidth = Math.clamp(span / 4, 76, 126);
@@ -389,14 +389,14 @@ public final class TableResults extends AbstractWidget {
 
             var waits = drawWaits.get(seat);
             var dimensions = TileDimensions.SMALL;
-            int tileWidth = 22;
+            int tileWidth = 22, pad = waits.isEmpty() ? 0 : 3;
             int raise, depth, tileHeight;
             while (true) {
                 raise = raise(player, seat, tileWidth);
                 depth = Math.max(1, tileWidth / 8);
                 tileHeight = Math.round(tileWidth * dimensions.ratio());
-                int waitWidth = waits.isEmpty() ? 0 : waits.size() * tileWidth + 8;
-                if (tileWidth <= 4 || raise + tileHeight + depth <= height - 4
+                int waitWidth = waits.isEmpty() ? 0 : 10 + waits.size() * tileWidth + 2 * pad;
+                if (tileWidth <= 4 || Math.max(raise, pad) + tileHeight + depth + pad <= height - 4
                     && handWidth(player.hand().size(), player, seat, tileWidth, false) + waitWidth <= span - labelWidth - 8) break;
                 tileWidth--;
             }
@@ -412,7 +412,10 @@ public final class TableResults extends AbstractWidget {
                 TileGui.meldArtwork(graphics, layout, x, tileY, tileWidth, depth, preset, material, dye, backPreset, artwork);
                 x += TileGui.meldWidth(layout, tileWidth);
             }
-            x += 8;
+            if (waits.isEmpty()) continue;
+            x += 10;
+            MahjongUi.groove(graphics, x, tileY - pad, waits.size() * tileWidth + 2 * pad, tileHeight + depth + 2 * pad);
+            x += pad;
             for (int tile : waits) {
                 TileGui.tileArtwork(graphics, tile, x, tileY, tileWidth, false, false, false, false, depth,
                     preset, material, dye, backPreset, artwork, dimensions);
