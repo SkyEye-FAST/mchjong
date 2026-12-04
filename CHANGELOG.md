@@ -10,6 +10,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Added
 
 - Let client add-ons request a seated player's recorded Riichi mahjong position or advice from a compatible server bot when the server enables bot advice.
+- Show the other players' points as differences from your own while you hold the left mouse button on an empty part of the table, in blue for a lead and red for a deficit.
+
+### Changed
+
+- Show a Riichi mahjong winner's hand points in the settlement's large points, with honba and riichi deposit points listed separately below them.
+- Circle the explanation marks beside settlement scoring rows, and add a Result Explanation Marks option to hide them.
 
 ### Fixed
 

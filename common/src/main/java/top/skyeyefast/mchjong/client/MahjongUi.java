@@ -40,6 +40,8 @@ public final class MahjongUi {
     public static final int BRASS = 0xffdab25c;
     public static final int POSITIVE = 0xff8ce084;
     public static final int NEGATIVE = 0xffff7868;
+    /** Light blue: a lead over the viewer when comparing table points. */
+    public static final int LEAD = 0xff7cb6ff;
     /** The east wind and other red words on dark grounds. */
     public static final int SEAL = 0xffec6050;
     /** Ink on ivory. */

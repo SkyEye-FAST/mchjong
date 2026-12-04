@@ -169,13 +169,13 @@ final class RiichiHud {
 
     void render(Font font, GuiGraphics graphics, RiichiView view, TableRoomView room, int width, TileFacePreset preset, TableBoard board) {
         render(font, graphics, view, room, null, width, preset, top.skyeyefast.mchjong.item.TileMaterial.BONE, null,
-            TileBackPresets.DEFAULT, board);
+            TileBackPresets.DEFAULT, board, false);
     }
 
     void render(Font font, GuiGraphics graphics, RiichiView view, TableRoomView room, BotServiceState botService,
                 int width, TileFacePreset preset,
                 top.skyeyefast.mchjong.item.TileMaterial material, net.minecraft.world.item.DyeColor dye,
-                net.minecraft.resources.ResourceLocation backPreset, TableBoard board) {
+                net.minecraft.resources.ResourceLocation backPreset, TableBoard board, boolean differences) {
         clear();
         TableSettings settings = TableSettings.get();
         Component details = Component.translatable(view.rules().translationKey()).append("\n").append(RiichiTableScreen.roundName(view))
@@ -219,7 +219,8 @@ final class RiichiHud {
                 hover = hover.copy().append("  ").append(wind);
             }
             if (settings.show(TableSettings.Information.POINTS)) {
-                shortLine = shortLine.copy().append((labelsOnCards && shortLine.getString().isEmpty() ? "" : " ") + player.points());
+                shortLine = shortLine.copy().append(labelsOnCards && shortLine.getString().isEmpty() ? "" : " ")
+                    .append(TablePointDisplay.component(view, seat, differences));
                 hover = hover.copy().append("\n").append(CountedText.of("ui.mchjong.points", 0, player.points()));
             }
             if (settings.show(TableSettings.Information.RANKS)) {

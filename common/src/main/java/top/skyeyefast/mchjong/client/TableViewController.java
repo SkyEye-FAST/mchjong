@@ -1,12 +1,14 @@
 package top.skyeyefast.mchjong.client;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import top.skyeyefast.mchjong.world.SeatEntity;
 
 /** Composed by each rule screen; owns presentation mode and seated camera input only. */
 final class TableViewController {
     private boolean immersive, dragging;
     private double dragDistance;
+    private BlockPos heldTable;
 
     boolean immersive() { return immersive; }
     void immersive(boolean value) {
@@ -20,7 +22,9 @@ final class TableViewController {
         return !immersive && client.player != null && client.player.getVehicle() instanceof SeatEntity
             && client.options.getCameraType().isFirstPerson();
     }
-    void clearInput() { dragging = false; }
+    void clearInput() { dragging = false; releasePointHold(); }
+    void holdPoints(BlockPos table) { heldTable = table.immutable(); TablePointDisplay.hold(heldTable); }
+    void releasePointHold() { TablePointDisplay.release(heldTable); heldTable = null; }
 
     private void syncCamera() {
         var client = Minecraft.getInstance();

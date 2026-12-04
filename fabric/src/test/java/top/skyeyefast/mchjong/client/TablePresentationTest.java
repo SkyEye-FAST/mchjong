@@ -1,8 +1,13 @@
 package top.skyeyefast.mchjong.client;
 
 import java.util.List;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import org.junit.jupiter.api.Test;
+import top.skyeyefast.mchjong.engine.HandScore;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
+import top.skyeyefast.mchjong.engine.RiichiPreset;
+import top.skyeyefast.mchjong.engine.RiichiView;
 import top.skyeyefast.mchjong.world.TableGeometry;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -188,4 +193,48 @@ class TablePresentationTest {
         }
     }
 
+    @Test void riichiSettlementSplitsHandHonbaAndDepositPointsPerWinner() {
+        var base = TableLayoutTest.startSession(RiichiPreset.TENHOU_4, java.util.UUID.randomUUID()).view(null);
+        var richScore = new HandScore(3, 30, 0, 3900, 0, 0, List.of(new HandScore.Yaku("Richi", 1, false)), 0);
+        var secondScore = new HandScore(4, 30, 0, 8000, 0, 0, List.of(new HandScore.Yaku("Richi", 1, false)), 0);
+        var ron = new RiichiView(base.tableId(), base.revision() + 1, base.decision(), base.handNumber(), base.rules(),
+            RiichiView.Phase.HAND_END, 0, 0, 0, 2, 0, 0, 0, 0, base.wall(), null, base.seats(), List.of(),
+            List.of(new RiichiView.Win(2, 1, 0, richScore), new RiichiView.Win(3, 1, 0, secondScore)),
+            "ron", List.of(0, -13500, 5500, 8000), List.of(), List.of(), base.timeControl(), base.clocks(),
+            List.of(), base.playerHandVisibility(), false, null, null, null, false, 0, java.util.Map.of(),
+            base.externalBots(), 0, 0);
+        var ronResult = TableResultState.riichi(ron);
+        var first = ronResult.wins().get(0);
+        assertEquals(3900L, first.points());
+        assertEquals(2, first.notes().size());
+        assertEquals(600L, noteAmount(first.notes().get(0), "ui.mchjong.result_honba"));
+        assertEquals(1000L, noteAmount(first.notes().get(1), "ui.mchjong.result_deposits"));
+        assertEquals(ron.deltas().get(2).longValue(), first.points()
+            + noteAmount(first.notes().get(0), "ui.mchjong.result_honba")
+            + noteAmount(first.notes().get(1), "ui.mchjong.result_deposits"));
+        var second = ronResult.wins().get(1);
+        assertEquals(8000L, second.points());
+        assertTrue(second.notes().isEmpty());
+
+        var tsumoScore = new HandScore(3, 30, 0, 0, 2000, 1000, List.of(new HandScore.Yaku("Richi", 1, false)), 0);
+        var tsumo = new RiichiView(base.tableId(), base.revision() + 2, base.decision(), base.handNumber(), base.rules(),
+            RiichiView.Phase.HAND_END, 0, 0, 0, 1, 0, 0, 0, 0, base.wall(), null, base.seats(), List.of(),
+            List.of(new RiichiView.Win(1, -1, 0, tsumoScore)),
+            "tsumo", List.of(-2100, 6300, -1100, -1100), List.of(), List.of(), base.timeControl(), base.clocks(),
+            List.of(), base.playerHandVisibility(), false, null, null, null, false, 0, java.util.Map.of(),
+            base.externalBots(), 0, 0);
+        var tsumoResult = TableResultState.riichi(tsumo);
+        var tsumoWin = tsumoResult.wins().getFirst();
+        assertEquals(4000L, tsumoWin.points());
+        assertEquals(2, tsumoWin.notes().size());
+        assertEquals(tsumo.deltas().get(1).longValue(), tsumoWin.points()
+            + noteAmount(tsumoWin.notes().get(0), "ui.mchjong.result_honba")
+            + noteAmount(tsumoWin.notes().get(1), "ui.mchjong.result_deposits"));
+    }
+
+    private static long noteAmount(Component component, String expectedKey) {
+        var translated = assertInstanceOf(TranslatableContents.class, component.getContents());
+        assertEquals(expectedKey, translated.getKey());
+        return ((Number) translated.getArgs()[0]).longValue();
+    }
 }

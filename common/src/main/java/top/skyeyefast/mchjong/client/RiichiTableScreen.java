@@ -316,6 +316,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         RiichiRoomSettings roomSettings = roomSettings();
         if (room != null && room.lobby() && roomSettings != null) {
             presentation.immersive(false);
+            presentation.releasePointHold();
             presentedView = null;
             lastPhase = null;
             results = null;
@@ -404,7 +405,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             startX = layoutWidth - Math.round(10 * scale) - columns * (boxWidth + buttonGap) + buttonGap;
         }
         if (immersive()) board = new TableBoard(TableBoardState.live(view), 20, layoutWidth - 20, 68,
-            hand == null ? layoutHeight - 112 : hand.top() - 24, layoutHeight, true);
+            hand == null ? layoutHeight - 112 : hand.top() - 24, layoutHeight, true).table(pos);
         actionHeight = count == 0 ? 0 : rows * (buttonHeight + buttonGap) - buttonGap;
         int slot = 0;
         if (riichi) {
@@ -437,6 +438,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
                 ignored -> { RiichiAudio.finishResult(); resultsExpanded = !resultsExpanded; rebuild(); })
                 .bounds(tableButton.left(), tableButton.top(), tableButton.width(), tableButton.height()).build());
             if (resultsExpanded) {
+                presentation.releasePointHold();
                 var pages = view.phase() == RiichiView.Phase.MATCH_END
                     ? List.of(TableResults.Page.HAND, TableResults.Page.POINTS, TableResults.Page.MATCH)
                     : List.of(TableResults.Page.HAND, TableResults.Page.POINTS);
@@ -819,12 +821,13 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             renderImmersiveDraw(graphics, now);
         }
         if (view.exitVote() != null) {
+            presentation.releasePointHold();
             renderExitVote(graphics, view);
             super.render(graphics, drawMouseX, drawMouseY, partialTick);
             return;
         }
         if (!TableResults.available(view) || immersive() && results == null)
-            information.render(font, graphics, view, room(), botService(), layoutWidth, facePreset(), tileMaterial(), tileBack(), tileBackPreset(), board);
+            information.render(font, graphics, view, room(), botService(), layoutWidth, facePreset(), tileMaterial(), tileBack(), tileBackPreset(), board, TablePointDisplay.active(pos));
         var dicePoint = !immersive() ? project(new Vec3(0, TableGeometry.FELT_Y + .075, -.06)) : null;
         int diceX = dicePoint == null ? -100 : (int) dicePoint.x();
         int diceY = dicePoint == null ? -100 : (int) dicePoint.y();
@@ -1141,6 +1144,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
                 return true;
             }
             if (tile >= 0 && !choosingRiichi && discardFromClick(tile)) return true;
+            if (tile < 0 && results == null && snapshot != null && snapshot.exitVote() == null) presentation.holdPoints(pos);
             setFocused(null);
             rebuild();
             return true;
@@ -1183,6 +1187,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         return -1;
     }
     @Override public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (button == 0) presentation.releasePointHold();
         if (lobby.botMenu().visible) return super.mouseReleased(mouseX, mouseY, button);
         if (immersive()) {
             if (!insideImmersiveCanvas(mouseX, mouseY) && handDrag == null) return false;

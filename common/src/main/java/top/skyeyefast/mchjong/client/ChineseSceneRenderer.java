@@ -25,7 +25,7 @@ final class ChineseSceneRenderer {
         pose.translate(.5, 0, .5);
         renderPieces(ChineseTableScene.build(model), deck, pose, buffers, light, highlight, selected,
             TableAnimation.of(table), Util.getMillis(), offset);
-        if (table.automatic()) TableIndicator.render(model, pose, buffers, light);
+        if (table.automatic()) TableIndicator.render(model, table.getBlockPos(), pose, buffers, light);
         TableDice.renderWorld(model, pose, buffers, light);
         pose.popPose();
     }

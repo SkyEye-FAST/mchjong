@@ -85,7 +85,7 @@ final class TableHud {
         }
         if (labelWidth > 0) {
             int labelX = stacked ? (available - labelWidth) / 2 : nameSpace > 0 ? nameSpace + separation : 0;
-            g.drawString(font, turn ? Component.literal(seatLabel.getString()) : seatLabel, labelX,
+            g.drawString(font, seatLabel, labelX,
                 stacked ? TableCanvas.NAME_STRIP : 0, turn ? MahjongUi.ACCENT : MahjongUi.TEXT, true);
         }
         g.pose().popPose();
@@ -134,7 +134,8 @@ final class TableHud {
     static void render(Font font, GuiGraphics g, TableBoardState state, TableRoomView room, List<Component> statuses,
                        int width, int height, boolean immersive, List<ScreenRectangle> occupied, TileFacePreset preset, TileMaterial material,
                        net.minecraft.world.item.DyeColor back, net.minecraft.resources.ResourceLocation backPreset,
-                       int mouseX, int mouseY, java.util.function.IntUnaryOperator artwork) {
+                       int mouseX, int mouseY, java.util.function.IntUnaryOperator artwork,
+                       boolean differences, List<ScreenRectangle> regions) {
         var settings = TableSettings.get();
         if (!immersive && (settings.show(TableSettings.Information.ROUND) || settings.show(TableSettings.Information.REMAINING))) {
             Component round = settings.show(TableSettings.Information.ROUND)
@@ -143,7 +144,9 @@ final class TableHud {
                 ? Component.translatable("ui.mchjong.remaining.short", state.remaining()) : Component.empty();
             int header = Math.min(seatedHeaderWidth(width), Math.max(font.width(round), font.width(remaining)) + 14);
             MahjongUi.panel(g, 8, 6, header, RiichiHud.HEADER_HEIGHT);
-            occupied.add(new ScreenRectangle(8, 6, header, RiichiHud.HEADER_HEIGHT));
+            var headerBox = new ScreenRectangle(8, 6, header, RiichiHud.HEADER_HEIGHT);
+            occupied.add(headerBox);
+            if (regions != null) regions.add(headerBox);
             MahjongUi.text(g, font, round, 14, 12, header - 14, MahjongUi.TEXT, false, true);
             MahjongUi.text(g, font, remaining, 14, 22, header - 14, MahjongUi.MUTED, false, true);
         }
@@ -163,14 +166,16 @@ final class TableHud {
             boolean turn = seat == state.turn() && settings.show(TableSettings.Information.TURN);
             boolean disconnected = member.presence() == PlayerPresence.DISCONNECTED;
             if (!immersive) surface(g, x, y, w, h, false, seat == state.viewerSeat(), turn);
-            occupied.add(new ScreenRectangle(x, y, w, h));
+            var cardBox = new ScreenRectangle(x, y, w, h);
+            occupied.add(cardBox);
+            if (regions != null) regions.add(cardBox);
             Component name = settings.show(TableSettings.Information.NAMES)
                 ? member.participant().bot() && !member.participant().entityBot()
                     ? Component.translatable("ui.mchjong.bot.short", seat + 1)
                     : RoomMembers.name(member.participant().name()) : Component.empty();
             if (immersive) {
                 Component label = settings.panelText == TableSettings.PanelText.VIEWER
-                    ? TableBoard.panelSeatLabel(state, settings, seat) : Component.empty();
+                    ? TableBoard.panelSeatLabel(state, settings, seat, differences) : Component.empty();
                 immersiveSeat(g, font, new ScreenRectangle(x, y, w, h), name, label, disconnected ? MahjongUi.NEGATIVE : MahjongUi.TEXT,
                     seat == state.viewerSeat(), turn, side == 2, (px, py, size) -> PlayerPortrait.draw(g, member.participant(), px, py, size));
             } else {
@@ -178,7 +183,7 @@ final class TableHud {
             boolean badge = settings.show(ClientVariantDefinitions.get(p.variant()).seatBadge());
             Component score = badge && state.indicator() != null ? state.indicator().seats().get(seat) : Component.empty();
             if (settings.show(TableSettings.Information.POINTS)) score = score.copy()
-                .append(score.getString().isEmpty() ? "" : " ").append(Long.toString(p.points()));
+                .append(score.getString().isEmpty() ? "" : " ").append(TablePointDisplay.component(state, seat, differences));
             int color = disconnected ? MahjongUi.NEGATIVE : MahjongUi.TEXT;
             text(font, g, name, x + 5 + inset, y + 3, w - inset - 18, color, 1);
             text(font, g, score, x + 5, y + 12, w - 10, disconnected ? MahjongUi.NEGATIVE : turn ? MahjongUi.ACCENT : MahjongUi.MUTED, 1);
@@ -210,6 +215,7 @@ final class TableHud {
             int x = bounds.left(), y = bounds.top(), span = bounds.width();
             MahjongUi.groove(g, x, y, span, badge);
             occupied.add(bounds);
+            if (regions != null) regions.add(bounds);
             text(font, g, label, Math.round(x + 4 * scale), Math.round(y + 5 * scale), Math.round(span - 22 * scale), MahjongUi.ACCENT, scale);
             TileGui.tileArtwork(g, state.focus().tile(), Math.round(x + span - 15 * scale), Math.round(y + scale), Math.round(9 * scale), false, false, false, false, 0, preset, material, back, backPreset, artwork);
         }

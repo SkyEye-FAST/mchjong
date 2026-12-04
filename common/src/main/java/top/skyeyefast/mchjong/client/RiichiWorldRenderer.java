@@ -28,7 +28,7 @@ final class RiichiWorldRenderer {
         }
         tiles(table, frames, pose, buffers, light, Layer.FACE);
         if (table.getBlockState().is(top.skyeyefast.mchjong.world.MahjongContent.AUTO_TABLE))
-            TableIndicator.render(view, pose, buffers, light);
+            TableIndicator.render(view, table.getBlockPos(), pose, buffers, light);
         RiichiDeposits.render(view, table.automatic(), animation, animated, now, pose, buffers, light);
         TableDice.renderWorld(view, pose, buffers, light);
         if (glass) {

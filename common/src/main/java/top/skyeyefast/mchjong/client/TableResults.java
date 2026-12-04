@@ -250,13 +250,15 @@ public final class TableResults extends AbstractWidget {
         int top = y;
         if (graphics != null) MahjongUi.receipt(graphics, 0, top, receiptWidth, receiptHeight);
         int rowY = top + 7;
+        boolean showMarks = TableSettings.get().show(TableSettings.Information.EXPLANATION_MARKS);
         for (int i = 0; i < yaku.size(); i++) {
             var row = yaku.get(i);
             Component value = row.badge();
             boolean current = readout != null && !readout.complete() && i == visible - 1;
             float reveal = readout == null ? 1 : UiMotion.progress(readout.rowShownAt(winner, i), 180);
             boolean help = RuleHelp.award(row.label()) != null;
-            int valueWidth = font.width(value), labelSpan = receiptWidth - 24 - valueWidth - (help ? 10 : 0);
+            boolean mark = help && showMarks;
+            int valueWidth = font.width(value), labelSpan = receiptWidth - 24 - valueWidth - (mark ? 18 : 0);
             if (help && graphics != null) {
                 int rowIndex = awardHits.size();
                 awardHits.add(new Hit(Math.round(receiptX), Math.round(receiptY + (rowY - 2) * receiptScale),
@@ -269,9 +271,10 @@ public final class TableResults extends AbstractWidget {
                 int labelWidth = Math.min(labelSpan, font.width(row.label()));
                 MahjongUi.text(graphics, font, row.label(), 9, rowY, labelSpan, ink, false);
                 int leaderStart = 9 + labelWidth + 4;
-                if (help) {
-                    graphics.drawString(font, "?", leaderStart, rowY, MahjongUi.fade(0xff8a7a62, UiMotion.alpha(reveal)), false);
-                    leaderStart += 10;
+                if (mark) {
+                    int markColor = MahjongUi.fade(0xff8a7a62, UiMotion.alpha(reveal));
+                    explanationMark(graphics, font, leaderStart + 5, rowY + 3, markColor);
+                    leaderStart += 14;
                 }
                 MahjongUi.leader(graphics, leaderStart, rowY + 6, receiptWidth - 12 - valueWidth);
                 graphics.drawString(font, value, receiptWidth - 9 - valueWidth, rowY, ink, false);
@@ -286,22 +289,51 @@ public final class TableResults extends AbstractWidget {
 
         // Points as large words; the grade is a seal stamped beside them.
         int pointsX = receiptWidth + 16, rightWidth = span - pointsX;
-        long gain = win.seat() < view.deltas().size() ? view.deltas().get(win.seat()).longValue() : 0;
+        long gain = win.points() != null ? win.points()
+            : win.seat() < view.deltas().size() ? view.deltas().get(win.seat()).longValue() : 0;
         int pointsScale = points(null, gain, 0, 0, 4) <= rightWidth ? 4 : points(null, gain, 0, 0, 3) <= rightWidth ? 3 : 2;
         int pointsWidth = points(null, gain, 0, 0, pointsScale);
+        var notes = win.notes();
+        int notesHeight = notes.isEmpty() ? 0 : 2 + 11 * notes.size();
         boolean hasGrade = !win.grade().getString().isEmpty();
         if (scored) {
             points(graphics, gain, pointsX, top, pointsScale);
+            for (int i = 0; i < notes.size(); i++) {
+                int noteY = top + 8 * pointsScale + 4 + i * 11;
+                text(graphics, notes.get(i), pointsX, noteY, rightWidth, MUTED);
+                if (graphics != null && font.width(notes.get(i)) > rightWidth) {
+                    hits.add(new Hit(Math.round(receiptX + pointsX * receiptScale), Math.round(receiptY + noteY * receiptScale),
+                        Math.max(1, Math.round(rightWidth * receiptScale)), Math.max(1, Math.round(10 * receiptScale)), notes.get(i)));
+                }
+            }
             if (graphics != null && hasGrade && (readout == null || readout.limitVisible(winner))) {
                 float impact = readout == null ? 1 : UiMotion.progress(readout.limitShownAt(winner), 240);
                 float sealScale = 1 + 0.5f * (1 - UiMotion.easeOutBack(impact));
                 graphics.setColor(1, 1, 1, UiMotion.alpha(impact));
-                MahjongUi.seal(graphics, font, win.grade(), pointsX + Math.min(pointsWidth, rightWidth - 40) - 4, top + 8 * pointsScale + 26, sealScale);
+                MahjongUi.seal(graphics, font, win.grade(), pointsX + Math.min(pointsWidth, rightWidth - 40) - 4,
+                    top + 8 * pointsScale + notesHeight + 26, sealScale);
                 graphics.setColor(1, 1, 1, 1);
             }
         }
-        int rightHeight = 8 * pointsScale + (hasGrade ? 48 : 4);
+        int rightHeight = 8 * pointsScale + notesHeight + (hasGrade ? 48 : 4);
         return Math.max(top + receiptHeight, top + rightHeight) + 2;
+    }
+
+    /** A crisp one-pixel 11x11 ring around {@code ?} centered at {@code (cx, cy)}. */
+    private static void explanationMark(GuiGraphics graphics, Font font, int cx, int cy, int color) {
+        graphics.fill(cx - 1, cy - 5, cx + 2, cy - 4, color);
+        graphics.fill(cx - 1, cy + 5, cx + 2, cy + 6, color);
+        graphics.fill(cx - 5, cy - 1, cx - 4, cy + 2, color);
+        graphics.fill(cx + 5, cy - 1, cx + 6, cy + 2, color);
+        graphics.fill(cx - 3, cy - 4, cx - 1, cy - 3, color);
+        graphics.fill(cx + 2, cy - 4, cx + 4, cy - 3, color);
+        graphics.fill(cx - 3, cy + 4, cx - 1, cy + 5, color);
+        graphics.fill(cx + 2, cy + 4, cx + 4, cy + 5, color);
+        graphics.fill(cx - 4, cy - 3, cx - 3, cy - 1, color);
+        graphics.fill(cx + 4, cy - 3, cx + 5, cy - 1, color);
+        graphics.fill(cx - 4, cy + 2, cx - 3, cy + 4, color);
+        graphics.fill(cx + 4, cy + 2, cx + 5, cy + 4, color);
+        graphics.drawString(font, "?", cx - (font.width("?") - 1) / 2, cy - 3, color, false);
     }
 
     /** How far the calls of a hand reach above their row at {@code tileWidth}, the same way they are drawn. */

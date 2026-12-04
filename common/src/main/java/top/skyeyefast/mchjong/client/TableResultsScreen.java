@@ -1,7 +1,10 @@
 package top.skyeyefast.mchjong.client;
 
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -28,6 +31,7 @@ abstract class TableResultsScreen extends Screen {
     private TableResults results;
     private int winner;
     private ResultReadout readout;
+    private final List<ScreenRectangle> informationBounds = new ArrayList<>();
     TableResultsScreen(BlockPos pos, boolean immersive, Component title) {
         super(title); this.pos = pos.immutable(); camera.immersive(immersive);
     }
@@ -63,6 +67,7 @@ abstract class TableResultsScreen extends Screen {
         int w = canvas().width(), h = canvas().height();
         float s = TableCanvas.interfaceScale(immersive());
         if (p.room().exitVote() != null) {
+            camera.releasePointHold();
             TableExitControls.voteButtons(pos, p.room(), w, h, s).forEach(this::addRenderableWidget); return;
         }
         TableToolbar.build(this, pos, p.room(), w, immersive(), this::toggleView).forEach(this::addRenderableWidget);
@@ -101,6 +106,7 @@ abstract class TableResultsScreen extends Screen {
                     body.left(), body.top(), body.width(), body.height(), winner, page, started, s).readout(readout).artwork(p.artwork()));
             }
         }
+        if (results != null) camera.releasePointHold();
         var primary = shown && expanded ? frame.primary()
             : new net.minecraft.client.gui.navigation.ScreenRectangle((w - Math.min(Math.round(260 * s), w - Math.round(24 * s))) / 2, h - Math.round(26 * s), Math.min(Math.round(260 * s), w - Math.round(24 * s)), Math.round(20 * s));
         if (p.finished()) {
@@ -118,15 +124,17 @@ abstract class TableResultsScreen extends Screen {
         c.begin(g);
         try {
             TableBoard board = null;
+            informationBounds.clear();
             if (immersive()) {
                 g.fill(0, 0, c.width(), c.height(), MahjongUi.INPUT);
-                board = new TableBoard(p.board(), 20, c.width() - 20, 68, c.height() - 112, c.height(), true);
+                board = new TableBoard(p.board(), 20, c.width() - 20, 68, c.height() - 112, c.height(), true).table(pos);
                 board.render(g, p.board(), p.preset(), -2, p.material(), p.back(), p.backPreset(), p.cloth(), null, 0, p.artwork(), false);
             }
             if (results == null || !immersive()) {
                 TableHud.render(font, g, p.board(), p.room(), p.result().seats().stream().map(TableResultState.Seat::status).toList(),
                     c.width(), c.height(), immersive(), TableHud.exclusions(this, null, null, board),
-                    p.preset(), p.material(), p.back(), p.backPreset(), mx, my, p.artwork());
+                    p.preset(), p.material(), p.back(), p.backPreset(), mx, my, p.artwork(),
+                    TablePointDisplay.active(pos), informationBounds);
             }
             if (results != null) new ResultFrame(c.width(), c.height(), s).paint(g);
             g.pose().pushPose(); g.pose().translate(0, 0, 600);
@@ -136,13 +144,25 @@ abstract class TableResultsScreen extends Screen {
             g.pose().popPose();
         } finally { c.end(g); }
     }
+    private boolean overInformation(double x, double y) {
+        return informationBounds.stream().anyMatch(r -> x >= r.left() && x < r.right() && y >= r.top() && y < r.bottom());
+    }
     @Override public boolean mouseClicked(double x, double y, int button) {
         if (!canvas().contains(x, y)) return false;
-        if (super.mouseClicked(canvas().localX(x), canvas().localY(y), button)) return true;
+        double lx = canvas().localX(x), ly = canvas().localY(y);
+        if (super.mouseClicked(lx, ly, button)) return true;
         if (button == 1 && camera.cameraEnabled()) { camera.startDrag(); return true; }
+        if (button == 0 && results == null && !overInformation(lx, ly)) {
+            var p = snapshot();
+            if (p != null && p.room().exitVote() == null) {
+                camera.holdPoints(pos);
+                return true;
+            }
+        }
         return false;
     }
     @Override public boolean mouseReleased(double x, double y, int button) {
+        if (button == 0) camera.releasePointHold();
         if (camera.releaseDrag(button, () -> {})) return true;
         return super.mouseReleased(canvas().localX(x), canvas().localY(y), button);
     }

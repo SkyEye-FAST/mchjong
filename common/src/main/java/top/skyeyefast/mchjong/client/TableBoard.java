@@ -32,6 +32,7 @@ final class TableBoard {
     private final int[] riverRows = new int[4];
     private final Map<Integer, Point> tiles = new HashMap<>();
     private final Map<Integer, Integer> tileWidths = new HashMap<>();
+    private net.minecraft.core.BlockPos tablePos;
     private java.util.function.IntUnaryOperator artwork = TileMesh::face;
     private TileMaterial material = TileMaterial.BONE;
     private net.minecraft.world.item.DyeColor back;
@@ -82,6 +83,7 @@ final class TableBoard {
     }
 
     int riverTileWidth() { return riverWidth; }
+    TableBoard table(net.minecraft.core.BlockPos pos) { tablePos = pos; return this; }
     int riverTileWidth(int seat) {
         return immersive == null ? riverWidth : immersive.riverWidth(seat, 0);
     }
@@ -403,8 +405,9 @@ final class TableBoard {
     private void consoleSides(GuiGraphics graphics, TableBoardState view) {
         var settings = TableSettings.get();
         var font = Minecraft.getInstance().font;
+        boolean differences = TablePointDisplay.active(tablePos);
         for (int seat = 0; seat < players; seat++) {
-            Component label = panelSeatLabel(view, settings, seat);
+            Component label = panelSeatLabel(view, settings, seat, differences);
             if (label.getString().isEmpty()) continue;
             int side = side(seat, viewer, players);
             graphics.pose().pushPose();
@@ -454,13 +457,17 @@ final class TableBoard {
             + WINDS[Math.floorMod(seat - view.dealer(), view.players())] + ".short") : view.indicator().seats().get(seat);
     }
 
-    private static Component panelPoints(TableBoardState view, TableSettings settings, int seat) {
+    private static Component panelPoints(TableBoardState view, TableSettings settings, int seat, boolean differences) {
         return settings.show(TableSettings.Information.POINTS)
-            ? Component.literal(Long.toString(view.seats().get(seat).points())) : Component.empty();
+            ? TablePointDisplay.component(view, seat, differences) : Component.empty();
     }
 
     static Component panelSeatLabel(TableBoardState view, TableSettings settings, int seat) {
-        Component wind = panelWind(view, settings, seat), points = panelPoints(view, settings, seat);
+        return panelSeatLabel(view, settings, seat, false);
+    }
+
+    static Component panelSeatLabel(TableBoardState view, TableSettings settings, int seat, boolean differences) {
+        Component wind = panelWind(view, settings, seat), points = panelPoints(view, settings, seat, differences);
         if (wind.getString().isEmpty()) return points;
         return points.getString().isEmpty() ? wind : wind.copy().append(" ").append(points);
     }
@@ -500,7 +507,8 @@ final class TableBoard {
             boolean labels = settings.show(ClientVariantDefinitions.get(view.seats().get(seat).variant()).seatBadge());
             if (labels) label = view.indicator() == null ? Component.translatable("wind.mchjong."
                 + WINDS[Math.floorMod(seat - view.dealer(), players)] + ".short") : view.indicator().seats().get(seat);
-            if (settings.show(TableSettings.Information.POINTS)) label = label.copy().append(" " + view.seats().get(seat).points());
+            if (settings.show(TableSettings.Information.POINTS))
+                label = label.copy().append(" ").append(TablePointDisplay.component(view, seat, TablePointDisplay.active(tablePos)));
             graphics.pose().pushPose();
             graphics.pose().translate(cx, cy, 0);
             graphics.pose().mulPose(Axis.ZP.rotationDegrees(-90 * side));
