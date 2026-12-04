@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-05
+
 ### Added
 
 - Let client add-ons request a seated player's recorded Riichi mahjong position or advice from a compatible server bot when the server enables bot advice.
@@ -638,7 +640,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Deterministic high-resolution tile artwork generation and resource-pack tile-back customization.
 - GitHub Release automation for tagged versions, publishing both Fabric and NeoForge artifacts.
 
-[Unreleased]: https://github.com/SkyEye-FAST/mchjong/compare/0.11.0...HEAD
+[Unreleased]: https://github.com/SkyEye-FAST/mchjong/compare/0.12.0...HEAD
+[0.12.0]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.12.0
 [0.11.0]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.11.0
 [0.10.0]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.10.0
 [0.9.1]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.9.1
