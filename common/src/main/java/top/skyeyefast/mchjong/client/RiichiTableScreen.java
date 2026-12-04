@@ -598,7 +598,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
                 .build().textScale(scale));
             return;
         }
-        TableToolbar.build(this, pos, room(), uiWidth(), immersive(), this::toggleView)
+        TableToolbar.build(this, pos, room(), uiWidth(), immersive(), false, this::toggleView)
             .forEach(this::addRenderableWidget);
         if (immersive() && view.handling() != null)
             addRenderableWidget(drawerButton(view.viewerSeat(), TableCanvas.units(8, true), TableCanvas.interfaceScale(true)));

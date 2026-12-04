@@ -32,10 +32,12 @@ final class TableToolbar {
         void accept(int index, Component caption, int x, int y, int width, int height);
     }
 
-    private static int layout(int width, boolean immersive, SlotConsumer consumer) {
+    private static int layout(int width, boolean immersive, boolean framed, SlotConsumer consumer) {
         var client = Minecraft.getInstance();
         float scale = TableCanvas.interfaceScale(immersive);
-        int margin = Math.round((immersive ? 4 : 8) * scale);
+        // Over an expanded settlement the menu joins the page tabs' row inside the frame's border.
+        int margin = Math.round((framed ? 10 : immersive ? 4 : 8) * scale);
+        int top = framed ? Math.round(8 * scale) : margin;
         int right = width - margin;
         if (client == null) return right;
         int gap = Math.round(4 * scale), height = Math.round(20 * scale);
@@ -45,30 +47,30 @@ final class TableToolbar {
             var caption = Component.translatable(keys[index]);
             int span = Math.round((client.font.width(caption) + 14) * scale);
             left = right - span;
-            consumer.accept(index, caption, left, margin, span, height);
+            consumer.accept(index, caption, left, top, span, height);
             right = left - gap;
         }
         return left;
     }
 
     /** Left edge of the top-right toolbar in the same coordinates as {@code width}. */
-    static int left(int width, boolean immersive) {
-        return layout(width, immersive, (index, caption, x, y, span, height) -> {});
+    static int left(int width, boolean immersive, boolean framed) {
+        return layout(width, immersive, framed, (index, caption, x, y, span, height) -> {});
     }
 
     /**
      * The table menu along the top right, exit rightmost: settings and the view switch beside it. Replays are not
-     * offered while a match is in progress.
+     * offered while a match is in progress. {@code framed} places it in the tab row of an expanded settlement.
      */
     static List<MahjongButton> build(Screen parent, BlockPos pos, TableRoomView room, int width,
-                                     boolean immersive, Runnable switchView) {
+                                     boolean immersive, boolean framed, Runnable switchView) {
         var buttons = new ArrayList<MahjongButton>();
         if (room.exitVote() != null) return buttons;
         var client = Minecraft.getInstance();
         float scale = TableCanvas.interfaceScale(immersive);
         Runnable[] actions = {() -> TableExitControls.request(parent, pos, room),
             () -> client.setScreen(new TableOptionsScreen(parent, pos)), switchView};
-        layout(width, immersive, (index, caption, x, y, span, height) ->
+        layout(width, immersive, framed, (index, caption, x, y, span, height) ->
             buttons.add(MahjongButton.create(caption, ignored -> actions[index].run())
                 .bounds(x, y, span, height).build().textScale(scale)));
         return buttons;

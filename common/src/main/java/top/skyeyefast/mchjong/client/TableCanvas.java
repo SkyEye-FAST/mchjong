@@ -65,7 +65,7 @@ public record TableCanvas(int screenWidth, int screenHeight, boolean immersive) 
             // At the smallest GUI size, the corner box reaches below the usual top of the left portrait.
             case 3 -> sideSeat(false, labelsOnCards() ? Math.max(142, Math.round(44 * unit)) : 162);
             // Clear of the Riichi mahjong corner box with the indicators and deposits, and of the toolbar.
-            case 2 -> oppositeSeat(Math.round(88 * unit), TableToolbar.left(WIDTH, true) - margin);
+            case 2 -> oppositeSeat(Math.round(88 * unit), TableToolbar.left(WIDTH, true, false) - margin);
             default -> new ScreenRectangle(200, 626 - portrait, rowWidth(), portrait);
         };
     }

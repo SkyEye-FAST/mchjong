@@ -119,7 +119,7 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             return;
         }
         turnClock = addRenderableWidget(new TableTurnClock());
-        TableToolbar.build(this, pos, room, uiWidth(), immersive(), this::toggleView)
+        TableToolbar.build(this, pos, room, uiWidth(), immersive(), false, this::toggleView)
             .forEach(this::addRenderableWidget);
         addRenderableWidget(dice);
         // As at Riichi mahjong tables, seated payments use the results screen's drawer button.

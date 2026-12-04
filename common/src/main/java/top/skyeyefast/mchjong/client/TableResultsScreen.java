@@ -96,14 +96,15 @@ abstract class TableResultsScreen extends Screen {
             camera.releasePointHold();
             TableExitControls.voteButtons(pos, p.room(), w, h, s).forEach(this::addRenderableWidget); return;
         }
-        TableToolbar.build(this, pos, p.room(), w, immersive(), this::toggleView).forEach(this::addRenderableWidget);
         boolean shown = TableSettings.get().show(TableSettings.Information.RESULTS);
-        var frame = new ResultFrame(w, h, s, TableToolbar.left(w, immersive()));
+        boolean framed = shown && expanded;
+        TableToolbar.build(this, pos, p.room(), w, immersive(), framed, this::toggleView).forEach(this::addRenderableWidget);
+        var frame = new ResultFrame(w, h, s, TableToolbar.left(w, immersive(), framed));
         if (p.room().manual() && p.room().viewerSeat() >= 0) {
             // The bottom-right corner stays clear of the status panel, results tabs and confirmation button.
             var drawer = TableToolbar.drawer(pos, p.room().viewerSeat(), 0, h - Math.round(48 * s), s, () -> {});
             drawer.setX(w - Math.round(10 * s) - drawer.getWidth());
-            if (shown && expanded) {
+            if (framed) {
                 // An expanded settlement fills that corner, so the drawer joins its foot between the two buttons.
                 int from = frame.tableButton().right(), to = frame.primary().left();
                 if (drawer.getWidth() <= to - from - Math.round(12 * s)) drawer.setPosition((from + to - drawer.getWidth()) / 2, frame.footer());
@@ -133,7 +134,7 @@ abstract class TableResultsScreen extends Screen {
             }
         }
         if (results != null) camera.releasePointHold();
-        var primary = shown && expanded ? frame.primary()
+        var primary = framed ? frame.primary()
             : new net.minecraft.client.gui.navigation.ScreenRectangle((w - Math.min(Math.round(260 * s), w - Math.round(24 * s))) / 2, h - Math.round(26 * s), Math.min(Math.round(260 * s), w - Math.round(24 * s)), Math.round(20 * s));
         if (standings) {
             int action = p.room().actions().indexOf(new RoomAction(RoomAction.Type.RETURN_TO_LOBBY));
@@ -168,7 +169,7 @@ abstract class TableResultsScreen extends Screen {
                 board = new TableBoard(p.board(), 20, c.width() - 20, 68, c.height() - 112, c.height(), true).table(pos);
                 board.render(g, p.board(), p.preset(), -2, p.material(), p.back(), p.backPreset(), p.cloth(), null, 0, p.artwork(), false);
             }
-            if (results == null || !immersive()) {
+            if (results == null) {
                 TableHud.render(font, g, p.board(), p.room(), p.result().seats().stream().map(TableResultState.Seat::status).toList(),
                     c.width(), c.height(), immersive(), TableHud.exclusions(this, null, null, board),
                     p.preset(), p.material(), p.back(), p.backPreset(), mx, my, p.artwork(),

@@ -129,7 +129,7 @@ final class TableHud {
     }
 
     static int seatedHeaderWidth(int width) {
-        return TableToolbar.left(width, false) - 8 - 4;
+        return TableToolbar.left(width, false, false) - 8 - 4;
     }
 
     static void status(Font font, GuiGraphics g, Component message, int color, int width, int height,
