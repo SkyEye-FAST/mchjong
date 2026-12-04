@@ -75,8 +75,8 @@ public final class RoomLobby {
         /** Top of the footer buttons. */
         int footer() { return bottom() - 24; }
         int sidebarWidth() { return Math.clamp((width - 32) * 4 / 15, 96, 150); }
-        /** The links sit at the bottom of the left column; the rule list takes the space above them. */
-        int linksTop() { return bottom() - 4 * LINK; }
+        /** The links sit at the bottom of the left column inside a groove; the rule list takes the space above them. */
+        int linksTop() { return bottom() - 4 * LINK - 2; }
         int bodyLeft() { return left() + sidebarWidth() + 10; }
         int bodyWidth() { return right() - bodyLeft(); }
         int bodyBottom() { return footer() - 6; }
@@ -191,20 +191,20 @@ public final class RoomLobby {
         selectedVariant = room.variant();
         buttons.add(variantList);
         buttons.addAll(variants);
-        int linkY = layout.linksTop(), other = 1 - tab;
+        int linkX = left + 1, linkY = layout.linksTop() + 1, linkWidth = side - 2, other = 1 - tab;
         var more = Component.literal("›");
         buttons.add(RoomLobbyControls.button(Component.translatable(other == 0 ? "room.mchjong.participants" : "lobby.mchjong.match_settings"),
-            left, linkY, side, Layout.LINK, () -> { tab = other; this.page = 0; remember(); rebuild.run(); })
+            linkX, linkY, linkWidth, Layout.LINK, () -> { tab = other; this.page = 0; remember(); rebuild.run(); })
             .option(Component.translatable(other == 0 ? "room.mchjong.participants" : "lobby.mchjong.match_settings"), more));
-        var invite = RoomLobbyControls.button(Component.translatable("ui.mchjong.invite"), left, linkY + Layout.LINK, side, Layout.LINK,
+        var invite = RoomLobbyControls.button(Component.translatable("ui.mchjong.invite"), linkX, linkY + Layout.LINK, linkWidth, Layout.LINK,
             () -> client.setScreen(new TableInviteScreen(parent, pos))).option(Component.translatable("ui.mchjong.invite"), more);
         invite.active = room.viewerSeat() >= 0 && room.lobby() && table().clientWorldPolicy().invitationsEnabled();
         buttons.add(invite);
-        var replays = RoomLobbyControls.button(Component.translatable("replay.mchjong.title"), left, linkY + 2 * Layout.LINK, side, Layout.LINK,
+        var replays = RoomLobbyControls.button(Component.translatable("replay.mchjong.title"), linkX, linkY + 2 * Layout.LINK, linkWidth, Layout.LINK,
             () -> ClientReplays.list(0, "", false)).option(Component.translatable("replay.mchjong.title"), more);
         replays.active = table() != null && table().clientWorldPolicy().replaysEnabled();
         buttons.add(replays);
-        buttons.add(RoomLobbyControls.button(Component.translatable("profile.mchjong.title"), left, linkY + 3 * Layout.LINK, side, Layout.LINK,
+        buttons.add(RoomLobbyControls.button(Component.translatable("profile.mchjong.title"), linkX, linkY + 3 * Layout.LINK, linkWidth, Layout.LINK,
             () -> ClientStatistics.profile("")).option(Component.translatable("profile.mchjong.title"), more));
         int body = layout.bodyLeft(), span = layout.bodyWidth();
         if (tab == 0) buildRoster(buttons, room);
@@ -435,7 +435,7 @@ public final class RoomLobby {
             MahjongUi.text(graphics, font, title, l.left(), l.top() + 2, titleSpan, MahjongUi.TEXT, false, true);
             MahjongUi.text(graphics, font, subtitle, l.left(), l.top() + 13, titleSpan, MahjongUi.MUTED, false, true);
         }
-        MahjongUi.groove(graphics, l.left(), l.linksTop(), l.sidebarWidth(), 4 * Layout.LINK);
+        MahjongUi.groove(graphics, l.left(), l.linksTop(), l.sidebarWidth(), 4 * Layout.LINK + 2);
         if (tab == 0) {
             int count = room.seats().size(), rowHeight = l.rowHeight(count);
             var bots = RoomMembers.externalBots(table());
