@@ -108,6 +108,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     @Override public boolean isPauseScreen() { return false; }
     @Override public void renderBackground(GuiGraphics graphics) {}
     @Override public void removed() {
+        lobby.botMenu().dismiss();
         presentation.clearInput();
         handDrag = null;
         if (RiichiAudio.result(presentedView) != null) {
@@ -230,7 +231,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     }
 
     public void receivedView() {
-        lobby.receivedView();
+        if (!lobby.receivedView()) return;
         refreshDecision(view());
         lastRevision = -1;
     }
@@ -313,8 +314,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         privateHandBounds = null;
         TableRoomView room = room();
         RiichiRoomSettings roomSettings = roomSettings();
-        if (room != null && room.lobby()) {
-            if (roomSettings == null) return;
+        if (room != null && room.lobby() && roomSettings != null) {
             presentation.immersive(false);
             presentedView = null;
             lastPhase = null;
@@ -322,9 +322,11 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             board = null;
             hand = null;
             lastRevision = room.revision();
-            buildLobby(room, roomSettings);
+            lobby.build(room, width, height).forEach(this::addRenderableWidget);
+            addWidget(lobby.botMenu());
             return;
         }
+        lobby.clearBotControls();
         RiichiView view = view();
         if (view == null) return;
         RiichiView previous = presentedView;
@@ -628,10 +630,6 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             sessionControl(view.tableId(), TableSessionControlPayload.Operation.ANSWER_EXIT, vote.id(), false)).bounds(left + (span + Math.round(4 * scale)) / 2, y, (span - Math.round(4 * scale)) / 2, Math.round(20 * scale)).build().textScale(scale));
     }
 
-    private void buildLobby(TableRoomView room, RiichiRoomSettings settings) {
-        lobby.build(room, width, height).forEach(this::addRenderableWidget);
-    }
-
     boolean automatic() {
         return minecraft.level != null && minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table && table.automatic();
     }
@@ -791,9 +789,11 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         TableRoomView room = room();
         if (room != null && room.lobby()) {
             if (room.revision() != lastRevision) rebuild();
-            renderLobby(graphics, mouseX, mouseY, partialTick, room);
+            information.clear();
+            lobby.render(graphics, room, width, height, mouseX, mouseY, partialTick, super::render);
             return;
         }
+        lobby.botMenu().dismiss();
         RiichiView view = view();
         if (view == null) return;
         if (view.revision() != lastRevision) rebuild();
@@ -890,12 +890,6 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         } finally {
             transform.end(graphics);
         }
-    }
-
-    private void renderLobby(GuiGraphics graphics, int mouseX, int mouseY, float partialTick, TableRoomView room) {
-        information.clear();
-        lobby.paint(graphics, room, width, height, mouseX, mouseY);
-        super.render(graphics, mouseX, mouseY, partialTick);
     }
 
     private void layoutTurnControls(RiichiView view) {
@@ -1097,6 +1091,8 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     }
 
     @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        var room = room();
+        if (room != null && room.lobby()) return clickLobby(mouseX, mouseY, button);
         if (immersive()) {
             if (!insideImmersiveCanvas(mouseX, mouseY)) return false;
             mouseX = canvasX(mouseX);
@@ -1104,7 +1100,6 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         }
         if (overWidget(mouseX, mouseY)) { super.mouseClicked(mouseX, mouseY, button); return true; }
         if (overInformation(mouseX, mouseY)) return true;
-        if (room() != null && room().lobby()) return super.mouseClicked(mouseX, mouseY, button);
         if (button == 1) { presentation.startDrag(); return true; }
         if (super.mouseClicked(mouseX, mouseY, button)) return true;
         if (button == 0) {
@@ -1149,6 +1144,13 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         return false;
     }
 
+    private boolean clickLobby(double x, double y, int button) {
+        return lobby.mouseClicked(x, y, button, () -> {
+            boolean over = overWidget(x, y);
+            return super.mouseClicked(x, y, button) || over;
+        });
+    }
+
     private boolean discardFromClick(int tile) {
         RiichiView view = view();
         if (view == null) return false;
@@ -1177,6 +1179,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         return -1;
     }
     @Override public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (lobby.botMenu().visible) return lobby.botMenu().mouseReleased(mouseX, mouseY, button);
         if (immersive()) {
             if (!insideImmersiveCanvas(mouseX, mouseY) && handDrag == null) return false;
             mouseX = canvasX(mouseX);
@@ -1221,6 +1224,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         return super.mouseReleased(mouseX, mouseY, button);
     }
     @Override public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
+        if (lobby.botMenu().visible) return super.mouseDragged(mouseX, mouseY, button, dx, dy);
         if (immersive()) {
             if (!insideImmersiveCanvas(mouseX, mouseY) && handDrag == null) return false;
             double scale = canvas().scale();
@@ -1240,6 +1244,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         return super.mouseDragged(mouseX, mouseY, button, dx, dy);
     }
     @Override public boolean keyPressed(int key, int scanCode, int modifiers) {
+        if (key == GLFW.GLFW_KEY_ESCAPE && lobby.botMenu().dismiss()) return true;
         if (key == GLFW.GLFW_KEY_ESCAPE && handlingDrag != null) { cancelHandling(); return true; }
         if (key == GLFW.GLFW_KEY_ESCAPE && handDrag != null) { handDrag = null; return true; }
         if (key == GLFW.GLFW_KEY_ESCAPE && (choosingRiichi || selectedTile >= 0)) { cancelSelection(); return true; }
@@ -1247,6 +1252,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     }
 
     @Override public boolean mouseScrolled(double x, double y, double vertical) {
+        if (lobby.botMenu().mouseScrolled(x, y, vertical)) return true;
         if (immersive()) {
             if (!insideImmersiveCanvas(x, y)) return false;
             x = canvasX(x);
