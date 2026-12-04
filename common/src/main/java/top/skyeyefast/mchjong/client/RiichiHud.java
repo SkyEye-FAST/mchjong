@@ -52,7 +52,7 @@ final class RiichiHud {
         int tile = 11, slots = 5, stick = 16;
         int tileHeight = Math.round(tile * TileDimensions.LARGE.height() / TileDimensions.LARGE.width());
         String honba = "×" + view.honba(), riichiSticks = "×" + view.riichiSticks();
-        int tiles = dora ? slots * (tile + 1) - 1 : 0;
+        int tiles = dora ? slots * tile : 0;
         int sticks = deposits ? 2 * (stick + 2) + font.width(honba) + 6 + font.width(riichiSticks) : 0;
         int width = Math.max(tiles, sticks) + 12;
         int height = 12 + (dora ? tileHeight : 0) + (dora && deposits ? 4 : 0) + (deposits ? 8 : 0);
@@ -65,7 +65,7 @@ final class RiichiHud {
         if (dora) {
             for (int slot = 0; slot < slots; slot++) {
                 boolean shown = slot < indicators.size();
-                TileGui.tile(graphics, shown ? indicators.get(slot) : -1, (width - tiles) / 2 + slot * (tile + 1), y, tile, !shown, false, false, preset);
+                TileGui.tile(graphics, shown ? indicators.get(slot) : -1, (width - tiles) / 2 + slot * tile, y, tile, !shown, false, false, preset);
             }
             y += tileHeight + 4;
         }
@@ -115,7 +115,7 @@ final class RiichiHud {
             depositSpan = deposits ? 2 * stickWidth + countSpan + depositGap : 0;
             if (!indicators.isEmpty()) {
                 int labels = Math.max(font.width(title), font.width(remaining));
-                indicatorWidth = Math.clamp((headerWidth - inset - labels - gap + 2) / indicators.size() - 2, 6, 8);
+                indicatorWidth = Math.clamp((headerWidth - inset - labels - gap) / indicators.size(), 6, 8);
             }
             indicatorSpan = indicatorSpan(indicators.size(), indicatorWidth);
         }
@@ -145,7 +145,7 @@ final class RiichiHud {
             int tileY = 12, x = indicatorX;
             for (int tile : indicators) {
                 TileGui.tile(graphics, tile, x, tileY, indicatorWidth, false, false, false, preset);
-                x += indicatorWidth + 2;
+                x += indicatorWidth;
             }
             regions.addFirst(new Region(indicatorX, tileY, indicatorSpan, Math.round(indicatorWidth * TileDimensions.LARGE.ratio()),
                 Component.translatable("ui.mchjong.result_indicators")));
@@ -153,7 +153,7 @@ final class RiichiHud {
     }
 
     private static int indicatorSpan(int count, int tileWidth) {
-        return count == 0 ? 0 : count * (tileWidth + 2) - 2;
+        return count * tileWidth;
     }
 
     private static void headerText(Font font, GuiGraphics graphics, Component label, int y, int width, int color) {

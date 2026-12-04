@@ -2,6 +2,7 @@ package top.skyeyefast.mchjong.client;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.world.TableGeometry;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -166,6 +167,10 @@ class TablePresentationTest {
             int left = 20, right = 1260, top = 68, bottom = 620;
             var board = new TableBoard(TableBoardState.live(view), left, right, top, bottom, 800, true);
             assertTrue(board.perspective());
+            double tileWidth = TableImmersiveTable.dimensions(MahjongVariant.RIICHI).width()
+                * TableImmersiveTable.WORLD_SCALE;
+            assertTrue(TableImmersiveTable.riverStart(tileWidth) > 3 * tileWidth,
+                "Adjacent six-tile immersive rivers must clear each other at the corners");
             var local = board.card(view.viewerSeat());
             assertTrue(local.x() < TableCanvas.WIDTH / 4, "Local plaque belongs on the lower-left perimeter");
             assertTrue(local.y() > bottom - 80);

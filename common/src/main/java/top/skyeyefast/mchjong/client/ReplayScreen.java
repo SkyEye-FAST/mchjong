@@ -409,7 +409,7 @@ public final class ReplayScreen extends Screen {
     /** The round, the current event and the dora indicators in a framed panel at the top left. */
     private void renderRoundPanel(GuiGraphics graphics) {
         var dora = frame().dora();
-        int tileWidth = 12, doraSpan = dora.isEmpty() ? 0 : dora.size() * (tileWidth + 1) + 6;
+        int tileWidth = 12, doraSpan = dora.isEmpty() ? 0 : dora.size() * tileWidth + 6;
         Component round = roundLabel(handIndex), event = status.getString().isEmpty() ? eventName() : status;
         int maxPanel = Math.max(24, uiWidth / 2 - 60);
         int panelWidth = Math.clamp(Math.max(font.width(round), font.width(event)) + doraSpan + 24, Math.min(120, maxPanel), maxPanel);
@@ -419,7 +419,7 @@ public final class ReplayScreen extends Screen {
         int x = 6 + panelWidth - 7 - doraSpan + 6;
         for (int tile : dora) {
             TileGui.tile(graphics, tile, x, 9, tileWidth, false, false, false, PRESET);
-            x += tileWidth + 1;
+            x += tileWidth;
         }
     }
 

@@ -15,11 +15,13 @@ import static top.skyeyefast.mchjong.client.ImmersiveTable.*;
 /** Native immersive public rails, rivers, deposits and presentation motion. */
 final class TableImmersiveTable {
     static final int RIVER_WIDTH = 32;
-    private static final int RIVER_START = 120;
+    private static final double MIN_RIVER_START = 120;
+    private static final double RIVER_CORNER_GAP = 6;
     private final ImmersiveTable mesh;
     private final TileDimensions dimensions;
     private final double ratio;
     private final double tileWidth;
+    private final double riverStart;
     private final Map<Integer, ChineseTableLayout.PublicArea> publicAreas = new HashMap<>();
     private final Map<Integer, List<net.minecraft.world.phys.Vec3>> riverPositions = new HashMap<>();
     static final double WORLD_SCALE = 320;
@@ -52,6 +54,7 @@ final class TableImmersiveTable {
         dimensions = dimensions(view.seats().getFirst().variant());
         ratio = dimensions.ratio();
         tileWidth = dimensions.width() * WORLD_SCALE;
+        riverStart = riverStart(tileWidth);
         mesh = new ImmersiveTable(dimensions);
         viewer = view.viewerSeat();
         players = view.players();
@@ -59,12 +62,17 @@ final class TableImmersiveTable {
             ((int) view.seats().get(seat).river().stream().filter(d -> !d.called()).count() + 5) / 6);
     }
 
+    /** Keeps adjacent six-tile rivers clear at every corner after scaling public tiles. */
+    static double riverStart(double tileWidth) {
+        return Math.max(MIN_RIVER_START, 3 * tileWidth + RIVER_CORNER_GAP);
+    }
+
     private int side(int seat) { return TableBoard.side(seat, viewer, players); }
     TableBoard.Point point(int tile) { return points.get(tile); }
     int width(int tile, int fallback) { return widths.getOrDefault(tile, fallback); }
     int riverWidth(int seat, int row) {
-        var a = TableProjection.seat(side(seat), -tileWidth / 2, RIVER_START + row * tileWidth * ratio, thickness(tileWidth));
-        var b = TableProjection.seat(side(seat), tileWidth / 2, RIVER_START + row * tileWidth * ratio, thickness(tileWidth));
+        var a = TableProjection.seat(side(seat), -tileWidth / 2, riverStart + row * tileWidth * ratio, thickness(tileWidth));
+        var b = TableProjection.seat(side(seat), tileWidth / 2, riverStart + row * tileWidth * ratio, thickness(tileWidth));
         return (int) Math.round(Math.hypot(b.x() - a.x(), b.y() - a.y()));
     }
 
@@ -72,7 +80,7 @@ final class TableImmersiveTable {
         int side = side(seat);
         float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
         double half = 3 * tileWidth + tileWidth * (ratio - 1);
-        for (double x : new double[]{-half, half}) for (double z : new double[]{RIVER_START, RIVER_START + rows[side] * tileWidth * ratio})
+        for (double x : new double[]{-half, half}) for (double z : new double[]{riverStart, riverStart + rows[side] * tileWidth * ratio})
             for (double h : new double[]{0, thickness(tileWidth)}) {
                 var p = TableProjection.seat(side, x, z, h);
                 minX = Math.min(minX, p.x()); maxX = Math.max(maxX, p.x());
@@ -243,7 +251,7 @@ final class TableImmersiveTable {
             var discard = river.get(i);
             double width = discard.riichi() ? tileWidth * ratio : tileWidth;
             double depth = discard.riichi() ? tileWidth : tileWidth * ratio;
-            double z = RIVER_START + row * tileWidth * ratio + depth / 2;
+            double z = riverStart + row * tileWidth * ratio + depth / 2;
             if (riverPositions.containsKey(seat)) {
                 var position = riverPositions.get(seat).get(i);
                 x = position.x * WORLD_SCALE - width / 2;
