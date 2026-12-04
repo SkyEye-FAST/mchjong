@@ -33,7 +33,7 @@ public final class MahjongUi {
     public static final int SELECTED = 0xff1c4a3f;
     public static final int TEXT = 0xfff1ead6;
     @VariantApi
-    public static final int MUTED = 0xffaac6b8;
+    public static final int MUTED = 0xffb8d4c6;
     public static final int DISABLED = 0xff7f948c;
     /** Brass: names set apart inside text, first place, scroll thumbs and focus. */
     public static final int ACCENT = 0xffe3c082;
