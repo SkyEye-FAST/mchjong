@@ -61,7 +61,9 @@ To use the shared settlement sequence, have the session report the receipt
 allowance and call the shared settlement tick before advancing gameplay. The
 session supplies the next-hand action. In the client result state, supply the
 dealer, the tie-ranking rules and the transfers between seats so the point
-changes match the table.
+changes match the table. A variant that checks ready hands at an exhaustive draw
+also supplies each seat's waits, so the hand page shows them; other variants
+supply an empty list.
 
 The server decides what each player may see and do. Remove from a projected view
 anything its recipient may not know, such as other concealed hands and future wall
