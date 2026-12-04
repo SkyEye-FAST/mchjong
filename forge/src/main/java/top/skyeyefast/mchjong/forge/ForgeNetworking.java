@@ -9,7 +9,7 @@ final class ForgeNetworking {
     private ForgeNetworking() {}
 
     static void register() {
-        var channel = ChannelBuilder.named("mchjong:play").networkProtocolVersion(24)
+        var channel = ChannelBuilder.named("mchjong:play").networkProtocolVersion(25)
             .payloadChannel().protocol(NetworkProtocol.PLAY)
             .serverbound()
             .addMain(VoiceChoicePayload.TYPE, VoiceChoicePayload.CODEC, (payload, context) -> {
@@ -23,6 +23,9 @@ final class ForgeNetworking {
             })
             .addMain(RiichiActionPayload.TYPE, RiichiActionPayload.CODEC, (payload, context) -> {
                 if (context.getSender() != null) TableNetworking.receive(context.getSender(), payload);
+            })
+            .addMain(BotAdviceRequest.TYPE, BotAdviceRequest.CODEC, (payload, context) -> {
+                if (context.getSender() != null) BotAdviceNetworking.receive(context.getSender(), payload);
             })
             .addMain(TableRoomActionPayload.TYPE, TableRoomActionPayload.CODEC, (payload, context) -> {
                 if (context.getSender() != null) TableNetworking.receive(context.getSender(), payload);
@@ -64,6 +67,8 @@ final class ForgeNetworking {
                 if (context.getSender() != null) TableNetworking.receive(context.getSender(), payload);
             })
             .clientbound()
+            .addMain(BotAdviceReply.TYPE, BotAdviceReply.CODEC,
+                (payload, context) -> top.skyeyefast.mchjong.client.ClientBotAdvice.receive(payload))
             .addMain(VariantListPayload.TYPE, VariantListPayload.CODEC,
                 (payload, context) -> top.skyeyefast.mchjong.client.ClientVariantDefinitions.receive(payload, context.getConnection()))
             .addMain(top.skyeyefast.mchjong.network.YakuSetsPayload.TYPE, top.skyeyefast.mchjong.network.YakuSetsPayload.CODEC,

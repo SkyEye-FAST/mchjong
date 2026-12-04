@@ -1,5 +1,6 @@
 package top.skyeyefast.mchjong.engine;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -26,6 +27,7 @@ public final class RiichiGame {
     final TimeControl timeControl;
     final PlayerHandVisibility playerHandVisibility;
     final boolean openHands;
+    private final UUID unarchivedMatchId = UUID.randomUUID();
     int handNumber;
     int age;
     RiichiPlayerState[] players = new RiichiPlayerState[4];
@@ -95,15 +97,44 @@ public final class RiichiGame {
 
     /** Snapshot one active bot choice without disclosing other players' draws. */
     public BotPosition botPosition(int seat, UUID sessionId) {
-        if (recorder == null || manual || age <= 0 || session.exitVote != null
-            || session.paused() || externalBotId(seat) == null
-            || phase != Phase.TURN && phase != Phase.REACTION || actions(seat).isEmpty()) return null;
+        String botId = externalBotId(seat);
+        return botId == null ? null : botPosition(seat, botId, sessionId);
+    }
+
+    /** Returns the seated human's current position with a match-scoped advice session ID, if recorded. */
+    public BotPosition advicePosition(UUID actor) {
+        int seat = advisingSeat(actor);
+        if (seat < 0 || age <= 0) return null;
+        UUID match = replay == null ? unarchivedMatchId : replay.id();
+        UUID adviceSession = UUID.nameUUIDFromBytes((match + "/advice/" + actor).getBytes(StandardCharsets.UTF_8));
+        return botPosition(seat, "", adviceSession);
+    }
+
+    /** Whether the otherwise available position is still in its initial presentation delay. */
+    public boolean adviceWaiting(UUID actor) {
+        return age <= 0 && advisingSeat(actor) >= 0;
+    }
+
+    private int advisingSeat(UUID actor) {
+        int seat = session.viewerSeat(actor);
+        return seat >= 0 && !players[seat].member.bot && recordsBotPosition() && !actions(seat).isEmpty() ? seat : -1;
+    }
+
+    private boolean recordsBotPosition() {
+        return recorder != null && !manual && session.exitVote == null && !session.paused()
+            && (phase == Phase.TURN || phase == Phase.REACTION);
+    }
+
+    private BotPosition botPosition(int seat, String botId, UUID sessionId) {
+        if (age <= 0 || !recordsBotPosition()) return null;
+        var legal = actions(seat);
+        if (legal.isEmpty()) return null;
         RiichiPlayerState player = players[seat];
         var pons = player.melds.stream().filter(meld -> meld.type() == Meld.Type.TRIPLET)
             .map(meld -> new BotPosition.Pon("PON", meld.tiles())).toList();
-        return new BotPosition(1, player.member.externalBotId, rules.preset(), tableId, sessionId,
+        return new BotPosition(1, botId, rules.preset(), tableId, sessionId,
             handNumber, seat, rules.players(), session.decision,
-            recorder.botOpening(seat), recorder.botEvents(seat), actions(seat),
+            recorder.botOpening(seat), recorder.botEvents(seat), legal,
             phase == Phase.REACTION ? new BotPosition.Focus(lastFrom, lastTile) : null,
             player.drawn < 0 ? null : player.drawn, pons);
     }

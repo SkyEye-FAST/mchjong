@@ -5,6 +5,55 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BotServicePositionTest {
+    @Test void humanAdviceUsesOnlyTheSeatedPlayersRecordedObservations() {
+        RiichiSession room = new RiichiSession(UUID.randomUUID(), RiichiPreset.TENHOU_4, 83);
+        room.configureWorld(new WorldPolicy(true, false, true, 5_000, false, true, true, true, null));
+        UUID host = UUID.randomUUID();
+        assertTrue(room.join(host, "Host", 0));
+        GameLifecycleTest.startPositioned(room);
+        RiichiGame game = room.game();
+        assertNull(game.advicePosition(host));
+        for (int tick = 0; tick <= RiichiGame.DEAL_TICKS; tick++) game.tick();
+
+        BotPosition first = game.advicePosition(host);
+        assertNotNull(first);
+        assertEquals(13, first.opening().hand().size());
+        assertEquals(game.actions(0), first.legalActions());
+        assertNull(game.advicePosition(UUID.randomUUID()));
+        assertNull(game.advicePosition(game.players[1].member.id));
+
+        for (int move = 0; move < 16; move++) {
+            game.tick();
+            if (game.advicePosition(host) != null && game.recorder.botEvents(0).stream()
+                .anyMatch(event -> event.kind().equals("DRAW") && event.seat() != 0)) break;
+            for (int seat = 0; seat < 4; seat++) {
+                var actions = game.actions(seat);
+                int choice = -1;
+                for (int index = 0; index < actions.size(); index++) {
+                    var type = actions.get(index).type();
+                    if (type == RiichiAction.Type.PASS || type == RiichiAction.Type.DISCARD) {
+                        choice = index;
+                        break;
+                    }
+                }
+                if (choice >= 0) {
+                    assertTrue(game.act(game.players[seat].member.id, game.decision(), choice));
+                    break;
+                }
+            }
+        }
+        BotPosition later = game.advicePosition(host);
+        assertNotNull(later);
+        assertEquals(first.sessionId(), later.sessionId());
+        assertEquals(first.opening(), later.opening());
+        var otherDraws = later.events().stream().filter(event -> event.kind().equals("DRAW") && event.seat() != 0).toList();
+        assertFalse(otherDraws.isEmpty());
+        assertTrue(otherDraws.stream().allMatch(event -> event.tile() == null));
+        assertEquals(game.actions(0), later.legalActions());
+        game.recorder = null;
+        assertNull(game.advicePosition(host));
+    }
+
     @Test void lobbyOffersOnlyBotsMatchingTheCurrentPreset() {
         var bot = new ExternalBot("mortal-4p", "Mortal 4P", 4, java.util.List.of(RiichiPreset.TENHOU_4));
         RiichiSession game = new RiichiSession(UUID.randomUUID(), RiichiPreset.MAHJONG_SOUL_4, 1);

@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- Let client add-ons request a seated player's recorded Riichi mahjong position or advice from a compatible server bot when the server enables bot advice.
+
 ### Fixed
 
 - Keep lobby variant labels visible and clip and fade sliding player rows within their panels.
