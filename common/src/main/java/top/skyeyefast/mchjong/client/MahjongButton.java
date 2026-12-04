@@ -23,6 +23,7 @@ public class MahjongButton extends Button {
     private boolean danger;
     private boolean navigation;
     private boolean dropdown;
+    private boolean dropdownOpen;
     private Component shortCaption;
     private Component optionLabel;
     private Component optionValue;
@@ -78,6 +79,8 @@ public class MahjongButton extends Button {
     public MahjongButton navigation() { navigation = true; return this; }
     /** Marks a button that opens a list of choices with the dropdown triangle. */
     public MahjongButton dropdown() { dropdown = true; return this; }
+    /** Turns the dropdown triangle upward while its menu is open. */
+    void dropdownOpen(boolean value) { dropdownOpen = value; }
     public MahjongButton shortCaption(Component value) { shortCaption = value; return this; }
     public MahjongButton option(Component label, Component value) { optionLabel = label; optionValue = value; return this; }
     public MahjongButton checked(boolean value) { checked = value; return this; }
@@ -111,13 +114,13 @@ public class MahjongButton extends Button {
                 int cx = getX() + width - 18, cy = getY() + (height - 10) / 2;
                 checkbox(g, cx, cy, checked, active);
             } else MahjongUi.text(g, font, optionValue, getX() + width - valueWidth - 8, getY() + (height - 8) / 2,
-                valueWidth, active ? MahjongUi.MUTED : MahjongUi.DISABLED, false, true);
+                valueWidth, active ? (isHovered() || isFocused() ? MahjongUi.TEXT : MahjongUi.MUTED) : MahjongUi.DISABLED, false, true);
             return;
         }
         var style = style();
         int captionY = MahjongUi.faceCenter(getY(), height, lifted());
         int mark = dropdown ? 16 : 0;
-        if (dropdown) MahjongUi.dropdown(g, getX() + width - 17, captionY + 2, style.caption());
+        if (dropdown) MahjongUi.dropdown(g, getX() + width - 17, captionY + 2, style.caption(), dropdownOpen);
         if (navigation) {
             int available = width - 16 - mark;
             captionFits(font.width(getMessage()) <= available);
@@ -150,9 +153,13 @@ public class MahjongButton extends Button {
     protected final void renderSurface(GuiGraphicsExtractor g) {
         if (optionLabel != null) {
             boolean lit = active && (isHovered() || isFocused());
-            if (lit) g.fill(getX(), getY(), getX() + width, getY() + height, MahjongUi.HOVER);
-            g.fill(getX() + 4, getY() + height - 1, getX() + width - 4, getY() + height, MahjongUi.INPUT);
-            if (active && isFocused()) g.outline(getX(), getY(), width, height, MahjongUi.BRASS);
+            if (lit) {
+                g.fill(getX(), getY(), getX() + width, getY() + height, MahjongUi.HOVER);
+                g.outline(getX(), getY(), width, height,
+                    isFocused() ? MahjongUi.BRASS : MahjongUi.mix(MahjongUi.HOVER, 0xffffffff, 0.14f));
+            } else {
+                g.fill(getX() + 4, getY() + height - 1, getX() + width - 4, getY() + height, MahjongUi.INPUT);
+            }
             return;
         }
         MahjongUi.tile(g, getX(), getY(), width, height, style(), lifted(), active && isHovered(), active && isFocused());

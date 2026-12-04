@@ -57,7 +57,7 @@ public final class GenerateAssets {
         png("gui/sprites/hud/riichi_stick", resourceTexture("gui/sprites/hud/riichi_stick"));
         png("gui/sprites/hud/honba_stick", resourceTexture("gui/sprites/hud/honba_stick"));
         for (String name : List.of("icon/arrow_left", "icon/arrow_right", "icon/double_left", "icon/double_right",
-                "icon/first", "icon/last", "icon/dropdown", "icon/check",
+                "icon/first", "icon/last", "icon/dropdown", "icon/dropup", "icon/check",
                 "portrait/bot"))
             png("gui/sprites/" + name, resourceTexture("gui/sprites/" + name));
         for (String name : List.of("felt", "wood")) {

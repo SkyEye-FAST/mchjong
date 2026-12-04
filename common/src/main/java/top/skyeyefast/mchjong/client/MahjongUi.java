@@ -23,7 +23,7 @@ public final class MahjongUi {
     public static final int PANEL = 0xff1f4d42;
     /** A groove in the felt, the background of rows and lists. */
     public static final int SURFACE = 0xff163a32;
-    public static final int HOVER = 0xff1f4a40;
+    public static final int HOVER = 0xff275f52;
     /** The deepest groove: fields, sliders and empty seats. */
     public static final int INPUT = 0xff0e2822;
     /** The lit lower and right edge of a groove; also the thin frame of plain boxes. */
@@ -212,7 +212,12 @@ public final class MahjongUi {
 
     /** The dropdown mark: a nine by five pixel triangle pointing down, its top left at (x, y). */
     public static void dropdown(GuiGraphicsExtractor g, int x, int y, int color) {
-        icon(g, "dropdown", x, y, 9, 5, color);
+        dropdown(g, x, y, color, false);
+    }
+
+    /** The dropdown mark: a nine by five pixel triangle pointing down, or up while {@code open}. */
+    public static void dropdown(GuiGraphicsExtractor g, int x, int y, int color, boolean open) {
+        icon(g, open ? "dropup" : "dropdown", x, y, 9, 5, color);
     }
 
     /**
