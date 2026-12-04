@@ -38,6 +38,7 @@ final class RoomBotMenu extends AbstractWidget {
         rows = Math.min(labels.size(), ((upwards ? above : below) - 2 * INSET) / ROW);
         if (rows < 1) return;
         this.anchor = anchor;
+        anchor.dropdownOpen(true);
         int scrollbar = rows < labels.size() ? SCROLLBAR : 0;
         var font = Minecraft.getInstance().font;
         int widest = labels.stream().mapToInt(font::width).max().orElse(0);
@@ -63,6 +64,7 @@ final class RoomBotMenu extends AbstractWidget {
         visible = scrolling = false;
         focusRow(null);
         buttons.clear();
+        if (anchor != null) anchor.dropdownOpen(false);
         parent.setFocused(anchor);
         parent.setDragging(false);
         anchor = null;
