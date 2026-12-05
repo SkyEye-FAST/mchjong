@@ -1,0 +1,12 @@
+allowExperienceRewards = false
+replaysEnabled = true
+allowBots = true
+invitationTeleport = false
+forcedPreset = "none"
+allowConvenienceHints = true
+allowCustomRules = true
+maxExperienceChange = 5000
+invitationsEnabled = true
+spectatorHandVisibility = "hidden"
+deductNegativeExperience = true
+allowCompanionPlayers = true
