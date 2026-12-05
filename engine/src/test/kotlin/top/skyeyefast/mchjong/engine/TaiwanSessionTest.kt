@@ -16,10 +16,11 @@ class TaiwanSessionTest {
     private fun session(game: TaiwanGame): TaiwanSession {
         val initial=TaiwanSession.start(UUID.randomUUID(),roster,81,TaiwanWall.expected(game.rules),game.rules)
         val s=initial.save()
-        return TaiwanSession.restore(TaiwanSession.State(s.format(),s.room(),s.rules(),s.stock(),s.control(),s.clocks(),0,0,s.futureSeed(),emptyList(),game.save(),null,null,emptyList(),false)).also { mount(it) }
+        return TaiwanSession.restore(TaiwanSession.State(s.format(),s.room(),s.rules(),s.stock(),s.control(),s.clocks(),0,s.futureSeed(),emptyList(),game.save(),null,null,emptyList(),false)).also { mount(it) }
     }
     private fun restore(session: TaiwanSession): TaiwanSession = TaiwanCodec.restoreSession(TaiwanCodec.saveSession(session)).also {
-        assertEquals(session.scores(),it.scores()); assertNotEquals(session.incarnation(),it.incarnation()); assertTrue(it.paused() || it.lifecycle()==TableSession.Lifecycle.FINISHED)
+        assertEquals(session.scores(),it.scores()); assertNotEquals(session.incarnation(),it.incarnation())
+        assertEquals(it.game().phase != TaiwanGame.Phase.FINISHED, it.paused())
         mount(it)
     }
     private fun submit(session: TaiwanSession, seat: Int, type: Type, kind: Int?=null) {
@@ -115,22 +116,24 @@ class TaiwanSessionTest {
         assertFalse(session.confirmNextHand(roster[0].id(),session.tableId(),session.incarnation(),token))
         repeat(31) { session.tick() }
         session=restore(session)
-        assertEquals(1,session.save().confirmed()); assertEquals(31,session.save().age())
+        assertEquals(1,session.save().room().settlement().skipped())
+        assertEquals(SettlementTiming.POINTS_TICKS - 31,session.save().room().settlement().ticks())
         for (seat in 1..3) assertTrue(session.confirmNextHand(roster[seat].id(),session.tableId(),session.incarnation(),session.game().decision))
         assertEquals(0,session.game().opening.dealer); assertEquals(1,session.game().continuation); assertEquals(Tile.EAST,session.game().roundWind)
         assertEquals(2,session.view(roster[0].id()).handNumber()); assertEquals(listOf(0L,0L,0L,0L),session.scores())
         assertTrue(session.game().decision>token)
         restore(session)
     }
-    @Test fun pausedResultReadingResumesAtItsExactDeadlineAndTimeoutNeverClaimsAWin() {
+    @Test fun settlementContinuesForAbsentPlayersAndTimeoutNeverClaimsAWin() {
         val game=fixture(mapOf(0 to listOf(33),1 to wait))
         act(game,0,Type.DISCARD,33); act(game,1,Type.WIN); pass(game)
         var room=session(game)
-        repeat(199) { room.tick() }
         val scores=room.scores(); val token=room.game().decision
         room.synchronizeSeats(emptyMap<UUID,Int>())
-        repeat(205) { room.tick() }
-        assertEquals(199,room.save().age()); assertEquals(1,room.view(roster[0].id()).handNumber())
+        room.tick()
+        assertEquals(SettlementTiming.POINTS_TICKS,room.roomView(null).settlement().ticks())
+        repeat(SettlementTiming.POINTS_TICKS - 1) { room.tick() }
+        assertEquals(1,room.view(roster[0].id()).handNumber())
         room=restore(room); room.tick()
         assertEquals(2,room.view(roster[0].id()).handNumber()); assertEquals(scores,room.scores())
         assertEquals(1,room.game().opening.dealer); assertEquals(0,room.game().continuation)
@@ -140,7 +143,7 @@ class TaiwanSessionTest {
         submit(waiting,0,Type.DISCARD,33)
         val saved=waiting.save()
         val timed=TaiwanSession.restore(TaiwanSession.State(saved.format(),saved.room(),saved.rules(),saved.stock(),TimeControl(0,1),
-            List(4) { TimeControl.Clock(20,0,false) },saved.age(),saved.confirmed(),saved.futureSeed(),saved.completed(),saved.game(),saved.replay(),saved.recorder(),saved.archiveQueue(),false))
+            List(4) { TimeControl.Clock(20,0,false) },saved.age(),saved.futureSeed(),saved.completed(),saved.game(),saved.replay(),saved.recorder(),saved.archiveQueue(),false))
         mount(timed); repeat(20) { timed.tick() }
         assertEquals(TaiwanGame.Phase.TURN,timed.game().phase); assertNull(timed.game().settlement)
         assertTrue(timed.game().player(1).passedWin)
@@ -184,6 +187,8 @@ class TaiwanSessionTest {
                     val retain=result.nextDealer==game.opening.dealer
                     if (retain) sawRepeat=true else rotations++
                     continuation=result.nextContinuation
+                    if (result.winner != null) for (p in roster)
+                        assertTrue(session.acknowledgeSettlement(p.id(),session.tableId(),session.incarnation(),session.game().decision))
                     for (p in roster) assertTrue(session.confirmNextHand(p.id(),session.tableId(),session.incarnation(),session.game().decision))
                 } else {
                     assertTrue(++actions<60_000)
@@ -204,9 +209,11 @@ class TaiwanSessionTest {
             val dealerWin=fixture(mapOf(3 to wait+33),rules=preset.rules(),dealer=3,roundWind=Tile.NORTH,continuation=position.game().continuation())
             act(dealerWin,3,Type.WIN)
             val repeat=TaiwanSession.restore(TaiwanSession.State(position.format(),position.room(),position.rules(),position.stock(),position.control(),position.clocks(),
-                0,0,position.futureSeed(),position.completed(),dealerWin.save(),null,null,emptyList(),false))
+                0,position.futureSeed(),position.completed(),dealerWin.save(),null,null,emptyList(),false))
             mount(repeat)
             assertFalse(repeat.matchEnded()); assertEquals(TableSession.Lifecycle.PLAYING,repeat.lifecycle())
+            for (p in roster)
+                assertTrue(repeat.acknowledgeSettlement(p.id(),repeat.tableId(),repeat.incarnation(),repeat.game().decision))
             for (p in roster) assertTrue(repeat.confirmNextHand(p.id(),repeat.tableId(),repeat.incarnation(),repeat.game().decision))
             assertEquals(3,repeat.game().opening.dealer); assertEquals(Tile.NORTH,repeat.game().roundWind)
             assertEquals(dealerWin.continuation+1,repeat.game().continuation)

@@ -38,29 +38,36 @@ final class TableHud {
      */
     static boolean immersiveSeat(GuiGraphicsExtractor g, Font font, ScreenRectangle box, Component name, Component seatLabel,
                                  int nameColor, boolean own, boolean turn, boolean opposite, Portrait portrait) {
+        return immersiveSeat(g, font, box, name, Component.empty(), seatLabel, nameColor, own, turn, opposite, portrait);
+    }
+
+    static boolean immersiveSeat(GuiGraphicsExtractor g, Font font, ScreenRectangle box, Component name, Component status,
+                                 Component seatLabel, int nameColor, boolean own, boolean turn, boolean opposite, Portrait portrait) {
         float unit = TableCanvas.interfaceScale(true);
         int size = Math.round(TableCanvas.PORTRAIT * unit), gap = Math.round(2 * unit);
         boolean row = own || opposite;
         boolean stacked = !row && TableCanvas.labelsOnCards();
         int stripUnits = row ? TableCanvas.NAME_STRIP : TableCanvas.sideStripHeight();
         int stripHeight = Math.round(stripUnits * unit);
+        int statusWidth = font.width(status);
+        int statusSpace = row && statusWidth > 0 ? Math.round((statusWidth + 4) * unit) : 0;
         int nameWidth = font.width(name), labelWidth = font.width(seatLabel);
         int separation = nameWidth > 0 && labelWidth > 0 ? font.width(" ") : 0;
         int preferredWidth = Math.round((stacked ? Math.max(nameWidth, labelWidth) + 4
             : nameWidth + separation + labelWidth + 6) * unit);
-        if (row && labelWidth == 0 && box.width() <= size + gap) {
+        if (row && labelWidth == 0 && statusWidth == 0 && box.width() <= size + gap) {
             // Too narrow a canvas leaves only the portrait; the seat's tooltip names the player.
             portrait.draw(box.left(), box.top(), size);
             return nameWidth > 0;
         }
         // When a row cannot fit both the portrait and the seat information, give the strip the full row.
-        boolean portraitFits = !row || labelWidth == 0 || box.width() - size - gap >= Math.round((labelWidth + 3) * unit);
+        boolean portraitFits = !row || labelWidth == 0 || box.width() - statusSpace - size - gap >= Math.round((labelWidth + 3) * unit);
         int stripX, stripY, stripWidth;
         if (row) {
             if (portraitFits) portrait.draw(box.left(), box.top(), size);
             stripX = box.left() + (portraitFits ? size + gap : 0);
             stripY = box.top() + (size - stripHeight) / 2;
-            stripWidth = Math.min(preferredWidth, box.right() - stripX);
+            stripWidth = Math.max(0, Math.min(preferredWidth, box.right() - statusSpace - stripX));
         } else {
             portrait.draw(box.left() + (box.width() - size) / 2, box.top(), size);
             // Keep the strip at least as wide as the portrait.
@@ -85,10 +92,19 @@ final class TableHud {
         }
         if (labelWidth > 0) {
             int labelX = stacked ? (available - labelWidth) / 2 : nameSpace > 0 ? nameSpace + separation : 0;
-            g.text(font, turn ? Component.literal(seatLabel.getString()) : seatLabel, labelX,
+            g.text(font, seatLabel, labelX,
                 stacked ? TableCanvas.NAME_STRIP : 0, turn ? MahjongUi.ACCENT : MahjongUi.TEXT, true);
         }
         g.pose().popMatrix();
+        if (statusWidth > 0) {
+            float statusX = row ? stripX + stripWidth + 4 * unit : box.left() + (box.width() - statusWidth * unit) / 2;
+            float statusY = row ? stripY + unit : box.bottom() + 2 * unit;
+            g.pose().pushMatrix();
+            g.pose().translate(statusX, statusY);
+            g.pose().scale(unit, unit);
+            g.text(font, status, 0, 0, MahjongUi.TEXT, true);
+            g.pose().popMatrix();
+        }
         return nameWidth > nameSpace;
     }
 
@@ -113,7 +129,7 @@ final class TableHud {
     }
 
     static int seatedHeaderWidth(int width) {
-        return TableToolbar.left(width, false) - 8 - 4;
+        return TableToolbar.left(width, false, false) - 8 - 4;
     }
 
     static void status(Font font, GuiGraphicsExtractor g, Component message, int color, int width, int height,
@@ -135,7 +151,8 @@ final class TableHud {
     static void render(Font font, GuiGraphicsExtractor g, TableBoardState state, TableRoomView room, List<Component> statuses,
                        int width, int height, boolean immersive, List<ScreenRectangle> occupied, TileFacePreset preset, TileMaterial material,
                        net.minecraft.world.item.DyeColor back, net.minecraft.resources.Identifier backPreset,
-                       int mouseX, int mouseY, java.util.function.IntUnaryOperator artwork) {
+                       int mouseX, int mouseY, java.util.function.IntUnaryOperator artwork,
+                       boolean differences, List<ScreenRectangle> regions) {
         var settings = TableSettings.get();
         if (!immersive && (settings.show(TableSettings.Information.ROUND) || settings.show(TableSettings.Information.REMAINING))) {
             Component round = settings.show(TableSettings.Information.ROUND)
@@ -144,7 +161,9 @@ final class TableHud {
                 ? Component.translatable("ui.mchjong.remaining.short", state.remaining()) : Component.empty();
             int header = Math.min(seatedHeaderWidth(width), Math.max(font.width(round), font.width(remaining)) + 14);
             MahjongUi.panel(g, 8, 6, header, RiichiHud.HEADER_HEIGHT);
-            occupied.add(new ScreenRectangle(8, 6, header, RiichiHud.HEADER_HEIGHT));
+            var headerBox = new ScreenRectangle(8, 6, header, RiichiHud.HEADER_HEIGHT);
+            occupied.add(headerBox);
+            if (regions != null) regions.add(headerBox);
             MahjongUi.text(g, font, round, 14, 12, header - 14, MahjongUi.TEXT, false, true);
             MahjongUi.text(g, font, remaining, 14, 22, header - 14, MahjongUi.MUTED, false, true);
         }
@@ -164,14 +183,16 @@ final class TableHud {
             boolean turn = seat == state.turn() && settings.show(TableSettings.Information.TURN);
             boolean disconnected = member.presence() == PlayerPresence.DISCONNECTED;
             if (!immersive) surface(g, x, y, w, h, false, seat == state.viewerSeat(), turn);
-            occupied.add(new ScreenRectangle(x, y, w, h));
+            var cardBox = new ScreenRectangle(x, y, w, h);
+            occupied.add(cardBox);
+            if (regions != null) regions.add(cardBox);
             Component name = settings.show(TableSettings.Information.NAMES)
                 ? member.participant().bot() && !member.participant().entityBot()
                     ? Component.translatable("ui.mchjong.bot.short", seat + 1)
                     : RoomMembers.name(member.participant().name()) : Component.empty();
             if (immersive) {
                 Component label = settings.panelText == TableSettings.PanelText.VIEWER
-                    ? TableBoard.panelSeatLabel(state, settings, seat) : Component.empty();
+                    ? TableBoard.panelSeatLabel(state, settings, seat, differences) : Component.empty();
                 immersiveSeat(g, font, new ScreenRectangle(x, y, w, h), name, label, disconnected ? MahjongUi.NEGATIVE : MahjongUi.TEXT,
                     seat == state.viewerSeat(), turn, side == 2, (px, py, size) -> PlayerPortrait.draw(g, member.participant(), px, py, size));
             } else {
@@ -179,7 +200,7 @@ final class TableHud {
             boolean badge = settings.show(ClientVariantDefinitions.get(p.variant()).seatBadge());
             Component score = badge && state.indicator() != null ? state.indicator().seats().get(seat) : Component.empty();
             if (settings.show(TableSettings.Information.POINTS)) score = score.copy()
-                .append(score.getString().isEmpty() ? "" : " ").append(Long.toString(p.points()));
+                .append(score.getString().isEmpty() ? "" : " ").append(TablePointDisplay.component(state, seat, differences));
             int color = disconnected ? MahjongUi.NEGATIVE : MahjongUi.TEXT;
             text(font, g, name, x + 5 + inset, y + 3, w - inset - 18, color, 1);
             text(font, g, score, x + 5, y + 12, w - 10, disconnected ? MahjongUi.NEGATIVE : turn ? MahjongUi.ACCENT : MahjongUi.MUTED, 1);
@@ -211,6 +232,7 @@ final class TableHud {
             int x = bounds.left(), y = bounds.top(), span = bounds.width();
             MahjongUi.groove(g, x, y, span, badge);
             occupied.add(bounds);
+            if (regions != null) regions.add(bounds);
             text(font, g, label, Math.round(x + 4 * scale), Math.round(y + 5 * scale), Math.round(span - 22 * scale), MahjongUi.ACCENT, scale);
             TileGui.tileArtwork(g, state.focus().tile(), Math.round(x + span - 15 * scale), Math.round(y + scale), Math.round(9 * scale), false, false, false, false, 0, preset, material, back, backPreset, artwork);
         }

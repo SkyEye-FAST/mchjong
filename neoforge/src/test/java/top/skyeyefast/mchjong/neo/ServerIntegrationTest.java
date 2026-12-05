@@ -194,10 +194,12 @@ class ServerIntegrationTest {
                 UUID.randomUUID(), 9, 2);
             top.skyeyefast.mchjong.network.TableRoomActionPayload.CODEC.encode(buffer, roomAction);
             assertEquals(roomAction, top.skyeyefast.mchjong.network.TableRoomActionPayload.CODEC.decode(buffer));
-            var lifecycle = new top.skyeyefast.mchjong.network.NextHandPayload(request.pos(), request.tableId(),
-                UUID.randomUUID(), 9);
-            top.skyeyefast.mchjong.network.NextHandPayload.CODEC.encode(buffer, lifecycle);
-            assertEquals(lifecycle, top.skyeyefast.mchjong.network.NextHandPayload.CODEC.decode(buffer));
+            for (boolean presented : new boolean[] {false, true}) {
+                var lifecycle = new top.skyeyefast.mchjong.network.NextHandPayload(request.pos(), request.tableId(),
+                    UUID.randomUUID(), 9, presented);
+                top.skyeyefast.mchjong.network.NextHandPayload.CODEC.encode(buffer, lifecycle);
+                assertEquals(lifecycle, top.skyeyefast.mchjong.network.NextHandPayload.CODEC.decode(buffer));
+            }
             var sichuanRoom = new top.skyeyefast.mchjong.engine.SichuanSession(request.tableId(), 7);
             var sichuanView = new TableViewPayload(request.pos(), sichuanRoom.roomView(null),
                 new top.skyeyefast.mchjong.item.DeckAdmission.Appearance(top.skyeyefast.mchjong.item.TileMaterial.BONE,

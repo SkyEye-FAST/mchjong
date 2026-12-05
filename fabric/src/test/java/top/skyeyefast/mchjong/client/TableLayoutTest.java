@@ -37,7 +37,7 @@ class TableLayoutTest {
             melds, river, List.of(), false, false, false));
         return new RiichiView(v.tableId(), v.revision() + 1, v.decision(), v.handNumber(), v.rules(), v.phase(), v.viewerSeat(),
             v.dealer(), v.round(), v.honba(), v.riichiSticks(), v.turn(), v.remaining(), v.wallBreak(), v.wall(), v.focus(),
-            seats, v.actions(), v.wins(), v.result(), v.deltas(), v.finalScores(), v.finalUma(), v.timeControl(), v.clocks(), v.finalRanks(), v.playerHandVisibility(), v.openHands(), v.exitVote(), v.handling(), v.autoPlay(), v.ronBlocked(), v.riichiHan(), v.riichiSafeTiles(), v.externalBots(), v.settlementTicks(), v.settlementSkippedSeats());
+            seats, v.actions(), v.wins(), v.result(), v.deltas(), v.finalScores(), v.finalUma(), v.timeControl(), v.clocks(), v.finalRanks(), v.playerHandVisibility(), v.openHands(), v.exitVote(), v.handling(), v.autoPlay(), v.ronBlocked(), v.riichiHan(), v.riichiSafeTiles(), v.externalBots(), v.settlement(), v.transfers());
     }
 
     @Test void informationVisibilityNeverLaysHandsFlatAndOpenHandsDoes() {
@@ -137,7 +137,7 @@ class TableLayoutTest {
             }
             var view = new RiichiView(v.tableId(), v.revision(), v.decision(), v.handNumber(), v.rules(), v.phase(), v.viewerSeat(),
                 v.dealer(), v.round(), v.honba(), v.riichiSticks(), v.turn(), v.remaining(), v.wallBreak(), v.wall(), v.focus(),
-                seats, v.actions(), v.wins(), v.result(), v.deltas(), v.finalScores(), v.finalUma(), v.timeControl(), v.clocks(), v.finalRanks(), v.playerHandVisibility(), v.openHands(), v.exitVote(), v.handling(), v.autoPlay(), v.ronBlocked(), v.riichiHan(), v.riichiSafeTiles(), v.externalBots(), v.settlementTicks(), v.settlementSkippedSeats());
+                seats, v.actions(), v.wins(), v.result(), v.deltas(), v.finalScores(), v.finalUma(), v.timeControl(), v.clocks(), v.finalRanks(), v.playerHandVisibility(), v.openHands(), v.exitVote(), v.handling(), v.autoPlay(), v.ronBlocked(), v.riichiHan(), v.riichiSafeTiles(), v.externalBots(), v.settlement(), v.transfers());
             var pieces = new ArrayList<>(RiichiTableScene.build(view).stream().filter(p -> p.area() != RiichiTableScene.Area.WALL).toList());
             for (var north : pieces.stream().filter(p -> p.area() == RiichiTableScene.Area.NORTH).toList()) {
                 var local = top.skyeyefast.mchjong.world.TableGeometry.orient(north.position().x, north.position().y,
@@ -304,7 +304,7 @@ class TableLayoutTest {
                 base.wins(), base.result(), base.deltas(), base.finalScores(), base.finalUma(), base.timeControl(),
                 base.clocks(), base.finalRanks(), base.playerHandVisibility(), base.openHands(), base.exitVote(),
                 base.handling(), base.autoPlay(), base.ronBlocked(), base.riichiHan(), base.riichiSafeTiles(),
-                base.externalBots(), base.settlementTicks(), base.settlementSkippedSeats());
+                base.externalBots(), base.settlement(), base.transfers());
             var pieces = new ArrayList<RiichiTableScene.Piece>();
             for (int i = 0; i < base.wall().size(); i++) pieces.add(RiichiTableScene.wallPiece(view, i, true));
             pieces.addAll(RiichiTableScene.build(view).stream().filter(p -> p.area() != RiichiTableScene.Area.WALL).toList());

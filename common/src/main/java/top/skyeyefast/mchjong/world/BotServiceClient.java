@@ -10,6 +10,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -25,6 +26,7 @@ import top.skyeyefast.mchjong.engine.BotPosition;
 import top.skyeyefast.mchjong.engine.ExternalBot;
 import top.skyeyefast.mchjong.engine.RiichiGame;
 import top.skyeyefast.mchjong.engine.RiichiPreset;
+import top.skyeyefast.mchjong.engine.RiichiRules;
 import top.skyeyefast.mchjong.engine.RiichiSession;
 
 /** Nonblocking server-thread bridge to the administrator-configured bot service. */
@@ -43,8 +45,8 @@ public final class BotServiceClient {
     private final String[] errors = new String[4];
     private final String[] selectedBots = new String[4];
 
-    private record Settings(URI endpoint, Duration timeout) {}
-    private record Config(String endpoint, int timeoutMs) {}
+    private record Settings(URI endpoint, Duration timeout, boolean advice) {}
+    private record Config(String endpoint, int timeoutMs, boolean advice) {}
     private record Answer(int protocolVersion, String botId, UUID tableId, UUID sessionId,
                           int handNumber, int seat, long decision, int actionIndex) {}
     private record Pending(BotPosition position, CompletableFuture<HttpResponse<String>> future) {}
@@ -65,7 +67,7 @@ public final class BotServiceClient {
                 || endpoint.getHost() == null || endpoint.getUserInfo() != null || endpoint.getQuery() != null
                 || endpoint.getFragment() != null)
                 throw new IllegalArgumentException("invalid Bot Service endpoint");
-            settings = new Settings(endpoint, Duration.ofMillis(config.timeoutMs()));
+            settings = new Settings(endpoint, Duration.ofMillis(config.timeoutMs()), config.advice());
             Settings configured = settings;
             discoveryError = "discovering";
             HttpRequest request = HttpRequest.newBuilder(URI.create(endpoint + "/v1/bots"))
@@ -90,7 +92,7 @@ public final class BotServiceClient {
         }
     }
 
-    static List<ExternalBot> parseBots(String body) {
+    public static List<ExternalBot> parseBots(String body) {
         JsonObject root = JsonParser.parseString(body).getAsJsonObject();
         if (!root.has("protocol_version") || root.get("protocol_version").getAsInt() != 1)
             throw new IllegalStateException("incompatible Bot Service protocol version");
@@ -109,9 +111,9 @@ public final class BotServiceClient {
     }
 
     public static List<ExternalBot> availableBots() { return bots; }
-    static String requestBody(BotPosition position) { return JSON.toJson(position); }
+    public static String requestBody(BotPosition position) { return JSON.toJson(position); }
 
-    static int validatedIndex(BotPosition issued, String body) {
+    public static int validatedIndex(BotPosition issued, String body) {
         JsonObject fields = JsonParser.parseString(body).getAsJsonObject();
         for (String required : List.of("protocol_version", "bot_id", "table_id", "session_id",
             "hand_number", "seat", "decision", "action_index"))
@@ -129,6 +131,39 @@ public final class BotServiceClient {
             || answer.actionIndex() < 0 || answer.actionIndex() >= issued.legalActions().size())
             throw new IllegalStateException("Bot service returned a mismatched or illegal action");
         return answer.actionIndex();
+    }
+
+    /** Returns the service's availability for advice from the requested bot. */
+    public static String adviceError(String botId, RiichiRules rules) {
+        Settings configured = settings;
+        if (configured == null || !configured.advice()) return "disabled";
+        if ("incompatible_protocol".equals(discoveryError)) return discoveryError;
+        return bots.stream().anyMatch(bot -> bot.id().equals(botId) && bot.supports(rules))
+            ? null : "unavailable";
+    }
+
+    /** Sends a decision independently of the table's seat-bot request queues. */
+    public static CompletableFuture<HttpResponse<String>> requestDecision(BotPosition position) {
+        Settings configured = settings;
+        HttpRequest request = HttpRequest.newBuilder(URI.create(configured.endpoint() + "/v1/decisions"))
+            .timeout(configured.timeout()).header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(requestBody(position))).build();
+        return HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    public static int decisionIndex(BotPosition position, HttpResponse<String> response) {
+        if (response.statusCode() != 200) throw new IllegalStateException("HTTP " + response.statusCode());
+        return validatedIndex(position, response.body());
+    }
+
+    public static String decisionError(Throwable failure) {
+        Throwable reason = failure instanceof CompletionException ? failure.getCause() : failure;
+        String message = reason.getMessage();
+        if (reason instanceof HttpTimeoutException || "HTTP 504".equals(message)) return "timeout";
+        if (reason instanceof IllegalStateException && message != null
+            && (message.contains("protocol") || message.equals("HTTP 400"))) return "incompatible_protocol";
+        if ("HTTP 503".equals(message) || reason instanceof IOException) return "unavailable";
+        return "invalid_response";
     }
 
     BotServiceState state(RiichiSession game) {
@@ -164,10 +199,7 @@ public final class BotServiceClient {
                 if (!game.externalActionReady()) continue;
                 pending[seat] = null;
                 try {
-                    HttpResponse<String> response = current.future().join();
-                    if (response.statusCode() != 200)
-                        throw new IllegalStateException("HTTP " + response.statusCode());
-                    if (!game.actBot(seat, position.decision(), validatedIndex(position, response.body())))
+                    if (!game.actBot(seat, position.decision(), decisionIndex(position, current.future().join())))
                         throw new IllegalStateException("Decision expired");
                     errors[seat] = null;
                     continue;
@@ -175,21 +207,13 @@ public final class BotServiceClient {
                     LOGGER.warn("Bot Service decision failed for table {} seat {}", game.tableId(), seat, failure);
                     failedHand[seat] = position.handNumber();
                     failedDecision[seat] = position.decision();
-                    Throwable reason = failure instanceof CompletionException ? failure.getCause() : failure;
-                    errors[seat] = reason instanceof java.net.http.HttpTimeoutException ? "timeout"
-                        : reason instanceof IllegalStateException && (reason.getMessage().contains("protocol")
-                            || reason.getMessage().startsWith("HTTP 400")) ? "incompatible_protocol"
-                        : reason instanceof IllegalStateException && reason.getMessage().startsWith("HTTP 503") ? "unavailable"
-                        : reason instanceof IllegalStateException ? "invalid_response" : "unavailable";
+                    errors[seat] = decisionError(failure);
                 }
             }
             Settings configured = settings;
             if (pending[seat] != null || errors[seat] != null || configured == null
                 || bots.stream().noneMatch(bot -> bot.id().equals(position.botId()) && bot.supports(game.rules()))) continue;
-            HttpRequest request = HttpRequest.newBuilder(URI.create(configured.endpoint() + "/v1/decisions"))
-                .timeout(configured.timeout()).header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(requestBody(position))).build();
-            pending[seat] = new Pending(position, HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString()));
+            pending[seat] = new Pending(position, requestDecision(position));
         }
     }
 }

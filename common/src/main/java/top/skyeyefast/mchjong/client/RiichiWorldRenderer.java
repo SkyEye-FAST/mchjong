@@ -43,7 +43,7 @@ final class RiichiWorldRenderer {
                 tiles(pose, buffers, light, screen, Layer.BODY);
             }
             tiles(pose, buffers, light, screen, Layer.FACE);
-            if (automatic) TableIndicator.render(view, pose, buffers, light);
+            if (automatic) TableIndicator.render(view, pos, pose, buffers, light);
             RiichiDeposits.render(view, automatic, animation, animated, now, pose, buffers, collector, light);
             TableDice.renderWorld(view, pose, collector, light);
             if (glass) {

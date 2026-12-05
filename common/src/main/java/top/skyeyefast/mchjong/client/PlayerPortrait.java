@@ -30,27 +30,36 @@ final class PlayerPortrait {
     }
 
     static int draw(GuiGraphicsExtractor graphics, top.skyeyefast.mchjong.engine.TableParticipant player, int x, int y, int size) {
+        return draw(graphics, player, x, y, size, 1);
+    }
+
+    static int draw(GuiGraphicsExtractor graphics, top.skyeyefast.mchjong.engine.TableParticipant player, int x, int y, int size, float alpha) {
         if (player.id() == null) return 0;
-        return draw(graphics, player.entityBot(), player.bot(), player.name(), x, y, size);
+        return draw(graphics, player.entityBot(), player.bot(), player.name(), x, y, size, alpha);
     }
 
     static int draw(GuiGraphicsExtractor graphics, boolean entityBot, boolean bot, String name, int x, int y, int size) {
-        if (graphics != null) {
+        return draw(graphics, entityBot, bot, name, x, y, size, 1);
+    }
+
+    static int draw(GuiGraphicsExtractor graphics, boolean entityBot, boolean bot, String name, int x, int y, int size, float alpha) {
+        if (graphics != null && alpha > 0.03f) {
             if (entityBot) {
-                graphics.fill(x, y, x + size, y + size, MahjongUi.INPUT);
+                graphics.fill(x, y, x + size, y + size, MahjongUi.fade(MahjongUi.INPUT, alpha));
                 var companion = seatedCompanion(name);
                 if (companion != null) head(graphics, companion, x, y, size);
             } else if (bot) {
                 // Replays do not mark companions, so a computer player seated as a companion still shows her face.
                 var companion = seatedCompanion(name);
                 if (companion != null) {
-                    graphics.fill(x, y, x + size, y + size, MahjongUi.INPUT);
+                    graphics.fill(x, y, x + size, y + size, MahjongUi.fade(MahjongUi.INPUT, alpha));
                     head(graphics, companion, x, y, size);
-                } else graphics.blitSprite(RenderPipelines.GUI_TEXTURED, BOT, x, y, size, size);
+                } else graphics.blitSprite(RenderPipelines.GUI_TEXTURED, BOT, x, y, size, size, alpha);
             } else {
                 var connection = Minecraft.getInstance().getConnection();
                 var info = connection == null ? null : connection.getPlayerInfo(name);
-                PlayerFaceExtractor.extractRenderState(graphics, info == null ? DefaultPlayerSkin.getDefaultSkin() : info.getSkin(), x, y, size);
+                PlayerFaceExtractor.extractRenderState(graphics, info == null ? DefaultPlayerSkin.getDefaultSkin() : info.getSkin(),
+                    x, y, size, MahjongUi.fade(0xffffffff, alpha));
             }
         }
         return size + 4;

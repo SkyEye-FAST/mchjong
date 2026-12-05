@@ -23,6 +23,10 @@
     {
       "type": "patchouli:text",
       "text": "manual.mchjong.entry.controls.view.continued_1"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.controls.points"
     }
   ]
 }

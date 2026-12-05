@@ -10,12 +10,10 @@ import static top.skyeyefast.mchjong.engine.ZungJungAction.Type.*;
 
 /** Zung Jung match progression and hand acknowledgements. TableSession owns room authority. */
 public final class ZungJungSession extends TableSession {
-    private static final int SETTLEMENT_TICKS = 200;
     private static final int MAX_AGE = 14_400;
 
     private ZungJungGame game;
     private List<Integer> stock = List.of();
-    private int confirmed;
     private TimeControl timeControl = TimeControl.DEFAULT;
     private final List<TimeControl.Clock> clocks = new ArrayList<>();
     private int age;
@@ -91,7 +89,6 @@ public final class ZungJungSession extends TableSession {
         replay = new ReplayMatch(UUID.randomUUID(), tableId, now, now, recordedRoster(roster),
             variant(), false, new ZungJungReplay(List.of()));
         resetDecision(true);
-        confirmed = 0;
         lifecycle = Lifecycle.PLAYING;
         renewIncarnation();
     }
@@ -99,7 +96,6 @@ public final class ZungJungSession extends TableSession {
     @Override protected void clearMatch() {
         game = null;
         replay = null;
-        confirmed = 0;
         clocks.clear();
         age = 0;
     }
@@ -119,34 +115,22 @@ public final class ZungJungSession extends TableSession {
             archiveQueue.removeIf(match -> match.id().equals(replay.id()));
             archiveQueue.add(replay);
             if (complete) lifecycle = Lifecycle.FINISHED;
-            else if (!botOnlyMatch())
-                for (int bot = 0; bot < 4; bot++) if (participants[bot].bot) confirmed |= 1 << bot;
         }
         changed(false);
         return true;
     }
 
-    @Override public boolean confirmNextHand(UUID actor, UUID expectedTable, UUID expectedIncarnation, long decision) {
-        if (game == null || paused() || exitVote != null || game.phase() != ZungJungGame.Phase.HAND_END) return false;
-        int seat = authorize(actor, expectedTable, expectedIncarnation, decision, game.decision());
-        if (seat < 0 || (confirmed & 1 << seat) != 0) return false;
-        confirmed |= 1 << seat;
-        if (confirmed == 15) nextHand();
-        changed(false);
-        return true;
+    @Override protected int settlementPresentationTicks() {
+        if (game == null || game.result() == null) return -1;
+        var win = game.result().win();
+        return win == null ? 0 : SettlementTiming.receiptTicks(win.score().awards().size(), 1, false);
     }
 
     @Override public void tick() {
         if (!tickRoom()) return;
         if (game == null) { tickLobbyBots(); return; }
-        if (lifecycle == Lifecycle.FINISHED && !automatedMatchResult()) return;
+        if (tickSettlement()) return;
         age = Math.min(MAX_AGE, age + 1);
-        if (lifecycle == Lifecycle.FINISHED) { tickFinishedMatch(age, SETTLEMENT_TICKS); return; }
-        if (game.phase() == ZungJungGame.Phase.HAND_END) {
-            if (age >= debug.resultTicks(SETTLEMENT_TICKS)) { nextHand(); changed(false); }
-            else if (age % 10 == 0) changed(false);
-            return;
-        }
         tickTurns(List.of(0, 1, 2, 3), clocks, () -> age, game::actions, this::clockActive,
             action -> action.type() == PASS || manual && game.physicalPhase(),
             action -> action.type() == DISCARD ? action.tiles().get(0) : Tile.ABSENT,
@@ -199,10 +183,9 @@ public final class ZungJungSession extends TableSession {
         }
     }
 
-    private void nextHand() {
+    @Override protected void nextHand() {
         if (!game.nextHand(debug.wallSeed(seed + ZungJungGame.WALL_SEED_STEP * game.handNumber(), game.handNumber())))
             throw new IllegalStateException("Cannot advance Zung Jung hand");
-        confirmed = 0;
         resetDecision(true);
     }
 
@@ -248,13 +231,12 @@ public final class ZungJungSession extends TableSession {
             visibleClocks.add(new TimeControl.Clock(clock.moveTicks(), clock.reserveTicks(), clockActive(seat)));
         }
         boolean blocked = paused() || exitVote != null;
-        return new View(tableId, incarnation, revision, participants(), seated(), confirmed, blocked, visibleClocks,
-            game.phase() == ZungJungGame.Phase.HAND_END ? Math.max(0, debug.resultTicks(SETTLEMENT_TICKS) - age) : 0,
+        return new View(tableId, incarnation, revision, participants(), seated(), blocked, visibleClocks,
             ZungJungView.project(game, viewerSeat(recipient), !blocked, false));
     }
 
     public State save() {
-        return new State(State.FORMAT, saveRoom(), stock, confirmed, timeControl, clocks, age, manualTimeout,
+        return new State(State.FORMAT, saveRoom(), stock, timeControl, clocks, age, manualTimeout,
             game == null ? null : game.save(), replay, archiveQueue);
     }
 
@@ -263,7 +245,6 @@ public final class ZungJungSession extends TableSession {
         var session = new ZungJungSession(state.room().tableId(), state.room().seed());
         session.restoreRoom(state.room());
         session.stock = state.stock();
-        session.confirmed = state.confirmed();
         session.timeControl = state.timeControl();
         session.clocks.addAll(state.clocks());
         session.age = state.age();
@@ -287,7 +268,6 @@ public final class ZungJungSession extends TableSession {
         var startingPoints = earlier == 0 ? List.of(0, 0, 0, 0) : hands.get(earlier - 1).finalPoints();
         if (replay.complete() != complete
             || (lifecycle == Lifecycle.FINISHED) != complete
-            || confirmed != 0 && game.phase() != ZungJungGame.Phase.HAND_END
             || !replay.participants().equals(recordedRoster(roster(participants())))
             || !hands.isEmpty() && hands.get(0).manual() != manual
             || !game.save().deal().startingPoints().equals(startingPoints)
@@ -295,7 +275,7 @@ public final class ZungJungSession extends TableSession {
             throw new IllegalArgumentException("Zung Jung table and replay histories disagree");
     }
 
-    public record State(int format, TableSession.State room, List<Integer> stock, int confirmed,
+    public record State(int format, TableSession.State room, List<Integer> stock,
                         TimeControl timeControl, List<TimeControl.Clock> clocks, int age, boolean manualTimeout,
                         ZungJungGameState game, ReplayMatch replay, List<ReplayMatch> archiveQueue) {
         public static final int FORMAT = 1;
@@ -308,19 +288,19 @@ public final class ZungJungSession extends TableSession {
             archiveQueue = List.copyOf(archiveQueue);
             boolean active = game != null;
             if (format != FORMAT || room.variant() != ZungJungDefinition.ZUNG_JUNG || room.capacity() != 4
-                || confirmed < 0 || confirmed >= 15 || age < 0 || age > MAX_AGE || clocks.size() != (active ? 4 : 0)
+                || age < 0 || age > MAX_AGE || clocks.size() != (active ? 4 : 0)
                 || clocks.stream().anyMatch(clock -> clock.active() || clock.moveTicks() < 0 || clock.reserveTicks() < 0
                     || clock.moveTicks() > timeControl.moveSeconds() * 20 || clock.reserveTicks() > timeControl.reserveSeconds() * 20)
                 || manualTimeout && !room.manual() || !stock.isEmpty() && !ZungJungWall.validStock(stock)
                 || (room.lifecycle() == Lifecycle.LOBBY) == active || (replay != null) != active
                 || active && (game.manual() != room.manual() || !game.stock().equals(stock))
-                || !active && (age != 0 || confirmed != 0))
+                || !active && age != 0)
                 throw new IllegalArgumentException("Invalid Zung Jung table save");
         }
     }
 
     public record View(UUID tableId, UUID incarnation, long revision, List<TableParticipant> participants,
-                       int seated, int confirmed, boolean paused, List<TimeControl.Clock> clocks, int settlementTicks,
+                       int seated, boolean paused, List<TimeControl.Clock> clocks,
                        ZungJungView game) {
         public View {
             Objects.requireNonNull(tableId);
@@ -328,18 +308,12 @@ public final class ZungJungSession extends TableSession {
             Objects.requireNonNull(game);
             participants = roster(participants);
             clocks = List.copyOf(clocks);
-            if (revision < 1 || seated < 0 || seated > 15 || confirmed < 0 || confirmed >= 15
-                || confirmed != 0 && game.phase() != ZungJungGame.Phase.HAND_END || game.viewerSeat() == -2
+            if (revision < 1 || seated < 0 || seated > 15 || game.viewerSeat() == -2
                 || game.viewerSeat() >= 0 && (seated & 1 << game.viewerSeat()) == 0
-                || paused && !game.actions().isEmpty() || clocks.size() != 4 || settlementTicks < 0
-                || settlementTicks > SETTLEMENT_TICKS || clocks.stream().anyMatch(clock -> clock.moveTicks() < 0
+                || paused && !game.actions().isEmpty() || clocks.size() != 4
+                || clocks.stream().anyMatch(clock -> clock.moveTicks() < 0
                     || clock.reserveTicks() < 0 || paused && clock.active()))
                 throw new IllegalArgumentException("Invalid Zung Jung table view");
-        }
-
-        public boolean canConfirmNextHand() {
-            return !paused && game.viewerSeat() >= 0 && game.phase() == ZungJungGame.Phase.HAND_END
-                && (confirmed & 1 << game.viewerSeat()) == 0;
         }
     }
 

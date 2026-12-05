@@ -47,6 +47,7 @@ public final class RiichiTableScene {
             }
         }
         double top = TableGeometry.FELT_Y;
+        boolean openHands = view.openHands() && !view.exhaustiveDraw();
         for (int seat = 0; seat < view.seats().size(); seat++) {
             RiichiView.Seat player = view.seats().get(seat);
             var melds = new ArrayList<MeldLayout>(player.melds().size());
@@ -71,7 +72,7 @@ public final class RiichiTableScene {
                 boolean drawn = separateDraw && i == player.hand().size() - 1;
                 boolean declaration = view.focus() != null && view.focus().declaration()
                     && view.focus().seat() == seat && view.focus().index() == i;
-                boolean flat = player.exposed() || declaration || view.openHands();
+                boolean flat = player.exposed() || declaration || openHands;
                 result.add(piece(declaration ? view.focus().tile() : player.hand().get(i), seat, Area.HAND, i,
                     left + i * HAND_STEP + (drawn ? DRAW_GAP : 0), top + (flat ? FLAT_CENTER : DIMENSIONS.height() / 2), HAND_Z, 0, flat, false));
             }

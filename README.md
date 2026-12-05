@@ -208,6 +208,9 @@ rule preset they support. Keep the default scoring-award selection for these
 opponents. If the service fails, the room displays an error and the affected
 opponent waits rather than being replaced by a built-in opponent.
 
+Set `"advice": true` in the same file to let seated players request advice from
+compatible service bots through a client add-on. The option defaults to false.
+
 ## Replays
 
 Open Replays at the table or run `/mchjong replays` to browse matches in which

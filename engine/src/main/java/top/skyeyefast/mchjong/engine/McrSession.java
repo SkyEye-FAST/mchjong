@@ -11,8 +11,6 @@ public final class McrSession extends TableSession {
     private McrGame game;
     @Override protected long matchDecision() { return game == null ? decision : game.decision(); }
     private List<Integer> stock = List.of();
-    private int confirmed;
-    static final int SETTLEMENT_TICKS = 200;
     private TimeControl timeControl = TimeControl.DEFAULT;
     private List<TimeControl.Clock> clocks = new ArrayList<>();
     private int age;
@@ -55,7 +53,6 @@ public final class McrSession extends TableSession {
         session.restoreRoom(state.room());
         session.stock = state.stock();
         session.game = state.game() == null ? null : McrGame.restore(state.game());
-        session.confirmed = state.confirmed();
         session.timeControl = state.timeControl();
         session.clocks = new ArrayList<>(state.clocks());
         session.age = state.age();
@@ -83,8 +80,6 @@ public final class McrSession extends TableSession {
             if (game.phase() == McrGame.Phase.HAND_END || game.phase() == McrGame.Phase.MATCH_END) finishReplay();
         }
         if (game.decision() != decision) resetDecision(false);
-        if (game.phase() == McrGame.Phase.HAND_END && !botOnlyMatch())
-            for (int bot = 0; bot < 4; bot++) if (participants[bot].bot) confirmed |= 1 << bot;
         if (game.phase() == McrGame.Phase.MATCH_END) lifecycle = Lifecycle.FINISHED;
         if (recorder == null && replay != null && game.initialHands() != null && game.result() == null)
             recorder = new McrReplayRecorder(game);
@@ -92,15 +87,9 @@ public final class McrSession extends TableSession {
         return true;
     }
 
-    /** Explicit confirmations may finish the server-timed reading period early. */
-    @Override public boolean confirmNextHand(UUID actor, UUID expectedTable, UUID expectedIncarnation, long decision) {
-        if (game == null || paused() || exitVote != null) return false;
-        int seat = authorize(actor, expectedTable, expectedIncarnation, decision, game.decision());
-        if (seat < 0 || game.phase() != McrGame.Phase.HAND_END || (confirmed & (1 << seat)) != 0) return false;
-        confirmed |= 1 << seat;
-        if (confirmed == 15) nextHand();
-        changed(false);
-        return true;
+    @Override protected int settlementPresentationTicks() {
+        if (game == null || game.result() == null) return -1;
+        return game.result() instanceof McrSettlement.Win win ? SettlementTiming.receiptTicks(win.score().fans().size(), 1, false) : 0;
     }
 
     public boolean equipped() { return Tile.validStandard144Set(stock); }
@@ -146,7 +135,6 @@ public final class McrSession extends TableSession {
             MahjongVariant.MCR, false, new McrReplay(List.of()));
         recorder = manual ? null : new McrReplayRecorder(game);
         resetDecision(true);
-        confirmed = 0;
         lifecycle = Lifecycle.PLAYING;
         renewIncarnation();
     }
@@ -155,7 +143,6 @@ public final class McrSession extends TableSession {
         game = null;
         replay = null;
         recorder = null;
-        confirmed = 0;
         clocks.clear();
         age = 0;
     }
@@ -163,14 +150,8 @@ public final class McrSession extends TableSession {
     public void tick() {
         if (!tickRoom()) return;
         if (game == null) { tickLobbyBots(); return; }
-        if (lifecycle == Lifecycle.FINISHED && !automatedMatchResult()) return;
+        if (tickSettlement()) return;
         age = Math.min(14_400, age + 1);
-        if (lifecycle == Lifecycle.FINISHED) { tickFinishedMatch(age, SETTLEMENT_TICKS); return; }
-        if (game.phase() == McrGame.Phase.HAND_END) {
-            if (age >= debug.resultTicks(SETTLEMENT_TICKS)) nextHand();
-            if (age % 10 == 0) changed(false);
-            return;
-        }
         tickTurns(List.of(0, 1, 2, 3), clocks, () -> age, game::actions, this::clockActive,
             action -> action.type() == McrAction.Type.PASS || manual && game.physicalPhase(),
             action -> action.type() == McrAction.Type.DISCARD ? action.tiles().get(0) : Tile.ABSENT,
@@ -221,10 +202,9 @@ public final class McrSession extends TableSession {
         }
     }
 
-    private void nextHand() {
+    @Override protected void nextHand() {
         game.nextHand(debug.wallSeed(seed + McrGame.WALL_SEED_STEP * game.handNumber(), game.handNumber()));
         if (replay != null) recorder = manual ? null : new McrReplayRecorder(game);
-        confirmed = 0;
         resetDecision(true);
         changed(false);
     }
@@ -267,13 +247,12 @@ public final class McrSession extends TableSession {
             var clock = clocks.get(seat);
             visibleClocks.add(new TimeControl.Clock(clock.moveTicks(), clock.reserveTicks(), clockActive(seat)));
         }
-        return new View(tableId, incarnation, revision, participants(), seated(), confirmed, paused() || exitVote != null,
-            visibleClocks, game.phase() == McrGame.Phase.HAND_END ? Math.max(0, debug.resultTicks(SETTLEMENT_TICKS) - age) : 0,
+        return new View(tableId, incarnation, revision, participants(), seated(), paused() || exitVote != null, visibleClocks,
             McrView.project(game, viewerSeat(recipient), !paused() && exitVote == null));
     }
 
     public State save() {
-        return new State(State.FORMAT, saveRoom(), stock, confirmed, timeControl, clocks, age, game == null ? null : game.save(), manualTimeout,
+        return new State(State.FORMAT, saveRoom(), stock, timeControl, clocks, age, game == null ? null : game.save(), manualTimeout,
             replay, recorder == null ? null : recorder.save(), archiveQueue);
     }
 
@@ -288,7 +267,7 @@ public final class McrSession extends TableSession {
     public void acknowledgeReplay(UUID id) { archiveQueue.removeIf(match -> match.id().equals(id)); }
 
     /** A private envelope, not a wire view. No mount state or reusable request incarnation is persisted. */
-    public record State(int format, TableSession.State room, List<Integer> stock, int confirmed,
+    public record State(int format, TableSession.State room, List<Integer> stock,
                         TimeControl timeControl, List<TimeControl.Clock> clocks, int age, McrGameState game, boolean manualTimeout,
                         ReplayMatch replay, McrReplayRecorder.State recorder, List<ReplayMatch> archiveQueue) {
         public static final int FORMAT = 10;
@@ -308,7 +287,6 @@ public final class McrSession extends TableSession {
             if (room.variant() != MahjongVariant.MCR || room.capacity() != 4 || manualTimeout && !room.manual()
                 || game != null && game.manual() != room.manual()
                 || !stock.isEmpty() && !Tile.validStandard144Set(stock)
-                || confirmed < 0 || confirmed >= 15 || confirmed != 0 && (game == null || game.phase() != McrGame.Phase.HAND_END)
                 || (room.lifecycle() == Lifecycle.LOBBY) != (game == null)
                 || recorder != null && (replay == null || game == null || game.result() != null || recorder.number() != game.handNumber())
                 || game != null && (!Tile.validStandard144Set(stock)
@@ -320,25 +298,19 @@ public final class McrSession extends TableSession {
 
     /** Identity-bound recipient projection. Access to private game state is never part of this contract. */
     public record View(UUID tableId, UUID incarnation, long revision, List<TableParticipant> participants,
-                       int seated, int confirmed, boolean paused, List<TimeControl.Clock> clocks, int settlementTicks, McrView game) {
+                       int seated, boolean paused, List<TimeControl.Clock> clocks, McrView game) {
         public View {
             Objects.requireNonNull(tableId);
             Objects.requireNonNull(incarnation);
             participants = roster(participants);
             Objects.requireNonNull(game);
             clocks = List.copyOf(clocks);
-            if (revision < 1 || seated < 0 || seated > 15 || confirmed < 0 || confirmed >= 15
-                || confirmed != 0 && game.phase() != McrGame.Phase.HAND_END
+            if (revision < 1 || seated < 0 || seated > 15
                 || game.viewerSeat() >= 0 && (seated & (1 << game.viewerSeat())) == 0
-                || paused && !game.actions().isEmpty() || clocks.size() != 4 || settlementTicks < 0
-                || settlementTicks > SETTLEMENT_TICKS || clocks.stream().anyMatch(clock -> clock.moveTicks() < 0
+                || paused && !game.actions().isEmpty() || clocks.size() != 4
+                || clocks.stream().anyMatch(clock -> clock.moveTicks() < 0
                     || clock.reserveTicks() < 0 || paused && clock.active()))
                 throw new IllegalArgumentException("Invalid MCR session view");
-        }
-
-        public boolean canConfirmNextHand() {
-            return !paused && game.viewerSeat() >= 0 && game.phase() == McrGame.Phase.HAND_END
-                && (confirmed & (1 << game.viewerSeat())) == 0;
         }
     }
 

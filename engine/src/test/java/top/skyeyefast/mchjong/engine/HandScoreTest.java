@@ -54,7 +54,7 @@ class HandScoreTest {
         var win = new ReplayHand.Win(1, 0, 4, score, deltas, -1, 0, 0, 0, 0, 0, 0);
         var recorded = new ReplayHand(hand.number(), hand.round(), hand.dealer(), hand.honba(), hand.sticks(),
             hand.initialPoints(), hand.initialHands(), hand.initialDora(), hand.wall(), hand.events(), hand.decisions(),
-            hand.finalSeats(), List.of(win), hand.result(), deltas, hand.dora(), hand.ura(), hand.finalScores(), hand.finalRanks());
+            hand.finalSeats(), List.of(win), hand.result(), deltas, hand.dora(), hand.ura(), hand.finalScores(), hand.finalRanks(), hand.transfers());
         return new ReplayMatch(source.id(), source.tableId(), source.startedAt(), source.updatedAt(), source.participants(),
             source.variant(), false, new RiichiReplay(source.payload(RiichiReplay.class).rules(), 0, source.payload(RiichiReplay.class).redFives(), List.of(recorded)));
     }

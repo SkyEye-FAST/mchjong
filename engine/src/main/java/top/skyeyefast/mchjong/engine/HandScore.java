@@ -20,4 +20,24 @@ public record HandScore(int han, int fu, int yakuman, int ron, int tsumoDealer, 
     }
 
     public boolean hasYaku(String name) { return yaku.stream().anyMatch(value -> value.name().equals(name)); }
+
+    /** Hand points received by {@code winner} before honba payments and riichi deposits. */
+    public int handPoints(int winner, int dealer, int players, boolean tsumo) {
+        if (yakuman > 0) {
+            if (!tsumo) return yakuman * (winner == dealer ? 48000 : 32000);
+            int dealerPay = yakuman * 16000;
+            int childPay = yakuman * (winner == dealer ? 16000 : 8000);
+            return totalTsumo(winner, dealer, players, dealerPay, childPay);
+        }
+        if (!tsumo) return ron;
+        return totalTsumo(winner, dealer, players, tsumoDealer, tsumoChild);
+    }
+
+    private static int totalTsumo(int winner, int dealer, int players, int dealerPay, int childPay) {
+        int total = 0;
+        for (int payer = 0; payer < players; payer++) {
+            if (payer != winner) total += payer == dealer ? dealerPay : childPay;
+        }
+        return total;
+    }
 }

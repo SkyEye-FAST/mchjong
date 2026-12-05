@@ -137,8 +137,9 @@ internal object RiichiSettlement {
             }
         } else if (count > 0 && count < game.rules.players()) {
             val pool = if (game.rules.sanma()) 2000 else 3000
-            for (seat in 0 until game.rules.players()) {
-                game.players[seat].points += if (tenpai[seat]) pool / count else -pool / (game.rules.players() - count)
+            val payment = pool / (count * (game.rules.players() - count))
+            for (payer in 0 until game.rules.players()) if (!tenpai[payer]) {
+                for (receiver in 0 until game.rules.players()) if (tenpai[receiver]) transfer(game, payer, receiver, payment)
             }
         }
         finish(game, tenpai[game.dealer], true, false, if (nagashi.isEmpty()) "exhaustive" else "nagashi", before)
@@ -162,8 +163,10 @@ internal object RiichiSettlement {
 
     private fun transfer(game: RiichiGame, payer: Int, recipient: Int, points: Int) {
         if (payer == recipient || points < 0) throw IllegalStateException("Invalid point transfer")
+        if (points == 0) return
         game.players[payer].points -= points
         game.players[recipient].points += points
+        game.transfers.add(PointTransfer(payer, recipient, points.toLong()))
     }
 
     private fun points(game: RiichiGame): IntArray = IntArray(game.players.size) { game.players[it].points }

@@ -98,7 +98,7 @@ class TenhouFormatTest {
             seats.add(new RiichiView.Seat(false, "Player " + seat, true,false,false,points.get(seat),tiles,-2,List.of(),List.of(),List.of(),false,false,false));
         }
         ReplayHand hand = new ReplayHand(1,round,dealer,0,0,points,hands,List.of(132),wall(rules),events,List.of(),seats,
-            List.of(),result,Collections.nCopies(count,0),List.of(132),List.of(),List.of(),List.of());
+            List.of(),result,Collections.nCopies(count,0),List.of(132),List.of(),List.of(),List.of(),List.of());
         return new ReplayMatch(UUID.randomUUID(), UUID.randomUUID(), 1, 2, participants, MahjongVariant.RIICHI, false,
             new RiichiReplay(rules.config(), dealer, rules.defaultRedFives(), List.of(hand)));
     }

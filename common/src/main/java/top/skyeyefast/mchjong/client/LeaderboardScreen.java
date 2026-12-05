@@ -107,16 +107,23 @@ public final class LeaderboardScreen extends Screen {
             MahjongUi.text(g, font, requirement, left + span / 2, top + 12, span / 2 - 12, MahjongUi.MUTED, false, true);
             if (current.entries().isEmpty())
                 MahjongUi.text(g, font, Component.translatable("leaderboard.mchjong.empty"), left, listTop + 12, span, MahjongUi.MUTED, true);
+            MahjongUi.scissor(g, left, listTop, left + span, listTop + rows * ROW);
             for (int row = 0; row < rows && page * rows + row < current.entries().size(); row++) {
                 var entry = current.entries().get(page * rows + row);
-                float enter = UiMotion.progress(UiMotion.stagger(changed, row, 45), UiMotion.SLIDE);
+                float enter = UiMotion.progress(UiMotion.stagger(changed, row, UiMotion.STAGGER), UiMotion.SLIDE);
+                float alpha = UiMotion.alpha(enter), offset = UiMotion.slideOffset(enter, 28);
+                if (alpha <= 0.03f) continue;
                 int y = listTop + row * ROW;
-                boolean hovered = mouseX >= left && mouseX < left + span && mouseY >= y && mouseY < y + ROW;
-                entry(g, entry, current.category(), left + UiMotion.slide(enter, 28), y, hovered, false);
+                boolean hovered = mouseX >= left + offset && mouseX < left + span && mouseY >= y && mouseY < y + ROW;
+                g.pose().pushMatrix();
+                g.pose().translate(offset, 0);
+                entry(g, entry, current.category(), left, y, hovered, false, alpha);
+                g.pose().popMatrix();
             }
+            g.disableScissor();
             if (current.own() != null) {
                 int y = listTop + rows * ROW + 6;
-                entry(g, current.own(), current.category(), left, y, mouseY >= y && mouseY < y + ROW && mouseX >= left && mouseX < left + span, true);
+                entry(g, current.own(), current.category(), left, y, mouseY >= y && mouseY < y + ROW && mouseX >= left && mouseX < left + span, true, 1);
             }
         }
         super.extractRenderState(g, mouseX, mouseY, partialTick);
@@ -126,24 +133,24 @@ public final class LeaderboardScreen extends Screen {
      * One ranking row on its own groove, the viewer's red: the place, large and in its medal color for the first three,
      * the name, the qualifying matches and the value.
      */
-    private void entry(GuiGraphicsExtractor g, LeaderboardView.Entry entry, LeaderboardView.Category category, int x, int y, boolean hovered, boolean own) {
+    private void entry(GuiGraphicsExtractor g, LeaderboardView.Entry entry, LeaderboardView.Category category, int x, int y, boolean hovered, boolean own, float alpha) {
         int position = entry.position(), height = ROW - 4;
-        if (own) MahjongUi.ownGroove(g, x, y, span, height);
-        else MahjongUi.groove(g, x, y, span, height);
-        if (hovered && !own) g.fill(x + 1, y + 1, x + span - 1, y + height - 1, MahjongUi.HOVER);
+        if (own) MahjongUi.ownGroove(g, x, y, span, height, alpha);
+        else MahjongUi.groove(g, x, y, span, height, alpha);
+        if (hovered && !own) g.fill(x + 1, y + 1, x + span - 1, y + height - 1, MahjongUi.fade(MahjongUi.HOVER, alpha));
         var place = Component.literal(Integer.toString(position));
-        if (position <= 3) MahjongUi.big(g, font, place, x + 15, y + (height - 16) / 2, MahjongUi.rankColor(position), 2, 0);
-        else MahjongUi.big(g, font, place, x + 15, y + (height - 8) / 2, MahjongUi.MUTED, 1, 0);
+        if (position <= 3) MahjongUi.big(g, font, place, x + 15, y + (height - 16) / 2, MahjongUi.fade(MahjongUi.rankColor(position), alpha), 2, 0);
+        else MahjongUi.big(g, font, place, x + 15, y + (height - 8) / 2, MahjongUi.fade(MahjongUi.MUTED, alpha), 1, 0);
         int face = height - 6;
-        PlayerPortrait.draw(g, false, false, entry.name(), x + 32, y + 3, face);
+        PlayerPortrait.draw(g, false, false, entry.name(), x + 32, y + 3, face, alpha);
         String value = StatisticsLabels.value(category, entry.value());
         int valueWidth = MahjongUi.big(g, font, Component.literal(value), x + span - 10, y + (height - 16) / 2,
-            position == 1 ? MahjongUi.ACCENT : MahjongUi.TEXT, 2, 1);
+            MahjongUi.fade(position == 1 ? MahjongUi.ACCENT : MahjongUi.TEXT, alpha), 2, 1);
         Component matches = CountedText.of("profile.mchjong.matches", 0, entry.matches());
         int matchesWidth = font.width(matches);
-        MahjongUi.text(g, font, matches, x + span - 22 - valueWidth - matchesWidth, y + (height - 8) / 2, matchesWidth, MahjongUi.MUTED, false, true);
+        MahjongUi.text(g, font, matches, x + span - 22 - valueWidth - matchesWidth, y + (height - 8) / 2, matchesWidth, MahjongUi.fade(MahjongUi.MUTED, alpha), false, true);
         int nameX = x + 40 + face;
         MahjongUi.text(g, font, Component.literal(entry.name()), nameX, y + (height - 8) / 2, x + span - 30 - valueWidth - matchesWidth - nameX,
-            MahjongUi.TEXT, false, true);
+            MahjongUi.fade(MahjongUi.TEXT, alpha), false, true);
     }
 }

@@ -21,6 +21,10 @@ import top.skyeyefast.mchjong.client.ClientVariantModule;
 import top.skyeyefast.mchjong.item.MahjongSupplies;
 import top.skyeyefast.mchjong.item.TileData;
 import top.skyeyefast.mchjong.item.TileMaterial;
+import top.skyeyefast.mchjong.client.ClientBotAdvice;
+import top.skyeyefast.mchjong.network.BotAdviceNetworking;
+import top.skyeyefast.mchjong.network.BotAdviceReply;
+import top.skyeyefast.mchjong.network.BotAdviceRequest;
 import top.skyeyefast.mchjong.network.RiichiActionPayload;
 import top.skyeyefast.mchjong.network.RiichiControlPayload;
 import top.skyeyefast.mchjong.network.TableNetworking;
@@ -131,7 +135,12 @@ public final class MchjongNeoForge {
     }
 
     private void payloads(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("21");
+        var registrar = event.registrar("22");
+        registrar.playToServer(BotAdviceRequest.TYPE, BotAdviceRequest.CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player) BotAdviceNetworking.receive(player, payload);
+        });
+        registrar.playToClient(BotAdviceReply.TYPE, BotAdviceReply.CODEC,
+            (payload, context) -> ClientBotAdvice.receive(payload));
         registrar.playToClient(VariantListPayload.TYPE, VariantListPayload.CODEC,
             (payload, context) -> ClientVariantDefinitions.receive(payload, context.connection()));
         registrar.playToServer(top.skyeyefast.mchjong.network.VoiceChoicePayload.TYPE, top.skyeyefast.mchjong.network.VoiceChoicePayload.CODEC,

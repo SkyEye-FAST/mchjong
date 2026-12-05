@@ -182,6 +182,8 @@ class TaiwanReplayTest {
             val game=room.game()
             if (game.phase == TaiwanGame.Phase.FINISHED) {
                 room=TaiwanCodec.restoreSession(TaiwanCodec.saveSession(room)); mount(); restores++
+                if (game.settlement!!.winner != null)
+                    assertTrue(room.acknowledgeSettlement(players[0].id,room.tableId(),room.incarnation(),room.game().decision))
                 assertTrue(room.confirmNextHand(players[0].id,room.tableId(),room.incarnation(),room.game().decision))
             } else {
                 val view=room.view(players[0].id).game()

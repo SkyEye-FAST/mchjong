@@ -101,7 +101,7 @@ public final class TableNetworking {
             table.configureVisibility(player, payload);
     }
 
-    private static boolean canReach(ServerPlayer player, net.minecraft.core.BlockPos pos) {
+    static boolean canReach(ServerPlayer player, net.minecraft.core.BlockPos pos) {
         return player.isAlive() && !player.isSpectator()
             && player.level().getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
             && player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 36;

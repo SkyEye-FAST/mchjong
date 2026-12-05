@@ -33,8 +33,9 @@ materials and from tile thickness, not from staggered or slanted layouts:
   box, fill or chip. Large text is the vanilla font scaled by whole numbers with
   the vanilla drop shadow (`big`), never outlined. Distinguish statuses and
   names inside a sentence by color. Gains and losses use the positive and
-  negative colors; ranks use the rank colors; brass marks first place, focus and
-  names set apart inside text.
+  negative colors, and point differences from the viewer use the lead blue color
+  for a lead and the negative color for a deficit; ranks use the rank colors;
+  brass marks first place, focus and names set apart inside text.
 - **Receipts and seals.** Scoring rows of a win sit on an ivory receipt with ink
   text. A hand grade is a red seal stamped beside the points.
 - **Portraits.** A portrait fills its square and has no frame: players show

@@ -72,8 +72,12 @@ public final class TileGui {
         graphics.pose().translate(x, y);
         if (depth > 0) {
             int w = sideways ? height : width, h = sideways ? width : height;
-            graphics.fill(0, h, w, h + depth, shade(bodyColor, .92));
-            graphics.fill(0, h + depth - Math.max(1, depth / 3), w, h + depth, backColor);
+            int backDepth = Math.max(1, depth / 3);
+            int bodyDepth = depth - backDepth;
+            if (bodyDepth > 0) blitTinted(graphics, TileRenderTypes.bodyTexture(material), 0, h, w, bodyDepth,
+                16, Math.clamp(Math.round(16f * bodyDepth / Math.max(1, h)), 1, 16), shade(bodyColor, .92));
+            blitTinted(graphics, TileRenderTypes.backTexture(material, dye), 0, h + depth - backDepth, w, backDepth,
+                16, Math.clamp(Math.round(16f * backDepth / Math.max(1, h)), 1, 16), backColor);
         }
         if (sideways) {
             graphics.pose().translate(height, 0);
@@ -103,6 +107,12 @@ public final class TileGui {
         if (dimmed) graphics.fill(1, 1, width - 1, height - 1, 0x660b1418);
         graphics.outline(0, 0, width, height, marked ? 0xffffbd51 : 0xffa99c80);
         graphics.pose().popMatrix();
+    }
+
+    private static void blitTinted(GuiGraphicsExtractor graphics, Identifier texture, int x, int y, int width, int height,
+                                   int uWidth, int vHeight, int color) {
+        graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, texture,
+            x, y, 0, 0, width, height, uWidth, vHeight, 16, 16, color);
     }
 
     private static int shade(int color, double scale) {

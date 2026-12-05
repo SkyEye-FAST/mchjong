@@ -108,9 +108,8 @@ public final class ScoreAnnouncements {
 
     /** A finite server fallback also covers missing/disconnected presentation clients. */
     public static int maximumTicks(List<RiichiView.Win> wins) {
-        if (wins.isEmpty()) return RiichiGame.SETTLEMENT_TICKS;
-        int recordings = 1; // Opening ron/tsumo, then every winner's rows and final grade.
-        for (var win : wins) recordings += win.score().yaku().size() + Math.min(4, win.score().dora()) + 2;
-        return RiichiGame.SETTLEMENT_TICKS + recordings * (MAX_VOICE_MILLIS / 50 + 10);
+        int rows = 0;
+        for (var win : wins) rows += win.score().yaku().size() + Math.min(4, win.score().dora());
+        return SettlementTiming.receiptTicks(rows, wins.size(), true);
     }
 }

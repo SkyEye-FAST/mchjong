@@ -141,6 +141,7 @@ public final class McrCodec {
     // Gson defaults missing primitive record fields to zero/false. Saves must be complete,
     // including explicit nulls, so a missing seed or stop-win field cannot change resumed play.
     private static void requireFields(JsonElement value, Type type) {
+        if (type == McrSession.State.class && value.isJsonObject()) TableSessionCodec.restoreSettlementFields(value, McrSession.State.class);
         if (value.isJsonNull()) return;
         if (ReplayJson.requireFields(value, type, McrCodec::requireFields)) return;
         if (type instanceof ParameterizedType list && list.getRawType() == java.util.List.class) {

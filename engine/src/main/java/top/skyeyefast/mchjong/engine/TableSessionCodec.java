@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonPrimitive;
@@ -88,6 +89,25 @@ public final class TableSessionCodec {
 
     private static void checkStateSize(JsonObject state) {
         if (JSON.toJson(state).length() > MAX_CHARS) throw new IllegalArgumentException("Table session exceeds its size limit");
+    }
+
+    /** Earlier saves stored settlement progress in the variant's state. Resume the result with the shared clock. */
+    static void restoreSettlementFields(JsonElement value, Class<?> type) {
+        var state = value.getAsJsonObject();
+        if (!state.has("room") || !state.get("room").isJsonObject()) return;
+        var room = state.getAsJsonObject("room");
+        if (room.has("settlement")) return;
+        room.add("settlement", JsonNull.INSTANCE);
+        if (type != RiichiSession.State.class) {
+            state.remove("confirmed");
+        } else if (state.has("game") && state.get("game").isJsonObject()) {
+            var game = state.getAsJsonObject("game");
+            game.remove("presentedDecision");
+            game.remove("presentedSeats");
+            game.remove("skippedDecision");
+            game.remove("skippedSeats");
+            if (!game.has("transfers")) game.add("transfers", new JsonArray());
+        }
     }
 
     private static void restoreHistory(JsonObject state, VariantDefinition definition, JsonObject histories) {

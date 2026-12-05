@@ -39,7 +39,6 @@ public interface ChineseClientDefinition extends ClientVariantDefinition {
     }
 
     default Screen resultsScreen(BlockPos pos, boolean immersive) { return new ChineseResultsScreen(this, pos, immersive); }
-    default String confirmedKey() { return "ui.mchjong.confirmed"; }
 
     default Consumer<Boolean> rulesRefresh(Screen screen, BlockPos pos) { return null; }
 
@@ -73,7 +72,7 @@ public interface ChineseClientDefinition extends ClientVariantDefinition {
                 piece -> active == null ? 0 : active.highlight(piece),
                 piece -> active != null && active.selected(piece), animation, now,
                 piece -> active == null ? Vec3.ZERO : active.handlingOffset(piece));
-            if (automatic) TableIndicator.render(model, pose, buffers, light);
+            if (automatic) TableIndicator.render(model, pos, pose, buffers, light);
             TableDice.renderWorld(model, pose, collector, light);
         };
     }

@@ -7,7 +7,6 @@ import java.util.UUID;
 import java.util.stream.IntStream;
 import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.TableRoomView;
-import top.skyeyefast.mchjong.engine.TableSession;
 import top.skyeyefast.mchjong.engine.TaiwanAction;
 import top.skyeyefast.mchjong.engine.TaiwanSession;
 import top.skyeyefast.mchjong.engine.TaiwanView;
@@ -60,14 +59,4 @@ record TaiwanTableControls(TaiwanSession.View view) implements ChineseTableContr
 
     @Override public Status status() { return ChineseTableControls.status("taiwan", paused(), game().responded()); }
     @Override public TableResultState result(TableRoomView room) { return TaiwanTableAdapter.result(view); }
-    @Override public boolean finished() { return view.lifecycle() == TableSession.Lifecycle.FINISHED; }
-    @Override public boolean canConfirm() {
-        return view.lifecycle() == TableSession.Lifecycle.PLAYING && !paused() && game().recipient() >= 0 && !confirmed();
-    }
-    @Override public boolean confirmed() { return (view.confirmed() & 1 << game().recipient()) != 0; }
-    @Override public Component progressText(long ageMillis) {
-        if (view.lifecycle() != TableSession.Lifecycle.PLAYING) return Component.empty();
-        int seconds = ChineseTableControls.settlementSeconds(200 - view.age(), paused(), ageMillis);
-        return Component.translatable("ui.mchjong.settlement_reading", Integer.bitCount(view.confirmed()), 4, seconds);
-    }
 }

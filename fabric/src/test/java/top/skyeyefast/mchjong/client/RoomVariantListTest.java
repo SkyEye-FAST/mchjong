@@ -8,6 +8,22 @@ import net.minecraft.network.chat.Component;
 import org.junit.jupiter.api.Test;
 
 class RoomVariantListTest {
+    @Test void lastTileNeedsNoTrailingGapAndPeekScrollsIntoView() {
+        var buttons = IntStream.range(0, 6).mapToObj(index ->
+            new MahjongButton(0, 0, 84, 20, Component.literal("Rule " + index), ignored -> {})).toList();
+        int[] saved = {0};
+        var exact = new RoomVariantList(16, 44, 84, 102, buttons, 0, value -> saved[0] = value);
+        assertEquals(4, buttons.stream().filter(button -> button.visible).count());
+        assertEquals(exact.getY() + exact.getHeight(), buttons.get(3).getY() + buttons.get(3).getHeight());
+
+        var peek = new RoomVariantList(16, 44, 84, 110, buttons, 0, value -> saved[0] = value);
+        var leftButton = new MouseButtonInfo(0, 0);
+        assertFalse(peek.mouseClicked(new MouseButtonEvent(30, 44 + 110, leftButton), false));
+        assertTrue(peek.mouseClicked(new MouseButtonEvent(30, 44 + 108, leftButton), false));
+        assertEquals(1, saved[0]);
+        assertTrue(buttons.get(4).visible);
+    }
+
     @Test void additionalRulesStayReachableWithoutShrinkingOrOverlappingTheBody() {
         var buttons = IntStream.range(0, 18).mapToObj(index ->
             new MahjongButton(0, 0, 84, 20, Component.literal("Rule " + index), ignored -> {})).toList();

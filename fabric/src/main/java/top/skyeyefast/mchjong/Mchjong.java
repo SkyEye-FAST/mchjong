@@ -21,6 +21,9 @@ import top.skyeyefast.mchjong.variant.VariantModules;
 import top.skyeyefast.mchjong.item.MahjongSupplies;
 import top.skyeyefast.mchjong.item.TileData;
 import top.skyeyefast.mchjong.item.TileMaterial;
+import top.skyeyefast.mchjong.network.BotAdviceNetworking;
+import top.skyeyefast.mchjong.network.BotAdviceReply;
+import top.skyeyefast.mchjong.network.BotAdviceRequest;
 import top.skyeyefast.mchjong.network.RiichiActionPayload;
 import top.skyeyefast.mchjong.network.RiichiControlPayload;
 import top.skyeyefast.mchjong.network.TableNetworking;
@@ -97,6 +100,10 @@ public class Mchjong implements ModInitializer {
             top.skyeyefast.mchjong.item.MahjongCatalog.entries().forEach(entries::accept);
         });
         PayloadTypeRegistry.serverboundPlay().register(RiichiActionPayload.TYPE, RiichiActionPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(BotAdviceRequest.TYPE, BotAdviceRequest.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(BotAdviceReply.TYPE, BotAdviceReply.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(BotAdviceRequest.TYPE,
+            (payload, context) -> context.server().execute(() -> BotAdviceNetworking.receive(context.player(), payload)));
         PayloadTypeRegistry.serverboundPlay().register(top.skyeyefast.mchjong.network.TableRoomActionPayload.TYPE,
             top.skyeyefast.mchjong.network.TableRoomActionPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(top.skyeyefast.mchjong.network.TableActionPayload.TYPE,

@@ -297,7 +297,7 @@ public final class RiichiSession extends TableSession {
         session.openHands = state.openHands();
         session.archiveQueue.addAll(state.archiveQueue());
         session.pendingExperience.putAll(state.pendingExperience());
-        if (state.game() != null) session.game = RiichiGameState.restore(session, state.game(), state.room().decision());
+        if (state.game() != null) session.game = RiichiGameState.restore(session, state.game());
         return session;
     }
 
@@ -335,6 +335,14 @@ public final class RiichiSession extends TableSession {
     }
 
     @Override protected void clearMatch() { game = null; }
+
+    @Override protected int settlementPresentationTicks() {
+        if (game == null || game.phase() != RiichiGame.Phase.HAND_END && game.phase() != RiichiGame.Phase.MATCH_END) return -1;
+        if (game.wins.isEmpty()) return game.result.equals("exhaustive") ? SettlementTiming.DRAW_REVEAL_TICKS + 20 : 0;
+        return ScoreAnnouncements.maximumTicks(game.wins);
+    }
+
+    @Override protected void nextHand() { game.nextHand(); }
 
     void matchPhaseChanged(RiichiGame.Phase phase) {
         lifecycle = phase == RiichiGame.Phase.MATCH_END ? Lifecycle.FINISHED : Lifecycle.PLAYING;

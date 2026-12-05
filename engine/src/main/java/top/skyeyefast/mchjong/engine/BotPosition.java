@@ -20,4 +20,10 @@ public record BotPosition(int protocolVersion, String botId, RiichiPreset preset
         legalActions = List.copyOf(legalActions);
         melds = List.copyOf(melds);
     }
+
+    /** Addresses the same position to a bot in an independently managed session. */
+    public BotPosition forBot(String botId, UUID sessionId) {
+        return new BotPosition(protocolVersion, botId, preset, tableId, sessionId, handNumber, seat,
+            playerCount, decision, opening, events, legalActions, focus, drawnTile, melds);
+    }
 }

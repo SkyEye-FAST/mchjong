@@ -40,6 +40,8 @@ public final class MahjongUi {
     public static final int BRASS = 0xffdab25c;
     public static final int POSITIVE = 0xff8ce084;
     public static final int NEGATIVE = 0xffff7868;
+    /** Light blue: a lead over the viewer when comparing table points. */
+    public static final int LEAD = 0xff7cb6ff;
     /** The east wind and other red words on dark grounds. */
     public static final int SEAL = 0xffec6050;
     /** Ink on ivory. */
@@ -156,12 +158,20 @@ public final class MahjongUi {
 
     /** A groove cut into the felt: dark top and left, lit bottom and right. */
     public static void groove(GuiGraphicsExtractor g, int x, int y, int width, int height) {
-        groove(g, x, y, width, height, SURFACE, INPUT, EDGE);
+        groove(g, x, y, width, height, 1);
+    }
+
+    public static void groove(GuiGraphicsExtractor g, int x, int y, int width, int height, float alpha) {
+        groove(g, x, y, width, height, fade(SURFACE, alpha), fade(INPUT, alpha), fade(EDGE, alpha));
     }
 
     /** The viewer's own row: a groove tinted with lacquer. */
     public static void ownGroove(GuiGraphicsExtractor g, int x, int y, int width, int height) {
-        groove(g, x, y, width, height, OWN, 0xff3a120c, OWN_FRAME);
+        ownGroove(g, x, y, width, height, 1);
+    }
+
+    public static void ownGroove(GuiGraphicsExtractor g, int x, int y, int width, int height, float alpha) {
+        groove(g, x, y, width, height, fade(OWN, alpha), fade(0xff3a120c, alpha), fade(OWN_FRAME, alpha));
     }
 
     private static void groove(GuiGraphicsExtractor g, int x, int y, int width, int height, int fill, int dark, int light) {
@@ -189,19 +199,23 @@ public final class MahjongUi {
      * sits two pixels higher with a deeper shadow. Hovering lightens the face; focus adds a brass outline.
      */
     public static void tile(GuiGraphicsExtractor g, int x, int y, int width, int height, Style style, boolean lifted, boolean hover, boolean focused) {
+        tile(g, x, y, width, height, style, lifted, hover, focused, 1);
+    }
+
+    static void tile(GuiGraphicsExtractor g, int x, int y, int width, int height, Style style, boolean lifted, boolean hover, boolean focused, float alpha) {
         if (width <= 2 || height <= 2) return;
         int edge = Math.clamp(height / 7, 2, 4);
         if (lifted) y -= 2;
         int depth = lifted ? 3 : 1;
-        g.fill(x + depth, y + depth, x + width + depth, y + height + depth, SHADOW);
-        g.fill(x, y, x + width, y + height, TILE_EDGE);
+        g.fill(x + depth, y + depth, x + width + depth, y + height + depth, fade(SHADOW, alpha));
+        g.fill(x, y, x + width, y + height, fade(TILE_EDGE, alpha));
         int faceBottom = y + height - 1 - edge;
-        g.fill(x + 1, faceBottom, x + width - 1, y + height - 1, style.body);
+        g.fill(x + 1, faceBottom, x + width - 1, y + height - 1, fade(style.body, alpha));
         int face = hover ? mix(style.face, 0xffffffff, 0.14f) : style.face;
-        g.fill(x + 1, y + 1, x + width - 1, faceBottom, face);
-        g.fill(x + 1, y + 1, x + width - 1, y + 2, hover ? mix(style.highlight, 0xffffffff, 0.14f) : style.highlight);
-        g.fill(x + 1, faceBottom - 1, x + width - 1, faceBottom, style.shade);
-        if (focused) g.outline(x - 1, y - 1, width + 2, height + 2, BRASS);
+        g.fill(x + 1, y + 1, x + width - 1, faceBottom, fade(face, alpha));
+        g.fill(x + 1, y + 1, x + width - 1, y + 2, fade(hover ? mix(style.highlight, 0xffffffff, 0.14f) : style.highlight, alpha));
+        g.fill(x + 1, faceBottom - 1, x + width - 1, faceBottom, fade(style.shade, alpha));
+        if (focused) g.outline(x - 1, y - 1, width + 2, height + 2, fade(BRASS, alpha));
     }
 
     /** Vertical offset of a tile's caption so it is centered on the face rather than on face and body. */
@@ -228,16 +242,9 @@ public final class MahjongUi {
         g.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("mchjong", "icon/" + name), x, y, width, height, color);
     }
 
-    /**
-     * Clips to a rectangle given in the current pose's coordinates. Minecraft's own scissor takes window GUI
-     * coordinates, which differ inside translated or scaled content such as the immersive canvas.
-     */
+    /** Clips to a rectangle in the current pose's coordinates. */
     public static void scissor(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1) {
-        var matrix = g.pose();
-        var a = matrix.transformPosition(new org.joml.Vector2f(x0, y0));
-        var b = matrix.transformPosition(new org.joml.Vector2f(x1, y1));
-        g.enableScissor(Math.round(Math.min(a.x, b.x)), Math.round(Math.min(a.y, b.y)),
-            Math.round(Math.max(a.x, b.x)), Math.round(Math.max(a.y, b.y)));
+        g.enableScissor(x0, y0, x1, y1);
     }
 
     /** A thin brass scroll thumb in a two-pixel track. */

@@ -70,6 +70,8 @@ public final class StrictJson {
 
     @VariantApi
     public static void requireFields(JsonElement value, Type type) {
+        if ((type == SichuanSession.State.class || type == HongKongSession.State.class || type == ZungJungSession.State.class)
+            && value.isJsonObject()) TableSessionCodec.restoreSettlementFields(value, (Class<?>) type);
         if (value.isJsonNull()) {
             if (type instanceof Class<?> field && field.isPrimitive()) throw new JsonParseException("Null primitive");
             return;

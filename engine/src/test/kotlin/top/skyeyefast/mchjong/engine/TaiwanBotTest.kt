@@ -192,11 +192,11 @@ class TaiwanBotTest {
         val start = TaiwanSession.start(UUID.randomUUID(), roster, 4, TaiwanWall.expected(game.rules), game.rules)
         val saved = start.save()
         return TaiwanSession.restore(TaiwanSession.State(saved.format(), saved.room(), saved.rules(), saved.stock(), saved.control(),
-            saved.clocks(), 0, 0, saved.futureSeed(), emptyList(), game.save(),null,null,emptyList(),false)).also(::mount)
+            saved.clocks(), 0, saved.futureSeed(), emptyList(), game.save(),null,null,emptyList(),false)).also(::mount)
     }
     private fun restore(room: TaiwanSession): TaiwanSession = (TableSessionCodec.restore(TableSessionCodec.save(room)) as TaiwanSession).also {
         assertEquals(room.scores(), it.scores())
-        assertTrue(it.paused() || it.lifecycle() == TableSession.Lifecycle.FINISHED)
+        assertEquals(it.game().phase != TaiwanGame.Phase.FINISHED, it.paused())
         mount(it)
     }
 
@@ -209,13 +209,14 @@ class TaiwanBotTest {
         repeat(12) { room.tick() }
         assertEquals(TaiwanGame.Phase.FINISHED, room.game().phase)
         assertEquals(1, room.game().settlement!!.winner)
-        assertEquals(14, room.save().confirmed())
+        assertEquals(SettlementTiming.Stage.PRESENTATION, room.roomView(human).settlement().stage())
         assertEquals(clocks, room.save().clocks())
         room = restore(room)
         val token = room.game().decision
+        assertTrue(room.acknowledgeSettlement(human, room.tableId(), room.incarnation(), token))
         assertTrue(room.confirmNextHand(human, room.tableId(), room.incarnation(), token))
         assertEquals(2, room.view(human).handNumber())
-        assertEquals(0, room.save().confirmed())
+        assertNull(room.roomView(human).settlement())
     }
 
     private fun roomAction(room: TaiwanSession, type: RoomAction.Type, arguments: List<Int> = emptyList()) {

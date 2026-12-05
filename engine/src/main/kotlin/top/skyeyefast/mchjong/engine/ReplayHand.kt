@@ -22,6 +22,7 @@ data class ReplayHand(
     val ura: List<Int>,
     val finalScores: List<Double>,
     val finalRanks: List<Int>,
+    val transfers: List<PointTransfer>?,
 ) : ReplayPayload.Hand {
     enum class Kind { DRAW, DISCARD, MELD, NUKI, RIICHI, DORA }
 
@@ -109,6 +110,7 @@ data class ReplayHand(
         dora.forEach(Tile::kind)
         ura.forEach(Tile::kind)
         require(finalScores.none { !it.isFinite() } && finalRanks.none { it !in 1..players }) { "Invalid final ranking" }
+        require(transfers.orEmpty().all { it.payer() < players && it.receiver() < players }) { "Inactive payment seat" }
         for (event in events) {
             require(event.seat < players) { "Inactive replay seat" }
             if (event.kind == Kind.MELD) validateMeld(event.meld!!, players)

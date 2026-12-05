@@ -55,7 +55,6 @@ final class SichuanClientDefinition implements ChineseClientDefinition {
         var rules = TableChildScreen.find(screen, SichuanRulesScreen.class);
         return rules != null && rules.tablePos().equals(pos) ? rules::receivedView : null;
     }
-    @Override public String confirmedKey() { return "sichuan.mchjong.confirmed"; }
 
     @Override public List<RoomLobby.Option> rulesOptions(Screen parent, MahjongTableBlockEntity table, TableRoomView room) {
         var settings = settings(table);
