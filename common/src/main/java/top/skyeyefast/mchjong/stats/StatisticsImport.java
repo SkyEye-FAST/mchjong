@@ -29,7 +29,7 @@ final class StatisticsImport {
         statisticsRoot = data.resolve("statistics");
     }
 
-    Map<UUID, StatisticsStore.Archive> load() throws IOException, InterruptedException {
+    Map<UUID, StatisticsIndex.PlayerEntry> load() throws IOException, InterruptedException {
         Path marker = statisticsRoot.resolve("imported");
         boolean imported = Files.isRegularFile(marker);
         if (!imported) importReplays();
@@ -83,8 +83,8 @@ final class StatisticsImport {
         if (!updates.isEmpty()) store.upsert(player, updates);
     }
 
-    private Map<UUID, StatisticsStore.Archive> readIndex() throws IOException, InterruptedException {
-        var archives = new HashMap<UUID, StatisticsStore.Archive>();
+    private Map<UUID, StatisticsIndex.PlayerEntry> readIndex() throws IOException, InterruptedException {
+        var entries = new HashMap<UUID, StatisticsIndex.PlayerEntry>();
         if (!Files.notExists(statisticsRoot)) try (var files = Files.newDirectoryStream(statisticsRoot, "*.json")) {
             for (Path file : files) {
                 checkRunning();
@@ -96,10 +96,10 @@ final class StatisticsImport {
                     continue;
                 }
                 var archive = store.load(player);
-                if (archive != null) archives.put(player, archive);
+                if (archive != null) entries.put(player, StatisticsIndex.PlayerEntry.of(archive));
             }
         }
-        return archives;
+        return entries;
     }
 
     private static void checkRunning() throws InterruptedException {

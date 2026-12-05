@@ -142,8 +142,7 @@ public class Mchjong implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(top.skyeyefast.mchjong.network.YakuSetsPayload.TYPE, top.skyeyefast.mchjong.network.YakuSetsPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(TableViewPayload.TYPE, TableViewPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(VariantListPayload.TYPE, VariantListPayload.CODEC);
-        PayloadTypeRegistry.playS2C().register(top.skyeyefast.mchjong.network.ReplayPayload.TYPE, top.skyeyefast.mchjong.network.ReplayPayload.CODEC);
-        PayloadTypeRegistry.playS2C().register(top.skyeyefast.mchjong.network.StatisticsPayload.TYPE, top.skyeyefast.mchjong.network.StatisticsPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(top.skyeyefast.mchjong.network.ChunkedPayload.TYPE, top.skyeyefast.mchjong.network.ChunkedPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(top.skyeyefast.mchjong.network.PresetBundlePayload.TYPE, top.skyeyefast.mchjong.network.PresetBundlePayload.CODEC);
         PayloadTypeRegistry.playS2C().register(top.skyeyefast.mchjong.network.StickAppearancePayload.TYPE, top.skyeyefast.mchjong.network.StickAppearancePayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(RiichiActionPayload.TYPE,

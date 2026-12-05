@@ -9,7 +9,7 @@ final class ForgeNetworking {
     private ForgeNetworking() {}
 
     static void register() {
-        var channel = ChannelBuilder.named("mchjong:play").networkProtocolVersion(25)
+        var channel = ChannelBuilder.named("mchjong:play").networkProtocolVersion(26)
             .payloadChannel().protocol(NetworkProtocol.PLAY)
             .serverbound()
             .addMain(VoiceChoicePayload.TYPE, VoiceChoicePayload.CODEC, (payload, context) -> {
@@ -79,10 +79,10 @@ final class ForgeNetworking {
                 (payload, context) -> top.skyeyefast.mchjong.client.ClientRiichiNetworking.receive(payload))
             .addMain(TableViewPayload.TYPE, TableViewPayload.CODEC,
                 (payload, context) -> TablePayloadVariants.receive(payload))
-            .addMain(ReplayPayload.TYPE, ReplayPayload.CODEC,
-                (payload, context) -> top.skyeyefast.mchjong.client.ClientReplays.receive(payload))
-            .addMain(StatisticsPayload.TYPE, StatisticsPayload.CODEC,
-                (payload, context) -> top.skyeyefast.mchjong.client.ClientStatistics.receive(payload))
+            .addMain(ChunkedPayload.TYPE, ChunkedPayload.CODEC, (payload, context) -> {
+                if (payload.kind().statistics()) top.skyeyefast.mchjong.client.ClientStatistics.receive(payload);
+                else top.skyeyefast.mchjong.client.ClientReplays.receive(payload);
+            })
             .addMain(PresetBundlePayload.TYPE, PresetBundlePayload.CODEC,
                 (payload, context) -> top.skyeyefast.mchjong.client.TileFacePresets.receive(payload))
             .addMain(StickAppearancePayload.TYPE, StickAppearancePayload.CODEC,

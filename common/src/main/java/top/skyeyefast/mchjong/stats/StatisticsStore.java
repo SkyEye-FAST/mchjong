@@ -50,7 +50,8 @@ public final class StatisticsStore {
         StoredArchive { validateHeader(format, name, matches); }
     }
 
-    private record Loaded(String name, Map<UUID, MatchSummary> summaries, Map<UUID, JsonObject> unavailable) {
+    private record Loaded(String name, Map<UUID, MatchSummary> summaries,
+                          Map<UUID, JsonObject> raw, Map<UUID, JsonObject> unavailable) {
         Archive visible() {
             return summaries.isEmpty() ? null : new Archive(FORMAT, name, List.copyOf(summaries.values()));
         }
@@ -75,6 +76,7 @@ public final class StatisticsStore {
 
     private Loaded read(UUID player) throws IOException {
         var summaries = new LinkedHashMap<UUID, MatchSummary>();
+        var raw = new LinkedHashMap<UUID, JsonObject>();
         var unavailable = new LinkedHashMap<UUID, JsonObject>();
         try {
             var archive = Objects.requireNonNull(json.fromJson(Files.readString(file(player)), StoredArchive.class));
@@ -85,6 +87,7 @@ public final class StatisticsStore {
                     var summary = Objects.requireNonNull(json.fromJson(record, MatchSummary.class));
                     id = summary.matchId();
                     summaries.put(id, summary);
+                    raw.put(id, record);
                 } catch (RuntimeException invalid) {
                     if (!MahjongVariant.UnknownName.caused(invalid)) throw invalid;
                     // Serializing without null fields omits the nullable bestWin; keep the original tree for writing.
@@ -96,15 +99,15 @@ public final class StatisticsStore {
                 }
                 if (!ids.add(id)) throw new IllegalArgumentException("Duplicate statistics match ID: " + id);
             }
-            return new Loaded(archive.name(), summaries, unavailable);
+            return new Loaded(archive.name(), summaries, raw, unavailable);
         } catch (NoSuchFileException missing) {
-            return new Loaded(null, summaries, unavailable);
+            return new Loaded(null, summaries, raw, unavailable);
         } catch (CharacterCodingException | RuntimeException invalid) {
             Path source = file(player);
             Path quarantined = source.resolveSibling(source.getFileName() + "." + UUID.randomUUID() + ".invalid");
             Files.move(source, quarantined, StandardCopyOption.ATOMIC_MOVE);
             LOGGER.warn("Quarantined malformed mahjong statistics archive {}", quarantined, invalid);
-            return new Loaded(null, new LinkedHashMap<>(), new LinkedHashMap<>());
+            return new Loaded(null, new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashMap<>());
         }
     }
 
@@ -116,23 +119,32 @@ public final class StatisticsStore {
         var stored = read(player);
         Archive before = stored.visible();
         var summaries = new TreeMap<>(stored.summaries());
+        var raw = new TreeMap<>(stored.raw());
         String name = stored.name();
         long latestStart = summaries.values().stream().mapToLong(MatchSummary::startedAt).max().orElse(0);
+        boolean modified = false;
         for (var update : updates) {
             var summary = update.summary();
             if (stored.unavailable().containsKey(summary.matchId())) continue;
             var previous = summaries.get(summary.matchId());
             if (previous != null && new Revision(summary).compareTo(new Revision(previous)) < 0) continue;
-            summaries.put(summary.matchId(), summary);
-            if (summary.startedAt() >= latestStart) {
+            if (!Objects.equals(previous, summary)) {
+                summaries.put(summary.matchId(), summary);
+                raw.put(summary.matchId(), json.toJsonTree(summary).getAsJsonObject());
+                modified = true;
+            }
+            if (summary.startedAt() >= latestStart && !Objects.equals(name, update.name())) {
                 name = update.name();
+                latestStart = summary.startedAt();
+                modified = true;
+            } else if (summary.startedAt() >= latestStart) {
                 latestStart = summary.startedAt();
             }
         }
         var after = summaries.isEmpty() ? null : new Archive(FORMAT, name, List.copyOf(summaries.values()));
-        if (Objects.equals(after, before)) return new Write(before, false);
+        if (!modified || Objects.equals(after, before)) return new Write(before, false);
         var records = new TreeMap<>(stored.unavailable());
-        summaries.forEach((id, summary) -> records.put(id, json.toJsonTree(summary).getAsJsonObject()));
+        records.putAll(raw);
         var output = new StoredArchive(FORMAT, name, List.copyOf(records.values()));
         ReplayStore.atomicWrite(file(player), archiveWriter.toJson(output).getBytes(StandardCharsets.UTF_8));
         return new Write(after, true);

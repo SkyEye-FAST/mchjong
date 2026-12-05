@@ -257,10 +257,10 @@ class ServerIntegrationTest {
             assertEquals(mcrView, TableViewPayload.CODEC.decode(buffer));
             assertTrue(top.skyeyefast.mchjong.engine.McrCodec.decodeSessionView(mcrBody.view()).game().actions().isEmpty());
             assertFalse(mcrBody.view().contains("seed"));
-            for (var chunk : top.skyeyefast.mchjong.network.ReplayPayload.split(
-                    top.skyeyefast.mchjong.network.ReplayPayload.Kind.MATCH, "牌譜🀄".repeat(10_000))) {
-                top.skyeyefast.mchjong.network.ReplayPayload.CODEC.encode(buffer, chunk);
-                assertEquals(chunk, top.skyeyefast.mchjong.network.ReplayPayload.CODEC.decode(buffer));
+            for (var chunk : top.skyeyefast.mchjong.network.ChunkedPayload.split(
+                    top.skyeyefast.mchjong.network.ChunkedPayload.Kind.REPLAY_MATCH, "牌譜🀄".repeat(10_000))) {
+                top.skyeyefast.mchjong.network.ChunkedPayload.CODEC.encode(buffer, chunk);
+                assertEquals(chunk, top.skyeyefast.mchjong.network.ChunkedPayload.CODEC.decode(buffer));
             }
         } finally { buffer.release(); }
     }

@@ -73,10 +73,11 @@ public final class MchjongClient implements ClientModInitializer {
             (payload, context) -> ClientVariantDefinitions.receive(payload, context.player().connection.getConnection()));
         ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.VoiceAppearancePayload.TYPE,
             (payload, context) -> context.client().execute(() -> top.skyeyefast.mchjong.client.VoicePresets.receive(payload)));
-        ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.ReplayPayload.TYPE,
-            (payload, context) -> context.client().execute(() -> top.skyeyefast.mchjong.client.ClientReplays.receive(payload)));
-        ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.StatisticsPayload.TYPE,
-            (payload, context) -> context.client().execute(() -> top.skyeyefast.mchjong.client.ClientStatistics.receive(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.ChunkedPayload.TYPE,
+            (payload, context) -> context.client().execute(() -> {
+                if (payload.kind().statistics()) top.skyeyefast.mchjong.client.ClientStatistics.receive(payload);
+                else top.skyeyefast.mchjong.client.ClientReplays.receive(payload);
+            }));
         ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.PresetBundlePayload.TYPE,
             (payload, context) -> context.client().execute(() -> top.skyeyefast.mchjong.client.TileFacePresets.receive(payload)));
         ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.StickAppearancePayload.TYPE,
