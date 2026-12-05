@@ -58,7 +58,7 @@ public final class MahjongBoxMenu extends AbstractContainerMenu {
     }
 
     private void save() {
-        if (updating || !stillValid(inventory.player)) return;
+        if (updating || box.isEmpty() || inventory.player.level().isClientSide() || !stillValid(inventory.player)) return;
         MahjongSupplies.setContents(box, items());
         inventory.setChanged();
     }

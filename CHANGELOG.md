@@ -11,6 +11,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Lower the minimum versions of NeoForge, JEI and REI, and declare the supported Fabric API minimum.
 
+### Fixed
+
+- Drop a broken table's boxes, cloth, point sticks and riichi deposit instead of deleting them.
+- Name pale oak mahjong tables in every language, and keep a table's other items in their slots when one saved item cannot be read.
+
 ## [0.12.0] - 2026-12-05
 
 ### Added

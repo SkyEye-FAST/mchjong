@@ -83,7 +83,6 @@ public final class MahjongTableBlock extends BaseEntityBlock {
     @Override protected void affectNeighborsAfterRemoval(BlockState state, net.minecraft.server.level.ServerLevel level,
             BlockPos pos, boolean moving) {
         if (!level.getBlockState(pos).is(state.getBlock())) {
-            if (level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table) table.dropEquipment();
             int radius = TableGeometry.FOOTPRINT_RADIUS;
             for (int x = -radius; x <= radius; x++) for (int z = -radius; z <= radius; z++) {
                 BlockPos other = pos.offset(x, 0, z);

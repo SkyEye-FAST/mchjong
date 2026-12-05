@@ -558,6 +558,11 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         if (!stack.isEmpty() && !player.getInventory().add(stack)) player.drop(stack, false);
     }
 
+    @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        dropEquipment();
+    }
+
     public void dropEquipment() {
         if (!(level instanceof ServerLevel server)) return;
         if (host != null) StatisticsServer.retainOnRemoval(server.getServer(), host.session());

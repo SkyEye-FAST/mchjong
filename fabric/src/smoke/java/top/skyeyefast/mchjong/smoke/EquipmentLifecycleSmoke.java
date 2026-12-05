@@ -245,7 +245,6 @@ final class EquipmentLifecycleSmoke {
         check(!(level.getBlockEntity(CENTER) instanceof MahjongTableBlockEntity), "Destruction did not remove the table");
         for (int x = -radius; x <= radius; x++) for (int z = -radius; z <= radius; z++)
             check(!level.getBlockState(CENTER.offset(x, 0, z)).is(MahjongContent.SPACE), "Orphaned table-space block after destruction");
-        loaded.dropEquipment();
         var drops = level.getEntitiesOfClass(ItemEntity.class, AREA);
         var expectedDrops = new ArrayList<>(List.of(expectedFurniture, complete, firstExpected, redExpected));
         if (!loaded.automatic()) expectedDrops.add(expectedSticks);
