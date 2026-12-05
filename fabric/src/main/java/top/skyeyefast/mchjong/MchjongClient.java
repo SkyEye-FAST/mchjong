@@ -39,7 +39,9 @@ public final class MchjongClient implements ClientModInitializer {
             });
         top.skyeyefast.mchjong.client.HeldSupplyArm.initialize((model, context, pose, leftHand) ->
             model.getTransforms().getTransform(context).apply(leftHand, pose));
-        if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("ponder"))
+        if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("create"))
+            top.skyeyefast.mchjong.compat.create.CreatePonder.register();
+        else if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("ponder"))
             top.skyeyefast.mchjong.compat.ponder.MchjongPonder.register();
         net.minecraft.client.gui.screens.MenuScreens.register(MahjongContent.BOX_MENU, top.skyeyefast.mchjong.client.MahjongBoxScreen::new);
         net.minecraft.client.gui.screens.MenuScreens.register(MahjongContent.TABLE_MENU, top.skyeyefast.mchjong.client.MahjongTableScreen::new);

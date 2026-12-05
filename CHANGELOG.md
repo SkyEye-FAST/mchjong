@@ -11,6 +11,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Lower the minimum versions of Forge and JEI, and declare the supported Fabric API minimum.
 
+### Fixed
+
+- On Forge, connect Patchouli, Touhou Little Maid seats and Ponder scenes again, and show the Create workshop Ponder scenes on both loaders when Create is installed.
+- Move scoring cards into a mahjong box with Shift-click, show the scoring-card markings in recipe viewers, and let broken oak or white furniture stack with crafted furniture again.
+
 ## [0.12.0] - 2026-12-05
 
 ### Added

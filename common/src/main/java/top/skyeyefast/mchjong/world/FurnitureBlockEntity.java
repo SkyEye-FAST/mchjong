@@ -28,7 +28,8 @@ public class FurnitureBlockEntity extends BlockEntity {
     }
     @Override protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
-        writeAppearance(tag);
+        if (wood != FurnitureWood.OAK) tag.putString("wood", wood.getSerializedName());
+        if (color != DyeColor.WHITE) tag.putInt("color", color.getId());
     }
     @Override public void load(CompoundTag tag) {
         super.load(tag);

@@ -21,6 +21,7 @@ import top.skyeyefast.mchjong.world.MahjongContent;
 
 @Mod.EventBusSubscriber(modid = MahjongContent.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class MchjongForgeClient {
+    private static final boolean PATCHOULI = net.minecraftforge.fml.ModList.get().isLoaded("patchouli");
     private static final ModelResourceLocation RIICHI = new ModelResourceLocation(RiichiStickModel.ID, "standalone");
     private MchjongForgeClient() {}
 
@@ -40,6 +41,8 @@ public final class MchjongForgeClient {
 
 
     @SubscribeEvent public static void setup(FMLClientSetupEvent event) {
+        if (net.minecraftforge.fml.ModList.get().isLoaded("touhou_little_maid"))
+            event.enqueueWork(top.skyeyefast.mchjong.compat.maid.client.MaidSeatMounts::register);
         event.enqueueWork(() -> {
             RiichiStickModel.initialize(() -> Minecraft.getInstance().getModelManager()
                 .getModel(RIICHI));
@@ -53,6 +56,10 @@ public final class MchjongForgeClient {
             };
             for (var item : MahjongItemRenderer.items()) ((ItemRenderProperties) item).mchjong$renderProperties(extensions);
         });
+        if (net.minecraftforge.fml.ModList.get().isLoaded("create"))
+            event.enqueueWork(top.skyeyefast.mchjong.compat.create.CreatePonder::register);
+        else if (net.minecraftforge.fml.ModList.get().isLoaded("ponder"))
+            event.enqueueWork(() -> top.skyeyefast.mchjong.compat.ponder.MchjongPonder.register());
     }
 
     @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
@@ -67,6 +74,7 @@ public final class MchjongForgeClient {
 
         @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
             if (event.phase != TickEvent.Phase.END) return;
+            top.skyeyefast.mchjong.compat.patchouli.ManualClient.tick(PATCHOULI);
             RiichiAudio.tick();
             SeatedCamera.tick();
             ClientReplays.tick();
