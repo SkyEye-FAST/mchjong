@@ -255,7 +255,7 @@ public final class TableResults extends AbstractWidget {
             float reveal = readout == null ? 1 : UiMotion.progress(readout.rowShownAt(winner, i), 180);
             boolean help = RuleHelp.award(row.label()) != null;
             boolean mark = help && showMarks;
-            int valueWidth = font.width(value), labelSpan = receiptWidth - 24 - valueWidth - (mark ? 18 : 0);
+            int valueWidth = font.width(value), labelSpan = receiptWidth - 24 - valueWidth - (mark ? 16 : 0);
             if (help && graphics != null) {
                 int rowIndex = awardHits.size();
                 awardHits.add(new Hit(Math.round(receiptX), Math.round(receiptY + (rowY - 2) * receiptScale),
@@ -270,8 +270,8 @@ public final class TableResults extends AbstractWidget {
                 int leaderStart = 9 + labelWidth + 4;
                 if (mark) {
                     int markColor = MahjongUi.fade(0xff8a7a62, UiMotion.alpha(reveal));
-                    explanationMark(graphics, font, leaderStart + 5, rowY + 3, markColor);
-                    leaderStart += 14;
+                    explanationMark(graphics, font, leaderStart + 4, rowY + 3, markColor);
+                    leaderStart += 12;
                 }
                 MahjongUi.leader(graphics, leaderStart, rowY + 6, receiptWidth - 12 - valueWidth);
                 graphics.drawString(font, value, receiptWidth - 9 - valueWidth, rowY, ink, false);
@@ -316,8 +316,16 @@ public final class TableResults extends AbstractWidget {
         return Math.max(top + receiptHeight, top + rightHeight) + 2;
     }
 
-    /** A crisp one-pixel 11x11 ring around {@code ?} centered at {@code (cx, cy)}. */
-    private static void explanationMark(GuiGraphics graphics, Font font, int cx, int cy, int color) {
+    /**
+     * A one-pixel 11x11 ring around {@code ?} centered near {@code (x, y)}, drawn at three quarters so it stays smaller
+     * than the row's text. From a whole-unit origin, each of its pixels covers whole screen pixels at the default
+     * interface size.
+     */
+    private static void explanationMark(GuiGraphics graphics, Font font, int x, int y, int color) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y, 0);
+        graphics.pose().scale(0.75f, 0.75f, 1);
+        int cx = 0, cy = 0;
         graphics.fill(cx - 1, cy - 5, cx + 2, cy - 4, color);
         graphics.fill(cx - 1, cy + 5, cx + 2, cy + 6, color);
         graphics.fill(cx - 5, cy - 1, cx - 4, cy + 2, color);
@@ -331,6 +339,7 @@ public final class TableResults extends AbstractWidget {
         graphics.fill(cx - 4, cy + 2, cx - 3, cy + 4, color);
         graphics.fill(cx + 4, cy + 2, cx + 5, cy + 4, color);
         graphics.drawString(font, "?", cx - (font.width("?") - 1) / 2, cy - 3, color, false);
+        graphics.pose().popPose();
     }
 
     /** How far the calls of a hand reach above their row at {@code tileWidth}, the same way they are drawn. */
