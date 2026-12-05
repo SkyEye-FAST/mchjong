@@ -464,7 +464,7 @@ public final class ReplayScreen extends Screen {
             Component label = labelsOnCards ? TableBoard.panelSeatLabel(state, settings, seat) : Component.empty();
             Component name = RoomMembers.name(participant.name());
             boolean shortened = TableHud.immersiveSeat(graphics, font, box, name, label, hover && !own ? MahjongUi.ACCENT : MahjongUi.TEXT,
-                own, turn, opposite, (x, y, size) -> PlayerPortrait.draw(graphics, participant.id(), false, participant.bot(), participant.name(), x, y, size));
+                own, turn, opposite, (x, y, size) -> PlayerPortrait.drawReplay(graphics, participant.id(), participant.bot(), participant.name(), x, y, size));
             if (hover && !own) setTooltipForNextRenderPass(Component.translatable("replay.mchjong.view", name));
             else if (hover && shortened) setTooltipForNextRenderPass(name);
         }

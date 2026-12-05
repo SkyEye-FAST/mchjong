@@ -23,8 +23,9 @@ final class ChineseSceneRenderer {
                        ToIntFunction<Piece> highlight, Predicate<Piece> selected, Function<Piece, Vec3> offset) {
         pose.pushPose();
         pose.translate(.5, 0, .5);
-        renderPieces(ChineseTableScene.build(model), deck, pose, buffers, light, highlight, selected,
-            TableAnimation.of(table), Util.getMillis(), offset);
+        var animation = TableAnimation.of(table);
+        renderPieces(animation.scene(model), deck, pose, buffers, light, highlight, selected,
+            animation, Util.getMillis(), offset);
         if (table.automatic()) TableIndicator.render(model, table.getBlockPos(), pose, buffers, light);
         TableDice.renderWorld(model, pose, buffers, light);
         pose.popPose();

@@ -26,10 +26,10 @@ import top.skyeyefast.mchjong.world.SeatEntity;
 final class PlayerPortrait {
     /** A computer player is a mahjong tile with a face, drawn as an image. */
     private static final ResourceLocation BOT = ResourceLocation.fromNamespaceAndPath("mchjong", "portrait/bot");
+    private static final long RETRY_MILLIS = 60_000L;
     private static final Map<UUID, ResourceLocation> SKINS = new ConcurrentHashMap<>();
-    private static final Map<String, ResourceLocation> NAMED_SKINS = new ConcurrentHashMap<>();
     private static final Set<UUID> FETCHING = ConcurrentHashMap.newKeySet();
-    private static final Set<UUID> FAILED = ConcurrentHashMap.newKeySet();
+    private static final Map<UUID, Long> FAILED = new ConcurrentHashMap<>();
     private PlayerPortrait() {}
 
     static int draw(GuiGraphics graphics, top.skyeyefast.mchjong.engine.TableParticipant player, int x, int y, int size) {
@@ -41,27 +41,28 @@ final class PlayerPortrait {
         return draw(graphics, player.id(), player.entityBot(), player.bot(), player.name(), x, y, size, alpha);
     }
 
-    static int draw(GuiGraphics graphics, boolean entityBot, boolean bot, String name, int x, int y, int size) {
-        return draw(graphics, null, entityBot, bot, name, x, y, size, 1);
-    }
-
-    static int draw(GuiGraphics graphics, boolean entityBot, boolean bot, String name, int x, int y, int size, float alpha) {
-        return draw(graphics, null, entityBot, bot, name, x, y, size, alpha);
-    }
-
     static int draw(GuiGraphics graphics, UUID id, boolean entityBot, boolean bot, String name, int x, int y, int size) {
-        return draw(graphics, id, entityBot, bot, name, x, y, size, 1);
+        return draw(graphics, id, entityBot, bot, false, name, x, y, size, 1);
     }
 
     static int draw(GuiGraphics graphics, UUID id, boolean entityBot, boolean bot, String name, int x, int y, int size, float alpha) {
+        return draw(graphics, id, entityBot, bot, false, name, x, y, size, alpha);
+    }
+
+    // Replays do not mark companions, so replay bot plates fall back to seated companion lookup by name.
+    static int drawReplay(GuiGraphics graphics, UUID id, boolean bot, String name, int x, int y, int size) {
+        return draw(graphics, id, false, bot, true, name, x, y, size, 1);
+    }
+
+    private static int draw(GuiGraphics graphics, UUID id, boolean entityBot, boolean bot, boolean companionFallback,
+                            String name, int x, int y, int size, float alpha) {
         if (graphics != null && alpha > 0.03f) {
             if (entityBot) {
                 graphics.fill(x, y, x + size, y + size, MahjongUi.fade(MahjongUi.INPUT, alpha));
                 var companion = seatedCompanion(name);
                 if (companion != null) head(graphics, companion, x, y, size);
             } else if (bot) {
-                // Replays do not mark companions, so a computer player seated as a companion still shows her face.
-                var companion = seatedCompanion(name);
+                var companion = companionFallback ? seatedCompanion(name) : null;
                 if (companion != null) {
                     graphics.fill(x, y, x + size, y + size, MahjongUi.fade(MahjongUi.INPUT, alpha));
                     head(graphics, companion, x, y, size);
@@ -100,19 +101,13 @@ final class PlayerPortrait {
         if (connection != null) {
             var info = id != null ? connection.getPlayerInfo(id) : null;
             if (info == null && name != null) info = connection.getPlayerInfo(name);
-            if (info != null) {
-                var texture = info.getSkin().texture();
-                var profileId = info.getProfile().getId();
-                if (profileId != null) SKINS.put(profileId, texture);
-                if (name != null && !name.isEmpty()) NAMED_SKINS.put(name.toLowerCase(java.util.Locale.ROOT), texture);
-                return texture;
-            }
+            if (info != null) return info.getSkin().texture();
         }
-        var cached = id == null ? null : SKINS.get(id);
-        if (cached == null && id == null && name != null) cached = NAMED_SKINS.get(name.toLowerCase(java.util.Locale.ROOT));
-        if (cached != null) return cached;
         if (id == null) return DefaultPlayerSkin.getDefaultTexture();
-        if (!FAILED.contains(id) && FETCHING.add(id)) {
+        var cached = SKINS.get(id);
+        if (cached != null) return cached;
+        Long failedAt = FAILED.get(id);
+        if ((failedAt == null || Util.getMillis() - failedAt >= RETRY_MILLIS) && FETCHING.add(id)) {
             Util.backgroundExecutor().execute(() -> fetchSkin(minecraft, id));
         }
         return DefaultPlayerSkin.get(id).texture();
@@ -124,24 +119,26 @@ final class PlayerPortrait {
             var result = service == null ? null : service.fetchProfile(id, false);
             var profile = result == null ? null : result.profile();
             if (profile == null) {
-                FAILED.add(id);
+                FAILED.put(id, Util.getMillis());
                 FETCHING.remove(id);
                 return;
             }
             minecraft.execute(() -> {
                 try {
                     minecraft.getSkinManager().getOrLoad(profile).whenComplete((skin, error) -> {
-                        if (skin != null) SKINS.putIfAbsent(id, skin.texture());
-                        else FAILED.add(id);
+                        if (skin != null) {
+                            SKINS.putIfAbsent(id, skin.texture());
+                            FAILED.remove(id);
+                        } else FAILED.put(id, Util.getMillis());
                         FETCHING.remove(id);
                     });
                 } catch (RuntimeException ignored) {
-                    FAILED.add(id);
+                    FAILED.put(id, Util.getMillis());
                     FETCHING.remove(id);
                 }
             });
         } catch (RuntimeException ignored) {
-            FAILED.add(id);
+            FAILED.put(id, Util.getMillis());
             FETCHING.remove(id);
         }
     }
@@ -152,15 +149,15 @@ final class PlayerPortrait {
      */
     private static LivingEntity seatedCompanion(String name) {
         var minecraft = Minecraft.getInstance();
-        if (minecraft.level == null) return null;
+        if (minecraft.level == null || name == null || name.isEmpty()) return null;
         LivingEntity found = null;
         double nearest = Double.MAX_VALUE;
         for (var entity : minecraft.level.entitiesForRendering()) {
             if (!(entity instanceof LivingEntity living) || living instanceof Player || !(living.getVehicle() instanceof SeatEntity)) continue;
             var display = living.getName();
             // Lobbies pass the recorded translation key; results and replays pass the translated name.
-            String recorded = display.getContents() instanceof TranslatableContents translated ? translated.getKey() : display.getString();
-            if (!recorded.equals(name) && !display.getString().equals(name)) continue;
+            if (!(display.getContents() instanceof TranslatableContents translated && translated.getKey().equals(name))
+                && !display.getString().equals(name)) continue;
             double distance = minecraft.player == null ? 0 : living.distanceToSqr(minecraft.player);
             if (distance < nearest) { nearest = distance; found = living; }
         }

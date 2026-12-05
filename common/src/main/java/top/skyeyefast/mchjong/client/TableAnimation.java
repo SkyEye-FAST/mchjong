@@ -19,6 +19,8 @@ final class TableAnimation implements TableDeal {
         return animation;
     }
     private net.minecraft.core.BlockPos position;
+    private ChineseTableModel cachedModel;
+    private List<ChineseTableScene.Piece> cachedScene = List.of();
     private TableBoardState previous;
     private UUID table, incarnation;
     private long revision = -1, dealStarted = -10000;
@@ -44,8 +46,20 @@ final class TableAnimation implements TableDeal {
         return tile.tile() >= 0 && !tile.area().equals("WALL") ? new Key("", -1, tile.tile()) : new Key(tile.area(), tile.seat(), tile.index());
     }
     private static Pose pose(WorldTile tile) { return new Pose(tile.position(), tile.yaw(), tile.pitch(), tile.tile(), tile.back()); }
-    static List<WorldTile> world(ChineseTableModel model) {
-        return ChineseTableScene.build(model).stream().map(TableAnimation::world).toList();
+    List<ChineseTableScene.Piece> scene(ChineseTableModel model) {
+        if (model == null) {
+            cachedModel = null;
+            cachedScene = List.of();
+            return List.of();
+        }
+        if (model != cachedModel) {
+            cachedModel = model;
+            cachedScene = ChineseTableScene.build(model);
+        }
+        return cachedScene;
+    }
+    List<WorldTile> world(ChineseTableModel model) {
+        return scene(model).stream().map(TableAnimation::world).toList();
     }
     private static WorldTile world(ChineseTableScene.Piece piece) {
         return new WorldTile(piece.tile(), piece.seat(), piece.area().name(), piece.index(), piece.position(),

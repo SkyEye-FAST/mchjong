@@ -214,9 +214,10 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
         var pointer = projection().pointer(x, y);
         double nearest = Double.POSITIVE_INFINITY;
         ChineseTableScene.Piece picked = null;
-        var scene = ChineseTableScene.build(state().model());
+        var animation = TableAnimation.of(table());
+        var scene = animation.scene(state().model());
         for (var piece : scene) {
-            double distance = TilePicking.distanceSquared(piece, TableAnimation.of(table()), Util.getMillis(), pointer.origin(), pointer.ray(), false);
+            double distance = TilePicking.distanceSquared(piece, animation, Util.getMillis(), pointer.origin(), pointer.ray(), false);
             if (distance < nearest) { nearest = distance; picked = piece; }
         }
         if (picked == null) return false;
@@ -236,8 +237,9 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
         if (immersive()) return Tile.ABSENT;
         var pointer = projection().pointer(x, y);
         double closest = Double.POSITIVE_INFINITY; int tile = Tile.ABSENT;
-        for (var piece : ChineseTableScene.build(state().model())) if (ownHand(piece)) {
-            double distance = TilePicking.distanceSquared(piece, TableAnimation.of(table()), Util.getMillis(), pointer.origin(), pointer.ray(), selected(piece));
+        var animation = TableAnimation.of(table());
+        for (var piece : animation.scene(state().model())) if (ownHand(piece)) {
+            double distance = TilePicking.distanceSquared(piece, animation, Util.getMillis(), pointer.origin(), pointer.ray(), selected(piece));
             if (distance < closest) { closest = distance; tile = piece.tile(); }
         }
         return tile;
@@ -315,34 +317,16 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             deck.preset(), deck.material(), deck.back(), deck.backPreset(), mouseX, mouseY,
             tile -> TileMesh.artwork(deck.tile(tile)), TablePointDisplay.active(pos), informationBounds);
     }
-    private int clockBottom() {
-        if (hand != null) return hand.top() - 12;
-        var projection = projection();
-        double top = Double.POSITIVE_INFINITY, bottom = Double.NEGATIVE_INFINITY;
-        for (var piece : ChineseTableScene.build(state().model())) if (ownHand(piece)) {
-            var pose = TableAnimation.of(table()).worldPose(piece, Util.getMillis());
-            var transform = new org.joml.Matrix4f().translation((float) pose.position().x,
-                (float) pose.position().y, (float) pose.position().z)
-                .rotateY((float) Math.toRadians(pose.yaw())).rotateX((float) Math.toRadians(pose.pitch()));
-            for (int x = -1; x <= 1; x += 2) for (int y = -1; y <= 1; y += 2) for (int z = -1; z <= 1; z += 2) {
-                var corner = transform.transformPosition(new org.joml.Vector3f(x * piece.dimensions().width() / 2,
-                    y * piece.dimensions().height() / 2, z * piece.dimensions().depth() / 2));
-                var point = projection.project(new net.minecraft.world.phys.Vec3(corner.x, corner.y + .035, corner.z), .01);
-                if (point != null) { top = Math.min(top, point.y()); bottom = Math.max(bottom, point.y()); }
-            }
-        }
-        if (!Double.isFinite(top) || top >= height || bottom <= 0 || top < 196 && bottom + 90 <= height - 24)
-            return height - 24;
-        return Math.max(190, Math.min(height - 24, (int) top - 6));
-    }
+    private record ProjectedBounds(double left, double right, double top, double bottom) {}
 
-    private net.minecraft.client.gui.navigation.ScreenRectangle privateHandBounds() {
-        if (hand != null) return new net.minecraft.client.gui.navigation.ScreenRectangle(0, hand.top(), uiWidth(), uiHeight() - hand.top());
+    private ProjectedBounds ownHandProjectedBounds() {
         var projection = projection();
+        var animation = TableAnimation.of(table());
+        long now = Util.getMillis();
         double left = Double.POSITIVE_INFINITY, right = Double.NEGATIVE_INFINITY;
         double top = Double.POSITIVE_INFINITY, bottom = Double.NEGATIVE_INFINITY;
-        for (var piece : ChineseTableScene.build(state().model())) if (ownHand(piece)) {
-            var pose = TableAnimation.of(table()).worldPose(piece, Util.getMillis());
+        for (var piece : animation.scene(state().model())) if (ownHand(piece)) {
+            var pose = animation.worldPose(piece, now);
             var transform = new org.joml.Matrix4f().translation((float) pose.position().x,
                 (float) pose.position().y, (float) pose.position().z)
                 .rotateY((float) Math.toRadians(pose.yaw())).rotateX((float) Math.toRadians(pose.pitch()));
@@ -356,10 +340,26 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
                 }
             }
         }
-        if (!Double.isFinite(top) || top >= height || bottom <= 0 || left >= width || right <= 0) return null;
-        int x = (int) Math.max(0, left), y = (int) Math.max(0, top);
+        return new ProjectedBounds(left, right, top, bottom);
+    }
+
+    private int clockBottom() {
+        if (hand != null) return hand.top() - 12;
+        var bounds = ownHandProjectedBounds();
+        if (!Double.isFinite(bounds.top()) || bounds.top() >= height || bounds.bottom() <= 0
+            || bounds.top() < 196 && bounds.bottom() + 90 <= height - 24)
+            return height - 24;
+        return Math.max(190, Math.min(height - 24, (int) bounds.top() - 6));
+    }
+
+    private net.minecraft.client.gui.navigation.ScreenRectangle privateHandBounds() {
+        if (hand != null) return new net.minecraft.client.gui.navigation.ScreenRectangle(0, hand.top(), uiWidth(), uiHeight() - hand.top());
+        var bounds = ownHandProjectedBounds();
+        if (!Double.isFinite(bounds.top()) || bounds.top() >= height || bounds.bottom() <= 0
+            || bounds.left() >= width || bounds.right() <= 0) return null;
+        int x = (int) Math.max(0, bounds.left()), y = (int) Math.max(0, bounds.top());
         return new net.minecraft.client.gui.navigation.ScreenRectangle(x, y,
-            (int) Math.min(width, Math.ceil(right)) - x, (int) Math.min(height, Math.ceil(bottom)) - y);
+            (int) Math.min(width, Math.ceil(bounds.right())) - x, (int) Math.min(height, Math.ceil(bounds.bottom())) - y);
     }
     private void toggleView() { handlingDrag.clear(); presentation.toggle(); rebuild(); }
     @Override public void resetView() { presentation.reset(); }

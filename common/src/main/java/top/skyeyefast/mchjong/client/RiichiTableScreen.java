@@ -663,10 +663,6 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         choosingRiichi = false;
     }
 
-    void sendRoom(top.skyeyefast.mchjong.engine.TableRoomView room, int index) {
-        RoomLobbyControls.send(pos, room, index);
-    }
-
     private static boolean showsConsumed(RiichiAction action) {
         return ActionPreview.consumesHand(action);
     }

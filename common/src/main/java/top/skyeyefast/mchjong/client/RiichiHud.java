@@ -20,6 +20,7 @@ import top.skyeyefast.mchjong.world.BotServiceState;
 final class RiichiHud {
     private static final String[] WINDS = {"east", "south", "west", "north"};
     private static final int INDICATOR_DEPTH = 2;
+    private static final int CORNER_TILE = 11, CORNER_SLOTS = 5, CORNER_STICK = 16;
     private record Region(int x, int y, int width, int height, Component text) {
         boolean contains(double px, double py) { return px >= x && px < x + width && py >= y && py < y + height; }
     }
@@ -60,38 +61,41 @@ final class RiichiHud {
         regions.add(new Region(margin, margin, Math.round(size[0] * unit), Math.round(size[1] * unit), details));
     }
 
+    private static int cornerSticksWidth(Font font, String honba, String riichiSticks) {
+        return 2 * (CORNER_STICK + 2) + font.width(honba) + 6 + font.width(riichiSticks);
+    }
+
     static int cornerWidth(Font font, int honba, int riichi, boolean dora, boolean deposits) {
-        int sticks = deposits ? 42 + font.width("×" + honba) + font.width("×" + riichi) : 0;
-        return Math.max(dora ? 55 : 0, sticks) + 12;
+        int sticks = deposits ? cornerSticksWidth(font, "×" + honba, "×" + riichi) : 0;
+        return Math.max(dora ? CORNER_SLOTS * CORNER_TILE : 0, sticks) + 12;
     }
 
     /** Draws the compact indicator and deposit panel in interface units. */
     static int[] cornerHeader(Font font, GuiGraphics graphics, List<Integer> indicators, int honbaCount, int riichiCount,
                               boolean dora, boolean deposits, TileFacePreset preset, TileMaterial material, DyeColor dye, ResourceLocation backPreset) {
-        int tile = 11, slots = 5, stick = 16;
-        int tileHeight = Math.round(tile * TileDimensions.LARGE.ratio()) + INDICATOR_DEPTH;
+        int tileHeight = Math.round(CORNER_TILE * TileDimensions.LARGE.ratio()) + INDICATOR_DEPTH;
         String honba = "×" + honbaCount, riichiSticks = "×" + riichiCount;
-        int tiles = dora ? slots * tile : 0;
-        int sticks = deposits ? 2 * (stick + 2) + font.width(honba) + 6 + font.width(riichiSticks) : 0;
+        int tiles = dora ? CORNER_SLOTS * CORNER_TILE : 0;
+        int sticks = deposits ? cornerSticksWidth(font, honba, riichiSticks) : 0;
         int width = cornerWidth(font, honbaCount, riichiCount, dora, deposits);
         int height = 12 + (dora ? tileHeight : 0) + (dora && deposits ? 4 : 0) + (deposits ? 8 : 0);
         MahjongUi.panel(graphics, 0, 0, width, height);
         int y = 6;
         if (dora) {
-            for (int slot = 0; slot < slots; slot++) {
+            for (int slot = 0; slot < CORNER_SLOTS; slot++) {
                 boolean shown = slot < indicators.size();
-                TileGui.tile3d(graphics, shown ? indicators.get(slot) : -1, (width - tiles) / 2 + slot * tile, y, tile,
+                TileGui.tile3d(graphics, shown ? indicators.get(slot) : -1, (width - tiles) / 2 + slot * CORNER_TILE, y, CORNER_TILE,
                     !shown, false, false, false, INDICATOR_DEPTH, preset, material, dye, backPreset);
             }
             y += tileHeight + 4;
         }
         if (deposits) {
             int x = (width - sticks) / 2;
-            graphics.blitSprite(ResourceLocation.fromNamespaceAndPath("mchjong", "hud/honba_stick"), x, y + 3, stick, 2);
-            graphics.drawString(font, honba, x + stick + 2, y, MahjongUi.TEXT, true);
-            x += stick + 2 + font.width(honba) + 6;
-            graphics.blitSprite(ResourceLocation.fromNamespaceAndPath("mchjong", "hud/riichi_stick"), x, y + 3, stick, 2);
-            graphics.drawString(font, riichiSticks, x + stick + 2, y, MahjongUi.TEXT, true);
+            graphics.blitSprite(ResourceLocation.fromNamespaceAndPath("mchjong", "hud/honba_stick"), x, y + 3, CORNER_STICK, 2);
+            graphics.drawString(font, honba, x + CORNER_STICK + 2, y, MahjongUi.TEXT, true);
+            x += CORNER_STICK + 2 + font.width(honba) + 6;
+            graphics.blitSprite(ResourceLocation.fromNamespaceAndPath("mchjong", "hud/riichi_stick"), x, y + 3, CORNER_STICK, 2);
+            graphics.drawString(font, riichiSticks, x + CORNER_STICK + 2, y, MahjongUi.TEXT, true);
         }
         return new int[]{width, height};
     }

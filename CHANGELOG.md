@@ -22,6 +22,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Set aside an unreadable statistics archive instead of stopping statistics for the whole server, and keep the server starting when a server preset archive is invalid.
 - Keep the other client table settings when one saved setting cannot be read.
 - Let the host change the variant while experience is still owed to an offline player; that experience is no longer awarded.
+- Reduce rendering work for tables of Chinese-family variants and for computer player portraits, and retry a failed skin lookup after a minute.
 
 ## [0.12.0] - 2026-12-05
 
