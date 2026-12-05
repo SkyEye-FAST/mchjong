@@ -73,6 +73,7 @@ public abstract class TableSession {
     public Lifecycle lifecycle() { return lifecycle; }
     public long revision() { return revision; }
     public long decision() { return decision; }
+    public RoomSeating.Stage seatingStage() { return seating.stage; }
     public boolean lobby() { return lifecycle == Lifecycle.LOBBY; }
     public boolean manual() { return manual; }
     public final void configureDebug(TableDebugSettings settings) { debug = Objects.requireNonNull(settings); }

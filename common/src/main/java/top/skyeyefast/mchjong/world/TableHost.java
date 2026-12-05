@@ -32,8 +32,11 @@ final class TableHost {
     RiichiSession riichi() { return session instanceof RiichiSession riichi ? riichi : null; }
     BotServiceState botState(RiichiSession riichi) { return bots.state(riichi); }
 
-    /** Returns whether equipment selection changed its public appearance. */
-    boolean prepare(TableEquipment equipment, boolean automatic, WorldPolicy policy) {
+    record Prepared(boolean appearanceChanged, List<top.skyeyefast.mchjong.engine.PreparationProblem> problems,
+                    TableEquipment.Stock stock) {}
+
+    /** Returns equipment selection status, preparation problems and selected stock. */
+    Prepared prepare(TableEquipment equipment, boolean automatic, WorldPolicy policy) {
         session.configureWorld(policy);
         if (session instanceof RiichiSession riichi) {
             riichi.configureExternalBots(BotServiceClient.availableBots());
@@ -45,13 +48,15 @@ final class TableHost {
                     }
         }
         boolean appearanceChanged = equipment.selectSession(session);
-        if (session.lobby()) session.configureEquipment(!automatic,
-            equipment.preparationProblems(session, automatic).isEmpty() ? session.requiredTiles() : List.of());
-        return appearanceChanged;
+        if (!session.lobby()) return new Prepared(appearanceChanged, List.of(), equipment.stock(session));
+        var summary = equipment.prepareSummary(session, automatic);
+        session.configureEquipment(!automatic,
+            summary.problems().isEmpty() ? session.requiredTiles() : List.of());
+        return new Prepared(appearanceChanged, summary.problems(), summary.stock());
     }
 
-    boolean available(TableEquipment equipment) {
-        return session.lobby() || equipment.hasCloth() && equipment.stock(session) != null;
+    boolean available(TableEquipment equipment, TableEquipment.Stock stock) {
+        return session.lobby() || equipment.hasCloth() && stock != null;
     }
 
     void tick() {

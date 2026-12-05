@@ -17,7 +17,7 @@ final class RiichiTableViewSender {
         var snapshot = viewer == null ? session.spectatorView(policy.spectatorHandVisibility()) : session.view(viewer);
         player.connection.send(PayloadPackets.clientbound(new RiichiViewPayload(table.getBlockPos(),
             snapshot == null ? "" : TableNetworking.JSON.toJson(snapshot), open, controlReply,
-            session.leaveDecision(player.getUUID()), table.equipment().redOptions(), table.projectedRoom(viewer),
+            session.leaveDecision(player.getUUID()), table.cachedRedOptions(), table.projectedRoom(viewer),
             session.roomSettings(), table.botState(session), policy, session.variant())));
     }
 }
