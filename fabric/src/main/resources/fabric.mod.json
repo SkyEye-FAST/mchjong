@@ -38,17 +38,17 @@
   ],
   "suggests": {
     "modmenu": "*",
-    "patchouli": "*",
+    "patchouli": ">=${patchouli_min_version}",
     "ponder": ">=${ponder_min_version}",
     "jei": ">=${jei_min_version}",
-    "emi": ">=${emi_version}",
-    "roughlyenoughitems": ">=${rei_version}",
+    "emi": ">=${emi_min_version}",
+    "roughlyenoughitems": ">=${rei_min_version}",
     "touhou_little_maid": ">=${orihime_min_version}"
   },
   "depends": {
     "fabricloader": ">=${fabric_loader_min_version}",
     "minecraft": "${minecraft_version}",
     "java": ">=${java_version}",
-    "fabric-api": "*"
+    "fabric-api": ">=${fabric_api_min_version}"
   }
 }

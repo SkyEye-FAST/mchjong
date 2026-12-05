@@ -25,8 +25,11 @@ runtime with the corresponding Gradle property. Recipe viewers use
 maid integrations use `-PwithPonder=true` and `-PwithMaid=true`; Fabric's Mod Menu
 integration uses `-PwithModMenu=true`, and NeoForge's Create integration uses
 `-PwithCreate=true`. Check the [integration table](../README.md#optional-integrations)
-for loader availability. Patchouli uses `-PwithPatchouli=true`. Dependency versions are set in
-[gradle.properties](../gradle.properties), not in these command-line properties.
+for loader availability. Patchouli uses `-PwithPatchouli=true`.
+
+[gradle.properties](../gradle.properties) sets the development dependency
+versions. The loader metadata uses separate minimum versions where the mod
+supports older releases of a dependency.
 
 ## Source organization
 

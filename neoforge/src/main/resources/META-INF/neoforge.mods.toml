@@ -40,14 +40,14 @@ side="CLIENT"
 [[dependencies.mchjong]]
 modId="patchouli"
 type="optional"
-versionRange="[${patchouli_version},)"
+versionRange="[${patchouli_min_version},)"
 ordering="AFTER"
 side="BOTH"
 
 [[dependencies.mchjong]]
 modId="create"
 type="optional"
-versionRange="[${create_version},6.1)"
+versionRange="[${create_min_version},6.1)"
 ordering="AFTER"
 side="BOTH"
 
@@ -68,13 +68,13 @@ side="CLIENT"
 [[dependencies.mchjong]]
 modId="emi"
 type="optional"
-versionRange="[${emi_version},)"
+versionRange="[${emi_min_version},)"
 ordering="AFTER"
 side="CLIENT"
 
 [[dependencies.mchjong]]
 modId="roughlyenoughitems"
 type="optional"
-versionRange="[${rei_version},)"
+versionRange="[${rei_min_version},)"
 ordering="AFTER"
 side="CLIENT"
