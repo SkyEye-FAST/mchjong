@@ -60,10 +60,11 @@ final class TableHost {
     }
 
     boolean selectVariant(UUID actor, UUID incarnation, long decision, MahjongVariant variant) {
-        // Completed side effects must be acknowledged before releasing their owning runtime.
-        if (session.hasPendingSideEffects()) return false;
+        // Completed replays must be acknowledged before releasing their owning runtime.
+        if (!session.pendingReplays().isEmpty()) return false;
         TableSession replacement = session.selectVariant(actor, incarnation, decision, variant);
         if (replacement == null) return false;
+        // Experience still owed to offline players stays with the released runtime and is not awarded.
         session = replacement;
         return true;
     }

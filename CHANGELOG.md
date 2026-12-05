@@ -18,6 +18,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - In Riichi mahjong, assign Big Three Dragons and Big Four Winds liability only to the player who fed the completing dragon or wind set.
 - In Sichuan mahjong, no longer rule a player an active flower pig after a kong forces a void-suit draw that the player then discards.
 - Shuffle every hand from a fresh secure random seed, so walls cannot be predicted from earlier replays, and record the real Riichi mahjong wall in replays when debug seeds or rigged walls are used.
+- Ignore table requests from players who may not use the table instead of rebuilding and resending the table, and limit bot advice requests to one every half second per player.
+- Set aside an unreadable statistics archive instead of stopping statistics for the whole server, and keep the server starting when a server preset archive is invalid.
+- Keep the other client table settings when one saved setting cannot be read.
+- Let the host change the variant while experience is still owed to an offline player; that experience is no longer awarded.
 
 ## [0.12.0] - 2026-12-05
 

@@ -5,7 +5,6 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import java.io.IOException;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
@@ -13,24 +12,25 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.UuidArgument;
 import net.minecraft.network.chat.Component;
-import top.skyeyefast.mchjong.network.PayloadPackets;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.storage.LevelResource;
 import org.slf4j.LoggerFactory;
 import top.skyeyefast.mchjong.engine.ReplayCodec;
 import top.skyeyefast.mchjong.engine.TableSession;
+import top.skyeyefast.mchjong.network.PayloadPackets;
 import top.skyeyefast.mchjong.network.ReplayPayload;
+import top.skyeyefast.mchjong.network.RequestLimiter;
 import top.skyeyefast.mchjong.stats.StatisticsServer;
 import top.skyeyefast.mchjong.world.WorldSettings;
 
 public final class ReplayServer {
-    private record State(ReplayStore store, Map<UUID, Long> requests) {}
+    private record State(ReplayStore store, RequestLimiter requests) {}
     private static final Map<MinecraftServer, State> STATES = new WeakHashMap<>();
     private ReplayServer() {}
     private static State state(MinecraftServer server) {
         return STATES.computeIfAbsent(server, ignored -> new State(new ReplayStore(
-            server.getWorldPath(LevelResource.ROOT).resolve("data/mchjong/replays")), new HashMap<>()));
+            server.getWorldPath(LevelResource.ROOT).resolve("data/mchjong/replays")), new RequestLimiter()));
     }
 
     /** Failed writes remain in the persisted session queue for retry. */
@@ -80,9 +80,7 @@ public final class ReplayServer {
             return 0;
         }
         State state = state(player.server);
-        long now = System.nanoTime();
-        state.requests().values().removeIf(time -> now - time >= 500_000_000L);
-        if (state.requests().putIfAbsent(player.getUUID(), now) != null) {
+        if (!state.requests().allow(player.getUUID())) {
             player.sendSystemMessage(Component.translatable("message.mchjong.replay_busy"));
             return 0;
         }

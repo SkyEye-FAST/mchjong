@@ -71,6 +71,8 @@ public class Mchjong implements ModInitializer {
             if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("patchouli"))
                 top.skyeyefast.mchjong.compat.patchouli.ManualGift.give(handler.player);
         });
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
+            top.skyeyefast.mchjong.config.ServerPresets.leave(handler.player));
         top.skyeyefast.mchjong.item.MahjongComponents.TYPES.forEach((name, type) ->
             Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, MahjongContent.id(name), type));
         top.skyeyefast.mchjong.recipe.MahjongRecipes.SERIALIZERS.forEach((name, serializer) ->

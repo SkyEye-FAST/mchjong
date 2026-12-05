@@ -4,10 +4,12 @@ import com.google.gson.Gson;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import java.io.IOException;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -16,6 +18,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
 import java.util.UUID;
+import org.slf4j.LoggerFactory;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
 import top.skyeyefast.mchjong.engine.StrictJson;
@@ -24,6 +27,7 @@ import top.skyeyefast.mchjong.replay.ReplayStore;
 
 /** One atomic archive per human player. The persistence worker serializes updates. */
 public final class StatisticsStore {
+    private static final org.slf4j.Logger LOGGER = LoggerFactory.getLogger("mchjong");
     private static final int FORMAT = 1;
     record Revision(int hands, boolean complete, long updatedAt) implements Comparable<Revision> {
         private static final Comparator<Revision> ORDER = Comparator.comparingInt(Revision::hands)
@@ -83,7 +87,7 @@ public final class StatisticsStore {
                     summaries.put(id, summary);
                 } catch (RuntimeException invalid) {
                     if (!MahjongVariant.UnknownName.caused(invalid)) throw invalid;
-                    // Older writers can omit the nullable best win. Keep the original tree for writing.
+                    // Serializing without null fields omits the nullable bestWin; keep the original tree for writing.
                     var fields = record.deepCopy();
                     if (!fields.has("bestWin")) fields.add("bestWin", JsonNull.INSTANCE);
                     StrictJson.requireFields(fields, MatchSummary.class);
@@ -95,8 +99,12 @@ public final class StatisticsStore {
             return new Loaded(archive.name(), summaries, unavailable);
         } catch (NoSuchFileException missing) {
             return new Loaded(null, summaries, unavailable);
-        } catch (RuntimeException invalid) {
-            throw new IOException("Invalid statistics archive for " + player, invalid);
+        } catch (CharacterCodingException | RuntimeException invalid) {
+            Path source = file(player);
+            Path quarantined = source.resolveSibling(source.getFileName() + "." + UUID.randomUUID() + ".invalid");
+            Files.move(source, quarantined, StandardCopyOption.ATOMIC_MOVE);
+            LOGGER.warn("Quarantined malformed mahjong statistics archive {}", quarantined, invalid);
+            return new Loaded(null, new LinkedHashMap<>(), new LinkedHashMap<>());
         }
     }
 

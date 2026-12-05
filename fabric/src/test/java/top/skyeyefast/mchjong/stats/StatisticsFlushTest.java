@@ -169,4 +169,39 @@ class StatisticsFlushTest {
         assertEquals(List.of(MatchSummary.of(match, owner)), store.load(owner).matches());
         assertEquals(owner, index.find("East"));
     }
+
+    @Test void malformedArchiveIsQuarantinedWithoutStallingIndexOrFlush() throws Exception {
+        var session = pendingSession();
+        var match = session.pendingReplays().getFirst();
+        UUID owner = match.participants().getFirst().id();
+        UUID guest = match.participants().get(1).id();
+        Path statistics = Files.createDirectory(directory.resolve("statistics"));
+        Files.writeString(statistics.resolve(owner + ".json"), "{not json");
+        var store = new StatisticsStore(statistics, json);
+        var index = new StatisticsIndex(store);
+        var persistence = new StatisticsPersistence(directory, json, store, index, Runnable::run);
+
+        persistence.initialize();
+        assertTrue(index.ready());
+        assertNull(store.load(owner));
+        try (var archived = Files.list(statistics)) {
+            assertEquals(List.of(), archived.filter(p -> p.getFileName().toString().equals(owner + ".json")).toList());
+        }
+        try (var quarantined = Files.list(statistics)) {
+            assertEquals(1, quarantined.filter(p -> p.getFileName().toString().startsWith(owner + ".json.")
+                && p.getFileName().toString().endsWith(".invalid")).count());
+        }
+
+        Files.writeString(statistics.resolve(guest + ".json"), "{\"format\":1,\"name\":\"\",\"matches\":[]}");
+        assertFalse(persistence.flush(session, null));
+        persistence.drain();
+        assertTrue(persistence.flush(session, null));
+        assertFalse(session.hasPendingSideEffects());
+        assertEquals(List.of(MatchSummary.of(match, owner)), store.load(owner).matches());
+        assertEquals(List.of(MatchSummary.of(match, guest)), store.load(guest).matches());
+        try (var quarantined = Files.list(statistics)) {
+            assertEquals(1, quarantined.filter(p -> p.getFileName().toString().startsWith(guest + ".json.")
+                && p.getFileName().toString().endsWith(".invalid")).count());
+        }
+    }
 }

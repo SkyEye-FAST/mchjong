@@ -4,7 +4,6 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import java.io.IOException;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -24,16 +23,16 @@ import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.TableSession;
 import top.skyeyefast.mchjong.engine.VariantDefinitions;
 import top.skyeyefast.mchjong.network.PayloadPackets;
+import top.skyeyefast.mchjong.network.RequestLimiter;
 import top.skyeyefast.mchjong.network.StatisticsPayload;
 import top.skyeyefast.mchjong.network.TableNetworking;
 import top.skyeyefast.mchjong.replay.ReplayStore;
 
 public final class StatisticsServer {
     private static final org.slf4j.Logger LOGGER = LoggerFactory.getLogger("mchjong");
-    private static final long REQUEST_INTERVAL = 500_000_000L;
     private static final Map<MinecraftServer, State> STATES = new ConcurrentHashMap<>();
 
-    private record State(StatisticsIndex index, Map<UUID, Long> requests, StatisticsPersistence persistence,
+    private record State(StatisticsIndex index, RequestLimiter requests, StatisticsPersistence persistence,
                          ScheduledExecutorService worker) {}
 
     private StatisticsServer() {}
@@ -45,7 +44,7 @@ public final class StatisticsServer {
         var persistence = new StatisticsPersistence(data, TableNetworking.JSON, store, index, server::execute);
         persistence.cleanTemporaries(data);
         var worker = Executors.newSingleThreadScheduledExecutor(task -> new Thread(task, "mchjong-statistics"));
-        STATES.put(server, new State(index, new HashMap<>(), persistence, worker));
+        STATES.put(server, new State(index, new RequestLimiter(), persistence, worker));
         worker.scheduleWithFixedDelay(persistence::tick, 0, 1, TimeUnit.SECONDS);
     }
 
@@ -103,7 +102,7 @@ public final class StatisticsServer {
     private static int profile(ServerPlayer viewer, String target) {
         State state = STATES.get(viewer.server);
         if (state == null) return message(viewer, "statistics_unavailable");
-        if (!allowed(viewer, state)) return message(viewer, "statistics_busy");
+        if (!state.requests().allow(viewer.getUUID())) return message(viewer, "statistics_busy");
         UUID uuid = viewer.getUUID();
         String name = target == null ? viewer.getGameProfile().getName() : target;
         if (target != null) {
@@ -124,7 +123,7 @@ public final class StatisticsServer {
     private static int leaderboard(ServerPlayer viewer, MahjongVariant variant, int players) {
         State state = STATES.get(viewer.server);
         if (state == null) return message(viewer, "statistics_unavailable");
-        if (!allowed(viewer, state)) return message(viewer, "statistics_busy");
+        if (!state.requests().allow(viewer.getUUID())) return message(viewer, "statistics_busy");
         if (!state.index().ready()) return message(viewer, "statistics_loading");
         try {
             return send(viewer, StatisticsPayload.Kind.LEADERBOARD, state.index().leaderboard(variant, players, viewer.getUUID()));
@@ -132,12 +131,6 @@ public final class StatisticsServer {
             LOGGER.warn("Cannot build the {} leaderboard for {} players", variant, players, failure);
             return message(viewer, "statistics_unavailable");
         }
-    }
-
-    private static boolean allowed(ServerPlayer viewer, State state) {
-        long now = System.nanoTime();
-        state.requests().values().removeIf(time -> now - time >= REQUEST_INTERVAL);
-        return state.requests().putIfAbsent(viewer.getUUID(), now) == null;
     }
 
     private static int message(ServerPlayer viewer, String key, Object... args) {
