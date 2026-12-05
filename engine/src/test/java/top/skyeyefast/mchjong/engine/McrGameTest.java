@@ -17,7 +17,7 @@ class McrGameTest {
     @Test void manualDealRestoresBeforeOrderedFlowerDraws() {
         var stock = new ArrayList<>(Tile.standard144Set());
         java.util.Collections.reverse(stock);
-        var game = McrGame.fromStock(71, stock, true);
+        var game = McrGame.fromStock(71L, 71L ^ 0x517cc1b727220a95L, stock, true);
         assertEquals(McrGame.Phase.SHUFFLE, game.phase());
         assertNull(game.view(0).opening());
         play(game, 0, SHUFFLE);

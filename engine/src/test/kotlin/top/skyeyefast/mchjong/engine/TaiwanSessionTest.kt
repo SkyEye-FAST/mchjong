@@ -20,7 +20,7 @@ class TaiwanSessionTest {
         return TaiwanSession.restore(TaiwanSession.State(s.format(),s.room(),s.rules(),s.stock(),s.control(),s.clocks(),
             0,futureSeed,completed,game.save(),null,null,emptyList(),false)).also { mount(it) }
     }
-    private fun restore(session: TaiwanSession): TaiwanSession = TaiwanCodec.restoreSession(TaiwanCodec.saveSession(session)).also {
+    private fun restore(session: TaiwanSession): TaiwanSession = (TableSessionCodec.restore(TableSessionCodec.save(session)) as TaiwanSession).also {
         assertEquals(session.scores(),it.scores()); assertNotEquals(session.incarnation(),it.incarnation())
         assertEquals(it.game().phase != TaiwanGame.Phase.FINISHED, it.paused())
         mount(it)
@@ -210,13 +210,10 @@ class TaiwanSessionTest {
     }
     @Test fun malformedSessionChainAndViewCannotCrossTheSaveBoundary() {
         val session=session(fixture())
-        val doc=JsonParser.parseString(TaiwanCodec.saveSession(session)).asJsonObject
-        doc.addProperty("futureSeed",1)
-        assertThrows(IllegalArgumentException::class.java) { TaiwanCodec.restoreSession(doc.toString()) }
-        val data=JsonParser.parseString(TaiwanCodec.saveSession(session)).asJsonObject
-        data.getAsJsonObject("game").addProperty("roundWind",Tile.SOUTH)
-        assertThrows(IllegalArgumentException::class.java) { TaiwanCodec.restoreSession(data.toString()) }
-        assertThrows(IllegalArgumentException::class.java) { TaiwanCodec.decodeSessionView(TaiwanCodec.saveSession(session)) }
-        assertThrows(IllegalArgumentException::class.java) { TaiwanCodec.restoreSession(TaiwanCodec.encodeSessionView(session.view(roster[0].id()))) }
+        val data=JsonParser.parseString(TableSessionCodec.save(session)).asJsonObject
+        data.getAsJsonObject("state").getAsJsonObject("game").addProperty("roundWind",Tile.SOUTH)
+        assertThrows(IllegalArgumentException::class.java) { TableSessionCodec.restore(data.toString()) }
+        assertThrows(IllegalArgumentException::class.java) { TaiwanCodec.decodeSessionView(TableSessionCodec.save(session)) }
+        assertThrows(IllegalArgumentException::class.java) { TableSessionCodec.restore(TaiwanCodec.encodeSessionView(session.view(roster[0].id()))) }
     }
 }

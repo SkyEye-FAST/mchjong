@@ -1,11 +1,10 @@
 package top.skyeyefast.mchjong.replay;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import java.io.IOException;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
@@ -13,24 +12,30 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.UuidArgument;
 import net.minecraft.network.chat.Component;
-import top.skyeyefast.mchjong.network.PayloadPackets;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.storage.LevelResource;
 import org.slf4j.LoggerFactory;
 import top.skyeyefast.mchjong.engine.ReplayCodec;
 import top.skyeyefast.mchjong.engine.TableSession;
-import top.skyeyefast.mchjong.network.ReplayPayload;
+import top.skyeyefast.mchjong.network.ChunkedPayload;
+import top.skyeyefast.mchjong.network.PayloadPackets;
+import top.skyeyefast.mchjong.network.RequestLimiter;
 import top.skyeyefast.mchjong.stats.StatisticsServer;
 import top.skyeyefast.mchjong.world.WorldSettings;
 
 public final class ReplayServer {
-    private record State(ReplayStore store, Map<UUID, Long> requests) {}
+    private record State(ReplayStore store, RequestLimiter requests) {}
     private static final Map<MinecraftServer, State> STATES = new WeakHashMap<>();
     private ReplayServer() {}
-    private static State state(MinecraftServer server) {
+
+    private static synchronized State state(MinecraftServer server) {
         return STATES.computeIfAbsent(server, ignored -> new State(new ReplayStore(
-            server.getWorldPath(LevelResource.ROOT).resolve("data/mchjong/replays")), new HashMap<>()));
+            server.getWorldPath(LevelResource.ROOT).resolve("data/mchjong/replays")), new RequestLimiter()));
+    }
+
+    public static void prune(MinecraftServer server) {
+        state(server).store().pruneOrphanedDeleted();
     }
 
     /** Failed writes remain in the persisted session queue for retry. */
@@ -80,24 +85,44 @@ public final class ReplayServer {
             return 0;
         }
         State state = state(player.level().getServer());
-        long now = System.nanoTime();
-        state.requests().values().removeIf(time -> now - time >= 500_000_000L);
-        if (state.requests().putIfAbsent(player.getUUID(), now) != null) {
+        if (!state.requests().allow(player.getUUID())) {
             player.sendSystemMessage(Component.translatable("message.mchjong.replay_busy"));
             return 0;
         }
-        try {
-            if (search.length() > 80) throw new IllegalArgumentException("Replay search is too long");
-            if (remove) state.store().delete(player.getUUID(), match);
-            Object value = match == null || remove ? state.store().list(player.getUUID(), page, search, oldestFirst)
-                : state.store().load(player.getUUID(), match);
-            for (var chunk : ReplayPayload.split(match == null || remove ? ReplayPayload.Kind.INDEX : ReplayPayload.Kind.MATCH,
-                    ReplayCodec.encode(value))) player.connection.send(PayloadPackets.clientbound(chunk));
-            return 1;
-        } catch (IOException | RuntimeException failure) {
-            LoggerFactory.getLogger("mchjong").warn("Cannot {} replay {} for {}", remove ? "delete" : "read", match, player.getUUID(), failure);
+        if (search.length() > 80) {
             player.sendSystemMessage(Component.translatable("message.mchjong.replay_unavailable"));
             return 0;
+        }
+        MinecraftServer server = player.level().getServer();
+        UUID playerId = player.getUUID();
+        if (!StatisticsServer.execute(server, () -> executeSend(server, state.store(), playerId, match, remove, page, search, oldestFirst))) {
+            player.sendSystemMessage(Component.translatable("message.mchjong.replay_unavailable"));
+            return 0;
+        }
+        return 1;
+    }
+
+    private static void executeSend(MinecraftServer server, ReplayStore store, UUID playerId, UUID match,
+                                    boolean remove, int page, String search, boolean oldestFirst) {
+        try {
+            if (remove) store.delete(playerId, match);
+            Object value = match == null || remove ? store.list(playerId, page, search, oldestFirst)
+                : store.load(playerId, match);
+            var kind = match == null || remove ? ChunkedPayload.Kind.REPLAY_INDEX : ChunkedPayload.Kind.REPLAY_MATCH;
+            var chunks = ChunkedPayload.split(kind, ReplayCodec.encode(value));
+            server.execute(() -> {
+                ServerPlayer target = server.getPlayerList().getPlayer(playerId);
+                if (target == null || target.connection == null || !target.connection.isAcceptingMessages()) return;
+                if (!WorldSettings.of(server).policy().replaysEnabled() || seatedInMatch(target)) return;
+                for (var chunk : chunks) target.connection.send(PayloadPackets.clientbound(chunk));
+            });
+        } catch (IOException | RuntimeException failure) {
+            LoggerFactory.getLogger("mchjong").warn("Cannot {} replay {} for {}", remove ? "delete" : "read", match, playerId, failure);
+            server.execute(() -> {
+                ServerPlayer target = server.getPlayerList().getPlayer(playerId);
+                if (target != null && target.connection != null && target.connection.isAcceptingMessages())
+                    target.sendSystemMessage(Component.translatable("message.mchjong.replay_unavailable"));
+            });
         }
     }
 }

@@ -63,13 +63,6 @@ public final class VoicePresets {
         return definition == null ? Component.literal(id.toString()) : Component.literal(definition.name());
     }
     public static byte[] audio(Identifier path) { return audio.get(path); }
-    public static Identifier audioPath(Identifier preset, String event) {
-        var definition = server.getOrDefault(preset, local.get(preset));
-        if (definition == null) return null;
-        var sound = definition.recordings().get(event);
-        return sound == null ? null : Identifier.fromNamespaceAndPath(sound.getNamespace(),
-            "sounds/" + sound.getPath() + ".ogg");
-    }
 
     public static void installLocal(Map<Identifier, PresetArchives.Voice> presets) throws IOException {
         var loaded = install(presets);
@@ -129,7 +122,7 @@ public final class VoicePresets {
     }
     private static void update() {
         PresetSource.changed();
-        stopCurrent();
+        stop();
         var sounds = new HashMap<>(localAudio); sounds.putAll(serverAudio);
         audio = Map.copyOf(sounds);
         var ids = new HashSet<>(local.keySet()); ids.addAll(server.keySet());
@@ -142,7 +135,7 @@ public final class VoicePresets {
     }
 
     public static void play(String event, float volume, Identifier selected, boolean remote, BlockPos table) {
-        stopCurrent();
+        stop();
         if (volume <= 0 || !MahjongSounds.VOICES.contains(event)) return;
         var definition = remote ? server.get(selected) : server.getOrDefault(selected, local.get(selected));
         var manager = Minecraft.getInstance().getSoundManager();
@@ -175,27 +168,24 @@ public final class VoicePresets {
     /** Allow asynchronous decoding to start, and bound resource-pack recordings too. */
     public static boolean playing() {
         if (current == null) return false;
-        if (decoding != null && decoding.isCompletedExceptionally()) { stopCurrent(); return false; }
+        if (decoding != null && decoding.isCompletedExceptionally()) { stop(); return false; }
         long elapsed = Util.getMillis() - started;
         if (elapsed < ScoreAnnouncements.MAX_VOICE_MILLIS + 250
                 && (elapsed < 250 || channel != null && !channel.isStopped())) return true;
-        stopCurrent();
+        stop();
         return false;
     }
 
-    private static void stopCurrent() {
+    public static void stop() {
         if (current != null) Minecraft.getInstance().getSoundManager().stop(current);
         current = null;
         currentTable = null;
         channel = null;
         decoding = null;
     }
-    public static void stop() {
-        stopCurrent();
-    }
 
     static void stop(BlockPos table) {
-        if (table.equals(currentTable)) stopCurrent();
+        if (table.equals(currentTable)) stop();
     }
 
     private static final class Recording extends AbstractSoundInstance {

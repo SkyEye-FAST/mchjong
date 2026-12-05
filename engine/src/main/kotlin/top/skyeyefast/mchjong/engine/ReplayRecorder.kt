@@ -17,6 +17,7 @@ internal class ReplayRecorder(game: RiichiGame) {
     private var initialPoints = points(game)
     private var initialHands = game.players.take(game.rules.players()).map { java.util.List.copyOf(it.hand) }
     private var initialDora = java.util.List.copyOf(game.wall.indicators(false))
+    private var wall: ReplayWall? = game.wall.replay()
     private val events = mutableListOf<ReplayHand.Event>()
     private val decisions = mutableListOf<ReplayHand.Decision>()
     private val wins = mutableListOf<ReplayHand.Win>()
@@ -24,7 +25,7 @@ internal class ReplayRecorder(game: RiichiGame) {
     private var indicators = 1
 
     fun save(): ReplayRecorderState = ReplayRecorderState(
-        number, round, dealer, honba, sticks, initialPoints, initialHands, initialDora,
+        number, round, dealer, honba, sticks, initialPoints, initialHands, initialDora, wall,
         java.util.List.copyOf(events), java.util.List.copyOf(decisions), java.util.List.copyOf(wins),
         pendingDeclaration, indicators,
     )
@@ -194,7 +195,7 @@ internal class ReplayRecorder(game: RiichiGame) {
             initialPoints,
             initialHands,
             initialDora,
-            Wall.replay(game.rules, game.wallSeed(number), dealer, game.suppliedTiles),
+            wall ?: Wall.replay(game.rules, game.session.seed + 0x9e3779b97f4a7c15uL.toLong() * number, dealer, game.suppliedTiles),
             java.util.List.copyOf(events),
             java.util.List.copyOf(decisions),
             java.util.List.copyOf(allSeats),
@@ -222,6 +223,7 @@ internal class ReplayRecorder(game: RiichiGame) {
             initialPoints = saved.initialPoints()
             initialHands = saved.initialHands()
             initialDora = saved.initialDora()
+            wall = saved.wall()
             events.clear(); events.addAll(saved.events())
             decisions.clear(); decisions.addAll(saved.decisions())
             wins.clear(); wins.addAll(saved.wins())

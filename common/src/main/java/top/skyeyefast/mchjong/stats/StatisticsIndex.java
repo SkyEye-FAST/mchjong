@@ -4,9 +4,11 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.VariantDefinitions;
 import top.skyeyefast.mchjong.engine.stats.LeaderboardView;
@@ -19,14 +21,28 @@ import top.skyeyefast.mchjong.engine.stats.PlayerStatistics.Window;
 import top.skyeyefast.mchjong.engine.stats.ProfileView;
 import top.skyeyefast.mchjong.stats.StatisticsStore.Archive;
 
-/** Profiles and cached rankings are published and queried on the server thread. */
+/** Compact rankings and bounded profile cache, published and queried on the server thread. */
 final class StatisticsIndex {
-    private record Group(MahjongVariant variant, int count) {
+    private static final int PROFILE_CACHE_SIZE = 32;
+
+    record Group(MahjongVariant variant, int count) {
         Group(MatchSummary match) { this(match.variant(), match.players()); }
     }
-    private record Ranking(Category category, List<Entry> top, Map<UUID, Entry> ranked) {}
-    private record Candidate(UUID uuid, String name, int matches, int complete, long rankTotal, int firsts,
-                             long hands, long wins, long bestWin) {
+
+    record Bucket(int matches, int complete, long rankTotal, int firsts, long hands, long wins, long bestWin) {
+        static final Bucket EMPTY = new Bucket(0, 0, 0, 0, 0, 0, Long.MIN_VALUE);
+
+        Bucket add(MatchSummary match) {
+            return new Bucket(
+                matches + 1,
+                complete + (match.complete() ? 1 : 0),
+                rankTotal + (match.complete() ? match.rank() : 0),
+                firsts + (match.complete() && match.rank() == 1 ? 1 : 0),
+                hands + match.hands(),
+                wins + match.wins(),
+                match.bestWin() != null ? Math.max(bestWin, match.bestWin().points()) : bestWin);
+        }
+
         double value(Category category) {
             return switch (category) {
                 case MATCHES -> matches;
@@ -38,47 +54,83 @@ final class StatisticsIndex {
         }
     }
 
+    record PlayerEntry(String name, long latestStart, Map<Group, Bucket> buckets) {
+        static PlayerEntry of(Archive archive) {
+            var grouped = new HashMap<Group, Bucket>();
+            long latestStart = 0;
+            for (var match : archive.matches()) {
+                latestStart = Math.max(latestStart, match.startedAt());
+                grouped.merge(new Group(match), Bucket.EMPTY.add(match),
+                    (a, b) -> new Bucket(a.matches() + b.matches(), a.complete() + b.complete(),
+                        a.rankTotal() + b.rankTotal(), a.firsts() + b.firsts(),
+                        a.hands() + b.hands(), a.wins() + b.wins(), Math.max(a.bestWin(), b.bestWin())));
+            }
+            return new PlayerEntry(archive.name(), latestStart, Map.copyOf(grouped));
+        }
+    }
+
+    private record Ranking(Category category, List<Entry> top, Map<UUID, Entry> ranked) {}
+
     private final StatisticsStore store;
-    private final Map<UUID, Archive> players = new HashMap<>();
+    private final Map<UUID, PlayerEntry> players = new HashMap<>();
     private final Map<Group, List<Ranking>> boards = new HashMap<>();
+    private final Map<UUID, ProfileView> profiles = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<UUID, ProfileView> eldest) {
+            return size() > PROFILE_CACHE_SIZE;
+        }
+    };
     private boolean ready;
 
     StatisticsIndex(StatisticsStore store) { this.store = store; }
     boolean ready() { return ready; }
 
-    void publish(Map<UUID, Archive> snapshot) {
+    void publish(Map<UUID, PlayerEntry> snapshot) {
         players.clear();
         players.putAll(snapshot);
         boards.clear();
+        profiles.clear();
         ready = true;
     }
 
-    void upsert(UUID uuid, Archive archive, MatchSummary match) {
-        var before = players.put(uuid, archive);
-        boards.remove(new Group(match));
-        if (before == null || !before.name().equals(archive.name()))
-            for (var summary : archive.matches()) boards.remove(new Group(summary));
-    }
-
-    private Archive archive(UUID uuid) throws IOException {
-        Archive archive = players.get(uuid);
-        if (archive != null) return archive;
-        if (!ready) return store.load(uuid);
-        return null;
+    void upsert(UUID uuid, Archive archive, List<MatchSummary> updatedMatches) {
+        var entry = PlayerEntry.of(archive);
+        var before = players.put(uuid, entry);
+        profiles.remove(uuid);
+        if (before == null || !before.name().equals(entry.name())) {
+            for (var group : entry.buckets().keySet()) boards.remove(group);
+        } else {
+            for (var match : updatedMatches) boards.remove(new Group(match));
+        }
     }
 
     UUID find(String name) {
-        return players.entrySet().stream().filter(entry -> name.equalsIgnoreCase(entry.getValue().name()))
-            .max(Comparator.<Map.Entry<UUID, Archive>>comparingLong(entry -> latestStart(entry.getValue()))
+        return players.entrySet().stream()
+            .filter(entry -> name.equalsIgnoreCase(entry.getValue().name()))
+            .max(Comparator.<Map.Entry<UUID, PlayerEntry>>comparingLong(entry -> entry.getValue().latestStart())
                 .thenComparing(Map.Entry::getKey))
             .map(Map.Entry::getKey).orElse(null);
     }
 
-    java.util.stream.Stream<String> names() { return players.values().stream().map(Archive::name); }
+    Stream<String> names() { return players.values().stream().map(PlayerEntry::name); }
+
+    ProfileView cachedProfile(UUID uuid) { return profiles.get(uuid); }
+
+    void cacheProfile(UUID uuid, ProfileView view) {
+        if (view != null) profiles.put(uuid, view);
+    }
 
     ProfileView profile(UUID uuid) throws IOException {
-        Archive archive = archive(uuid);
+        ProfileView cached = profiles.get(uuid);
+        if (cached != null) return cached;
+        if (ready && !players.containsKey(uuid)) return null;
+        Archive archive = store.load(uuid);
         if (archive == null) return null;
+        ProfileView built = buildProfile(uuid, archive);
+        profiles.put(uuid, built);
+        return built;
+    }
+
+    static ProfileView buildProfile(UUID uuid, Archive archive) {
         var history = archive.matches();
         var entries = new ArrayList<ProfileView.Entry>();
         for (var variant : MahjongVariant.values()) {
@@ -102,37 +154,20 @@ final class StatisticsIndex {
     }
 
     private List<Ranking> rankings(Group group) {
-        var candidates = new ArrayList<Candidate>();
-        players.forEach((uuid, archive) -> {
-            int matches = 0, complete = 0, firsts = 0;
-            long rankTotal = 0, hands = 0, wins = 0, bestWin = Long.MIN_VALUE;
-            for (var match : archive.matches()) {
-                if (match.variant() != group.variant() || match.players() != group.count()) continue;
-                matches++;
-                if (match.complete()) {
-                    complete++;
-                    rankTotal += match.rank();
-                    if (match.rank() == 1) firsts++;
-                }
-                hands += match.hands();
-                wins += match.wins();
-                if (match.bestWin() != null) bestWin = Math.max(bestWin, match.bestWin().points());
-            }
-            if (matches > 0)
-                candidates.add(new Candidate(uuid, archive.name(), matches, complete, rankTotal, firsts, hands, wins, bestWin));
-        });
         var result = new ArrayList<Ranking>();
-        for (var category : Category.values()) result.add(rank(category, candidates));
+        for (var category : Category.values()) result.add(rank(category, group));
         return result;
     }
 
-    private static Ranking rank(Category category, List<Candidate> candidates) {
+    private Ranking rank(Category category, Group group) {
         var eligible = new ArrayList<Entry>();
-        for (var candidate : candidates) {
-            double value = candidate.value(category);
+        players.forEach((uuid, player) -> {
+            Bucket bucket = player.buckets().get(group);
+            if (bucket == null) return;
+            double value = bucket.value(category);
             if (!Double.isNaN(value))
-                eligible.add(new Entry(0, candidate.uuid(), candidate.name(), value, candidate.matches()));
-        }
+                eligible.add(new Entry(0, uuid, player.name(), value, bucket.matches()));
+        });
         Comparator<Entry> order = Comparator.comparingDouble(Entry::value);
         if (category != Category.AVERAGE_PLACEMENT) order = order.reversed();
         eligible.sort(order.thenComparing(Entry::uuid));
@@ -149,9 +184,5 @@ final class StatisticsIndex {
             ranked.put(row.uuid(), row);
         }
         return new Ranking(category, List.copyOf(top), ranked);
-    }
-
-    private static long latestStart(Archive archive) {
-        return archive.matches().stream().mapToLong(MatchSummary::startedAt).max().orElseThrow();
     }
 }

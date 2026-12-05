@@ -13,11 +13,16 @@ import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 /** Handles advice on the server game thread and keeps one pending service request per player. */
 public final class BotAdviceNetworking {
     private static final Map<UUID, CompletableFuture<HttpResponse<String>>> PENDING = new HashMap<>();
+    private static final RequestLimiter REQUESTS = new RequestLimiter();
 
     private BotAdviceNetworking() {}
 
     public static void receive(ServerPlayer player, BotAdviceRequest request) {
         UUID actor = player.getUUID();
+        if (!REQUESTS.allow(actor)) {
+            send(player, BotAdviceReply.error(request.requestId(), "busy"));
+            return;
+        }
         var previous = PENDING.remove(actor);
         if (previous != null) previous.cancel(true);
         RiichiSession session = seatedSession(player, request);

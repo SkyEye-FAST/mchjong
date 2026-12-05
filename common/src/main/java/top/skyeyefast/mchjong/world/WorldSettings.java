@@ -46,7 +46,7 @@ public final class WorldSettings {
     private final Path path;
     private Policy policy;
 
-    private WorldSettings(Path path) {
+    WorldSettings(Path path) {
         this.path = path;
         try {
             if (Files.exists(path)) reload();

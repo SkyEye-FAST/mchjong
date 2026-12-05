@@ -382,10 +382,6 @@ final class TableBoard {
         }
     }
 
-    int riverRowWidth(int seat, int row) {
-        return immersive == null ? riverWidth : immersive.riverWidth(seat, row);
-    }
-
     private void immersiveCenter(GuiGraphicsExtractor graphics, TableBoardState view) {
         var settings = TableSettings.get();
         if (settings.panelText == TableSettings.PanelText.VIEWER) { viewerPanel(graphics, view); return; }

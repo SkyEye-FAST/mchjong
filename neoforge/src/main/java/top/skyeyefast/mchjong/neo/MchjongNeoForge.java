@@ -73,6 +73,11 @@ public final class MchjongNeoForge {
                         top.skyeyefast.mchjong.compat.patchouli.ManualGift.give(player);
                 }
             });
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+            (net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) -> {
+                if (event.getEntity() instanceof ServerPlayer player)
+                    top.skyeyefast.mchjong.config.ServerPresets.leave(player);
+            });
         DeferredRegister<net.minecraft.core.component.DataComponentType<?>> components = DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, MahjongContent.MOD_ID);
         top.skyeyefast.mchjong.item.MahjongComponents.TYPES.forEach((name, type) -> components.register(name, () -> type));
         components.register(bus);
@@ -206,10 +211,11 @@ public final class MchjongNeoForge {
             (payload, context) -> top.skyeyefast.mchjong.client.ClientYakuSets.receive(payload));
         registrar.playToClient(TableViewPayload.TYPE, TableViewPayload.CODEC,
             (payload, context) -> TablePayloadVariants.receive(payload));
-        registrar.playToClient(top.skyeyefast.mchjong.network.ReplayPayload.TYPE, top.skyeyefast.mchjong.network.ReplayPayload.CODEC,
-            (payload, context) -> top.skyeyefast.mchjong.client.ClientReplays.receive(payload));
-        registrar.playToClient(top.skyeyefast.mchjong.network.StatisticsPayload.TYPE, top.skyeyefast.mchjong.network.StatisticsPayload.CODEC,
-            (payload, context) -> top.skyeyefast.mchjong.client.ClientStatistics.receive(payload));
+        registrar.playToClient(top.skyeyefast.mchjong.network.ChunkedPayload.TYPE, top.skyeyefast.mchjong.network.ChunkedPayload.CODEC,
+            (payload, context) -> {
+                if (payload.kind().statistics()) top.skyeyefast.mchjong.client.ClientStatistics.receive(payload);
+                else top.skyeyefast.mchjong.client.ClientReplays.receive(payload);
+            });
         registrar.playToClient(top.skyeyefast.mchjong.network.PresetBundlePayload.TYPE, top.skyeyefast.mchjong.network.PresetBundlePayload.CODEC,
             (payload, context) -> top.skyeyefast.mchjong.client.TileFacePresets.receive(payload));
         registrar.playToClient(top.skyeyefast.mchjong.network.StickAppearancePayload.TYPE, top.skyeyefast.mchjong.network.StickAppearancePayload.CODEC,

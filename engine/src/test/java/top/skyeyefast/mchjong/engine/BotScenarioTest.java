@@ -41,6 +41,10 @@ class BotScenarioTest {
             assertEquals(1, game.wins.size());
             assertEquals(2, game.wins.getFirst().seat());
             assertTrue(game.wins.getFirst().score().yakuman() > 0);
+            var replay = room.pendingReplays().getFirst();
+            ReplayCodec.validate(replay);
+            var recorded = replay.payload(RiichiReplay.class).hands().getFirst();
+            assertTrue(recorded.initialHands().stream().flatMap(List::stream).allMatch(recorded.wall().tiles()::contains));
         }
     }
 

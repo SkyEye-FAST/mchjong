@@ -444,8 +444,8 @@ class PhysicalSuppliesTest {
         assertEquals(view, top.skyeyefast.mchjong.engine.McrCodec.decodeSessionView(
             top.skyeyefast.mchjong.engine.McrCodec.encodeSessionView(view)));
         assertTrue(session.act(east, view.tableId(), view.incarnation(), view.game().decision(), 0));
-        String state = top.skyeyefast.mchjong.engine.McrCodec.saveSession(session);
-        var restored = top.skyeyefast.mchjong.engine.McrCodec.restoreSession(state);
+        String state = top.skyeyefast.mchjong.engine.TableSessionCodec.save(session);
+        var restored = (top.skyeyefast.mchjong.engine.McrSession) top.skyeyefast.mchjong.engine.TableSessionCodec.restore(state);
         assertTrue(restored.view(east).paused());
         restored.synchronizeSeats(mounts);
         assertEquals(session.view(east).game().seats(), restored.view(east).game().seats());

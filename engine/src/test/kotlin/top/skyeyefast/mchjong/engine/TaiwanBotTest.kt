@@ -238,8 +238,8 @@ class TaiwanBotTest {
         assertThrows(IllegalArgumentException::class.java) {
             TaiwanSession.start(UUID.randomUUID(), invalidRoster, 4, TaiwanWall.expected(room.rules()), room.rules())
         }
-        val saved = TaiwanCodec.saveSession(room)
-        assertThrows(IllegalArgumentException::class.java) { TaiwanCodec.restoreSession(saved.replace("\"EASY\"", "\"HARD\"")) }
+        val saved = TableSessionCodec.save(room)
+        assertThrows(IllegalArgumentException::class.java) { TableSessionCodec.restore(saved.replace("\"EASY\"", "\"HARD\"")) }
     }
 
     @Test fun externalAndAllBotRostersAreRejected() {

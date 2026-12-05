@@ -388,6 +388,52 @@ class ReactionRulesTest {
         assertEquals(List.of(new PointTransfer(2, 1, 16000), new PointTransfer(0, 1, 16000)), f.game.view(null).transfers());
     }
 
+    @Test void paoTriggersOnlyWhenTheCalledMeldCompletesTheDragonOrWindSet() {
+        Fixture f = new Fixture(RiichiPreset.MAHJONG_SOUL_4);
+        var white = f.take("555z");
+        var green = f.take("666z");
+        f.game.players[0].melds.add(new Meld(Meld.Type.TRIPLET, white, 1, white.getFirst()));
+        f.game.players[0].melds.add(new Meld(Meld.Type.TRIPLET, green, 2, green.getFirst()));
+        f.hand(0, "7777z34p1m");
+        int chiTile = f.take("5p").getFirst();
+        f.game.players[3].hand.add(chiTile);
+        int red = f.game.players[0].hand.stream().filter(t -> Tile.kind(t) == Tile.RED).findFirst().orElseThrow();
+        f.start(0, red);
+        f.act(0, RiichiAction.Type.CLOSED_KAN, red);
+        f.passOthers();
+        assertEquals(-1, f.game.players[0].dragonPao);
+        f.act(0, RiichiAction.Type.DISCARD, f.game.players[0].drawn);
+        f.passOthers();
+        for (int seat = 1; seat < 3; seat++) {
+            f.act(seat, RiichiAction.Type.DISCARD, f.game.players[seat].drawn);
+            f.passOthers();
+        }
+        f.act(3, RiichiAction.Type.DISCARD, chiTile);
+        f.act(0, RiichiAction.Type.CHI);
+        f.passOthers();
+        assertEquals(-1, f.game.players[0].dragonPao);
+
+        Fixture pos = new Fixture(RiichiPreset.MAHJONG_SOUL_4);
+        var w = pos.take("555z");
+        var g = pos.take("666z");
+        pos.game.players[0].melds.add(new Meld(Meld.Type.TRIPLET, w, 1, w.getFirst()));
+        pos.game.players[0].melds.add(new Meld(Meld.Type.TRIPLET, g, 3, g.getFirst()));
+        pos.hand(0, "77z12345m");
+        int thirdDragon = pos.take("7z").getFirst();
+        pos.game.players[2].hand.add(thirdDragon);
+        int junk = pos.take("1p").getFirst();
+        pos.game.players[0].hand.add(junk);
+        pos.start(0, junk);
+        pos.act(0, RiichiAction.Type.DISCARD, junk);
+        pos.passOthers();
+        pos.act(1, RiichiAction.Type.DISCARD, pos.game.players[1].drawn);
+        pos.passOthers();
+        pos.act(2, RiichiAction.Type.DISCARD, thirdDragon);
+        pos.act(0, RiichiAction.Type.PON);
+        pos.passOthers();
+        assertEquals(2, pos.game.players[0].dragonPao);
+    }
+
     @Test void exhaustiveDrawRecordsEachNotReadySeatPayingEachReadySeat() {
         Fixture f = new Fixture(RiichiPreset.TENHOU_4);
         f.hand(0, "123456m234p678s1z");
@@ -586,5 +632,154 @@ class ReactionRulesTest {
         assertEquals(0, f.game.wall.replacementIndex);
         assertFalse(f.game.view(null).wins().getFirst().score().hasYaku("Chankan"));
         assertEquals(0, f.game.view(null).wins().getFirst().score().yakuman());
+    }
+
+    @Test void fourKanPaoAssignsLiabilityOnlyWhenEnabled() {
+        for (boolean enabled : List.of(false, true)) {
+            var rules = RiichiPreset.TENHOU_4.config().with(RiichiRuleOption.SUUKANTSU_PAO, enabled ? 1 : 0);
+            Fixture f = new Fixture(rules);
+            for (String quad : List.of("2222p", "3333p", "4444p")) {
+                var tiles = f.take(quad);
+                f.game.players[1].melds.add(new Meld(Meld.Type.CONCEALED_QUAD, tiles, 1, Tile.ABSENT));
+            }
+            f.hand(1, "111p5z");
+            int kanTile = f.take("1p").getFirst();
+            f.game.players[2].hand.add(kanTile);
+            int ronTile = f.take("5z").getFirst();
+            f.game.players[0].hand.add(ronTile);
+            int junk0 = f.take("9m").getFirst();
+            int junk2 = f.take("9s").getFirst();
+            f.game.players[0].hand.add(junk0);
+            f.game.players[2].hand.add(junk2);
+            f.start(2, junk2);
+            f.act(2, RiichiAction.Type.DISCARD, kanTile);
+            f.act(1, RiichiAction.Type.OPEN_KAN);
+            f.passOthers();
+            assertEquals(enabled ? 2 : -1, f.game.players[1].kanPao);
+            int winDiscard = f.game.players[1].drawn;
+            f.act(1, RiichiAction.Type.DISCARD, winDiscard);
+            f.passOthers();
+            f.act(2, RiichiAction.Type.DISCARD, f.game.players[2].drawn);
+            f.passOthers();
+            f.act(3, RiichiAction.Type.DISCARD, f.game.players[3].drawn);
+            f.passOthers();
+            f.act(0, RiichiAction.Type.DISCARD, ronTile);
+            f.act(1, RiichiAction.Type.RON);
+            var expected = enabled
+                ? List.of(new PointTransfer(2, 1, 16000), new PointTransfer(0, 1, 16000))
+                : List.of(new PointTransfer(0, 1, 32000));
+            assertEquals(expected, f.game.view(null).transfers());
+        }
+    }
+
+    @Test void doubleYakumanBigFourWindsPaoSplitsOrPaysTwoYakumanUnits() {
+        for (boolean doubleYakuman : List.of(false, true)) {
+            var rules = RiichiPreset.TENHOU_4.config().with(RiichiRuleOption.DOUBLE_YAKUMAN, doubleYakuman ? 1 : 0);
+            Fixture tsumo = new Fixture(rules);
+            for (String wind : List.of("111z", "222z", "333z")) {
+                var tiles = tsumo.take(wind);
+                tsumo.game.players[1].melds.add(new Meld(Meld.Type.TRIPLET, tiles, 3, tiles.getFirst()));
+            }
+            tsumo.hand(1, "44z99s");
+            int feed = tsumo.take("4z").getFirst();
+            tsumo.game.players[2].hand.add(feed);
+            int draw2 = tsumo.take("9m").getFirst();
+            tsumo.game.players[2].hand.add(draw2);
+            tsumo.start(2, draw2);
+            int fifthIndex = -1;
+            for (int i = tsumo.game.wall.cursor; i < tsumo.game.wall.tiles.size(); i++) {
+                if (Tile.kind(tsumo.game.wall.tiles.get(i)) == Tile.parseKind("9s")) { fifthIndex = i; break; }
+            }
+            assertTrue(fifthIndex >= 0);
+            Collections.swap(tsumo.game.wall.tiles, tsumo.game.wall.cursor + 3, fifthIndex);
+            tsumo.act(2, RiichiAction.Type.DISCARD, feed);
+            tsumo.act(1, RiichiAction.Type.PON);
+            tsumo.passOthers();
+            assertEquals(2, tsumo.game.players[1].windPao);
+            tsumo.act(1, RiichiAction.Type.DISCARD, tsumo.game.players[1].hand.stream()
+                .filter(t -> Tile.kind(t) == Tile.parseKind("9s")).findFirst().orElseThrow());
+            tsumo.passOthers();
+            tsumo.act(2, RiichiAction.Type.DISCARD, tsumo.game.players[2].drawn);
+            tsumo.passOthers();
+            tsumo.act(3, RiichiAction.Type.DISCARD, tsumo.game.players[3].drawn);
+            tsumo.passOthers();
+            tsumo.act(0, RiichiAction.Type.DISCARD, tsumo.game.players[0].drawn);
+            tsumo.passOthers();
+            tsumo.act(1, RiichiAction.Type.TSUMO);
+            assertEquals(doubleYakuman ? 2 : 1, tsumo.game.view(null).wins().getFirst().score().yakuman());
+            assertEquals(List.of(new PointTransfer(2, 1, doubleYakuman ? 64000 : 32000)),
+                tsumo.game.view(null).transfers());
+
+            Fixture ron = new Fixture(rules);
+            for (String wind : List.of("111z", "222z", "333z")) {
+                var tiles = ron.take(wind);
+                ron.game.players[1].melds.add(new Meld(Meld.Type.TRIPLET, tiles, 3, tiles.getFirst()));
+            }
+            ron.hand(1, "44z19m");
+            int ronFeed = ron.take("4z").getFirst();
+            ron.game.players[2].hand.add(ronFeed);
+            int ronTile = ron.take("1m").getFirst();
+            ron.game.players[0].hand.add(ronTile);
+            int ronDraw2 = ron.take("9s").getFirst();
+            ron.game.players[2].hand.add(ronDraw2);
+            ron.start(2, ronDraw2);
+            ron.act(2, RiichiAction.Type.DISCARD, ronFeed);
+            ron.act(1, RiichiAction.Type.PON);
+            ron.passOthers();
+            ron.act(1, RiichiAction.Type.DISCARD, ron.game.players[1].hand.stream()
+                .filter(t -> Tile.kind(t) == Tile.parseKind("9m")).findFirst().orElseThrow());
+            ron.passOthers();
+            ron.act(2, RiichiAction.Type.DISCARD, ron.game.players[2].drawn);
+            ron.passOthers();
+            ron.act(3, RiichiAction.Type.DISCARD, ron.game.players[3].drawn);
+            ron.passOthers();
+            ron.act(0, RiichiAction.Type.DISCARD, ronTile);
+            ron.act(1, RiichiAction.Type.RON);
+            int half = doubleYakuman ? 32000 : 16000;
+            assertEquals(List.of(new PointTransfer(2, 1, half), new PointTransfer(0, 1, half)),
+                ron.game.view(null).transfers());
+        }
+    }
+
+    @Test void fourWindsAbortsOnlyWhenUninterruptedAndMatchingUnderAbortiveRules() {
+        for (var preset : List.of(RiichiPreset.TENHOU_4, RiichiPreset.M_LEAGUE)) {
+            Fixture f = new Fixture(preset);
+            f.game.uninterrupted = true;
+            for (int seat = 0; seat < 4; seat++) f.hand(seat, "1z");
+            int startTile = f.take("9m").getFirst();
+            f.game.players[0].hand.add(startTile);
+            f.start(0, startTile);
+            for (int seat = 0; seat < 4; seat++) {
+                int wind = f.game.players[seat].hand.stream()
+                    .filter(t -> Tile.kind(t) == Tile.EAST).findFirst().orElseThrow();
+                f.act(seat, RiichiAction.Type.DISCARD, wind);
+                f.passOthers();
+            }
+            if (preset.abortiveDraws()) {
+                assertEquals("four_winds", f.game.view(null).result());
+                assertTrue(f.game.view(null).wins().isEmpty());
+                assertEquals(List.of(0, 0, 0, 0), f.game.view(null).deltas());
+            } else {
+                assertEquals("playing", f.game.view(null).result());
+                assertEquals(RiichiGame.Phase.TURN, f.game.phase());
+            }
+        }
+
+        Fixture mismatch = new Fixture(RiichiPreset.TENHOU_4);
+        mismatch.game.uninterrupted = true;
+        for (int seat = 0; seat < 3; seat++) mismatch.hand(seat, "1z");
+        mismatch.hand(3, "2z");
+        int startTile = mismatch.take("9m").getFirst();
+        mismatch.game.players[0].hand.add(startTile);
+        mismatch.start(0, startTile);
+        for (int seat = 0; seat < 4; seat++) {
+            int expectedKind = seat < 3 ? Tile.EAST : Tile.SOUTH;
+            int wind = mismatch.game.players[seat].hand.stream()
+                .filter(t -> Tile.kind(t) == expectedKind).findFirst().orElseThrow();
+            mismatch.act(seat, RiichiAction.Type.DISCARD, wind);
+            mismatch.passOthers();
+        }
+        assertEquals("playing", mismatch.game.view(null).result());
+        assertEquals(RiichiGame.Phase.TURN, mismatch.game.phase());
     }
 }

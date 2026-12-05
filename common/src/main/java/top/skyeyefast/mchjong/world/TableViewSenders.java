@@ -19,7 +19,7 @@ final class TableViewSenders {
         if (player.level() != table.getLevel()) return;
         var viewer = table.authorizedViewer(player);
         var equipment = table.equipment();
-        var stock = equipment.stock(session);
+        var stock = table.cachedStock();
         var deck = stock == null ? null : stock.appearance();
         var world = WorldSettings.of(player.level().getServer()).policy();
         var body = TablePayloadVariants.project(session, viewer);

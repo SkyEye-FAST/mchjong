@@ -179,7 +179,7 @@ class TrainingBotTest {
     }
 
     @Test void hardTradesImmediateUkeireForWeightedDevelopmentDeterministically() {
-        var game = GameLifecycleTest.started(RiichiPreset.TENHOU_4, 74318);
+        var game = GameLifecycleTest.started(RiichiPreset.TENHOU_4, 74318, true);
         var view = game.view(game.players[game.turn].member.id);
         var easy = view.actions().get(TrainingBot.choose(view, BotDifficulty.EASY));
         var hard = view.actions().get(TrainingBot.choose(view, BotDifficulty.HARD));

@@ -8,6 +8,7 @@ import java.util.Random;
 /** The dead wall grows into the live wall after each replacement draw. */
 final class Wall {
     List<Integer> tiles;
+    List<Integer> initialTiles = List.of();
     List<Integer> replacements = new ArrayList<>();
     List<Integer> dora = new ArrayList<>();
     List<Integer> ura = new ArrayList<>();
@@ -20,11 +21,12 @@ final class Wall {
     long openingSeed;
     int diceOne, diceTwo;
 
-    record Saved(List<Integer> tiles, List<Integer> replacements, List<Integer> dora, List<Integer> ura,
+    record Saved(List<Integer> tiles, List<Integer> initialTiles, List<Integer> replacements, List<Integer> dora, List<Integer> ura,
                  int cursor, int liveEnd, int replacementIndex, int revealed, int pendingIndicators,
                  int breakOffset, long openingSeed, int diceOne, int diceTwo) {
         Saved {
             tiles = List.copyOf(tiles);
+            initialTiles = initialTiles == null ? List.of() : List.copyOf(initialTiles);
             replacements = List.copyOf(replacements);
             dora = List.copyOf(dora);
             ura = List.copyOf(ura);
@@ -34,13 +36,14 @@ final class Wall {
     private Wall() {}
 
     Saved save() {
-        return new Saved(tiles, replacements, dora, ura, cursor, liveEnd, replacementIndex,
+        return new Saved(tiles, initialTiles, replacements, dora, ura, cursor, liveEnd, replacementIndex,
             revealed, pendingIndicators, breakOffset, openingSeed, diceOne, diceTwo);
     }
 
     static Wall restore(Saved saved) {
         var wall = new Wall();
         wall.tiles = new ArrayList<>(saved.tiles());
+        wall.initialTiles = new ArrayList<>(saved.initialTiles());
         wall.replacements = new ArrayList<>(saved.replacements());
         wall.dora = new ArrayList<>(saved.dora());
         wall.ura = new ArrayList<>(saved.ura());
@@ -57,6 +60,7 @@ final class Wall {
             || wall.replacementIndex < 0 || wall.replacementIndex > wall.replacements.size()
             || wall.revealed < 1 || wall.revealed > 5 || wall.pendingIndicators < 0
             || wall.pendingIndicators + wall.revealed > 5 || wall.dora.size() != 5 || wall.ura.size() != 5
+            || !wall.initialTiles.isEmpty() && (!Tile.validSet(wall.initialTiles) || wall.initialTiles.size() != wall.tiles.size())
             || wall.diceOne < 0 || wall.diceOne > 6 || wall.diceTwo < 0 || wall.diceTwo > 6)
             throw new IllegalArgumentException("Invalid Riichi wall state");
         return wall;
@@ -76,6 +80,7 @@ final class Wall {
         tiles = new ArrayList<>(supplied);
         var random = new Random(seed);
         Collections.shuffle(tiles, random);
+        captureInitial();
         liveEnd = tiles.size() - 14;
         openingSeed = random.nextLong();
         if (open) open(rules, dealer);
@@ -162,6 +167,13 @@ final class Wall {
             if (includeUra) result.set(ura.get(i), tiles.get(ura.get(i)));
         }
         return result;
+    }
+
+    void captureInitial() { initialTiles = List.copyOf(tiles); }
+
+    ReplayWall replay() {
+        if (initialTiles == null || initialTiles.isEmpty()) return null;
+        return new ReplayWall(initialTiles, breakOffset, List.copyOf(replacements), List.copyOf(dora), List.copyOf(ura));
     }
 
     static ReplayWall replay(RiichiRules rules, long seed, int dealer, List<Integer> supplied) {

@@ -3,21 +3,23 @@ package top.skyeyefast.mchjong.stats;
 import com.google.gson.Gson;
 import java.io.IOException;
 import java.nio.charset.CharacterCodingException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.LoggerFactory;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
@@ -31,6 +33,7 @@ import top.skyeyefast.mchjong.stats.StatisticsStore.Revision;
 final class StatisticsPersistence {
     private static final org.slf4j.Logger LOGGER = LoggerFactory.getLogger("mchjong");
     private static final long IMPORT_RETRY_NANOS = TimeUnit.SECONDS.toNanos(10);
+    private static final long REPLAY_RETRY_NANOS = TimeUnit.SECONDS.toNanos(60);
 
     private record Update(UUID player, String name, MatchSummary summary) {
         Update {
@@ -50,6 +53,8 @@ final class StatisticsPersistence {
         }
     }
 
+    private record PendingWork(Path file, Work work, Progress progress) {}
+
     private static final class Progress {
         Revision journaled;
         Revision applied;
@@ -60,6 +65,8 @@ final class StatisticsPersistence {
         final Revision revision;
         Progress progress;
         boolean replaySaved;
+        boolean replayQueued;
+        long replayRetryAt;
         boolean writeFailed;
 
         Submission(ReplayMatch match) {
@@ -78,6 +85,7 @@ final class StatisticsPersistence {
     private final StatisticsIndex index;
     private final StatisticsImport backfill;
     private final Executor server;
+    private final Executor worker;
 
     // Only the server thread accesses table receipts and acknowledges session queues.
     private final Map<TableSession, Map<UUID, Submission>> tables = new WeakHashMap<>();
@@ -85,16 +93,23 @@ final class StatisticsPersistence {
     // Journal reads, replacement and conditional deletion share a lock. Player writes run outside it.
     private final Map<UUID, Progress> journal = new HashMap<>();
     private final Set<Path> failed = new HashSet<>();
+    private final Map<Path, FileTime> unavailable = new HashMap<>();
     private boolean initialized;
     private long nextImportRetry = System.nanoTime();
     private volatile boolean stopped;
 
     StatisticsPersistence(Path data, Gson json, StatisticsStore store, StatisticsIndex index, Executor server) {
+        this(data, json, store, index, server, Runnable::run);
+    }
+
+    StatisticsPersistence(Path data, Gson json, StatisticsStore store, StatisticsIndex index,
+                          Executor server, Executor worker) {
         queue = data.resolve("statistics-pending");
         this.json = json;
         this.store = store;
         this.index = index;
         this.server = server;
+        this.worker = worker;
         backfill = new StatisticsImport(store, data);
     }
 
@@ -147,19 +162,17 @@ final class StatisticsPersistence {
         boolean changed = false;
         for (var match : game.pendingReplays()) {
             var submission = submitted.get(match.id());
-            if (replays != null && !submission.replaySaved && !oversized.contains(match.id())) {
+            if (replays != null && !submission.replaySaved && !submission.replayQueued
+                && !oversized.contains(match.id()) && System.nanoTime() - submission.replayRetryAt >= 0 && !stopped) {
+                submission.replayQueued = true;
+                final var pendingSubmission = submission;
                 try {
-                    replays.save(match);
-                    submission.replaySaved = true;
-                } catch (ReplayStore.Oversized failure) {
-                    oversized.add(match.id());
-                    LOGGER.warn("Cannot archive oversized mahjong replay {}", match.id(), failure);
-                } catch (IOException failure) {
-                    if (writeFailure == null) writeFailure = failure;
-                    else writeFailure.addSuppressed(failure);
-                    continue;
+                    worker.execute(() -> saveReplay(replays, match, pendingSubmission));
+                } catch (RejectedExecutionException ignored) {
+                    pendingSubmission.replayQueued = false;
                 }
             }
+            if (replays != null && !submission.replaySaved && !oversized.contains(match.id())) continue;
             if (!submission.statisticsSaved()) continue;
             game.acknowledgeReplay(match.id());
             submitted.remove(match.id());
@@ -168,6 +181,29 @@ final class StatisticsPersistence {
         if (submitted.isEmpty()) tables.remove(game);
         if (writeFailure != null) throw writeFailure;
         return changed;
+    }
+
+    private void saveReplay(ReplayStore replays, ReplayMatch match, Submission submission) {
+        if (stopped) return;
+        try {
+            replays.save(match);
+            publish(() -> {
+                submission.replaySaved = true;
+                submission.replayQueued = false;
+            });
+        } catch (ReplayStore.Oversized failure) {
+            LOGGER.warn("Cannot archive oversized mahjong replay {}", match.id(), failure);
+            publish(() -> {
+                oversized.add(match.id());
+                submission.replayQueued = false;
+            });
+        } catch (IOException | RuntimeException failure) {
+            LOGGER.warn("Cannot archive mahjong replay {}; the table will retry", match.id(), failure);
+            publish(() -> {
+                submission.replayQueued = false;
+                submission.replayRetryAt = System.nanoTime() + REPLAY_RETRY_NANOS;
+            });
+        }
     }
 
     private Progress enqueue(Submission submission) throws IOException {
@@ -192,7 +228,7 @@ final class StatisticsPersistence {
             updates.add(new Update(participant.id(), participant.name(), summary));
         }
         var work = new Work(match.id(), submission.revision, updates);
-        byte[] contents = json.toJson(work).getBytes(StandardCharsets.UTF_8);
+        byte[] contents = json.toJson(work).getBytes(java.nio.charset.StandardCharsets.UTF_8);
         synchronized (journal) {
             ReplayStore.atomicWrite(file, contents);
             var progress = journal.computeIfAbsent(match.id(), ignored -> new Progress());
@@ -234,12 +270,24 @@ final class StatisticsPersistence {
 
     void drain() {
         if (stopped || Files.notExists(queue)) return;
+        var seen = new HashSet<Path>();
+        var pending = new ArrayList<PendingWork>();
         try (var files = Files.newDirectoryStream(queue, "*.json")) {
             for (Path file : files) {
                 if (stopped) return;
+                seen.add(file);
                 try {
-                    apply(file);
-                    failed.remove(file);
+                    FileTime cached = unavailable.get(file);
+                    if (cached != null && cached.equals(Files.getLastModifiedTime(file))) continue;
+                    Work work;
+                    Progress progress;
+                    synchronized (journal) {
+                        work = readPending(file);
+                        if (work == null) continue;
+                        progress = journal.get(work.id());
+                    }
+                    unavailable.remove(file);
+                    pending.add(new PendingWork(file, work, progress));
                 } catch (IOException | RuntimeException failure) {
                     logFailure(file, failure);
                 }
@@ -249,28 +297,55 @@ final class StatisticsPersistence {
             return;
         }
         failed.remove(queue);
-    }
+        unavailable.keySet().retainAll(seen);
+        if (pending.isEmpty()) return;
 
-    private void apply(Path file) throws IOException {
-        Work work;
-        Progress progress;
-        synchronized (journal) {
-            work = readPending(file);
-            if (work == null) return;
-            progress = journal.get(work.id());
-        }
-        for (var update : work.updates()) {
-            if (stopped) return;
-            var write = store.upsert(update.player(), List.of(new StatisticsStore.Update(update.name(), update.summary())));
-            if (write.changed()) publish(() -> index.upsert(update.player(), write.archive(), update.summary()));
-        }
-        synchronized (journal) {
-            if (work.revision().equals(progress.journaled)) {
-                Files.deleteIfExists(file);
-                journal.remove(work.id());
+        var byPlayer = new LinkedHashMap<UUID, List<StatisticsStore.Update>>();
+        var summariesByPlayer = new LinkedHashMap<UUID, List<MatchSummary>>();
+        var workFailures = new HashMap<Path, Exception>();
+        for (var item : pending) {
+            for (var update : item.work().updates()) {
+                byPlayer.computeIfAbsent(update.player(), ignored -> new ArrayList<>())
+                    .add(new StatisticsStore.Update(update.name(), update.summary()));
+                summariesByPlayer.computeIfAbsent(update.player(), ignored -> new ArrayList<>())
+                    .add(update.summary());
             }
         }
-        publish(() -> progress.applied = work.revision());
+        var failedPlayers = new HashSet<UUID>();
+        for (var entry : byPlayer.entrySet()) {
+            if (stopped) return;
+            UUID player = entry.getKey();
+            try {
+                var write = store.upsert(player, entry.getValue());
+                var touched = List.copyOf(summariesByPlayer.get(player));
+                if (write.changed()) publish(() -> index.upsert(player, write.archive(), touched));
+            } catch (IOException | RuntimeException failure) {
+                failedPlayers.add(player);
+                for (var item : pending) {
+                    if (item.work().updates().stream().anyMatch(u -> u.player().equals(player)))
+                        workFailures.putIfAbsent(item.file(), failure);
+                }
+            }
+        }
+        for (var item : pending) {
+            if (stopped) return;
+            if (item.work().updates().stream().anyMatch(u -> failedPlayers.contains(u.player()))) {
+                logFailure(item.file(), workFailures.get(item.file()));
+                continue;
+            }
+            try {
+                synchronized (journal) {
+                    if (item.work().revision().equals(item.progress().journaled)) {
+                        Files.deleteIfExists(item.file());
+                        journal.remove(item.work().id());
+                    }
+                }
+                publish(() -> item.progress().applied = item.work().revision());
+                failed.remove(item.file());
+            } catch (IOException | RuntimeException failure) {
+                logFailure(item.file(), failure);
+            }
+        }
     }
 
     private Work readPending(Path file) throws IOException {
@@ -283,7 +358,10 @@ final class StatisticsPersistence {
         } catch (NoSuchFileException missing) {
             return null;
         } catch (CharacterCodingException | RuntimeException malformed) {
-            if (MahjongVariant.UnknownName.caused(malformed)) return null;
+            if (MahjongVariant.UnknownName.caused(malformed)) {
+                unavailable.put(file, Files.getLastModifiedTime(file));
+                return null;
+            }
             var invalid = file.resolveSibling(file.getFileName() + "." + UUID.randomUUID() + ".invalid");
             Files.move(file, invalid, StandardCopyOption.ATOMIC_MOVE);
             LOGGER.warn("Quarantined malformed mahjong statistics journal {}", invalid, malformed);

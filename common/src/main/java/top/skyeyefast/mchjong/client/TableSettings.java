@@ -102,27 +102,34 @@ public final class TableSettings {
         var settings = new TableSettings();
         Object hidden = config.get("hiddenInformation");
         if (hidden != null) {
-            if (!(hidden instanceof java.util.List<?> names)) throw new IllegalArgumentException("Invalid hiddenInformation");
-            for (Object name : names) settings.hiddenInformation.add(enumValue(name, Information.class));
+            if (hidden instanceof java.util.List<?> names) {
+                for (Object name : names) {
+                    Information info = enumOrNull(name, Information.class);
+                    if (info != null) settings.hiddenInformation.add(info);
+                    else warnInvalid("hiddenInformation", name);
+                }
+            } else {
+                warnInvalid("hiddenInformation", hidden);
+            }
         }
-        settings.discardMode = enumValue(config.getOrElse("discardMode", settings.discardMode.name()), DiscardMode.class);
-        settings.tileLabels = enumValue(config.getOrElse("tileLabels", settings.tileLabels.name()), TileLabels.class);
-        settings.guideLines = enumValue(config.getOrElse("guideLines", settings.guideLines.name()), GuideLines.class);
-        settings.voiceSource = enumValue(config.getOrElse("voiceSource", settings.voiceSource.name()), VoiceSource.class);
-        settings.riichiStickPreset = Identifier.parse(config.getOrElse("riichiStickPreset", settings.riichiStickPreset.toString()));
-        settings.voicePreset = Identifier.parse(config.getOrElse("voicePreset", settings.voicePreset.toString()));
-        settings.actionTiles = bool(config.getOrElse("actionTiles", settings.actionTiles));
-        settings.highlightTiles = bool(config.getOrElse("highlightTiles", settings.highlightTiles));
-        settings.autoSeat = bool(config.getOrElse("autoSeat", settings.autoSeat));
-        settings.animations = bool(config.getOrElse("animations", settings.animations));
-        settings.showRiver = bool(config.getOrElse("showRiver", settings.showRiver));
-        settings.panelText = enumValue(config.getOrElse("panelText", settings.panelText.name()), PanelText.class);
-        settings.countdownSounds = bool(config.getOrElse("countdownSounds", settings.countdownSounds));
-        settings.recommendPatchouli = bool(config.getOrElse("recommendPatchouli", settings.recommendPatchouli));
-        settings.effectsVolume = Math.clamp(number(config.getOrElse("effectsVolume", settings.effectsVolume)), 0, 1);
-        settings.voiceVolume = Math.clamp(number(config.getOrElse("voiceVolume", settings.voiceVolume)), 0, 1);
-        settings.cameraDistance = Math.clamp(number(config.getOrElse("cameraDistance", settings.cameraDistance)), MIN_CAMERA_DISTANCE, MAX_CAMERA_DISTANCE);
-        settings.cameraHeight = Math.clamp(number(config.getOrElse("cameraHeight", settings.cameraHeight)), MIN_CAMERA_HEIGHT, MAX_CAMERA_HEIGHT);
+        settings.discardMode = enumOrDefault(config, "discardMode", settings.discardMode, DiscardMode.class);
+        settings.tileLabels = enumOrDefault(config, "tileLabels", settings.tileLabels, TileLabels.class);
+        settings.guideLines = enumOrDefault(config, "guideLines", settings.guideLines, GuideLines.class);
+        settings.voiceSource = enumOrDefault(config, "voiceSource", settings.voiceSource, VoiceSource.class);
+        settings.riichiStickPreset = resourceOrDefault(config, "riichiStickPreset", settings.riichiStickPreset);
+        settings.voicePreset = resourceOrDefault(config, "voicePreset", settings.voicePreset);
+        settings.actionTiles = boolOrDefault(config, "actionTiles", settings.actionTiles);
+        settings.highlightTiles = boolOrDefault(config, "highlightTiles", settings.highlightTiles);
+        settings.autoSeat = boolOrDefault(config, "autoSeat", settings.autoSeat);
+        settings.animations = boolOrDefault(config, "animations", settings.animations);
+        settings.showRiver = boolOrDefault(config, "showRiver", settings.showRiver);
+        settings.panelText = enumOrDefault(config, "panelText", settings.panelText, PanelText.class);
+        settings.countdownSounds = boolOrDefault(config, "countdownSounds", settings.countdownSounds);
+        settings.recommendPatchouli = boolOrDefault(config, "recommendPatchouli", settings.recommendPatchouli);
+        settings.effectsVolume = Math.clamp(numberOrDefault(config, "effectsVolume", settings.effectsVolume), 0, 1);
+        settings.voiceVolume = Math.clamp(numberOrDefault(config, "voiceVolume", settings.voiceVolume), 0, 1);
+        settings.cameraDistance = Math.clamp(numberOrDefault(config, "cameraDistance", settings.cameraDistance), MIN_CAMERA_DISTANCE, MAX_CAMERA_DISTANCE);
+        settings.cameraHeight = Math.clamp(numberOrDefault(config, "cameraHeight", settings.cameraHeight), MIN_CAMERA_HEIGHT, MAX_CAMERA_HEIGHT);
         return settings;
     }
 
@@ -150,18 +157,47 @@ public final class TableSettings {
         TomlFiles.write(path, config);
     }
 
-    private static <E extends Enum<E>> E enumValue(Object value, Class<E> type) {
-        if (!(value instanceof String name)) throw new IllegalArgumentException("Invalid " + type.getSimpleName());
-        return Enum.valueOf(type, name);
+    private static <E extends Enum<E>> E enumOrNull(Object value, Class<E> type) {
+        if (!(value instanceof String name)) return null;
+        try { return Enum.valueOf(type, name); }
+        catch (IllegalArgumentException invalid) { return null; }
     }
-    private static boolean bool(Object value) {
-        if (!(value instanceof Boolean result)) throw new IllegalArgumentException("Expected boolean");
-        return result;
+    private static <E extends Enum<E>> E enumOrDefault(Config config, String key, E fallback, Class<E> type) {
+        Object value = config.get(key);
+        if (value == null) return fallback;
+        E parsed = enumOrNull(value, type);
+        if (parsed == null) {
+            warnInvalid(key, value);
+            return fallback;
+        }
+        return parsed;
     }
-    private static double number(Object value) {
-        if (!(value instanceof Number result) || !Double.isFinite(result.doubleValue()))
-            throw new IllegalArgumentException("Expected finite number");
-        return result.doubleValue();
+    private static Identifier resourceOrDefault(Config config, String key, Identifier fallback) {
+        Object value = config.get(key);
+        if (value == null) return fallback;
+        Identifier parsed = value instanceof String text ? Identifier.tryParse(text) : null;
+        if (parsed == null) {
+            warnInvalid(key, value);
+            return fallback;
+        }
+        return parsed;
+    }
+    private static boolean boolOrDefault(Config config, String key, boolean fallback) {
+        Object value = config.get(key);
+        if (value == null) return fallback;
+        if (value instanceof Boolean result) return result;
+        warnInvalid(key, value);
+        return fallback;
+    }
+    private static double numberOrDefault(Config config, String key, double fallback) {
+        Object value = config.get(key);
+        if (value == null) return fallback;
+        if (value instanceof Number result && Double.isFinite(result.doubleValue())) return result.doubleValue();
+        warnInvalid(key, value);
+        return fallback;
+    }
+    private static void warnInvalid(String key, Object value) {
+        LoggerFactory.getLogger("mchjong").warn("Invalid table setting {} ({}); using default", key, value);
     }
 
     public boolean show(Information information) {

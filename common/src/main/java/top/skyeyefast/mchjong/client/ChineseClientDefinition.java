@@ -60,8 +60,8 @@ public interface ChineseClientDefinition extends ClientVariantDefinition {
         var state = snapshot(table);
         if (state == null || state.model() == null || state.deck() == null) return null;
         var model = state.model();
-        var pieces = ChineseTableScene.build(model);
         var animation = TableAnimation.of(table);
+        var pieces = animation.scene(model);
         var pos = table.getBlockPos();
         boolean automatic = table.automatic();
         long now = Util.getMillis();

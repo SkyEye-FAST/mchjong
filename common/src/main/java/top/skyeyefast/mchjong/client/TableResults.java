@@ -40,6 +40,7 @@ public final class TableResults extends AbstractWidget {
     private ResultReadout readout;
     private int paymentPage;
     private java.util.function.IntUnaryOperator artwork = TileMesh::face;
+    private java.util.function.IntFunction<java.util.UUID> participantId = seat -> null;
     private final List<Hit> hits = new ArrayList<>();
     private final List<Hit> awardHits = new ArrayList<>();
     private int helpRow;
@@ -79,6 +80,7 @@ public final class TableResults extends AbstractWidget {
     public TableResults readout(ResultReadout value) { readout = value; return this; }
 
     TableResults artwork(java.util.function.IntUnaryOperator value) { artwork = value; return this; }
+    TableResults participantIds(java.util.function.IntFunction<java.util.UUID> value) { participantId = value; return this; }
     void setViewer(int viewer) { view = source.withViewer(viewer); }
     public int selectedWinner() { return readout != null && !readout.complete() ? readout.winner() : winner; }
     public TileMaterial material() { return material; }
@@ -198,7 +200,7 @@ public final class TableResults extends AbstractWidget {
         if (named) {
             int face = 26;
             if (graphics != null && player.occupied()) {
-                PlayerPortrait.draw(graphics, player.entityBot(), player.bot(), player.name().getString(), 1, 1, face);
+                PlayerPortrait.draw(graphics, participantId.apply(win.seat()), player.entityBot(), player.bot(), player.name().getString(), 1, 1, face);
             }
             MahjongUi.big(graphics, font, view.name(win.seat()), face + 9, 0, TEXT, 2, -1);
             text(graphics, accentArguments(win.source()), face + 10, 19, textSpan - face - 10, MUTED);
@@ -494,7 +496,7 @@ public final class TableResults extends AbstractWidget {
                 MahjongUi.fade(MahjongUi.rankColor(rank), alpha), scale, 0);
             int face = Math.clamp(height - 14, 10, 36), faceX = bx + 42;
             if (player.occupied()) {
-                PlayerPortrait.draw(graphics, player.entityBot(), player.bot(), player.name().getString(), faceX, by + (height - face) / 2, face, alpha);
+                PlayerPortrait.draw(graphics, participantId.apply(seat), player.entityBot(), player.bot(), player.name().getString(), faceX, by + (height - face) / 2, face, alpha);
             }
             float tally = UiMotion.easeOut(UiMotion.progress(enterAt + UiMotion.SLIDE, 600));
             int right = bx + span - 12;
@@ -570,7 +572,7 @@ public final class TableResults extends AbstractWidget {
         else MahjongUi.groove(graphics, x, y, box.width(), height, alpha);
         var player = view.seats().get(seat);
         // The portrait fills the box's height, like the seat cards at the table.
-        int textX = x + pad + (player.occupied() ? PlayerPortrait.draw(graphics, player.entityBot(), player.bot(),
+        int textX = x + pad + (player.occupied() ? PlayerPortrait.draw(graphics, participantId.apply(seat), player.entityBot(), player.bot(),
             player.name().getString(), x + pad, y + pad, height - 2 * pad, alpha) : 0);
         int span = right - textX;
 
@@ -679,7 +681,7 @@ public final class TableResults extends AbstractWidget {
 
     private void name(GuiGraphicsExtractor graphics, int seat, Component name, int x, int y, int span, int color, float alpha) {
         var p = view.seats().get(seat);
-        int inset = p.occupied() ? PlayerPortrait.draw(graphics, p.entityBot(), p.bot(), p.name().getString(), x, y - 1, 10, alpha) : 0;
+        int inset = p.occupied() ? PlayerPortrait.draw(graphics, participantId.apply(seat), p.entityBot(), p.bot(), p.name().getString(), x, y - 1, 10, alpha) : 0;
         line(graphics, name, x + inset, y, span - inset, color);
     }
 

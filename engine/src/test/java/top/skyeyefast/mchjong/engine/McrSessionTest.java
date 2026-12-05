@@ -75,7 +75,7 @@ class McrSessionTest {
         tick(session, McrSession.AUTO_ACTION_TICKS);
         assertFalse(session.view(id(1)).game().responded());
         var preference = session.roomView(id(1)).automation();
-        session = McrCodec.restoreSession(McrCodec.saveSession(session));
+        session = (McrSession) TableSessionCodec.restore(TableSessionCodec.save(session));
         assertNull(session.roomView(id(1)).automation());
         session.synchronizeSeats(MOUNTS);
         assertEquals(preference, session.roomView(id(1)).automation());
@@ -108,9 +108,10 @@ class McrSessionTest {
         assertTrue(session.view(id(0)).paused());
         assertEquals(-1, session.view(id(0)).game().viewerSeat());
         assertTrue(session.synchronizeSeats(MOUNTS));
-        var reference = new McrGame(711);
-        for (int seat = 0; seat < 4; seat++)
-            assertEquals(reference.hand(seat), session.view(id(seat)).game().seats().get(seat).hand());
+        for (int seat = 0; seat < 4; seat++) {
+            var hand = session.view(id(seat)).game().seats().get(seat);
+            assertEquals(seat == 0 ? 14 : 13, hand.hand().size() + hand.flowers().size());
+        }
         assertThrows(UnsupportedOperationException.class, () -> session.save().room().participants().clear());
         assertThrows(IllegalArgumentException.class, () -> McrSession.start(TABLE, ROSTER, 1, Tile.set(false)));
         assertThrows(IllegalArgumentException.class, () -> McrSession.start(TABLE, ROSTER.subList(0, 3), 1, Tile.standard144Set()));
@@ -121,34 +122,36 @@ class McrSessionTest {
     @Test void senderBindingRejectsForeignStaleAndUnmountedRequestsWithoutMutation() {
         var session = McrSession.start(TABLE, ROSTER, 711, Tile.standard144Set());
         session.synchronizeSeats(MOUNTS);
-        var offered = session.view(id(0));
-        String saved = McrCodec.saveSession(session);
+        int active = session.save().game().turn();
+        int other = (active + 1) % 4;
+        var offered = session.view(id(active));
+        String saved = TableSessionCodec.save(session);
         assertFalse(session.act(OUTSIDER, TABLE, offered.incarnation(), offered.game().decision(), 0));
-        assertFalse(session.act(id(1), TABLE, offered.incarnation(), offered.game().decision(), 0));
-        assertFalse(session.act(id(0), OUTSIDER, offered.incarnation(), offered.game().decision(), 0));
-        assertFalse(session.act(id(0), TABLE, UUID.randomUUID(), offered.game().decision(), 0));
-        assertFalse(session.act(id(0), TABLE, offered.incarnation(), offered.game().decision() - 1, 0));
-        assertFalse(session.act(id(0), TABLE, offered.incarnation(), offered.game().decision(), 999));
-        assertEquals(saved, McrCodec.saveSession(session));
+        assertFalse(session.act(id(other), TABLE, offered.incarnation(), offered.game().decision(), 0));
+        assertFalse(session.act(id(active), OUTSIDER, offered.incarnation(), offered.game().decision(), 0));
+        assertFalse(session.act(id(active), TABLE, UUID.randomUUID(), offered.game().decision(), 0));
+        assertFalse(session.act(id(active), TABLE, offered.incarnation(), offered.game().decision() - 1, 0));
+        assertFalse(session.act(id(active), TABLE, offered.incarnation(), offered.game().decision(), 999));
+        assertEquals(saved, TableSessionCodec.save(session));
         var mounts = new HashMap<>(MOUNTS);
-        mounts.remove(id(0));
-        mounts.put(OUTSIDER, 0);
+        mounts.remove(id(active));
+        mounts.put(OUTSIDER, active);
         assertTrue(session.synchronizeSeats(mounts));
-        assertEquals(-1, session.view(id(0)).game().viewerSeat());
-        assertHidden(session.view(id(0)).game());
+        assertEquals(-1, session.view(id(active)).game().viewerSeat());
+        assertHidden(session.view(id(active)).game());
         assertHidden(session.view(OUTSIDER).game());
-        assertTrue(session.view(id(1)).game().actions().isEmpty());
-        assertFalse(session.act(id(0), TABLE, offered.incarnation(), offered.game().decision(), 0));
-        mounts.put(id(0), 1); // Being mounted at somebody else's seat is not authorization.
+        assertTrue(session.view(id(other)).game().actions().isEmpty());
+        assertFalse(session.act(id(active), TABLE, offered.incarnation(), offered.game().decision(), 0));
+        mounts.put(id(active), other); // Being mounted at somebody else's seat is not authorization.
         session.synchronizeSeats(mounts);
-        assertEquals(-1, session.view(id(0)).game().viewerSeat());
-        assertEquals(-1, session.view(id(1)).game().viewerSeat(), "Ambiguous physical occupancy grants neither player access");
+        assertEquals(-1, session.view(id(active)).game().viewerSeat());
+        assertEquals(-1, session.view(id(other)).game().viewerSeat(), "Ambiguous physical occupancy grants neither player access");
         assertTrue(session.synchronizeSeats(MOUNTS));
-        long revision = session.view(id(0)).revision();
+        long revision = session.view(id(active)).revision();
         assertFalse(session.synchronizeSeats(MOUNTS));
-        assertEquals(revision, session.view(id(0)).revision());
-        assertTrue(session.act(id(0), TABLE, offered.incarnation(), offered.game().decision(), 0));
-        assertFalse(session.act(id(0), TABLE, offered.incarnation(), offered.game().decision(), 0));
+        assertEquals(revision, session.view(id(active)).revision());
+        assertTrue(session.act(id(active), TABLE, offered.incarnation(), offered.game().decision(), 0));
+        assertFalse(session.act(id(active), TABLE, offered.incarnation(), offered.game().decision(), 0));
     }
 
     @Test void sharedExitVotePausesMcrActionsAndSurvivesRestore() {
@@ -166,8 +169,8 @@ class McrSessionTest {
         assertFalse(session.requestExit(id(0)), "A rejected vote starts the shared cooldown");
         for (int tick = 0; tick < ExitVote.DURATION_TICKS; tick++) session.tick();
         assertTrue(session.requestExit(id(0)));
-        String saved = McrCodec.saveSession(session);
-        var restored = McrCodec.restoreSession(saved);
+        String saved = TableSessionCodec.save(session);
+        var restored = (McrSession) TableSessionCodec.restore(saved);
         assertNotEquals(session.incarnation(), restored.incarnation());
         assertTrue(restored.paused());
         assertEquals(session.roomView(id(1)).exitVote(), restored.roomView(id(1)).exitVote());
@@ -188,7 +191,7 @@ class McrSessionTest {
         session.unseat(id(2));
         session.unseat(id(3));
         assertTrue(session.leaveDecision(id(3)));
-        var restored = McrCodec.restoreSession(McrCodec.saveSession(session));
+        var restored = (McrSession) TableSessionCodec.restore(TableSessionCodec.save(session));
         assertTrue(restored.leaveDecision(id(3)));
         assertTrue(restored.resolveLeave(id(3), true));
         assertTrue(restored.paused());
@@ -213,11 +216,11 @@ class McrSessionTest {
         assertTrue(session.view(id(2)).game().responded());
         assertEquals(before.game().decision(), session.view(id(1)).game().decision());
         assertEquals(before.revision() + 1, session.view(id(1)).revision());
-        String saved = McrCodec.saveSession(session);
+        String saved = TableSessionCodec.save(session);
         assertFalse(saved.contains("incarnation"));
         assertFalse(saved.contains("seated"));
-        var first = McrCodec.restoreSession(saved);
-        var second = McrCodec.restoreSession(saved);
+        var first = (McrSession) TableSessionCodec.restore(saved);
+        var second = (McrSession) TableSessionCodec.restore(saved);
         assertTrue(first.view(id(1)).paused());
         assertHidden(first.view(id(1)).game());
         first.synchronizeSeats(MOUNTS);
@@ -246,7 +249,7 @@ class McrSessionTest {
         assertEquals(-30, after.game().seats().get(0).points());
         assertTrue(after.game().seats().get(0).winForbidden());
         assertTrue(after.game().actions().stream().noneMatch(action -> action.type() == WIN));
-        session = McrCodec.restoreSession(McrCodec.saveSession(session));
+        session = (McrSession) TableSessionCodec.restore(TableSessionCodec.save(session));
         session.synchronizeSeats(MOUNTS);
         for (int steps = 0; steps < 600 && session.view(null).game().phase() != McrGame.Phase.HAND_END; steps++) {
             var state = session.view(null).game();
@@ -273,7 +276,7 @@ class McrSessionTest {
             assertFalse(session.confirmNextHand(id(seat), TABLE, end.incarnation(), end.game().decision()));
             assertEquals(1, session.view(id(seat)).game().handNumber());
         }
-        session = McrCodec.restoreSession(McrCodec.saveSession(session));
+        session = (McrSession) TableSessionCodec.restore(TableSessionCodec.save(session));
         assertEquals(-1, session.view(id(3)).game().viewerSeat());
         session.synchronizeSeats(MOUNTS);
         assertEquals(7, session.roomView(id(3)).settlement().skipped());
@@ -295,23 +298,23 @@ class McrSessionTest {
         for (UUID viewer : new UUID[]{id(0), id(1), OUTSIDER, null}) {
             var view = session.view(viewer);
             assertEquals(view, McrCodec.decodeSessionView(McrCodec.encodeSessionView(view)));
-            assertThrows(IllegalArgumentException.class, () -> McrCodec.restoreSession(McrCodec.encodeSessionView(view)));
+            assertThrows(IllegalArgumentException.class, () -> TableSessionCodec.restore(McrCodec.encodeSessionView(view)));
         }
-        String saved = McrCodec.saveSession(session);
+        String saved = TableSessionCodec.save(session);
         assertThrows(IllegalArgumentException.class, () -> McrCodec.decodeSessionView(saved));
         for (String invalid : new String[]{"1-1-1-1-1", "not-a-uuid"}) {
             var json = JsonParser.parseString(saved).getAsJsonObject();
-            json.getAsJsonObject("room").addProperty("tableId", invalid);
-            assertThrows(IllegalArgumentException.class, () -> McrCodec.restoreSession(json.toString()));
+            json.getAsJsonObject("state").getAsJsonObject("room").addProperty("tableId", invalid);
+            assertThrows(IllegalArgumentException.class, () -> TableSessionCodec.restore(json.toString()));
         }
         var duplicate = JsonParser.parseString(saved).getAsJsonObject();
-        duplicate.getAsJsonObject("room").getAsJsonArray("participants").set(3,
-            duplicate.getAsJsonObject("room").getAsJsonArray("participants").get(0));
-        assertThrows(IllegalArgumentException.class, () -> McrCodec.restoreSession(duplicate.toString()));
+        duplicate.getAsJsonObject("state").getAsJsonObject("room").getAsJsonArray("participants").set(3,
+            duplicate.getAsJsonObject("state").getAsJsonObject("room").getAsJsonArray("participants").get(0));
+        assertThrows(IllegalArgumentException.class, () -> TableSessionCodec.restore(duplicate.toString()));
         var missing = JsonParser.parseString(saved).getAsJsonObject();
-        missing.remove("age");
-        assertThrows(IllegalArgumentException.class, () -> McrCodec.restoreSession(missing.toString()));
-        assertEquals(saved, McrCodec.saveSession(session));
+        missing.getAsJsonObject("state").remove("age");
+        assertThrows(IllegalArgumentException.class, () -> TableSessionCodec.restore(missing.toString()));
+        assertEquals(saved, TableSessionCodec.save(session));
     }
 
     private static McrSession session(McrGame game) {
@@ -343,7 +346,7 @@ class McrSessionTest {
         session.unseat(id(0));
         tick(session, 25);
         assertEquals(new TimeControl.Clock(0, 15, false), session.save().clocks().get(0));
-        var restored = McrCodec.restoreSession(McrCodec.saveSession(session));
+        var restored = (McrSession) TableSessionCodec.restore(TableSessionCodec.save(session));
         tick(restored, 30); // No observed mounts after loading: explicitly paused.
         assertEquals(session.save().clocks(), restored.save().clocks());
         restored.synchronizeSeats(Map.of(id(1), 1), java.util.Set.of(id(1)));
@@ -370,7 +373,7 @@ class McrSessionTest {
         assertEquals(11, session.save().clocks().get(1).reserveTicks());
         assertTrue(session.requestExit(id(0)));
         tick(session, 15);
-        var restored = McrCodec.restoreSession(McrCodec.saveSession(session));
+        var restored = (McrSession) TableSessionCodec.restore(TableSessionCodec.save(session));
         restored.synchronizeSeats(MOUNTS);
         assertEquals(session.save().clocks(), restored.save().clocks());
         assertTrue(restored.view(id(2)).game().responded());
@@ -403,12 +406,11 @@ class McrSessionTest {
         tick(session, 20);
         assertEquals(tile, session.save().game().players().get(3).river().getLast().tile());
 
-        var flowers = McrSession.start(TABLE, ROSTER, 711, Tile.standard144Set());
-        flowers.synchronizeSeats(MOUNTS);
+        var flowers = session(fixed(4, new McrGameTest.Fixture().at(0, FlowerTile.SPRING.id()).tail(0, 0).build()));
         assertEquals(McrGame.Phase.INITIAL_FLOWERS, flowers.save().game().phase());
         tick(flowers, McrSession.AUTO_ACTION_TICKS - 1);
         var before = flowers.save();
-        var restored = McrCodec.restoreSession(McrCodec.saveSession(flowers));
+        var restored = (McrSession) TableSessionCodec.restore(TableSessionCodec.save(flowers));
         restored.synchronizeSeats(Map.of(id(3), 3));
         restored.tick();
         flowers.tick();
@@ -432,7 +434,7 @@ class McrSessionTest {
         session.tick();
         assertEquals(SettlementTiming.POINTS_TICKS, session.roomView(id(0)).settlement().ticks());
         tick(session, SettlementTiming.POINTS_TICKS - 1);
-        var restored = McrCodec.restoreSession(McrCodec.saveSession(session));
+        var restored = (McrSession) TableSessionCodec.restore(TableSessionCodec.save(session));
         restored.synchronizeSeats(Map.of(id(0), 0));
         assertEquals(1, restored.roomView(id(0)).settlement().ticks());
         restored.tick();
@@ -450,12 +452,12 @@ class McrSessionTest {
         assertFalse(session.configureClock(id(1), clock));
         assertTrue(session.configureClock(id(0), clock));
         assertFalse(session.participants[1].ready);
-        assertEquals(clock, McrCodec.restoreSession(McrCodec.saveSession(session)).timeControl());
+        assertEquals(clock, TableSessionCodec.restore(TableSessionCodec.save(session)).timeControl());
         var active = session(new McrGame(711));
         assertFalse(active.configureClock(id(0), clock));
-        var invalid = JsonParser.parseString(McrCodec.saveSession(active)).getAsJsonObject();
-        invalid.getAsJsonArray("clocks").get(0).getAsJsonObject().addProperty("moveTicks", -1);
-        assertThrows(IllegalArgumentException.class, () -> McrCodec.restoreSession(invalid.toString()));
+        var invalid = JsonParser.parseString(TableSessionCodec.save(active)).getAsJsonObject();
+        invalid.getAsJsonObject("state").getAsJsonArray("clocks").get(0).getAsJsonObject().addProperty("moveTicks", -1);
+        assertThrows(IllegalArgumentException.class, () -> TableSessionCodec.restore(invalid.toString()));
     }
 
     private static int index(McrSession.View view, McrAction.Type type) {

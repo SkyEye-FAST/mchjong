@@ -15,9 +15,7 @@ public final class HongKongGame {
     public enum Claim { DISCARD, ADDED_KONG, CONCEALED_KONG }
 
     public static final int MATCH_HANDS = 16;
-    static final long WALL_SEED_STEP = 0x9e3779b97f4a7c15L;
 
-    private final long seed;
     private final HongKongRules rules;
     private final List<Integer> stock;
     private final boolean manual;
@@ -101,19 +99,18 @@ public final class HongKongGame {
     public HongKongGame(long seed, HongKongRules rules) { this(seed, rules, rules.requiredTiles(), false); }
 
     public HongKongGame(long seed, HongKongRules rules, List<Integer> stock, boolean manual) {
-        this(seed, rules, stock, manual, 1, HongKongWall.shuffled(0, stock, seed, List.of(0, 0, 0, 0)));
+        this(rules, stock, manual, 1, HongKongWall.shuffled(0, stock, seed, List.of(0, 0, 0, 0)));
     }
 
     /** Private physical placement for deterministic engine scenarios. */
     public HongKongGame(long seed, HongKongRules rules, List<Integer> physicalWall, HongKongOpening opening, boolean manual) {
-        this(seed, rules, rules.requiredTiles(), manual, 1,
+        this(rules, rules.requiredTiles(), manual, 1,
             new HongKongGameState.Deal(opening, physicalWall, List.of(0, 0, 0, 0)));
     }
 
-    private HongKongGame(long seed, HongKongRules rules, List<Integer> stock, boolean manual, int number, HongKongGameState.Deal deal) {
+    private HongKongGame(HongKongRules rules, List<Integer> stock, boolean manual, int number, HongKongGameState.Deal deal) {
         this.rules = Objects.requireNonNull(rules);
         if (!rules.accepts(stock)) throw new IllegalArgumentException("Invalid Hong Kong stock");
-        this.seed = seed;
         this.stock = List.copyOf(stock);
         this.manual = manual;
         handNumber = number;
@@ -235,7 +232,7 @@ public final class HongKongGame {
         flowerOffer = tile;
     }
 
-    public boolean nextHand() { return nextHand(seed + WALL_SEED_STEP * handNumber); }
+    public boolean nextHand() { return nextHand(TableSession.randomSeed()); }
 
     boolean nextHand(long wallSeed) {
         if (phase != Phase.HAND_END) return false;
@@ -246,11 +243,11 @@ public final class HongKongGame {
     }
 
     public HongKongGameState save() {
-        return new HongKongGameState(HongKongGameState.FORMAT, seed, rules, manual, stock, handNumber, decision, revision, deal, moves);
+        return new HongKongGameState(HongKongGameState.FORMAT, 0L, rules, manual, stock, handNumber, decision, revision, deal, moves);
     }
 
     public static HongKongGame restore(HongKongGameState state) {
-        var game = new HongKongGame(state.seed(), state.rules(), state.stock(), state.manual(), state.handNumber(), state.deal());
+        var game = new HongKongGame(state.rules(), state.stock(), state.manual(), state.handNumber(), state.deal());
         state.moves().forEach(game::applyRecorded);
         if (state.decision() < game.decision || state.revision() < game.revision)
             throw new IllegalArgumentException("Invalid saved Hong Kong decision tokens");
@@ -260,7 +257,7 @@ public final class HongKongGame {
     }
 
     static HongKongGame replayHand(HongKongReplayHand hand, HongKongRules rules) {
-        return new HongKongGame(0, rules, rules.requiredTiles(), hand.manual(), hand.number(), hand.deal());
+        return new HongKongGame(rules, rules.requiredTiles(), hand.manual(), hand.number(), hand.deal());
     }
 
     void applyRecorded(HongKongGameState.Move move) {

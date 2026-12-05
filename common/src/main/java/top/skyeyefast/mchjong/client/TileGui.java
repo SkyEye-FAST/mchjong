@@ -138,11 +138,6 @@ public final class TileGui {
         meld(graphics, meld, owner, x, y, tileWidth, 0, preset, material, dye, backPreset);
     }
 
-    public static void meld3d(GuiGraphicsExtractor graphics, Meld meld, int owner, int x, int y, int tileWidth, int depth,
-                              TileFacePreset preset, TileMaterial material, DyeColor dye) {
-        meld(graphics, meld, owner, x, y, tileWidth, Math.max(1, depth), preset, material, dye, TileBackPresets.DEFAULT);
-    }
-
     private static void meld(GuiGraphicsExtractor graphics, Meld meld, int owner, int x, int y, int tileWidth, int depth,
                              TileFacePreset preset, TileMaterial material, DyeColor dye, Identifier backPreset) {
         meldArtwork(graphics, meld, owner, x, y, tileWidth, depth, preset, material, dye, backPreset, TileMesh::face);

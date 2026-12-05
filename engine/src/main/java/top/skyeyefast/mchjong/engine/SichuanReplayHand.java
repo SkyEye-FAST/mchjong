@@ -19,11 +19,10 @@ public record SichuanReplayHand(int number, List<Integer> initialPoints, Sichuan
         }
     }
 
-    public record Decision(int seat, List<SichuanAction> options, int selected, boolean adjudication) {
+    public record Decision(int seat, List<SichuanAction> options, int selected) {
         public Decision {
             options = List.copyOf(options);
-            if (seat < 0 || seat > 3 || (adjudication ? !options.isEmpty() || selected != -1
-                : options.isEmpty() || options.size() > 32 || selected < 0 || selected >= options.size()))
+            if (seat < 0 || seat > 3 || options.isEmpty() || options.size() > 32 || selected < 0 || selected >= options.size())
                 throw new IllegalArgumentException("Invalid Sichuan replay decision");
         }
     }

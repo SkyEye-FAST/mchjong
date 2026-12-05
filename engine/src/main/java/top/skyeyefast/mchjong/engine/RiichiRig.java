@@ -62,6 +62,7 @@ public enum RiichiRig {
         var remaining = stock.iterator();
         ordered.replaceAll(id -> id == Tile.ABSENT ? remaining.next() : id);
         wall.tiles = ordered;
+        wall.captureInitial();
     }
 
     private static void place(List<Integer> ordered, List<Integer> stock, int slot, String notation) {

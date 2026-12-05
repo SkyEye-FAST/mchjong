@@ -5,22 +5,44 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
-import top.skyeyefast.mchjong.engine.ReplayMatch;
 import top.skyeyefast.mchjong.engine.ReplayCodec;
+import top.skyeyefast.mchjong.engine.ReplayMatch;
 
 /** One canonical replay, plus small per-participant indexes. No live hand is persisted here. */
 public final class ReplayStore {
     public static final int MAX_BYTES = 8 * 1024 * 1024;
     private static final int PAGE_SIZE = 12;
+    private static final int MAX_PER_PLAYER = 200;
+    private static final int CACHED_PLAYERS = 64;
+    private static final long DELETED_MARKER_MAX_AGE_MILLIS = TimeUnit.DAYS.toMillis(30);
     private static final Logger LOGGER = LoggerFactory.getLogger("mchjong");
+
+    private record CachedHeader(FileTime modified, long size, ReplayMatch.Header header) {}
+
     private final Path root;
+    private final Map<UUID, Map<String, CachedHeader>> headerCache = Collections.synchronizedMap(
+        new LinkedHashMap<>(16, 0.75f, true) {
+            @Override protected boolean removeEldestEntry(Map.Entry<UUID, Map<String, CachedHeader>> eldest) {
+                return size() > CACHED_PLAYERS;
+            }
+        });
+
     public ReplayStore(Path root) { this.root = root; }
 
     public static final class Oversized extends IOException {
@@ -33,14 +55,22 @@ public final class ReplayStore {
         if (match.participants().stream().filter(player -> !player.bot())
                 .allMatch(player -> Files.exists(deleted(player.id(), match.id())))) {
             Files.deleteIfExists(root.resolve(match.id() + ".json"));
+            if (match.complete()) clearDeletedMarkers(match);
             return;
         }
         byte[] contents = ReplayCodec.encode(match).getBytes(StandardCharsets.UTF_8);
         if (contents.length > MAX_BYTES) throw new Oversized();
         atomicWrite(root.resolve(match.id() + ".json"), contents);
-        byte[] header = ReplayCodec.encode(match.header()).getBytes(StandardCharsets.UTF_8);
-        for (var player : match.participants()) if (!player.bot() && !Files.exists(deleted(player.id(), match.id())))
-            atomicWrite(index(player.id()).resolve(match.id() + ".json"), header);
+        var headerValue = match.header();
+        byte[] header = ReplayCodec.encode(headerValue).getBytes(StandardCharsets.UTF_8);
+        String fileName = match.id() + ".json";
+        for (var player : match.participants()) {
+            if (player.bot() || Files.exists(deleted(player.id(), match.id()))) continue;
+            Path indexFile = index(player.id()).resolve(fileName);
+            atomicWrite(indexFile, header);
+            updateCachedHeader(player.id(), indexFile, fileName, headerValue);
+            enforceRetention(player.id());
+        }
     }
 
     public ReplayMatch load(UUID player, UUID matchId) throws IOException {
@@ -63,9 +93,12 @@ public final class ReplayStore {
         ReplayMatch match = load(player, matchId);
         atomicWrite(deleted(player, matchId), new byte[0]);
         Files.deleteIfExists(index(player).resolve(matchId + ".json"));
+        invalidateCachedHeader(player, matchId + ".json");
         if (match.participants().stream().filter(participant -> !participant.bot())
-                .allMatch(participant -> Files.exists(deleted(participant.id(), matchId))))
+                .allMatch(participant -> Files.exists(deleted(participant.id(), matchId)))) {
             Files.deleteIfExists(root.resolve(matchId + ".json"));
+            if (match.complete()) clearDeletedMarkers(match);
+        }
     }
 
     public ReplayMatch.Index list(UUID player, int page, String search, boolean oldestFirst) throws IOException {
@@ -73,23 +106,13 @@ public final class ReplayStore {
             throw new IllegalArgumentException("Invalid replay query");
         String query = search.strip().toLowerCase(Locale.ROOT);
         Path directory = index(player);
-        if (!Files.isDirectory(directory)) return new ReplayMatch.Index(page, search, oldestFirst, java.util.List.of(), false);
+        if (!Files.isDirectory(directory)) return new ReplayMatch.Index(page, search, oldestFirst, List.of(), false);
         var matches = new ArrayList<ReplayMatch.Header>();
-        try (var paths = Files.list(directory)) {
-            for (Path file : paths.filter(path -> path.getFileName().toString().endsWith(".json")).toList()) {
-                ReplayMatch.Header header;
-                try {
-                    header = read(file, ReplayMatch.Header.class, 16 * 1024);
-                } catch (IOException invalid) {
-                    if (!MahjongVariant.UnknownName.caused(invalid))
-                        LOGGER.warn("Skipping unreadable replay index file {}", file, invalid);
-                    continue;
-                }
-                if (!Files.exists(deleted(player, header.id())) && (query.isEmpty()
-                        || header.id().toString().contains(query)
-                        || header.names().stream().anyMatch(name -> name.toLowerCase(Locale.ROOT).contains(query))))
-                    matches.add(header);
-            }
+        for (var header : readPlayerHeaders(player, directory)) {
+            if (!Files.exists(deleted(player, header.id())) && (query.isEmpty()
+                    || header.id().toString().contains(query)
+                    || header.names().stream().anyMatch(name -> name.toLowerCase(Locale.ROOT).contains(query))))
+                matches.add(header);
         }
         Comparator<ReplayMatch.Header> order = Comparator.comparingLong(ReplayMatch.Header::updatedAt);
         if (!oldestFirst) order = order.reversed();
@@ -99,8 +122,136 @@ public final class ReplayStore {
         return new ReplayMatch.Index(page, search, oldestFirst, entries, start + PAGE_SIZE < matches.size());
     }
 
+    public void pruneOrphanedDeleted() {
+        Path byPlayer = root.resolve("by-player");
+        if (!Files.isDirectory(byPlayer)) return;
+        long cutoff = System.currentTimeMillis() - DELETED_MARKER_MAX_AGE_MILLIS;
+        try (var players = Files.newDirectoryStream(byPlayer, Files::isDirectory)) {
+            for (Path directory : players) {
+                try (var markers = Files.newDirectoryStream(directory, "*.deleted")) {
+                    for (Path marker : markers) {
+                        String name = marker.getFileName().toString();
+                        String id = name.substring(0, name.length() - ".deleted".length());
+                        if (Files.exists(root.resolve(id + ".json"))) continue;
+                        if (Files.getLastModifiedTime(marker).toMillis() < cutoff) Files.deleteIfExists(marker);
+                    }
+                } catch (IOException | RuntimeException failure) {
+                    LOGGER.warn("Cannot prune expired replay deletion markers in {}", directory, failure);
+                }
+            }
+        } catch (IOException | RuntimeException failure) {
+            LOGGER.warn("Cannot prune expired replay deletion markers", failure);
+        }
+    }
+
+    private List<ReplayMatch.Header> readPlayerHeaders(UUID player, Path directory) throws IOException {
+        Map<String, CachedHeader> cache;
+        synchronized (headerCache) {
+            cache = headerCache.computeIfAbsent(player, ignored -> new HashMap<>());
+        }
+        var matches = new ArrayList<ReplayMatch.Header>();
+        var present = new HashSet<String>();
+        try (var files = Files.newDirectoryStream(directory, "*.json")) {
+            for (Path file : files) {
+                String name = file.getFileName().toString();
+                present.add(name);
+                var attrs = Files.readAttributes(file, BasicFileAttributes.class);
+                CachedHeader entry;
+                synchronized (headerCache) {
+                    entry = cache.get(name);
+                }
+                ReplayMatch.Header header;
+                if (entry != null && entry.modified().equals(attrs.lastModifiedTime()) && entry.size() == attrs.size()) {
+                    header = entry.header();
+                } else {
+                    try {
+                        header = read(file, ReplayMatch.Header.class, 16 * 1024);
+                    } catch (IOException invalid) {
+                        if (!MahjongVariant.UnknownName.caused(invalid))
+                            LOGGER.warn("Skipping unreadable replay index file {}", file, invalid);
+                        header = null;
+                    }
+                    synchronized (headerCache) {
+                        cache.put(name, new CachedHeader(attrs.lastModifiedTime(), attrs.size(), header));
+                    }
+                }
+                if (header != null) matches.add(header);
+            }
+        }
+        synchronized (headerCache) {
+            cache.keySet().retainAll(present);
+        }
+        return matches;
+    }
+
+    private void updateCachedHeader(UUID player, Path file, String fileName, ReplayMatch.Header header) {
+        try {
+            var attrs = Files.readAttributes(file, BasicFileAttributes.class);
+            synchronized (headerCache) {
+                var cache = headerCache.get(player);
+                if (cache != null) cache.put(fileName, new CachedHeader(attrs.lastModifiedTime(), attrs.size(), header));
+            }
+        } catch (IOException ignored) {
+            invalidateCachedHeader(player, fileName);
+        }
+    }
+
+    private void invalidateCachedHeader(UUID player, String fileName) {
+        synchronized (headerCache) {
+            var cache = headerCache.get(player);
+            if (cache != null) cache.remove(fileName);
+        }
+    }
+
+    private void enforceRetention(UUID player) throws IOException {
+        Path directory = index(player);
+        int count = 0;
+        try (var files = Files.newDirectoryStream(directory, "*.json")) {
+            for (Path ignored : files) count++;
+        }
+        if (count <= MAX_PER_PLAYER) return;
+        var headers = new ArrayList<>(readPlayerHeaders(player, directory));
+        if (headers.size() <= MAX_PER_PLAYER) return;
+        headers.sort(Comparator.comparingLong(ReplayMatch.Header::updatedAt).thenComparing(ReplayMatch.Header::id));
+        int toRemove = headers.size() - MAX_PER_PLAYER;
+        for (int i = 0; i < toRemove; i++) {
+            UUID matchId = headers.get(i).id();
+            String fileName = matchId + ".json";
+            Files.deleteIfExists(directory.resolve(fileName));
+            invalidateCachedHeader(player, fileName);
+            if (!isReferencedAnywhere(fileName)) {
+                Files.deleteIfExists(root.resolve(fileName));
+                removeDeletedMarkersForMatch(matchId + ".deleted");
+            }
+        }
+    }
+
+    private boolean isReferencedAnywhere(String fileName) throws IOException {
+        Path byPlayer = root.resolve("by-player");
+        if (!Files.isDirectory(byPlayer)) return false;
+        try (var players = Files.newDirectoryStream(byPlayer, Files::isDirectory)) {
+            for (Path dir : players) if (Files.exists(dir.resolve(fileName))) return true;
+        }
+        return false;
+    }
+
+    private void removeDeletedMarkersForMatch(String markerName) throws IOException {
+        Path byPlayer = root.resolve("by-player");
+        if (!Files.isDirectory(byPlayer)) return;
+        try (var players = Files.newDirectoryStream(byPlayer, Files::isDirectory)) {
+            for (Path dir : players) Files.deleteIfExists(dir.resolve(markerName));
+        }
+    }
+
+    private void clearDeletedMarkers(ReplayMatch match) throws IOException {
+        for (var participant : match.participants()) {
+            if (!participant.bot()) Files.deleteIfExists(deleted(participant.id(), match.id()));
+        }
+    }
+
     private Path index(UUID player) { return root.resolve("by-player").resolve(player.toString()); }
     private Path deleted(UUID player, UUID match) { return index(player).resolve(match + ".deleted"); }
+
     private <T> T read(Path path, Class<T> type, int limit) throws IOException {
         if (Files.size(path) > limit) throw new IOException("Replay file exceeds its size limit");
         try {

@@ -55,6 +55,7 @@ public final class TableEquipment {
     public net.minecraft.world.item.Item paymentItem() { return cards() ? MahjongContent.SCORING_CARD : MahjongContent.POINT_STICK; }
     public int reserveValue() { return paymentMedium.reserveValue(); }
     private boolean loading;
+    private long version = 1;
     private java.util.List<ItemStack> matchSticks = java.util.List.of();
     private java.util.List<ItemStack> riichiPot = java.util.List.of();
     private int clothColor = -1;
@@ -65,11 +66,15 @@ public final class TableEquipment {
 
     public TableEquipment(Runnable changed) {
         boxes = trackedContainer(BOX_SLOTS, () -> {
+            version++;
             refreshDeck();
             if (!loading) changed.run();
         });
         for (int side = 0; side < drawers.length; side++) {
-            drawers[side] = trackedContainer(STICK_SLOTS, () -> { if (!loading) changed.run(); });
+            drawers[side] = trackedContainer(STICK_SLOTS, () -> {
+                version++;
+                if (!loading) changed.run();
+            });
         }
     }
 
@@ -81,6 +86,8 @@ public final class TableEquipment {
             }
         };
     }
+
+    public long version() { return version; }
 
     public net.minecraft.world.Container boxes() { return boxes; }
     public net.minecraft.world.Container drawer(int side) { return drawers[side]; }
@@ -94,6 +101,7 @@ public final class TableEquipment {
     public int activeBox() { return activeBox; }
 
     public record Stock(int boxSlot, List<Integer> tiles, DeckAdmission.Appearance appearance) {}
+    public record Preparation(List<PreparationProblem> problems, Stock stock) {}
     private record CaseCheck(int slot, DeckAdmission.Check check) {}
 
     /** Selects the required uniform set from one case without changing either case. */
@@ -106,12 +114,14 @@ public final class TableEquipment {
     public boolean matchActive() { return !matchSticks.isEmpty(); }
 
     public void beginMatch() {
+        version++;
         matchSticks = java.util.stream.IntStream.range(0, 4 * STICK_SLOTS)
             .mapToObj(index -> drawers[index / STICK_SLOTS].getItem(index % STICK_SLOTS).copy()).toList();
     }
 
     public void endMatch() {
         if (!matchActive()) return;
+        version++;
         for (int index = 0; index < matchSticks.size(); index++)
             drawers[index / STICK_SLOTS].setItem(index % STICK_SLOTS, matchSticks.get(index).copy());
         matchSticks = java.util.List.of();
@@ -172,6 +182,7 @@ public final class TableEquipment {
             for (int seat = 0; seat < rows.size(); seat++) for (int slot = 0; slot < STICK_SLOTS; slot++)
                 drawers[seat].setItem(slot, rows.get(seat).get(slot));
             riichiPot = java.util.List.copyOf(pot);
+            version++;
         } finally { loading = false; }
         return true;
     }
@@ -230,12 +241,20 @@ public final class TableEquipment {
     }
 
     public List<PreparationProblem> preparationProblems(TableSession session, boolean automatic) {
+        return prepareSummary(session, automatic).problems();
+    }
+
+    public Preparation prepareSummary(TableSession session, boolean automatic) {
         selectSupplies(session);
+        var tiles = session.requiredTiles();
+        var selected = inspectCases(tiles);
+        var stock = selected.check().appearance() == null ? null
+            : new Stock(selected.slot(), List.copyOf(tiles), selected.check().appearance());
         var problems = new java.util.ArrayList<PreparationProblem>();
         if (!hasCloth()) problems.add(PreparationProblem.CLOTH);
-        problems.addAll(inspectCases(session.requiredTiles()).check().problems());
+        problems.addAll(selected.check().problems());
         if (!automatic) problems.addAll(preparedSupplies().problems());
-        return List.copyOf(problems);
+        return new Preparation(List.copyOf(problems), stock);
     }
 
     private CaseCheck inspectCases(List<Integer> tiles) {
@@ -352,6 +371,7 @@ public final class TableEquipment {
     }
 
     public java.util.List<ItemStack> abandonMatch() {
+        version++;
         matchSticks = java.util.List.of();
         var pot = riichiPot;
         riichiPot = java.util.List.of();
@@ -398,6 +418,7 @@ public final class TableEquipment {
         ItemStack previous = cloth;
         cloth = source.copyWithCount(1);
         clothColor = MahjongSupplies.color(cloth).getId();
+        version++;
         return previous;
     }
 
@@ -405,6 +426,7 @@ public final class TableEquipment {
         ItemStack previous = cloth;
         cloth = ItemStack.EMPTY;
         clothColor = -1;
+        if (!previous.isEmpty()) version++;
         return previous;
     }
 
@@ -474,6 +496,7 @@ public final class TableEquipment {
             for (TileMaterial candidate : TileMaterial.values())
                 if (candidate.getSerializedName().equals(value)) material = candidate;
         });
+        version++;
     }
 
     public void writeAppearance(CompoundTag tag) {

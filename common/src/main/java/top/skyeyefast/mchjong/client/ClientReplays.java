@@ -12,13 +12,13 @@ import org.slf4j.LoggerFactory;
 import top.skyeyefast.mchjong.engine.ReplayCodec;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
 import top.skyeyefast.mchjong.engine.TenhouReplay;
-import top.skyeyefast.mchjong.network.ReplayPayload;
+import top.skyeyefast.mchjong.network.ChunkedPayload;
+import top.skyeyefast.mchjong.network.ChunkedTransfer;
 import top.skyeyefast.mchjong.network.TableNetworking;
 import top.skyeyefast.mchjong.replay.ReplayStore;
-import top.skyeyefast.mchjong.replay.ReplayTransfer;
 
 public final class ClientReplays {
-    private static final ReplayTransfer TRANSFER = new ReplayTransfer();
+    private static final ChunkedTransfer TRANSFER = new ChunkedTransfer();
     private static Object connection;
     private ClientReplays() {}
 
@@ -28,23 +28,25 @@ public final class ClientReplays {
         TRANSFER.expire(Util.getMillis());
     }
 
-    public static void receive(ReplayPayload payload) {
+    public static void receive(ChunkedPayload payload) {
         tick();
         Minecraft client = Minecraft.getInstance();
         if (client.getConnection() == null) return;
         try {
             var completed = TRANSFER.accept(payload, Util.getMillis());
             if (completed == null) return;
-            if (completed.kind() == ReplayPayload.Kind.INDEX) {
+            if (completed.kind() == ChunkedPayload.Kind.REPLAY_INDEX) {
                 var index = ReplayCodec.decode(completed.text(), ReplayMatch.Index.class);
                 Screen parent = client.screen instanceof ReplayBrowserScreen browser ? browser.parent() : client.screen;
                 client.setScreen(new ReplayBrowserScreen(parent, index));
-            } else {
+            } else if (completed.kind() == ChunkedPayload.Kind.REPLAY_MATCH) {
                 var match = ReplayCodec.decode(completed.text(), ReplayMatch.class);
                 if (match == null || match.handCount() == 0) throw new IllegalArgumentException("Empty replay");
                 // Compile and validate every completed hand before user-controlled seeking can render it.
                 ReplayCodec.validate(match);
                 client.setScreen(new ReplayScreen(client.screen, match));
+            } else {
+                throw new IllegalArgumentException("Unexpected replay chunk kind: " + completed.kind());
             }
         } catch (RuntimeException failure) {
             TRANSFER.reset();

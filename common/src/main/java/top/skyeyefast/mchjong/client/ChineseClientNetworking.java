@@ -27,7 +27,8 @@ final class ChineseClientNetworking {
         boolean sameRoom = previousRoom != null && previousRoom.tableId().equals(room.tableId())
             && previousRoom.incarnation().equals(room.incarnation());
         boolean opening = controls != null && sameRoom && previousRoom.lobby();
-        TableAnimation.of(table).accept(model == null ? null : model.board(), model == null ? List.of() : TableAnimation.world(model),
+        var animation = TableAnimation.of(table);
+        animation.accept(model == null ? null : model.board(), model == null ? List.of() : animation.world(model),
             room.tableId(), room.incarnation(), controls == null ? room.revision() : controls.revision(),
             controls == null ? 0 : controls.handNumber(), opening, Util.getMillis());
         if (controls != null && sameRoom) {

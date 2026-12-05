@@ -88,7 +88,7 @@ public final class HongKongSession extends TableSession {
     @Override protected void startMatch() {
         if (!equipped()) throw new IllegalStateException("Cannot start Hong Kong without its complete stock");
         var roster = roster(participants());
-        game = new HongKongGame(debug.wallSeed(seed, 0), rules, stock, manual);
+        game = new HongKongGame(debug.wallSeed(TableSession.randomSeed(), 0), rules, stock, manual);
         long now = System.currentTimeMillis();
         replay = new ReplayMatch(UUID.randomUUID(), tableId(), now, now, recordedRoster(roster),
             variant(), false, new HongKongReplay(rules, List.of()));
@@ -191,7 +191,7 @@ public final class HongKongSession extends TableSession {
     }
 
     @Override protected void nextHand() {
-        if (!game.nextHand(debug.wallSeed(seed + HongKongGame.WALL_SEED_STEP * game.handNumber(), game.handNumber())))
+        if (!game.nextHand(debug.wallSeed(TableSession.randomSeed(), game.handNumber())))
             throw new IllegalStateException("Cannot advance Hong Kong hand");
         resetDecision(true);
     }

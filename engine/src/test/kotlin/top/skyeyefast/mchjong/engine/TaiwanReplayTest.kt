@@ -225,7 +225,7 @@ class TaiwanReplayTest {
         val view = room.view(human).game()
         val discard = view.actions().indexOfFirst { it.type() == Type.DISCARD && Tile.kind(it.tiles().single()) == 33 }
         assertTrue(room.act(human,room.tableId(),room.incarnation(),view.decision(),discard))
-        room = TaiwanCodec.restoreSession(TaiwanCodec.saveSession(room)); mount()
+        room = TableSessionCodec.restore(TableSessionCodec.save(room)) as TaiwanSession; mount()
         repeat(TableSession.AUTO_ACTION_TICKS) { room.tick() }
         assertEquals(TableSession.Lifecycle.FINISHED,room.lifecycle())
         val archive=room.pendingReplays().single()
@@ -244,9 +244,9 @@ class TaiwanReplayTest {
         assertEquals(1,summary.calledHands())
         assertEquals(1,summary.patterns()["mchjong:taiwan/declared_ready"])
         ReplayCodec.validate(archive)
-        room=TaiwanCodec.restoreSession(TaiwanCodec.saveSession(room)); mount(); repeat(10) { room.tick() }
+        room = TableSessionCodec.restore(TableSessionCodec.save(room)) as TaiwanSession; mount(); repeat(10) { room.tick() }
         assertEquals(listOf(archive),room.pendingReplays())
-        room.acknowledgeReplay(archive.id); room=TaiwanCodec.restoreSession(TaiwanCodec.saveSession(room)); room.clearMatch()
+        room.acknowledgeReplay(archive.id); room = TableSessionCodec.restore(TableSessionCodec.save(room)) as TaiwanSession; room.clearMatch()
         assertTrue(room.pendingReplays().isEmpty())
     }
 }

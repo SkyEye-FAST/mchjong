@@ -191,6 +191,9 @@ class SichuanReplayTest {
 
     @Test void sessionQueuesEachSealedHandWithoutDuplicatingTheMatch() {
         var session = new SichuanSession(TABLE, 711);
+        var debug = new TableDebugSettings();
+        debug.seed = 711L;
+        session.configureDebug(debug);
         for (int seat = 0; seat < 4; seat++) assertTrue(session.join(id(seat), "Seat " + seat, seat));
         session.seating.positioned(4);
         session.configureEquipment(false, Tile.sichuanSet());
@@ -200,7 +203,7 @@ class SichuanReplayTest {
         session.startMatch(); seated(session);
         for (int number = 1; number <= 2; number++) {
             for (int step = 0; step < 1000 && !session.game().ended(); step++) {
-                if (step == 7) { session = SichuanCodec.restoreSession(SichuanCodec.saveSession(session)); seated(session); }
+                if (step == 7) { session = (SichuanSession) TableSessionCodec.restore(TableSessionCodec.save(session)); seated(session); }
                 for (int seat = 0; seat < 4; seat++) {
                     var offered = session.game().actions(seat);
                     if (offered.isEmpty()) continue;
@@ -212,7 +215,7 @@ class SichuanReplayTest {
             assertEquals(number, session.save().replay().handCount());
             assertEquals(number, session.pendingReplays().getFirst().handCount());
             assertEquals(1, session.pendingReplays().size());
-            session = SichuanCodec.restoreSession(SichuanCodec.saveSession(session)); seated(session);
+            session = (SichuanSession) TableSessionCodec.restore(TableSessionCodec.save(session)); seated(session);
             if (number == 1) for (int seat = 0; seat < 4; seat++)
                 assertTrue(session.confirmNextHand(id(seat), TABLE, session.incarnation(), session.game().decision()));
         }
@@ -222,7 +225,7 @@ class SichuanReplayTest {
         assertEquals(archive.payload(SichuanReplay.class).hands().getLast().finalPoints().stream().map(Integer::doubleValue).toList(), archive.header().finalScores());
         assertEquals(archive.header().finalRanks().getFirst(), MatchSummary.of(archive, id(0)).rank());
         session.acknowledgeReplay(archive.id());
-        session = SichuanCodec.restoreSession(SichuanCodec.saveSession(session));
+        session = (SichuanSession) TableSessionCodec.restore(TableSessionCodec.save(session));
         session.tick(); session.clearMatch();
         assertTrue(session.pendingReplays().isEmpty());
     }
@@ -242,9 +245,9 @@ class SichuanReplayTest {
         hand.getAsJsonArray("events").get(0).getAsJsonObject().addProperty("seat", 3);
         var changed = ReplayCodec.decode(tree.toString(), ReplayMatch.class);
         assertThrows(IllegalArgumentException.class, () -> ReplayCodec.validate(changed));
-        var session = com.google.gson.JsonParser.parseString(SichuanCodec.saveSession(new SichuanSession(TABLE, 711))).getAsJsonObject();
-        session.getAsJsonArray("archiveQueue").add(tree);
-        assertThrows(IllegalArgumentException.class, () -> SichuanCodec.restoreSession(session.toString()));
+        var session = com.google.gson.JsonParser.parseString(TableSessionCodec.save(new SichuanSession(TABLE, 711))).getAsJsonObject();
+        session.getAsJsonObject("state").getAsJsonArray("archiveQueue").add(tree);
+        assertThrows(IllegalArgumentException.class, () -> TableSessionCodec.restore(session.toString()));
         hand.getAsJsonArray("initialHands").get(0).getAsJsonArray().set(0, new com.google.gson.JsonPrimitive(107));
         assertThrows(IllegalArgumentException.class, () -> ReplayCodec.validate(ReplayCodec.decode(tree.toString(), ReplayMatch.class)));
         var missing = com.google.gson.JsonParser.parseString(encoded).getAsJsonObject();
@@ -257,6 +260,10 @@ class SichuanReplayTest {
         var header = com.google.gson.JsonParser.parseString(ReplayCodec.encode(match.header())).getAsJsonObject();
         header.getAsJsonArray("finalRanks").add(1);
         assertThrows(IllegalArgumentException.class, () -> ReplayCodec.decode(header.toString(), ReplayMatch.Header.class));
+        var legacy = com.google.gson.JsonParser.parseString(encoded).getAsJsonObject();
+        legacy.getAsJsonObject("sichuan").getAsJsonArray("hands").get(0).getAsJsonObject()
+            .getAsJsonArray("decisions").get(0).getAsJsonObject().addProperty("adjudication", false);
+        assertEquals(match, ReplayCodec.decode(legacy.toString(), ReplayMatch.class));
     }
 
     private static void seated(SichuanSession session) {

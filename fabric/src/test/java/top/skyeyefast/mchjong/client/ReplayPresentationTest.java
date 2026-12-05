@@ -133,4 +133,44 @@ class ReplayPresentationTest {
         assertEquals(List.of(Tile.HIDDEN,Tile.HIDDEN,Tile.HIDDEN,Tile.HIDDEN),TableBoardState.hiddenClosedMelds(List.of(kong),0,1).getFirst().tiles());
         assertEquals(List.of(kong),TableBoardState.hiddenClosedMelds(List.of(kong),0,0));
     }
+
+    @Test void riichiReplayDepositCountFollowsCommittedRiichiEvents() {
+        var available = Tile.set(false);
+        var dealt = new java.util.ArrayList<List<Integer>>();
+        var seats = new java.util.ArrayList<RiichiView.Seat>();
+        for (int seat = 0; seat < 4; seat++) {
+            var tiles = List.copyOf(available.subList(seat * 13, (seat + 1) * 13));
+            dealt.add(tiles);
+            seats.add(new RiichiView.Seat(false, PLAYERS.get(seat).name(), true, false, false,
+                seat == 0 ? 24000 : 25000, tiles, Tile.ABSENT, List.of(), List.of(), List.of(), seat == 0, false, false));
+        }
+        int end = available.size();
+        var wall = new ReplayWall(available, 0, List.of(end - 1, end - 2, end - 3, end - 4),
+            List.of(end - 5, end - 7, end - 9, end - 11, end - 13),
+            List.of(end - 6, end - 8, end - 10, end - 12, end - 14));
+        int tile0 = available.get(52);
+        int tile1 = available.get(53);
+        var events = List.of(
+            new ReplayHand.Event(ReplayHand.Kind.DRAW, 0, tile0, null, false, false, true),
+            new ReplayHand.Event(ReplayHand.Kind.DISCARD, 0, tile0, null, true, true, true),
+            new ReplayHand.Event(ReplayHand.Kind.RIICHI, 0, Tile.ABSENT, null, false, false, true),
+            new ReplayHand.Event(ReplayHand.Kind.DRAW, 1, tile1, null, false, false, true),
+            new ReplayHand.Event(ReplayHand.Kind.DISCARD, 1, tile1, null, true, true, true)
+        );
+        var hand = new ReplayHand(1, 0, 0, 0, 2, List.of(25000, 25000, 25000, 25000), dealt, List.of(end - 5),
+            wall, events, List.of(), seats, List.of(), "exhaustive", List.of(-1000, 0, 0, 0),
+            List.of(end - 5), List.of(), List.of(), List.of(), List.of());
+        var match = new ReplayMatch(new UUID(84, 1), TABLE, 1, 2,
+            PLAYERS.stream().map(p -> new ReplayMatch.Participant(p.id(), p.name(), false)).toList(),
+            MahjongVariant.RIICHI, false, new RiichiReplay(RiichiPreset.MAHJONG_SOUL_4.config(), 0, RedFives.THREE, List.of(hand)));
+        var presentation = ReplayPresentation.of(match, 0);
+        assertEquals(6, presentation.frames().size());
+        assertEquals(2, presentation.frames().get(0).board().riichiSticks());
+        assertEquals(2, presentation.frames().get(1).board().riichiSticks());
+        assertEquals(3, presentation.frames().get(2).board().riichiSticks());
+        assertEquals(24000, presentation.frames().get(2).board().seats().get(0).points());
+        assertEquals(3, presentation.frames().get(3).board().riichiSticks());
+        assertEquals(3, presentation.frames().get(4).board().riichiSticks());
+        assertEquals(3, presentation.frames().get(5).board().riichiSticks());
+    }
 }

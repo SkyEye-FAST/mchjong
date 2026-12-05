@@ -16,7 +16,7 @@ import top.skyeyefast.mchjong.engine.Tile;
 import top.skyeyefast.mchjong.item.TileFacePreset;
 
 /**
- * Table-oriented replay viewer. The table fills the screen like a match in progress: the round panel at the top left,
+ * Table-oriented replay viewer. The table fills the screen like a match in progress: indicators at the top left,
  * each player's plate by their side of the table, the viewpoint's hand at the foot, and one control bar above it that
  * groups the wall, the hand, the decisions and the steps. Raw recorder details are hidden behind semantic steps.
  */
@@ -54,7 +54,6 @@ public final class ReplayScreen extends Screen {
     private final java.util.List<AbstractWidget> resultControls = new ArrayList<>();
     private ReplayWallPanel wallPanel;
     private final java.util.List<AbstractWidget> playbackControls = new ArrayList<>();
-    private Component status = Component.empty();
     /** The control bar's groove and the step counter inside it. */
     private int barX, barY, barWidth, barHeight = BAR, stepX, stepY, stepWidth;
 
@@ -176,7 +175,8 @@ public final class ReplayScreen extends Screen {
         var frame = new ResultFrame(uiWidth, uiHeight, 1, uiWidth - 8 - backWidth);
         var body = frame.body();
         result = addRenderableWidget(new TableResults(font, playback.result(), PRESET, top.skyeyefast.mchjong.item.TileMaterial.BONE,
-            null, TileBackPresets.DEFAULT, body.left(), body.top(), body.width(), body.height(), 0, resultPage, 0, 1).artwork(this::artwork));
+            null, TileBackPresets.DEFAULT, body.left(), body.top(), body.width(), body.height(), 0, resultPage, 0, 1)
+            .artwork(this::artwork).participantIds(seat -> match.participants().get(seat).id()));
         var pages = new java.util.ArrayList<TableResults.Page>();
         pages.add(TableResults.Page.HAND); pages.add(TableResults.Page.POINTS);
         if (handIndex + 1 == match.handCount()) pages.add(TableResults.Page.MATCH);
@@ -361,16 +361,14 @@ public final class ReplayScreen extends Screen {
     private void export() {
         try {
             var path = ClientReplays.export(match);
-            status = Component.translatable("replay.mchjong.exported");
             minecraft.gui.getChat().addClientSystemMessage(Component.translatable("replay.mchjong.export_path", path.toString()));
         } catch (java.io.IOException | RuntimeException failure) {
             org.slf4j.LoggerFactory.getLogger("mchjong").error("Cannot export replay {}", match.id(), failure);
-            status = Component.translatable("replay.mchjong.export_failed");
+            minecraft.gui.getChat().addClientSystemMessage(Component.translatable("replay.mchjong.export_failed"));
         }
     }
 
     private Component roundLabel(int index) { return ReplayPresentation.roundLabel(match, index); }
-    private Component eventName() { return frame().caption(); }
 
     /**
      * The table and the hand are drawn on the immersive canvas with its perspective; the interface above them is laid
@@ -398,7 +396,14 @@ public final class ReplayScreen extends Screen {
             graphics.pose().scale(ui, ui);
             if (shown) new ResultFrame(uiWidth, uiHeight, 1).paint(graphics);
             else {
-                renderRoundPanel(graphics);
+                if (hasCornerPanel()) {
+                    var state = frame().board();
+                    graphics.pose().pushMatrix();
+                    graphics.pose().translate(4, 4);
+                    RiichiHud.cornerHeader(font, graphics, frame().dora(), state.honba(), state.riichiSticks(),
+                        hasDora(), hasDeposits(), PRESET, top.skyeyefast.mchjong.item.TileMaterial.BONE, null, TileBackPresets.DEFAULT);
+                    graphics.pose().popMatrix();
+                }
                 MahjongUi.groove(graphics, barX, barY, barWidth, barHeight);
                 var step = Component.translatable("replay.mchjong.step", cursor, steps());
                 graphics.text(font, step, stepX + (stepWidth - font.width(step)) / 2, stepY, MahjongUi.TEXT, true);
@@ -410,27 +415,21 @@ public final class ReplayScreen extends Screen {
         }
     }
 
-    /** The round, the current event and the dora indicators in a framed panel at the top left. */
-    private void renderRoundPanel(GuiGraphicsExtractor graphics) {
-        var dora = frame().dora();
-        int tileWidth = 12, doraSpan = dora.isEmpty() ? 0 : dora.size() * tileWidth + 6;
-        Component round = roundLabel(handIndex), event = status.getString().isEmpty() ? eventName() : status;
-        int maxPanel = Math.max(24, uiWidth / 2 - 60);
-        int panelWidth = Math.clamp(Math.max(font.width(round), font.width(event)) + doraSpan + 24, Math.min(120, maxPanel), maxPanel);
-        MahjongUi.panel(graphics, 6, 4, panelWidth, 30);
-        MahjongUi.text(graphics, font, round, 13, 10, panelWidth - 18 - doraSpan, MahjongUi.TEXT, false, true);
-        MahjongUi.text(graphics, font, event, 13, 21, panelWidth - 18 - doraSpan, MahjongUi.ACCENT, false, true);
-        int x = 6 + panelWidth - 7 - doraSpan + 6;
-        for (int tile : dora) {
-            TileGui.tile(graphics, tile, x, 9, tileWidth, false, false, false, PRESET);
-            x += tileWidth;
-        }
+    private boolean hasDora() {
+        return match.variant() == top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI || !frame().dora().isEmpty();
     }
+
+    private boolean hasDeposits() {
+        var state = frame().board();
+        return match.variant() == top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI || state.honba() != 0 || state.riichiSticks() != 0;
+    }
+
+    private boolean hasCornerPanel() { return hasDora() || hasDeposits(); }
 
     /**
      * A player's plate on the canvas, where the immersive table places that side's seat plate. The viewpoint's plate
      * stands above the control bar, which covers the foot of the canvas, the right plate below the buttons at
-     * the top right, and the opposite plate between the round panel and those buttons.
+     * the top right, and the opposite plate between the corner panel and those buttons.
      */
     private net.minecraft.client.gui.navigation.ScreenRectangle plate(int seat) {
         int side = TableBoard.side(seat, viewer, match.participants().size());
@@ -439,8 +438,11 @@ public final class ReplayScreen extends Screen {
             case 0 -> new net.minecraft.client.gui.navigation.ScreenRectangle(card.left(), Math.round((barY - 4) * ui) - card.height(),
                 card.width(), card.height());
             case 1 -> TableCanvas.sideSeat(true, Math.round((TableCanvas.labelsOnCards() ? 44 : 60) * ui));
-            // Between the round panel, at most half the width, and the export button.
-            case 2 -> TableCanvas.oppositeSeat(Math.round((uiWidth / 2 - 50) * ui), Math.round((topButtonsLeft - 4) * ui));
+            case 2 -> {
+                var state = frame().board();
+                int clearance = hasCornerPanel() ? Math.max(88, 8 + RiichiHud.cornerWidth(font, state.honba(), state.riichiSticks(), hasDora(), hasDeposits())) : 4;
+                yield TableCanvas.oppositeSeat(Math.round(clearance * ui), Math.round((topButtonsLeft - 4) * ui));
+            }
             default -> card;
         };
     }
@@ -463,9 +465,9 @@ public final class ReplayScreen extends Screen {
             Component label = labelsOnCards ? TableBoard.panelSeatLabel(state, settings, seat) : Component.empty();
             Component name = RoomMembers.name(participant.name());
             boolean shortened = TableHud.immersiveSeat(graphics, font, box, name, label, hover && !own ? MahjongUi.ACCENT : MahjongUi.TEXT,
-                own, turn, opposite, (x, y, size) -> PlayerPortrait.draw(graphics, false, participant.bot(), participant.name(), x, y, size));
+                own, turn, opposite, (x, y, size) -> PlayerPortrait.drawReplay(graphics, participant.id(), participant.bot(), participant.name(), x, y, size));
             if (hover && !own) graphics.setTooltipForNextFrame(font, Component.translatable("replay.mchjong.view", name), rawMouseX, rawMouseY);
-            else if (hover && labelsOnCards && shortened) graphics.setTooltipForNextFrame(font, name, rawMouseX, rawMouseY);
+            else if (hover && shortened) graphics.setTooltipForNextFrame(font, name, rawMouseX, rawMouseY);
         }
     }
 

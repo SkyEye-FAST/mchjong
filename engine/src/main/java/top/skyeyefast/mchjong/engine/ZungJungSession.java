@@ -84,7 +84,7 @@ public final class ZungJungSession extends TableSession {
     @Override protected void startMatch() {
         if (!equipped()) throw new IllegalStateException("Cannot start Zung Jung without its complete stock");
         var roster = roster(participants());
-        game = new ZungJungGame(debug.wallSeed(seed, 0), stock, manual);
+        game = new ZungJungGame(debug.wallSeed(TableSession.randomSeed(), 0), stock, manual);
         long now = System.currentTimeMillis();
         replay = new ReplayMatch(UUID.randomUUID(), tableId, now, now, recordedRoster(roster),
             variant(), false, new ZungJungReplay(List.of()));
@@ -184,7 +184,7 @@ public final class ZungJungSession extends TableSession {
     }
 
     @Override protected void nextHand() {
-        if (!game.nextHand(debug.wallSeed(seed + ZungJungGame.WALL_SEED_STEP * game.handNumber(), game.handNumber())))
+        if (!game.nextHand(debug.wallSeed(TableSession.randomSeed(), game.handNumber())))
             throw new IllegalStateException("Cannot advance Zung Jung hand");
         resetDecision(true);
     }
