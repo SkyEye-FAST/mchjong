@@ -9,8 +9,14 @@ requested. Build profiles and the port procedure are in
 Implement the requested behavior with the smallest complete change. Reuse existing
 dependencies and check their APIs before adding code or packages. Keep components
 separate by responsibility. Remove obsolete paths instead of adding compatibility
-layers, fallback implementations or migrations. Do not introduce abstractions for
-speculative requirements or interrupt working features with unfinished replacements.
+layers or fallback implementations. Do not introduce abstractions for speculative
+requirements or interrupt working features with unfinished replacements.
+
+From 0.12.0 on, keep basic backward compatibility: worlds and settings saved by an
+earlier release, from 0.12.0 on, still load. When a saved format changes, convert
+the old data where its codec reads it. Keep nothing else only for compatibility,
+such as older network payloads, replaced internal APIs or parallel code paths. The
+Variant API changes as described in [VARIANT_API.md](docs/VARIANT_API.md#stability).
 
 Shared gameplay and presentation belong in `common`; Minecraft-independent rules
 belong in `engine`. Loaders adapt platform APIs. The server authorizes actions,
