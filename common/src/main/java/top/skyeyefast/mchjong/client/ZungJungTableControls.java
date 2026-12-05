@@ -73,12 +73,4 @@ record ZungJungTableControls(ZungJungSession.View view) implements ChineseTableC
     @Override public TableResultState result(TableRoomView room) {
         return ZungJungTableAdapter.result(game(), view.participants(), game().viewerSeat());
     }
-    @Override public boolean finished() { return game().phase() == ZungJungGame.Phase.MATCH_END; }
-    @Override public boolean canConfirm() { return view.canConfirmNextHand(); }
-    @Override public boolean confirmed() { return (view.confirmed() & 1 << game().viewerSeat()) != 0; }
-    @Override public Component progressText(long ageMillis) {
-        if (game().phase() != ZungJungGame.Phase.HAND_END) return Component.empty();
-        int seconds = ChineseTableControls.settlementSeconds(view.settlementTicks(), paused(), ageMillis);
-        return Component.translatable("ui.mchjong.settlement_reading", Integer.bitCount(view.confirmed()), 4, seconds);
-    }
 }

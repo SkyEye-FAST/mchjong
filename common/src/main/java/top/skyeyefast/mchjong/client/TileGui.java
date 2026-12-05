@@ -73,22 +73,19 @@ public final class TileGui {
         graphics.pose().translate(x, y, 0);
         if (depth > 0) {
             int w = sideways ? height : width, h = sideways ? width : height;
-            graphics.fill(0, h, w, h + depth, shade(bodyColor, .92));
-            graphics.fill(0, h + depth - Math.max(1, depth / 3), w, h + depth, backColor);
+            int backDepth = Math.max(1, depth / 3);
+            int bodyDepth = depth - backDepth;
+            if (bodyDepth > 0) blitTinted(graphics, TileRenderTypes.bodyTexture(material), 0, h, w, bodyDepth,
+                16, net.minecraft.util.Mth.clamp(Math.round(16f * bodyDepth / Math.max(1, h)), 1, 16), shade(bodyColor, .92));
+            blitTinted(graphics, TileRenderTypes.backTexture(material, dye), 0, h + depth - backDepth, w, backDepth,
+                16, net.minecraft.util.Mth.clamp(Math.round(16f * backDepth / Math.max(1, h)), 1, 16), backColor);
         }
         if (sideways) {
             graphics.pose().translate(height, 0, 0);
             graphics.pose().mulPose(Axis.ZP.rotationDegrees(90));
         }
         if (back || tile < 0) {
-            var texture = TileRenderTypes.backTexture(material, dye);
-            int textureWidth = 16;
-            int textureHeight = 16;
-            graphics.setColor(((backColor >> 16) & 255) / 255f, ((backColor >> 8) & 255) / 255f,
-                (backColor & 255) / 255f, ((backColor >>> 24) & 255) / 255f);
-            graphics.blit(texture, 1, 1, width - 2, height - 2, 0, 0,
-                textureWidth, textureHeight, textureWidth, textureHeight);
-            graphics.setColor(1, 1, 1, 1);
+            blitTinted(graphics, TileRenderTypes.backTexture(material, dye), 1, 1, width - 2, height - 2, 16, 16, backColor);
             graphics.blit(TileBackPresets.texture(backPreset), 1, 1, width - 2, height - 2, 0, 0,
                 TileMesh.TILE_WIDTH, TileMesh.TILE_HEIGHT, TileMesh.TILE_WIDTH, TileMesh.TILE_HEIGHT);
         } else {
@@ -106,6 +103,17 @@ public final class TileGui {
         if (dimmed) graphics.fill(1, 1, width - 1, height - 1, 0x660b1418);
         graphics.renderOutline(0, 0, width, height, marked ? 0xffffbd51 : 0xffa99c80);
         graphics.pose().popPose();
+    }
+
+    private static void blitTinted(GuiGraphics graphics, ResourceLocation texture, int x, int y, int width, int height,
+                                   int uWidth, int vHeight, int color) {
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+        graphics.setColor(((color >> 16) & 255) / 255f, ((color >> 8) & 255) / 255f,
+            (color & 255) / 255f, ((color >>> 24) & 255) / 255f);
+        graphics.blit(texture, x, y, width, height, 0, 0, uWidth, vHeight, 16, 16);
+        graphics.setColor(1, 1, 1, 1);
+        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
     }
 
     private static int shade(int color, double scale) {

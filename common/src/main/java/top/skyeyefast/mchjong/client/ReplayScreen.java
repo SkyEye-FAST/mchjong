@@ -49,7 +49,7 @@ public final class ReplayScreen extends Screen {
     private MahjongButton nextDecision;
     private RoundList rounds;
     private TableResults result;
-    private TableResults.Page resultPage = TableResults.Page.HAND;
+    private TableResults.Page resultPage;
     private boolean resultExpanded = true;
     private final java.util.List<AbstractWidget> resultControls = new ArrayList<>();
     private ReplayWallPanel wallPanel;
@@ -83,6 +83,10 @@ public final class ReplayScreen extends Screen {
         playbackControls.clear(); resultControls.clear();
         if (viewer < 0) viewer = localViewer();
         if (playback == null) playback = ReplayPresentation.of(match, handIndex);
+        if (resultPage == null) {
+            var result = playback.result();
+            resultPage = result.wins().isEmpty() && !result.drawWaits().isEmpty() ? TableResults.Page.POINTS : TableResults.Page.HAND;
+        }
         cursor = net.minecraft.util.Mth.clamp(cursor, 0, steps());
         layoutHand();
 
@@ -303,7 +307,7 @@ public final class ReplayScreen extends Screen {
     private void changeHandTo(int index) {
         int next = net.minecraft.util.Mth.clamp(index, 0, match.handCount() - 1);
         if (next == handIndex && playback != null) { roundsOpen = false; refresh(); return; }
-        resultPage = TableResults.Page.HAND; resultExpanded = true;
+        resultPage = null; resultExpanded = true;
         handIndex = next; playback = null;
         cursor = 0;
         playing = false;
@@ -409,7 +413,7 @@ public final class ReplayScreen extends Screen {
     /** The round, the current event and the dora indicators in a framed panel at the top left. */
     private void renderRoundPanel(GuiGraphics graphics) {
         var dora = frame().dora();
-        int tileWidth = 12, doraSpan = dora.isEmpty() ? 0 : dora.size() * (tileWidth + 1) + 6;
+        int tileWidth = 12, doraSpan = dora.isEmpty() ? 0 : dora.size() * tileWidth + 6;
         Component round = roundLabel(handIndex), event = status.getString().isEmpty() ? eventName() : status;
         int maxPanel = Math.max(24, uiWidth / 2 - 60);
         int panelWidth = net.minecraft.util.Mth.clamp(Math.max(font.width(round), font.width(event)) + doraSpan + 24, Math.min(120, maxPanel), maxPanel);
@@ -419,7 +423,7 @@ public final class ReplayScreen extends Screen {
         int x = 6 + panelWidth - 7 - doraSpan + 6;
         for (int tile : dora) {
             TileGui.tile(graphics, tile, x, 9, tileWidth, false, false, false, PRESET);
-            x += tileWidth + 1;
+            x += tileWidth;
         }
     }
 

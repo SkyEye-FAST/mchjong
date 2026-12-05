@@ -1,5 +1,6 @@
 package top.skyeyefast.mchjong.engine;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -14,7 +15,6 @@ public final class RiichiGame {
     private static final long WALL_SEED_STEP = 0x9e3779b97f4a7c15L;
     public static final int DEAL_TICKS = 56;
     public static final int AUTO_ACTION_TICKS = 12;
-    public static final int SETTLEMENT_TICKS = 10 * 20;
     public enum Phase { SHUFFLE, BUILD_WALL, DEAL, DRAW, TURN, REACTION, HAND_END, MATCH_END }
 
     final RiichiSession session;
@@ -26,6 +26,7 @@ public final class RiichiGame {
     final TimeControl timeControl;
     final PlayerHandVisibility playerHandVisibility;
     final boolean openHands;
+    private final UUID unarchivedMatchId = UUID.randomUUID();
     int handNumber;
     int age;
     RiichiPlayerState[] players = new RiichiPlayerState[4];
@@ -49,10 +50,7 @@ public final class RiichiGame {
     int[] replies = {-1, -1, -1, -1};
     List<List<RiichiAction>> options = new ArrayList<>();
     List<RiichiView.Win> wins = new ArrayList<>();
-    long presentedDecision = -1;
-    int presentedSeats;
-    long skippedDecision = -1;
-    int skippedSeats;
+    final List<PointTransfer> transfers = new ArrayList<>();
     String result = "playing";
     List<Integer> deltas = new ArrayList<>(Collections.nCopies(4, 0));
     List<Double> finalScores = new ArrayList<>();
@@ -95,15 +93,44 @@ public final class RiichiGame {
 
     /** Snapshot one active bot choice without disclosing other players' draws. */
     public BotPosition botPosition(int seat, UUID sessionId) {
-        if (recorder == null || manual || age <= 0 || session.exitVote != null
-            || session.paused() || externalBotId(seat) == null
-            || phase != Phase.TURN && phase != Phase.REACTION || actions(seat).isEmpty()) return null;
+        String botId = externalBotId(seat);
+        return botId == null ? null : botPosition(seat, botId, sessionId);
+    }
+
+    /** Returns the seated human's current position with a match-scoped advice session ID, if recorded. */
+    public BotPosition advicePosition(UUID actor) {
+        int seat = advisingSeat(actor);
+        if (seat < 0 || age <= 0) return null;
+        UUID match = replay == null ? unarchivedMatchId : replay.id();
+        UUID adviceSession = UUID.nameUUIDFromBytes((match + "/advice/" + actor).getBytes(StandardCharsets.UTF_8));
+        return botPosition(seat, "", adviceSession);
+    }
+
+    /** Whether the otherwise available position is still in its initial presentation delay. */
+    public boolean adviceWaiting(UUID actor) {
+        return age <= 0 && advisingSeat(actor) >= 0;
+    }
+
+    private int advisingSeat(UUID actor) {
+        int seat = session.viewerSeat(actor);
+        return seat >= 0 && !players[seat].member.bot && recordsBotPosition() && !actions(seat).isEmpty() ? seat : -1;
+    }
+
+    private boolean recordsBotPosition() {
+        return recorder != null && !manual && session.exitVote == null && !session.paused()
+            && (phase == Phase.TURN || phase == Phase.REACTION);
+    }
+
+    private BotPosition botPosition(int seat, String botId, UUID sessionId) {
+        if (age <= 0 || !recordsBotPosition()) return null;
+        var legal = actions(seat);
+        if (legal.isEmpty()) return null;
         RiichiPlayerState player = players[seat];
         var pons = player.melds.stream().filter(meld -> meld.type() == Meld.Type.TRIPLET)
             .map(meld -> new BotPosition.Pon("PON", meld.tiles())).toList();
-        return new BotPosition(1, player.member.externalBotId, rules.preset(), tableId, sessionId,
+        return new BotPosition(1, botId, rules.preset(), tableId, sessionId,
             handNumber, seat, rules.players(), session.decision,
-            recorder.botOpening(seat), recorder.botEvents(seat), actions(seat),
+            recorder.botOpening(seat), recorder.botEvents(seat), legal,
             phase == Phase.REACTION ? new BotPosition.Focus(lastFrom, lastTile) : null,
             player.drawn < 0 ? null : player.drawn, pons);
     }
@@ -128,39 +155,6 @@ public final class RiichiGame {
         recorder = null;
     }
 
-    int settlementSkippedSeats() { return skippedDecision == session.decision ? skippedSeats : 0; }
-
-    int settlementTicks() {
-        if (phase != Phase.HAND_END && phase != Phase.MATCH_END) return 0;
-        int handTicks = handResultTicks();
-        if (phase == Phase.HAND_END) return Math.max(0, handTicks - age);
-        int standingsStart = ScoreAnnouncements.maximumTicks(wins);
-        if (age < standingsStart) return SETTLEMENT_TICKS + Math.max(1, handTicks - age);
-        return Math.max(0, session.debug.resultTicks(SETTLEMENT_TICKS) - (age - standingsStart));
-    }
-
-    private int handResultTicks() {
-        return session.debug.resultTicks(ScoreAnnouncements.maximumTicks(wins));
-    }
-
-    private boolean presentationComplete() {
-        if (wins.isEmpty()) return true;
-        if (!session.hasSeatedHuman() && (session.botOnlyMatch() || session.debug.unattended)) return true;
-        if (presentedDecision != session.decision) return false;
-        for (int seat = 0; seat < rules.players(); seat++) {
-            var player = players[seat];
-            if (!player.member.bot && player.member.presence == PlayerPresence.SEATED && (presentedSeats & (1 << seat)) == 0) return false;
-        }
-        return true;
-    }
-
-    private boolean settlementSkipped() {
-        for (int seat = 0; seat < rules.players(); seat++) {
-            var player = players[seat];
-            if (player.member.id != null && !player.member.bot && (skippedSeats & (1 << seat)) == 0) return false;
-        }
-        return true;
-    }
     public boolean configureAutoPlay(UUID actor, long expectedDecision, RiichiAutoPlay.Option option, boolean enabled) {
         int seat = session.seatOf(actor);
         if (manual || seat < 0 || players[seat].member.bot || session.exitVote != null || expectedDecision != session.decision
@@ -201,7 +195,8 @@ public final class RiichiGame {
             var actions = new ArrayList<RiichiAction>();
             if (manual && !players[seat].member.ready) actions.add(new RiichiAction(NEXT));
             actions.add(new RiichiAction(SKIP_SETTLEMENT));
-            if (!wins.isEmpty() && age < ScoreAnnouncements.maximumTicks(wins)) actions.add(new RiichiAction(SETTLEMENT_DONE));
+            var settlement = session.settlementView();
+            if (settlement != null && settlement.stage() == SettlementTiming.Stage.PRESENTATION) actions.add(new RiichiAction(SETTLEMENT_DONE));
             return List.copyOf(actions);
         }
         if (phase == Phase.REACTION && replies[seat] >= 0) return List.of();
@@ -210,8 +205,8 @@ public final class RiichiGame {
 
     /**
      * Applies an issued action for a room member and returns whether it was accepted.
-     * Stale tokens and unavailable indices return false without changing state; repeated settlement
-     * acknowledgements may return true without a change. The caller checks mount and request authority.
+     * Stale tokens and unavailable indices return false without changing state.
+     * The caller checks mount and request authority.
      */
     public boolean act(UUID actor, long expectedDecision, int actionIndex) {
         int seat = session.seatOf(actor);
@@ -224,30 +219,10 @@ public final class RiichiGame {
             return true;
         }
         if (phase == Phase.HAND_END || phase == Phase.MATCH_END) {
-            if (action.type() == SKIP_SETTLEMENT) {
-                if (skippedDecision == session.decision && (skippedSeats & (1 << seat)) != 0) return false;
-                if (skippedDecision != session.decision) {
-                    skippedDecision = session.decision;
-                    skippedSeats = 0;
-                }
-                skippedSeats |= 1 << seat;
-                if (settlementSkipped()) advanceSettlement();
-                else session.revision++;
-            }
-            else if (action.type() == SETTLEMENT_DONE) {
-                if (presentedDecision != session.decision) {
-                    presentedDecision = session.decision;
-                    presentedSeats = 0;
-                }
-                if ((presentedSeats & (1 << seat)) == 0) {
-                    presentedSeats |= 1 << seat;
-                    session.revision++;
-                }
-            }
-            else {
-                players[seat].member.ready = true;
-                session.revision++;
-            }
+            if (action.type() == SKIP_SETTLEMENT || action.type() == SETTLEMENT_DONE)
+                return session.settle(seat, action.type() == SETTLEMENT_DONE);
+            players[seat].member.ready = true;
+            session.revision++;
             return true;
         }
         if (recorder != null) recorder.decision(seat, legal, actionIndex);
@@ -279,27 +254,10 @@ public final class RiichiGame {
         return true;
     }
 
-    private void finishSettlement() {
-        if (phase == Phase.MATCH_END) {
-            session.returnToLobby(!session.botOnlyMatch());
-        } else {
-            if (!dealerRepeats) { dealer = next(dealer); round++; }
-            honba = drawResult || dealerRepeats ? honba + 1 : 0;
-            startHand();
-        }
-    }
-
-    private void advanceSettlement() {
-        if (phase == Phase.MATCH_END && age < ScoreAnnouncements.maximumTicks(wins)) {
-            beginFinalStandings();
-        } else finishSettlement();
-    }
-
-    private void beginFinalStandings() {
-        age = ScoreAnnouncements.maximumTicks(wins);
-        for (RiichiPlayerState player : players) player.member.ready = false;
-        session.decision++;
-        session.revision++;
+    void nextHand() {
+        if (!dealerRepeats) { dealer = next(dealer); round++; }
+        honba = drawResult || dealerRepeats ? honba + 1 : 0;
+        startHand();
     }
 
     void startMatch() {
@@ -325,6 +283,7 @@ public final class RiichiGame {
         lastFrom = -1;
         pending = null;
         wins.clear(); finalScores.clear(); finalUma.clear(); finalRanks.clear();
+        transfers.clear();
         Arrays.fill(reserveTicks, timeControl.reserveSeconds() * 20);
         exposed = new boolean[4];
         deltas = new ArrayList<>(Collections.nCopies(4, 0));
@@ -596,23 +555,9 @@ public final class RiichiGame {
     /** Server-owned automation and timeouts, paced independently from client animations. */
     public void tick() {
         if (!session.tickRoom()) return;
+        if (session.tickSettlement()) return;
         age++;
         if (age <= 0) return;
-        if (phase == Phase.HAND_END || phase == Phase.MATCH_END) {
-            int handTicks = handResultTicks();
-            int normalHandTicks = ScoreAnnouncements.maximumTicks(wins);
-            // Completion can shorten the fallback, but always leaves a server-timed reading tail.
-            if (session.debug.resultDelayMillis == 0 && !wins.isEmpty()
-                && age < handTicks - SETTLEMENT_TICKS && presentationComplete()) {
-                age = handTicks - SETTLEMENT_TICKS;
-                session.revision++;
-            }
-            if (phase == Phase.MATCH_END && (age == normalHandTicks || age < normalHandTicks && age >= handTicks))
-                beginFinalStandings();
-            else if (settlementTicks() == 0) advanceSettlement();
-            else if (age % 20 == 0) session.revision++;
-            return;
-        }
         long token = session.decision;
         // Charge every eligible seat before processing any response, including bot responses.
         // Otherwise a bot acting first would grant all humans a free tick.

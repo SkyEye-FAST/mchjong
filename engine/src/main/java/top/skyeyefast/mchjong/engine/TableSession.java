@@ -277,7 +277,7 @@ public abstract class TableSession {
     }
 
     public boolean paused() {
-        return lifecycle != Lifecycle.FINISHED && waitingForHuman();
+        return lifecycle != Lifecycle.FINISHED && waitingForHuman() && settlementView() == null;
     }
 
     /** A started match without a seated human that debug settings do not keep running. */
@@ -375,7 +375,77 @@ public abstract class TableSession {
     public Map<UUID, Integer> pendingExperience() { return Map.of(); }
     public int takeExperience(UUID player) { return 0; }
     public boolean act(UUID actor, UUID table, UUID incarnation, long decision, int actionIndex) { return false; }
-    public boolean confirmNextHand(UUID actor, UUID table, UUID incarnation, long decision) { return false; }
+    private final SettlementTiming settlement = new SettlementTiming();
+
+    /** Returns the presentation allowance for the current result, or -1 during play. */
+    protected int settlementPresentationTicks() { return -1; }
+    protected void nextHand() { throw new IllegalStateException("No settled hand to advance"); }
+
+    final SettlementTiming.View settlementView() {
+        if (settlement.save() == null) {
+            int presentation = settlementPresentationTicks();
+            if (presentation < 0) return null;
+            settlement.begin(presentation, pointsTicks());
+        }
+        return settlement.view();
+    }
+
+    private int pointsTicks() { return debug.resultTicks(SettlementTiming.POINTS_TICKS); }
+
+    private int settlementVoters() {
+        int humans = 0;
+        for (int seat = 0; seat < capacity; seat++)
+            if (occupied(seat) && !participants[seat].bot && participants[seat].presence == PlayerPresence.SEATED)
+                humans |= 1 << seat;
+        return humans;
+    }
+
+    public final boolean acknowledgeSettlement(UUID actor, UUID table, UUID incarnation, long decision) {
+        return settle(authorize(actor, table, incarnation, decision, matchDecision()), true);
+    }
+
+    public final boolean confirmNextHand(UUID actor, UUID table, UUID incarnation, long decision) {
+        return settle(authorize(actor, table, incarnation, decision, matchDecision()), false);
+    }
+
+    final boolean settle(int seat, boolean presented) {
+        if (seat < 0 || (settlementVoters() & (1 << seat)) == 0 || exitVote != null) return false;
+        var view = settlementView();
+        if (view == null || view.standings() && !returnAfterStandings()) return false;
+        if (!(presented ? settlement.acknowledge(seat) : settlement.vote(seat))) return false;
+        if (!presented && settlement.voted(settlementVoters())) advanceSettlement();
+        else changed(false);
+        return true;
+    }
+
+    private boolean returnAfterStandings() {
+        return variant == MahjongVariant.RIICHI || debug.autoplay || debug.resultDelayMillis > 0 || botOnlyMatch();
+    }
+
+    private void advanceSettlement() {
+        if (lifecycle != Lifecycle.FINISHED) {
+            settlement.clear();
+            nextHand();
+        } else if (settlement.view().standings()) {
+            returnToLobby(!botOnlyMatch());
+        } else {
+            settlement.standings(pointsTicks());
+            changed(true);
+        }
+    }
+
+    /** Returns true while this tick belongs to a hand result or the final standings. */
+    protected final boolean tickSettlement() {
+        var before = settlementView();
+        if (before == null) return false;
+        if (before.standings() && !returnAfterStandings()) return true;
+        if (settlement.tick(settlementVoters(), pointsTicks())) advanceSettlement();
+        else {
+            var after = settlement.view();
+            if (before.stage() != after.stage() || after.ticks() > 0 && after.ticks() % 20 == 0) changed(false);
+        }
+        return true;
+    }
     public abstract void tick();
     public abstract List<ReplayMatch> pendingReplays();
     public abstract void acknowledgeReplay(UUID id);
@@ -593,6 +663,7 @@ public abstract class TableSession {
         seating = new RoomSeating();
         lifecycle = Lifecycle.LOBBY;
         seed += 0x9e3779b97f4a7c15L;
+        settlement.clear();
         clearMatch();
         rosterChanged();
         renewIncarnation();
@@ -660,14 +731,6 @@ public abstract class TableSession {
         // Away and disconnected humans keep their clocks, so their turns still time out while someone is seated.
         return debug.clock && !paused() && exitVote == null && occupied(seat)
             && !participants[seat].bot && !debug.autoplay;
-    }
-
-    protected final boolean automatedMatchResult() {
-        return debug.autoplay || debug.resultDelayMillis > 0 || botOnlyMatch();
-    }
-
-    protected final void tickFinishedMatch(int age, int defaultTicks) {
-        if (age >= debug.resultTicks(defaultTicks)) returnToLobby(!botOnlyMatch());
     }
 
     /** Charges all responders before any action can close their shared decision window. */
@@ -745,12 +808,13 @@ public abstract class TableSession {
             host(), viewer, manual, equipped(), paused(), seating.stage, available, seats,
             viewer < 0 ? List.of() : roomActions(viewer), exitVote, leaveDecision(recipient),
             convenienceHints, allowsConvenienceHints(),
-            viewer < 0 || manual || lobby() || participants[viewer].bot ? null : automation.get(viewer), List.of(), manualTimeout());
+            viewer < 0 || manual || lobby() || participants[viewer].bot ? null : automation.get(viewer),
+            List.of(), manualTimeout(), settlementView());
     }
 
     protected final List<RoomAction> roomActions(int seat) {
         if (!occupied(seat) || exitVote != null) return List.of();
-        if (lifecycle == Lifecycle.FINISHED) return canReturnToLobby(seat)
+        if (lifecycle == Lifecycle.FINISHED) return settlementView() != null && settlementView().standings() && canReturnToLobby(seat)
             ? List.of(new RoomAction(RoomAction.Type.RETURN_TO_LOBBY)) : List.of();
         if (!lobby()) return List.of();
         var actions = new ArrayList<RoomAction>();
@@ -915,7 +979,7 @@ public abstract class TableSession {
                         List<TableParticipant> participants, RoomSeating.Saved seating,
                         Lifecycle lifecycle, long revision, long decision, long seed, boolean manual,
                         ExitVote exitVote, UUID pendingLeaveDecision, long exitVoteSequence, int exitCooldown,
-                        boolean convenienceHints, List<MatchAutomation> automation) {
+                        boolean convenienceHints, List<MatchAutomation> automation, SettlementTiming.State settlement) {
         public State {
             Objects.requireNonNull(tableId);
             Objects.requireNonNull(variant);
@@ -928,16 +992,20 @@ public abstract class TableSession {
             if (capacity != 3 && capacity != 4
                 || participants.size() != 4 || revision < 1 || revision >= Long.MAX_VALUE - 1
                 || decision < 1 || decision >= Long.MAX_VALUE - 1 || exitVoteSequence < 0
-                || exitCooldown < 0 || exitCooldown > ExitVote.DURATION_TICKS)
+                || exitCooldown < 0 || exitCooldown > ExitVote.DURATION_TICKS
+                || settlement != null && (lifecycle == Lifecycle.LOBBY
+                    || settlement.stage() == SettlementTiming.Stage.STANDINGS && lifecycle != Lifecycle.FINISHED))
                 throw new IllegalArgumentException("Invalid table session state");
         }
     }
 
     protected final State saveRoom() {
         validateRoom();
+        settlementView();
         return new State(tableId, variant, capacity, hostId,
             Arrays.stream(participants).map(Participant::snapshot).toList(), seating.save(), lifecycle,
-            revision, decision, seed, manual, exitVote, pendingLeaveDecision, exitVoteSequence, exitCooldown, convenienceHints, automation);
+            revision, decision, seed, manual, exitVote, pendingLeaveDecision, exitVoteSequence, exitCooldown,
+            convenienceHints, automation, settlement.save());
     }
 
     protected final void restoreRoom(State state) {
@@ -958,6 +1026,7 @@ public abstract class TableSession {
         pendingLeaveDecision = state.pendingLeaveDecision();
         exitVoteSequence = state.exitVoteSequence();
         exitCooldown = state.exitCooldown();
+        settlement.restore(state.settlement());
         restored();
     }
 

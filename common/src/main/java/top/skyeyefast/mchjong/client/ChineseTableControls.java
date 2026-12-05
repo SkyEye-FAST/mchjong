@@ -43,10 +43,6 @@ public interface ChineseTableControls {
     }
 
     TableResultState result(TableRoomView room);
-    boolean finished();
-    boolean canConfirm();
-    boolean confirmed();
-    Component progressText(long ageMillis);
 
     static Status status(String key, boolean paused, boolean responded) {
         if (paused) return new Status(Component.translatable(key + ".mchjong.paused"), MahjongUi.NEGATIVE);
@@ -59,8 +55,4 @@ public interface ChineseTableControls {
         return extra == null ? wind : wind.append("\n").append(extra);
     }
 
-    static int settlementSeconds(int ticks, boolean paused, long ageMillis) {
-        long elapsed = paused ? 0 : ageMillis / 50;
-        return (int) (Math.max(0, ticks - elapsed) + 19) / 20;
-    }
 }

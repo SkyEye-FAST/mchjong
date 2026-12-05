@@ -109,7 +109,7 @@ public final class ProfileScreen extends Screen {
         MahjongUi.panel(g, left - 6, top, span + 12, panelHeight);
         header(g);
         var statistics = statistics();
-        g.enableScissor(left - 4, bodyTop, left + span + 4, bodyBottom);
+        MahjongUi.scissor(g, left - 4, bodyTop, left + span, bodyBottom);
         g.pose().pushPose();
         g.pose().translate(0, -Math.round(scroll), 0);
         int y = bodyTop + 2;
@@ -163,7 +163,7 @@ public final class ProfileScreen extends Screen {
             float enter = enter(3 + rank);
             MahjongUi.big(g, font, Component.literal(Integer.toString(rank)), x + 10, barY + 4, MahjongUi.rankColor(rank), 2, 0);
             int barX = x + 30, barMax = columnWidth - 30 - 92;
-            int length = max == 0 ? 0 : Math.round((barMax - 2) * count / (float) max * UiMotion.easeOutCubic(enter));
+            int length = max == 0 ? 0 : Math.round((barMax - 2) * count / (float) max * UiMotion.easeOut(enter));
             MahjongUi.groove(g, barX, barY + 5, barMax, 14);
             if (length > 0) g.fill(barX + 1, barY + 6, barX + 1 + length, barY + 18, MahjongUi.rankColor(rank));
             double share = s.completeMatches() == 0 ? 0 : count / (double) s.completeMatches();
@@ -180,7 +180,7 @@ public final class ProfileScreen extends Screen {
             g.drawString(font, Integer.toString(rank), trendX + 3, rowY - 4, MahjongUi.rankColor(rank), false);
         }
         StatisticsCharts.trend(g, s.placements(), group.players(), trendX + 14, trendY + 16, columnWidth - 20, chartHeight,
-            UiMotion.easeOutCubic(UiMotion.progress(changed + 150, 600)));
+            UiMotion.easeOut(UiMotion.progress(changed + 150, 600)));
         return Math.max(barY, trendY + 20 + chartHeight);
     }
 
@@ -204,7 +204,7 @@ public final class ProfileScreen extends Screen {
         title(g, StatisticsLabels.term("win_method", variant), ringX, ringY, 120);
         int cx = ringX + 34, cy = ringY + 50;
         StatisticsCharts.donut(g, cx, cy, 30, 10, s.selfDrawShare(), MahjongUi.ACCENT, MahjongUi.RANK_2,
-            UiMotion.easeOutCubic(UiMotion.progress(changed + 100, 500)));
+            UiMotion.easeOut(UiMotion.progress(changed + 100, 500)));
         int legendX = ringX + 72;
         MahjongUi.box(g, legendX, cy - 16, 6, 6, MahjongUi.ACCENT, 0);
         MahjongUi.text(g, font, StatisticsLabels.selfDraw(variant), legendX + 9, cy - 17, 50, MahjongUi.TEXT, false);
@@ -226,14 +226,19 @@ public final class ProfileScreen extends Screen {
         for (int i = 0; i < s.topPatterns().size(); i++) {
             var pattern = s.topPatterns().get(i);
             float enter = enter(i);
-            int bx = x + UiMotion.slide(enter, 20);
-            MahjongUi.box(g, bx, rowY, listWidth, 18, MahjongUi.SURFACE, MahjongUi.FRAME);
-            int share = Math.round((listWidth - 2) * pattern.count() / (float) max);
-            g.fill(bx + 1, rowY + 1, bx + 1 + share, rowY + 17, MahjongUi.mix(MahjongUi.SURFACE, MahjongUi.ACCENT, 0.22f));
-            String count = "×" + pattern.count();
-            MahjongUi.text(g, font, StatisticsLabels.pattern(variant, pattern), bx + 8, rowY + 4, listWidth - 24 - font.width(count),
-                MahjongUi.TEXT, false);
-            g.drawString(font, count, bx + listWidth - 8 - font.width(count), rowY + 4, MahjongUi.ACCENT, false);
+            float alpha = UiMotion.alpha(enter);
+            if (alpha > 0.03f) {
+                g.pose().pushPose();
+                g.pose().translate(UiMotion.slideOffset(enter, 20), 0, 0);
+                MahjongUi.box(g, x, rowY, listWidth, 18, MahjongUi.fade(MahjongUi.SURFACE, alpha), MahjongUi.fade(MahjongUi.FRAME, alpha));
+                int share = Math.round((listWidth - 2) * pattern.count() / (float) max);
+                g.fill(x + 1, rowY + 1, x + 1 + share, rowY + 17, MahjongUi.fade(MahjongUi.mix(MahjongUi.SURFACE, MahjongUi.ACCENT, 0.22f), alpha));
+                String count = "×" + pattern.count();
+                MahjongUi.text(g, font, StatisticsLabels.pattern(variant, pattern), x + 8, rowY + 4, listWidth - 24 - font.width(count),
+                    MahjongUi.fade(MahjongUi.TEXT, alpha), false);
+                g.drawString(font, count, x + listWidth - 8 - font.width(count), rowY + 4, MahjongUi.fade(MahjongUi.ACCENT, alpha), false);
+                g.pose().popPose();
+            }
             rowY += 20;
         }
         if (s.topPatterns().isEmpty()) {
@@ -274,9 +279,14 @@ public final class ProfileScreen extends Screen {
         for (int i = 0; i < cells.size(); i++) {
             var cell = cells.get(i);
             float enter = enter(firstIndex + i);
-            int cx = x + 8 + i % columns * cellWidth + UiMotion.slide(enter, 16), cy = y + 6 + i / columns * cellHeight;
-            MahjongUi.text(g, font, cell.label(), cx, cy, cellWidth - 10, MahjongUi.MUTED, false, true);
-            MahjongUi.big(g, font, Component.literal(cell.value()), cx, cy + 12, cell.color(), 2, -1);
+            float alpha = UiMotion.alpha(enter);
+            if (alpha <= 0.03f) continue;
+            int cx = x + 8 + i % columns * cellWidth, cy = y + 6 + i / columns * cellHeight;
+            g.pose().pushPose();
+            g.pose().translate(UiMotion.slideOffset(enter, 16), 0, 0);
+            MahjongUi.text(g, font, cell.label(), cx, cy, cellWidth - 10, MahjongUi.fade(MahjongUi.MUTED, alpha), false, true);
+            MahjongUi.big(g, font, Component.literal(cell.value()), cx, cy + 12, MahjongUi.fade(cell.color(), alpha), 2, -1);
+            g.pose().popPose();
         }
         return y + rows * cellHeight + 8;
     }

@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.RiichiView;
 import top.skyeyefast.mchjong.world.TableGeometry;
@@ -23,6 +24,7 @@ public final class TableIndicator {
 
     public static int segments(char character) {
         if (character == '-') return 0x40;
+        if (character == '+') return 0xc0;
         if (character < '0' || character > '9') throw new IllegalArgumentException("Not a display digit");
         return DIGITS[character - '0'];
     }
@@ -48,12 +50,17 @@ public final class TableIndicator {
     }
 
     public static void render(RiichiView view, PoseStack pose, MultiBufferSource buffers, int light) {
-        render(TableBoardState.live(view), view.phase() == RiichiView.Phase.TURN || view.phase() == RiichiView.Phase.REACTION, true, pose, buffers, light);
+        render(view, null, pose, buffers, light);
     }
-    static void render(ChineseTableModel model, PoseStack pose, MultiBufferSource buffers, int light) {
-        render(model.board(), model.turnLamp(), model.seatWinds(), pose, buffers, light);
+    public static void render(RiichiView view, BlockPos tablePos, PoseStack pose, MultiBufferSource buffers, int light) {
+        render(TableBoardState.live(view), view.phase() == RiichiView.Phase.TURN || view.phase() == RiichiView.Phase.REACTION,
+            true, TablePointDisplay.active(tablePos), pose, buffers, light);
     }
-    private static void render(TableBoardState view, boolean playing, boolean winds, PoseStack pose, MultiBufferSource buffers, int light) {
+    static void render(ChineseTableModel model, BlockPos tablePos, PoseStack pose, MultiBufferSource buffers, int light) {
+        render(model.board(), model.turnLamp(), model.seatWinds(), TablePointDisplay.active(tablePos), pose, buffers, light);
+    }
+    private static void render(TableBoardState view, boolean playing, boolean winds, boolean differences,
+                               PoseStack pose, MultiBufferSource buffers, int light) {
         housing(pose, buffers, light);
         var vertices = buffers.getBuffer(TileRenderTypes.BACKS);
         for (int seat = 0; seat < view.seats().size(); seat++) {
@@ -62,7 +69,10 @@ public final class TableIndicator {
             TileMesh.box(pose, vertices, -.15f, SURFACE, .166f, .15f, SURFACE + .001f, .244f, 0xff22383d, light);
             panel(pose, vertices, -.14f, .237f, .14f, .242f,
                 playing && seat == view.turn() ? LAMP : 0xff405052, light);
-            number(pose, vertices, view.seats().get(seat).points(), .032f, .176f, .048f, .214f, DIGIT, light);
+            boolean diff = TablePointDisplay.showDifference(view, seat, differences);
+            long points = TablePointDisplay.displayedValue(view, seat, differences);
+            number(pose, vertices, TablePointDisplay.formatted(points, diff), .032f, .176f, .048f, .214f,
+                TablePointDisplay.color(points, diff, DIGIT), light);
             pose.popPose();
         }
         pose.pushPose();
@@ -120,18 +130,24 @@ public final class TableIndicator {
 
     private static void number(PoseStack pose, VertexConsumer out, long value, float center, float z,
                                float height, float maxWidth, int color, int light) {
-        String digits = Long.toString(value);
+        number(pose, out, Long.toString(value), center, z, height, maxWidth, color, light);
+    }
+
+    private static void number(PoseStack pose, VertexConsumer out, String digits, float center, float z,
+                               float height, float maxWidth, int color, int light) {
         height = Math.min(height, maxWidth / (.5f + (digits.length() - 1) * .675f));
         float width = height * .5f, pitch = width * 1.35f;
         float x = center - (digits.length() * pitch - (pitch - width)) / 2;
         for (char digit : digits.toCharArray()) {
             int mask = segments(digit);
             float t = height * .12f, middle = height / 2;
+            float arm = width / 2 - t;
             float[][] bars = {
                 {t, 0, width - t, t}, {width - t, t, width, middle - t / 2},
                 {width - t, middle + t / 2, width, height - t}, {t, height - t, width - t, height},
                 {0, middle + t / 2, t, height - t}, {0, t, t, middle - t / 2},
-                {t, middle - t / 2, width - t, middle + t / 2}
+                {t, middle - t / 2, width - t, middle + t / 2},
+                {width / 2 - t / 2, middle - arm, width / 2 + t / 2, middle + arm}
             };
             for (int bar = 0; bar < bars.length; bar++) if ((mask & 1 << bar) != 0) {
                 var b = bars[bar];

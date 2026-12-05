@@ -28,6 +28,7 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
     private TableBoard board;
     private TableTurnClock turnClock;
     private final List<AbstractWidget> decisionControls = new ArrayList<>();
+    private final List<ScreenRectangle> informationBounds = new ArrayList<>();
     private int actionTop, actionHeight;
     private final TableHandling.Drag handlingDrag = new TableHandling.Drag();
     private long handlingDecision = -1;
@@ -103,7 +104,7 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             decision = controls.decision(); selected = hovered = lastClicked = Tile.ABSENT;
         }
         hand = null;
-        board = immersive() ? new TableBoard(tableBoard, 20, 1260, 68, 620, 800, true) : null;
+        board = immersive() ? new TableBoard(tableBoard, 20, 1260, 68, 620, 800, true).table(pos) : null;
         if (immersive()) {
             var player = tableBoard.seats().get(viewerSeat);
             var tiles = new ArrayList<>(player.hand());
@@ -113,11 +114,12 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
                 definition.variant(), player.exposed(), automation.immersiveHandClearance(uiWidth()));
         }
         if (room.exitVote() != null) {
+            presentation.releasePointHold();
             TableExitControls.voteButtons(pos, room, uiWidth(), uiHeight(), contentScale()).forEach(this::addRenderableWidget);
             return;
         }
         turnClock = addRenderableWidget(new TableTurnClock());
-        TableToolbar.build(this, pos, room, uiWidth(), immersive(), this::toggleView)
+        TableToolbar.build(this, pos, room, uiWidth(), immersive(), false, this::toggleView)
             .forEach(this::addRenderableWidget);
         addRenderableWidget(dice);
         // As at Riichi mahjong tables, seated payments use the results screen's drawer button.
@@ -192,6 +194,9 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
         return children().stream().filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
             .anyMatch(widget -> widget.visible
                 && x >= widget.getX() && x < (widget.getX() + widget.getWidth()) && y >= widget.getY() && y < (widget.getY() + widget.getHeight()));
+    }
+    private boolean overInformation(double x, double y) {
+        return informationBounds.stream().anyMatch(r -> x >= r.left() && x < r.right() && y >= r.top() && y < r.bottom());
     }
     private SeatedTableProjection projection() { return SeatedTableProjection.capture(pos, width, height, framePartial); }
     public net.minecraft.world.phys.Vec3 handlingOffset(ChineseTableScene.Piece piece) {
@@ -273,11 +278,7 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             }
             hovered = transform.contains(mouseX, mouseY) ? pick(mx, my) : Tile.ABSENT;
             float s = contentScale();
-            if (table().clientRoom().exitVote() == null || immersive()) {
-                var occupied = TableHud.exclusions(this, privateHandBounds(), null, board);
-                renderSeats(g, controls, mx, my, occupied);
-                controls.renderStatus(g, font, uiWidth(), uiHeight(), immersive(), occupied, table().clientRoom(), this::tileLabel);
-            }
+            informationBounds.clear();
             if (hand != null) {
                 var deck = state().deck();
                 int focus = hovered;
@@ -288,6 +289,11 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
                 var deck = state().deck();
                 TableAnimation.of(table()).render(g, board, hand, TableHand.LIVE_IMMERSIVE_BOTTOM, Util.getMillis(),
                     deck.preset(), deck.material(), deck.back(), deck.backPreset(), tile -> TileMesh.artwork(deck.tile(tile)));
+            }
+            if (table().clientRoom().exitVote() == null || immersive()) {
+                var occupied = TableHud.exclusions(this, privateHandBounds(), null, board);
+                renderSeats(g, controls, mx, my, occupied);
+                controls.renderStatus(g, font, uiWidth(), uiHeight(), immersive(), occupied, table().clientRoom(), this::tileLabel);
             }
             g.pose().pushPose(); g.pose().translate(0, 0, 600);
             TableExitControls.renderVote(g, font, table().clientRoom(), uiWidth(), uiHeight(), s);
@@ -306,7 +312,8 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
         var deck = state().deck();
         TableHud.render(font, g, state().model().board(), table().clientRoom(), controls.seatLabels(),
             uiWidth(), uiHeight(), immersive(), occupied,
-            deck.preset(), deck.material(), deck.back(), deck.backPreset(), mouseX, mouseY, tile -> TileMesh.artwork(deck.tile(tile)));
+            deck.preset(), deck.material(), deck.back(), deck.backPreset(), mouseX, mouseY,
+            tile -> TileMesh.artwork(deck.tile(tile)), TablePointDisplay.active(pos), informationBounds);
     }
     private int clockBottom() {
         if (hand != null) return hand.top() - 12;
@@ -370,10 +377,16 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
         if (button == 0) {
             if (beginHandling(x, y)) return true;
             int tile = pick(x, y); if (tile >= 0) { choose(tile); return true; }
+            if (!overInformation(x, y) && controls() != null && table() != null
+                && table().clientRoom() != null && table().clientRoom().exitVote() == null) {
+                presentation.holdPoints(pos);
+                return true;
+            }
         }
         return false;
     }
     @Override public boolean mouseReleased(double x, double y, int button) {
+        if (button == 0) presentation.releasePointHold();
         if (button == 0 && handlingDrag.active()) {
             double localX = canvasX(x), localY = canvasY(y);
             int action = handlingDrag.release(overWidget(localX, localY) ? null : tablePoint(localX, localY));

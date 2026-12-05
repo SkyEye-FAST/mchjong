@@ -205,6 +205,7 @@ internal class ReplayRecorder(game: RiichiGame) {
             java.util.List.copyOf(ura),
             java.util.List.copyOf(game.finalScores),
             java.util.List.copyOf(game.finalRanks),
+            java.util.List.copyOf(game.transfers),
         )
     }
 

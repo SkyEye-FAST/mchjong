@@ -16,7 +16,6 @@ import top.skyeyefast.mchjong.engine.SichuanSession;
 import top.skyeyefast.mchjong.engine.SichuanView;
 import top.skyeyefast.mchjong.engine.TableRoomView;
 import top.skyeyefast.mchjong.engine.TimeControl;
-import top.skyeyefast.mchjong.text.CountedText;
 
 record SichuanTableControls(SichuanSession.View view) implements ChineseTableControls {
     private SichuanView game() { return view.game(); }
@@ -115,15 +114,7 @@ record SichuanTableControls(SichuanSession.View view) implements ChineseTableCon
     }
 
     @Override public TableResultState result(TableRoomView room) {
-        return SichuanTableAdapter.result(game().rules(), game().result(), game().seats(), game().scores(), game().viewerSeat(),
+        return SichuanTableAdapter.result(game().rules(), game().result(), game().seats(), game().scores(), game().viewerSeat(), game().dealer(),
             room.seats().stream().map(seat -> seat.participant()).toList());
-    }
-    @Override public boolean finished() { return game().phase() == SichuanGame.Phase.MATCH_END; }
-    @Override public boolean canConfirm() { return view.canConfirmNextHand(); }
-    @Override public boolean confirmed() { return (view.confirmed() & 1 << game().viewerSeat()) != 0; }
-    @Override public Component progressText(long ageMillis) {
-        if (game().phase() != SichuanGame.Phase.HAND_END) return Component.empty();
-        int seconds = ChineseTableControls.settlementSeconds(view.settlementTicks(), paused(), ageMillis);
-        return CountedText.of("sichuan.mchjong.reading", 2, view.confirmedCount(), 4, seconds);
     }
 }

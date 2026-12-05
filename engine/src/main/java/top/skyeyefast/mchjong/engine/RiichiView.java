@@ -14,7 +14,7 @@ public record RiichiView(UUID tableId, long revision, long decision, int handNum
                         TimeControl timeControl, List<TimeControl.Clock> clocks, List<Integer> finalRanks,
                         PlayerHandVisibility playerHandVisibility, boolean openHands, ExitVote exitVote, ManualHandlingView handling, RiichiAutoPlay autoPlay,
                         boolean ronBlocked, int riichiHan, Map<Integer, Long> riichiSafeTiles,
-                        List<ExternalBot> externalBots, int settlementTicks, int settlementSkippedSeats) {
+                        List<ExternalBot> externalBots, SettlementTiming.View settlement, List<PointTransfer> transfers) {
     public enum Phase { SHUFFLE, BUILD_WALL, DEAL, DRAW, TURN, REACTION, HAND_END, MATCH_END }
     // ronBlocked and riichiHan describe only the recipient. riichiHan is the
     // established declaration, or the current declaration's one/two-han value.
@@ -30,6 +30,8 @@ public record RiichiView(UUID tableId, long revision, long decision, int handNum
     public record Win(int seat, int from, int tile, HandScore score) {}
     /** A declaration or discard is public, even while its reaction window is open. */
     public record Focus(int seat, int tile, boolean declaration, int index) {}
+    public boolean exhaustiveDraw() { return result.equals("exhaustive") && wins.isEmpty(); }
+
     public RiichiView {
         wall = List.copyOf(wall); seats = List.copyOf(seats); actions = List.copyOf(actions);
         wins = List.copyOf(wins); deltas = List.copyOf(deltas); finalScores = List.copyOf(finalScores);
@@ -37,17 +39,19 @@ public record RiichiView(UUID tableId, long revision, long decision, int handNum
         clocks = List.copyOf(clocks); finalRanks = List.copyOf(finalRanks);
         riichiSafeTiles = Map.copyOf(riichiSafeTiles);
         externalBots = List.copyOf(externalBots);
-        if (settlementTicks < 0 || settlementSkippedSeats < 0) throw new IllegalArgumentException("Invalid settlement view");
+        transfers = List.copyOf(transfers);
     }
 
     static RiichiView project(RiichiGame game, int viewer, SpectatorHandVisibility spectatorVisibility) {
         var seats = new ArrayList<RiichiView.Seat>();
         RiichiView.Focus focus = null;
+        // The draw reveals only tenpai hands publicly, even in rooms that allow looking at other hands during play.
+        boolean reveal = game.result.equals("exhaustive") && game.wins.isEmpty();
         for (int seat = 0; seat < game.rules.players(); seat++) {
             RiichiPlayerState player = game.players[seat];
-            boolean visible = game.openHands || seat == viewer || game.exposed[seat]
+            boolean visible = seat == viewer || game.exposed[seat] || !reveal && (game.openHands
                 || viewer >= 0 && game.playerHandVisibility.reveals(game.players[viewer].riichi)
-                || viewer < 0 && spectatorVisibility.reveals(game.playerHandVisibility);
+                || viewer < 0 && spectatorVisibility.reveals(game.playerHandVisibility));
             List<Integer> hand = new ArrayList<>(player.hand);
             if (game.manual || player.autoPlay.sort()) hand.sort(Tile.ORDER);
             if (player.drawn >= 0 && (seat != viewer || game.manual || player.autoPlay.sort())
@@ -72,6 +76,6 @@ public record RiichiView(UUID tableId, long revision, long decision, int handNum
             viewer >= 0 && (game.players[viewer].temporaryFuriten || game.players[viewer].riichiFuriten),
             viewer < 0 ? 0 : game.players[viewer].doubleRiichi || game.players[viewer].firstTurn && game.uninterrupted ? 2 : 1,
             game.recorder == null ? Map.of() : game.recorder.riichiSafeTiles(),
-            game.session.externalBots(), game.settlementTicks(), game.settlementSkippedSeats());
+            game.session.externalBots(), game.session.settlementView(), game.transfers);
     }
 }

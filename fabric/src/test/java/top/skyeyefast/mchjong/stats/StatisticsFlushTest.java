@@ -125,7 +125,7 @@ class StatisticsFlushTest {
         var first = session.pendingReplays().getFirst();
         var later = pendingSession().pendingReplays().getFirst();
         var state = session.save();
-        session = McrSession.restore(new McrSession.State(state.format(), state.room(), state.stock(), state.confirmed(),
+        session = McrSession.restore(new McrSession.State(state.format(), state.room(), state.stock(),
             state.timeControl(), state.clocks(), state.age(), state.game(), state.manualTimeout(), state.replay(),
             state.recorder(), List.of(first, later)));
         var owner = first.participants().getFirst().id();

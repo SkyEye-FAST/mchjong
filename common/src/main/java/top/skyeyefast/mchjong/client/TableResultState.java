@@ -5,39 +5,89 @@ import java.util.List;
 import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.*;
 
-/** Rule adapters supply receipts; the result widget owns their common presentation. */
+/** Rule adapters supply receipts and per-seat draw waits. Draws without a ready check supply an empty outer list. */
 @VariantApi
 public record TableResultState(Component heading, int viewerSeat, List<Seat> seats, List<Win> wins,
+                        List<List<Integer>> drawWaits,
                         List<? extends Number> deltas, List<Integer> finalRanks, List<Double> finalUma,
-                        List<Double> finalScores, List<Component> payments) {
+                        List<Double> finalScores, List<Component> payments, List<PointTransfer> transfers,
+                        int dealer, int firstDealer, boolean sharedRanks) {
+    public TableResultState {
+        if (!drawWaits.isEmpty() && drawWaits.size() != seats.size())
+            throw new IllegalArgumentException("Draw waits must cover every seat");
+        drawWaits = drawWaits.stream().map(List::copyOf).toList();
+        transfers = List.copyOf(transfers);
+    }
     public record Seat(long points, List<Integer> hand, List<Meld> melds, boolean exposed, Component name,
                 boolean occupied, boolean bot, boolean entityBot, Component status, MahjongVariant variant) {
         MeldLayout layout(Meld meld, int owner) { return MeldLayout.of(meld, owner, variant, exposed); }
     }
     public record Row(Component label, Component badge, String voice) {}
     public record Win(int seat, int tile, Component source, Component score, List<Row> rows, Component grade,
-               String limitVoice, List<Integer> indicators, List<Integer> ura) {}
+               String limitVoice, List<Integer> indicators, List<Integer> ura,
+               Long points, List<Component> notes) {
+        public Win(int seat, int tile, Component source, Component score, List<Row> rows, Component grade,
+                   String limitVoice, List<Integer> indicators, List<Integer> ura) {
+            this(seat, tile, source, score, rows, grade, limitVoice, indicators, ura, null, List.of());
+        }
+        public Win {
+            notes = List.copyOf(notes);
+        }
+    }
     Component name(int seat) { return seats.get(seat).name(); }
+    long delta(int seat) { return seat < deltas.size() ? deltas.get(seat).longValue() : 0; }
+    long points(int seat, boolean before) { return seats.get(seat).points() - (before ? delta(seat) : 0); }
+
+    int rank(int seat, boolean before) {
+        if (!before && finalRanks.size() == seats.size()) return finalRanks.get(seat);
+        long points = points(seat, before);
+        int rank = 1;
+        for (int other = 0; other < seats.size(); other++) {
+            long compared = points(other, before);
+            if (compared > points || compared == points && !sharedRanks
+                && Math.floorMod(other - firstDealer, seats.size()) < Math.floorMod(seat - firstDealer, seats.size())) rank++;
+        }
+        return rank;
+    }
+
+    static List<PointTransfer> singleWinnerTransfers(int winner, List<? extends Number> deltas) {
+        return java.util.stream.IntStream.range(0, deltas.size()).filter(seat -> deltas.get(seat).longValue() < 0)
+            .mapToObj(seat -> new PointTransfer(seat, winner, -deltas.get(seat).longValue())).toList();
+    }
+    private static List<List<Integer>> riichiDrawWaits(List<Seat> seats, boolean exhaustive) {
+        if (!exhaustive) return List.of();
+        return seats.stream().map(seat -> RiichiDrawReveal.waits(seat.exposed(), seat.hand(), seat.melds(), seats.size() == 3)).toList();
+    }
+
     static TableResultState riichi(RiichiView view) {
         var seats = java.util.stream.IntStream.range(0, view.seats().size()).mapToObj(i -> {
             var s = view.seats().get(i);
             return new Seat(s.points(), s.hand(), s.melds(), s.exposed(), RiichiTableScreen.playerName(view, i),
-                s.occupied(), s.bot(), s.entityBot(), Component.translatable(view.result().equals("exhaustive")
-                    ? s.exposed() ? "ui.mchjong.tenpai" : "ui.mchjong.noten" : "ui.mchjong.no_winner"), MahjongVariant.RIICHI);
+                s.occupied(), s.bot(), s.entityBot(), view.exhaustiveDraw() ? RiichiDrawReveal.status(s.exposed())
+                    : Component.translatable("ui.mchjong.no_winner"), MahjongVariant.RIICHI);
         }).toList();
-        var wins = view.wins().stream().map(w -> {
+        var wins = new java.util.ArrayList<Win>(view.wins().size());
+        boolean nagashi = view.result().equals("nagashi");
+        for (int index = 0; index < view.wins().size(); index++) {
+            var w = view.wins().get(index);
             var rows = ScoreAnnouncements.rows(view, w).stream().map(r -> new Row(ClientYakuSets.awardName(view.rules().yakuSelection(), r.awardId(), r.translationKey()),
                 r.han() > 0 ? Component.translatable("ui.mchjong.han", r.han()) : Component.empty(), r.voice())).toList();
             String limit = ScoreAnnouncements.limit(w.score(), w.seat() == view.dealer());
-            return new Win(w.seat(), w.tile(), w.from() < 0 ? Component.translatable("result.mchjong." + view.result())
+            long handPoints = w.score().handPoints(w.seat(), view.dealer(), view.rules().players(), w.from() < 0);
+            long honbaPoints = !nagashi && index == 0 ? (long) view.honba() * 100 * (view.rules().players() - 1) : 0;
+            long delta = w.seat() < view.deltas().size() ? view.deltas().get(w.seat()) : 0;
+            long depositPoints = !nagashi && index == 0 ? Math.max(0, delta - handPoints - honbaPoints) : 0;
+            wins.add(new Win(w.seat(), w.tile(), w.from() < 0 ? Component.translatable("result.mchjong." + view.result())
                 : Component.translatable("ui.mchjong.ron_from", seats.get(w.from()).name()),
                 w.score().yakuman() > 0 ? Component.translatable("ui.mchjong.yakuman", w.score().yakuman())
                     : Component.translatable("ui.mchjong.han_fu", w.score().han(), w.score().fu()), rows,
                 limit == null ? Component.empty() : Component.translatable(ScoreAnnouncements.SUBTITLES.get(limit)), limit,
-                indicators(view, false), view.seats().get(w.seat()).riichi() ? indicators(view, true) : List.of());
-        }).toList();
+                indicators(view, false), view.seats().get(w.seat()).riichi() ? indicators(view, true) : List.of(),
+                handPoints, riichiNotes(honbaPoints, depositPoints)));
+        }
         return new TableResultState(Component.translatable("result.mchjong." + view.result()), view.viewerSeat(), seats,
-            wins, view.deltas(), view.finalRanks(), view.finalUma(), view.finalScores(), List.of());
+            List.copyOf(wins), riichiDrawWaits(seats, view.exhaustiveDraw()), view.deltas(), view.finalRanks(), view.finalUma(), view.finalScores(), List.of(),
+            view.transfers(), view.dealer(), 0, view.rules().sharedRanks());
     }
     TableResultState withViewer(int viewer) {
         if (ClientVariantDefinitions.get(seats.get(0).variant()).hidesOtherReplayHands()) {
@@ -46,17 +96,23 @@ public record TableResultState(Component heading, int viewerSeat, List<Seat> sea
                 return new Seat(p.points(),i == viewer ? p.hand() : java.util.Collections.nCopies(p.hand().size(),Tile.HIDDEN),
                     TableBoardState.hiddenClosedMelds(p.melds(),i,viewer),i == viewer,p.name(),p.occupied(),p.bot(),p.entityBot(),p.status(),p.variant());
             }).toList();
-            return new TableResultState(heading,viewer,visible,wins,deltas,finalRanks,finalUma,finalScores,payments);
+            var visibleWaits = drawWaits.isEmpty() ? drawWaits : java.util.stream.IntStream.range(0, seats.size())
+                .mapToObj(i -> i == viewer ? drawWaits.get(i) : List.<Integer>of()).toList();
+            return new TableResultState(heading, viewer, visible, wins, visibleWaits, deltas, finalRanks, finalUma, finalScores, payments,
+                transfers, dealer, firstDealer, sharedRanks);
         }
-        return new TableResultState(heading, viewer, seats, wins, deltas, finalRanks, finalUma, finalScores, payments);
+        return new TableResultState(heading, viewer, seats, wins, drawWaits, deltas, finalRanks, finalUma, finalScores, payments,
+            transfers, dealer, firstDealer, sharedRanks);
     }
     static TableResultState replay(ReplayMatch match, ReplayHand hand, int viewer) {
+        boolean exhaustive = hand.result().equals("exhaustive") && hand.wins().isEmpty();
         var seats = java.util.stream.IntStream.range(0, hand.finalSeats().size()).mapToObj(i -> {
             var s = hand.finalSeats().get(i);
             return new Seat(s.points(), s.hand(), s.melds(), s.exposed(), RoomMembers.name(match.participants().get(i).name()),
-                s.occupied(), s.bot(), s.entityBot(), Component.translatable(hand.result().equals("exhaustive")
-                    ? s.exposed() ? "ui.mchjong.tenpai" : "ui.mchjong.noten" : "ui.mchjong.no_winner"), MahjongVariant.RIICHI);
+                s.occupied(), s.bot(), s.entityBot(), exhaustive
+                    ? RiichiDrawReveal.status(s.exposed()) : Component.translatable("ui.mchjong.no_winner"), MahjongVariant.RIICHI);
         }).toList();
+        int players = hand.finalSeats().size();
         var wins = hand.wins().stream().map(w -> {
             var rows = new java.util.ArrayList<Row>();
             for (var y : w.score().yaku()) rows.add(new Row(ClientYakuSets.awardName(match.payload(RiichiReplay.class).rules().yakuSelection(), y.name(), YakuCatalog.translationKey(y.name())),
@@ -64,15 +120,28 @@ public record TableResultState(Component heading, int viewerSeat, List<Seat> sea
             int bonus = w.dora() + w.ura() + w.redDora() + w.nukiDora();
             if (bonus > 0) rows.add(new Row(Component.translatable("ui.mchjong.dora", bonus), Component.empty(), null));
             String limit = ScoreAnnouncements.limit(w.score(), w.seat() == hand.dealer());
+            long handPoints = w.score().handPoints(w.seat(), hand.dealer(), players, w.from() < 0);
+            long honbaPoints = (long) w.honba() * 100 * (players - 1);
+            long depositPoints = w.sticks() * 1000L;
             return new Win(w.seat(), w.tile(), w.from() < 0 ? Component.translatable("result.mchjong." + hand.result())
                 : Component.translatable("ui.mchjong.ron_from", seats.get(w.from()).name()),
                 w.score().yakuman() > 0 ? Component.translatable("ui.mchjong.yakuman", w.score().yakuman())
                     : Component.translatable("ui.mchjong.han_fu", w.score().han(), w.score().fu()), List.copyOf(rows),
                 limit == null ? Component.empty() : Component.translatable(ScoreAnnouncements.SUBTITLES.get(limit)), null,
-                hand.dora(), hand.finalSeats().get(w.seat()).riichi() ? hand.ura() : List.of());
+                hand.dora(), hand.finalSeats().get(w.seat()).riichi() ? hand.ura() : List.of(),
+                handPoints, riichiNotes(honbaPoints, depositPoints));
         }).toList();
-        return new TableResultState(Component.translatable("result.mchjong." + hand.result()), viewer, seats, wins,
-            hand.deltas(), hand.finalRanks(), List.of(), hand.finalScores(), List.of());
+        var replay = match.payload(RiichiReplay.class);
+        return new TableResultState(Component.translatable("result.mchjong." + hand.result()), viewer, seats, wins, riichiDrawWaits(seats, exhaustive),
+            hand.deltas(), hand.finalRanks(), List.of(), hand.finalScores(), List.of(),
+            java.util.Objects.requireNonNullElse(hand.transfers(), List.of()), hand.dealer(), replay.initialDealer(), replay.rules().sharedRanks());
+    }
+    private static List<Component> riichiNotes(long honbaPoints, long depositPoints) {
+        if (honbaPoints == 0 && depositPoints == 0) return List.of();
+        var notes = new java.util.ArrayList<Component>(2);
+        if (honbaPoints != 0) notes.add(Component.translatable("ui.mchjong.result_honba", honbaPoints));
+        if (depositPoints != 0) notes.add(Component.translatable("ui.mchjong.result_deposits", depositPoints));
+        return List.copyOf(notes);
     }
     private static List<Integer> indicators(RiichiView v, boolean ura) {
         var tiles = new java.util.ArrayList<Integer>();

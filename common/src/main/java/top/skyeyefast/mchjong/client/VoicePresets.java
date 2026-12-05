@@ -21,6 +21,7 @@ import net.minecraft.client.sounds.ChannelAccess;
 import net.minecraft.client.sounds.SoundBufferLibrary;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.client.sounds.WeighedSoundEvents;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
@@ -40,6 +41,7 @@ public final class VoicePresets {
     private static List<ResourceLocation> choices = List.of(DEFAULT);
     private static final Map<String, ResourceLocation> playerVoices = new HashMap<>();
     private static SoundInstance current;
+    private static BlockPos currentTable;
     private static ChannelAccess.ChannelHandle channel;
     private static java.util.concurrent.CompletableFuture<?> decoding;
     private static long started;
@@ -130,10 +132,10 @@ public final class VoicePresets {
     }
 
     public static void play(String event, float volume) {
-        play(event, volume, TableSettings.get().voicePreset, false);
+        play(event, volume, TableSettings.get().voicePreset, false, null);
     }
 
-    public static void play(String event, float volume, ResourceLocation selected, boolean remote) {
+    public static void play(String event, float volume, ResourceLocation selected, boolean remote, BlockPos table) {
         stopCurrent();
         if (volume <= 0 || !MahjongSounds.VOICES.contains(event)) return;
         var definition = remote ? server.get(selected) : server.getOrDefault(selected, local.get(selected));
@@ -146,6 +148,7 @@ public final class VoicePresets {
             if (sound != null) current = new Recording(sound, volume);
         }
         if (current != null) {
+            currentTable = table;
             started = Util.getMillis();
             manager.play(current);
         }
@@ -177,11 +180,16 @@ public final class VoicePresets {
     private static void stopCurrent() {
         if (current != null) Minecraft.getInstance().getSoundManager().stop(current);
         current = null;
+        currentTable = null;
         channel = null;
         decoding = null;
     }
     public static void stop() {
         stopCurrent();
+    }
+
+    static void stop(BlockPos table) {
+        if (table.equals(currentTable)) stopCurrent();
     }
 
     private static final class Recording extends AbstractSoundInstance {

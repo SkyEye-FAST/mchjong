@@ -44,7 +44,8 @@ public record TableBoardState(int viewerSeat, int players, int dealer, int round
     static TableBoardState live(RiichiView view) {
         return new TableBoardState(view.viewerSeat(), view.rules().players(), view.dealer(), view.round(), view.honba(),
             view.riichiSticks(), view.turn(), view.remaining(), view.seats().stream().map(TableBoardState::seat).toList(),
-            view.focus() == null ? null : new Focus(view.focus().tile()), false, false, view.openHands(), round(view.round(), view.rules().players()), null);
+            view.focus() == null ? null : new Focus(view.focus().tile()), false, false, view.openHands() && !view.exhaustiveDraw(),
+            round(view.round(), view.rules().players()), null);
     }
     public TableBoardState replay(int viewer) {
         if (ClientVariantDefinitions.get(seats.get(0).variant()).hidesOtherReplayHands()) {

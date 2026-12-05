@@ -27,27 +27,55 @@ final class PlayerPortrait {
     }
 
     static int draw(GuiGraphics graphics, top.skyeyefast.mchjong.engine.TableParticipant player, int x, int y, int size) {
+        return draw(graphics, player, x, y, size, 1);
+    }
+
+    static int draw(GuiGraphics graphics, top.skyeyefast.mchjong.engine.TableParticipant player, int x, int y, int size, float alpha) {
         if (player.id() == null) return 0;
-        return draw(graphics, player.entityBot(), player.bot(), player.name(), x, y, size);
+        return draw(graphics, player.entityBot(), player.bot(), player.name(), x, y, size, alpha);
     }
 
     static int draw(GuiGraphics graphics, boolean entityBot, boolean bot, String name, int x, int y, int size) {
-        if (graphics != null) {
+        return draw(graphics, entityBot, bot, name, x, y, size, 1);
+    }
+
+    static int draw(GuiGraphics graphics, boolean entityBot, boolean bot, String name, int x, int y, int size, float alpha) {
+        if (graphics != null && alpha > 0.03f) {
             if (entityBot) {
-                graphics.fill(x, y, x + size, y + size, MahjongUi.INPUT);
+                graphics.fill(x, y, x + size, y + size, MahjongUi.fade(MahjongUi.INPUT, alpha));
                 var companion = seatedCompanion(name);
                 if (companion != null) head(graphics, companion, x, y, size);
             } else if (bot) {
                 // Replays do not mark companions, so a computer player seated as a companion still shows her face.
                 var companion = seatedCompanion(name);
                 if (companion != null) {
-                    graphics.fill(x, y, x + size, y + size, MahjongUi.INPUT);
+                    graphics.fill(x, y, x + size, y + size, MahjongUi.fade(MahjongUi.INPUT, alpha));
                     head(graphics, companion, x, y, size);
-                } else graphics.blit(BOT, x, y, size, size, 0, 0, 16, 16, 16, 16);
+                } else {
+                    if (alpha < 1) {
+                        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+                        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+                        graphics.setColor(1, 1, 1, alpha);
+                    }
+                    graphics.blit(BOT, x, y, size, size, 0, 0, 16, 16, 16, 16);
+                    if (alpha < 1) {
+                        graphics.setColor(1, 1, 1, 1);
+                        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+                    }
+                }
             } else {
                 var connection = Minecraft.getInstance().getConnection();
                 var info = connection == null ? null : connection.getPlayerInfo(name);
+                if (alpha < 1) {
+                    com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+                    com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+                    graphics.setColor(1, 1, 1, alpha);
+                }
                 PlayerFaceRenderer.draw(graphics, info == null ? DefaultPlayerSkin.getDefaultSkin() : info.getSkinLocation(), x, y, size);
+                if (alpha < 1) {
+                    graphics.setColor(1, 1, 1, 1);
+                    com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+                }
             }
         }
         return size + 4;

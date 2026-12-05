@@ -57,6 +57,14 @@ The Minecraft half has two parts:
   `ChineseClientDefinition` with `ChineseTableControls` and reuse MChjong's
   Chinese table, lobby and results screens.
 
+To use the shared settlement sequence, have the session report the receipt
+allowance and call the shared settlement tick before advancing gameplay. The
+session supplies the next-hand action. In the client result state, supply the
+dealer, the tie-ranking rules and the transfers between seats so the point
+changes match the table. A variant that checks ready hands at an exhaustive draw
+also supplies each seat's waits, so the hand page shows them; other variants
+supply an empty list.
+
 The server decides what each player may see and do. Remove from a projected view
 anything its recipient may not know, such as other concealed hands and future wall
 tiles, and validate every client action against the current decision before
@@ -90,9 +98,8 @@ Ship your translations in your own mod's language files. MChjong's shared screen
 look up these keys, where `<key>` is your variant's lowercase key:
 
 - `variant.mchjong.<key>` for the variant's name in lists;
-- `<key>.mchjong.title`, `<key>.mchjong.results` and `<key>.mchjong.next_hand`
-  for the table screen's title, the results screen's title and its next-hand
-  button, if the variant uses the Chinese table base.
+- `<key>.mchjong.title` and `<key>.mchjong.results` for the table and results
+  screen titles if the variant uses the Chinese table base.
 
 Use the `<key>.mchjong.` prefix for your other strings as well. The keys that
 begin with `hong_kong.` in MChjong's language files show a complete set.

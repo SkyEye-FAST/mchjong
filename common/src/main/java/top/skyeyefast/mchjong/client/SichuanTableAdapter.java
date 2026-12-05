@@ -104,7 +104,7 @@ final class SichuanTableAdapter {
     }
 
     static TableResultState result(SichuanRules rules, SichuanSettlement.Result result, List<SichuanView.Seat> players,
-                                   List<Integer> scores, int viewer, List<TableParticipant> participants) {
+                                   List<Integer> scores, int viewer, int dealer, List<TableParticipant> participants) {
         var seats = IntStream.range(0, 4).mapToObj(i -> {
             var s = players.get(i); var p = participants.get(i);
             return new Seat(scores.get(i), s.hand(), s.melds(), true, Component.literal(p.name()), p.id() != null, p.bot(), p.entityBot(),
@@ -131,8 +131,16 @@ final class SichuanTableAdapter {
                 Component.translatable("sichuan.mchjong.related", entry.relatedEntry() + 1));
             return text;
         }).toList();
+        var transfers = result.ledger().stream().filter(entry -> entry.recipient() >= 0)
+            .map(entry -> new PointTransfer(entry.payer(), entry.recipient(), entry.amount())).toList();
+        List<List<Integer>> drawWaits = result.exhaustive() ? IntStream.range(0, seats.size()).mapToObj(seat -> {
+            if (result.drawStatus().get(seat) != SichuanSettlement.DrawStatus.READY) return List.<Integer>of();
+            var player = players.get(seat);
+            return SichuanHandAnalyzer.waits(player.hand(), player.melds(), player.voidSuit(), rules).stream()
+                .map(kind -> kind * 4).toList();
+        }).toList() : List.of();
         return new TableResultState(Component.translatable(result.exhaustive() ? "sichuan.mchjong.exhaustive" : "sichuan.mchjong.three_winners"),
-            viewer, seats, wins, result.deltas(), ranks(seats), List.of(), List.of(), payments);
+            viewer, seats, wins, drawWaits, result.deltas(), ranks(seats), List.of(), List.of(), payments, transfers, dealer, 0, true);
     }
 
     static List<String> between(SichuanView before, SichuanView after) {
@@ -182,6 +190,6 @@ final class SichuanTableAdapter {
             sides.add(List.copyOf(side)); }
         var last = timeline.frames().get(timeline.frames().size() - 1);
         return new ReplayPresentation(frames, List.copyOf(decisions), result(match.payload(SichuanReplay.class).rules(), h.result(), last.seats(), h.finalPoints(), 0,
-            participants(match)), h.opening().slots(), List.copyOf(sides), 108, List.of(), List.of(),IntStream.range(0,108).boxed().toList());
+            h.opening().dealer(), participants(match)), h.opening().slots(), List.copyOf(sides), 108, List.of(), List.of(),IntStream.range(0,108).boxed().toList());
     }
 }

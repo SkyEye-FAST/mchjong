@@ -92,7 +92,7 @@ class SichuanPresentationTest {
         assertTrue(rows.stream().anyMatch(row -> key(row.label()).equals("sichuan.mchjong.fan.full_flush")));
         assertTrue(rows.stream().anyMatch(row -> key(row.label()).equals("sichuan.mchjong.fan.root")));
         assertTrue(rows.stream().anyMatch(row -> key(row.label()).equals("sichuan.mchjong.fan.kong")));
-        var tfmj = SichuanTableAdapter.result(SichuanPreset.TFMJ_2024.config(), result, seats, ended.scores(), 0,
+        var tfmj = SichuanTableAdapter.result(SichuanPreset.TFMJ_2024.config(), result, seats, ended.scores(), 0, ended.dealer(),
             room(false).seats().stream().map(TableRoomView.Seat::participant).toList());
         assertTrue(tfmj.wins().get(0).rows().stream().anyMatch(row -> key(row.label()).equals("sichuan.mchjong.fan.root_with_kong")));
         assertFalse(tfmj.wins().get(0).rows().stream().anyMatch(row -> key(row.label()).equals("sichuan.mchjong.fan.root")));
@@ -103,7 +103,7 @@ class SichuanPresentationTest {
     }
 
     private static TableResultState receipt(SichuanView view) {
-        return SichuanTableAdapter.result(view.rules(), view.result(), view.seats(), view.scores(), view.viewerSeat(),
+        return SichuanTableAdapter.result(view.rules(), view.result(), view.seats(), view.scores(), view.viewerSeat(), view.dealer(),
             room(false).seats().stream().map(TableRoomView.Seat::participant).toList());
     }
     private static String key(net.minecraft.network.chat.Component text) {
@@ -120,6 +120,6 @@ class SichuanPresentationTest {
             new TableParticipant(new UUID(42, seat + 1), "player" + seat), PlayerPresence.SEATED, seat)).toList();
         return new TableRoomView(new UUID(41, 1), new UUID(41, 2), 1, 1, MahjongVariant.SICHUAN,
             finished ? TableSession.Lifecycle.FINISHED : TableSession.Lifecycle.PLAYING, 0, 0, false, true, false,
-            RoomSeating.Stage.POSITIONING, List.of(), seats, List.of(), null, false, false, false, top.skyeyefast.mchjong.engine.MatchAutomation.DEFAULT, List.of(), false);
+            RoomSeating.Stage.POSITIONING, List.of(), seats, List.of(), null, false, false, false, top.skyeyefast.mchjong.engine.MatchAutomation.DEFAULT, List.of(), false, null);
     }
 }

@@ -12,7 +12,7 @@ public record TableRoomView(UUID tableId, UUID incarnation, long revision, long 
                             RoomSeating.Stage seating, List<Integer> availableWinds, List<Seat> seats,
                             List<RoomAction> actions, ExitVote exitVote, boolean leaveDecision,
                             boolean convenienceHints, boolean allowConvenienceHints, MatchAutomation automation,
-                            List<PreparationProblem> equipmentProblems, boolean manualTimeout) {
+                            List<PreparationProblem> equipmentProblems, boolean manualTimeout, SettlementTiming.View settlement) {
     public TableRoomView {
         Objects.requireNonNull(tableId);
         Objects.requireNonNull(incarnation);
@@ -40,7 +40,7 @@ public record TableRoomView(UUID tableId, UUID incarnation, long revision, long 
     public TableRoomView withEquipmentProblems(List<PreparationProblem> problems) {
         return new TableRoomView(tableId, incarnation, revision, decision, variant, lifecycle, host, viewerSeat,
             manual, equipped, paused, seating, availableWinds, seats, actions, exitVote, leaveDecision,
-            convenienceHints, allowConvenienceHints, automation, problems, manualTimeout);
+            convenienceHints, allowConvenienceHints, automation, problems, manualTimeout, settlement);
     }
 
     public record Seat(TableParticipant participant, PlayerPresence presence, int wind) {

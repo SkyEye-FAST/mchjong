@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import top.skyeyefast.mchjong.item.TileFacePreset;
@@ -15,11 +16,13 @@ import static top.skyeyefast.mchjong.client.ImmersiveTable.*;
 /** Native immersive public rails, rivers, deposits and presentation motion. */
 final class TableImmersiveTable {
     static final int RIVER_WIDTH = 32;
-    private static final int RIVER_START = 120;
+    private static final double MIN_RIVER_START = 120;
+    private static final double RIVER_CORNER_GAP = 6;
     private final ImmersiveTable mesh;
     private final TileDimensions dimensions;
     private final double ratio;
     private final double tileWidth;
+    private final double riverStart;
     private final Map<Integer, ChineseTableLayout.PublicArea> publicAreas = new HashMap<>();
     private final Map<Integer, List<net.minecraft.world.phys.Vec3>> riverPositions = new HashMap<>();
     static final double WORLD_SCALE = 320;
@@ -42,8 +45,9 @@ final class TableImmersiveTable {
     }
     private double thickness(double width) { return mesh.thickness(width); }
     private final Map<Integer, TableBoard.Point> points = new HashMap<>();
+    private final ScreenRectangle[] exposedHands = new ScreenRectangle[4];
     private final Map<Integer, Integer> widths = new HashMap<>();
-    private record RiverPose(int side, double x, double z) {}
+    private record RiverPose(int side, double x, double z, boolean standing) {}
     private final Map<Integer, RiverPose> rivers = new HashMap<>();
     private final int viewer, players;
     private final int[] rows = new int[4];
@@ -52,6 +56,7 @@ final class TableImmersiveTable {
         dimensions = dimensions(view.seats().get(0).variant());
         ratio = dimensions.ratio();
         tileWidth = dimensions.width() * WORLD_SCALE;
+        riverStart = riverStart(tileWidth);
         mesh = new ImmersiveTable(dimensions);
         viewer = view.viewerSeat();
         players = view.players();
@@ -59,12 +64,18 @@ final class TableImmersiveTable {
             ((int) view.seats().get(seat).river().stream().filter(d -> !d.called()).count() + 5) / 6);
     }
 
+    /** Keeps adjacent six-tile rivers clear at every corner after scaling public tiles. */
+    static double riverStart(double tileWidth) {
+        return Math.max(MIN_RIVER_START, 3 * tileWidth + RIVER_CORNER_GAP);
+    }
+
     private int side(int seat) { return TableBoard.side(seat, viewer, players); }
     TableBoard.Point point(int tile) { return points.get(tile); }
+    ScreenRectangle exposedHand(int seat) { return exposedHands[seat]; }
     int width(int tile, int fallback) { return widths.getOrDefault(tile, fallback); }
     int riverWidth(int seat, int row) {
-        var a = TableProjection.seat(side(seat), -tileWidth / 2, RIVER_START + row * tileWidth * ratio, thickness(tileWidth));
-        var b = TableProjection.seat(side(seat), tileWidth / 2, RIVER_START + row * tileWidth * ratio, thickness(tileWidth));
+        var a = TableProjection.seat(side(seat), -tileWidth / 2, riverStart + row * tileWidth * ratio, thickness(tileWidth));
+        var b = TableProjection.seat(side(seat), tileWidth / 2, riverStart + row * tileWidth * ratio, thickness(tileWidth));
         return (int) Math.round(Math.hypot(b.x() - a.x(), b.y() - a.y()));
     }
 
@@ -72,7 +83,7 @@ final class TableImmersiveTable {
         int side = side(seat);
         float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
         double half = 3 * tileWidth + tileWidth * (ratio - 1);
-        for (double x : new double[]{-half, half}) for (double z : new double[]{RIVER_START, RIVER_START + rows[side] * tileWidth * ratio})
+        for (double x : new double[]{-half, half}) for (double z : new double[]{riverStart, riverStart + rows[side] * tileWidth * ratio})
             for (double h : new double[]{0, thickness(tileWidth)}) {
                 var p = TableProjection.seat(side, x, z, h);
                 minX = Math.min(minX, p.x()); maxX = Math.max(maxX, p.x());
@@ -87,6 +98,7 @@ final class TableImmersiveTable {
                 boolean foregroundHand) {
         mesh.begin(graphics, preset, material, dye, backPreset, artwork);
         points.clear(); widths.clear(); rivers.clear(); publicAreas.clear(); riverPositions.clear();
+        java.util.Arrays.fill(exposedHands, null);
         if (ClientVariantDefinitions.get(view.seats().get(0).variant()).usesChinesePublicArea()) {
             var occupied = new ArrayList<ChineseTableLayout.Bounds>();
             occupied.add(new ChineseTableLayout.Bounds(Vec3.ZERO, 0, .53, .53));
@@ -136,6 +148,7 @@ final class TableImmersiveTable {
         double w = tileWidth;
         double rail = publicAreas.containsKey(seat) ? ChineseTableLayout.handZ(dimensions) * WORLD_SCALE : outerRail(side);
         double handX = publicAreas.containsKey(seat) ? publicAreas.get(seat).handLeft() * WORLD_SCALE - w / 2.0 : handLeft(player, seat, side);
+        double left = handX;
         for (int index = 0; index < player.hand().size(); index++) {
             int tile = player.hand().get(index);
             if (index == player.hand().size() - 1 && player.drawn() != top.skyeyefast.mchjong.engine.Tile.ABSENT)
@@ -147,6 +160,17 @@ final class TableImmersiveTable {
                 else mesh.standing(tile, side, handX + w / 2.0, rail, w);
             }
             handX += w;
+        }
+        if (player.exposed() && handX > left) {
+            float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+            for (double x : new double[]{left, handX}) for (double z : new double[]{rail - w * ratio / 2, rail + w * ratio / 2})
+                for (double h : new double[]{0, thickness(w)}) {
+                    var p = TableProjection.seat(side, x, z, h);
+                    minX = Math.min(minX, p.x()); maxX = Math.max(maxX, p.x());
+                    minY = Math.min(minY, p.y()); maxY = Math.max(maxY, p.y());
+                }
+            int x = (int) Math.floor(minX), y = (int) Math.floor(minY);
+            exposedHands[seat] = new ScreenRectangle(x, y, (int) Math.ceil(maxX) - x, (int) Math.ceil(maxY) - y);
         }
         melds(seat, player);
         norths(seat, player);
@@ -236,6 +260,7 @@ final class TableImmersiveTable {
 
     private void river(TableBoardState view, int seat, int suppressed) {
         var river = view.seats().get(seat).river().stream().filter(d -> !d.called()).toList();
+        boolean standing = !view.seats().get(seat).exposed() && !view.layHandsOpen();
         for (int i = 0; i < river.size(); i++) {
             int row = i / 6, start = row * 6;
             double x = -3 * tileWidth;
@@ -243,13 +268,13 @@ final class TableImmersiveTable {
             var discard = river.get(i);
             double width = discard.riichi() ? tileWidth * ratio : tileWidth;
             double depth = discard.riichi() ? tileWidth : tileWidth * ratio;
-            double z = RIVER_START + row * tileWidth * ratio + depth / 2;
+            double z = riverStart + row * tileWidth * ratio + depth / 2;
             if (riverPositions.containsKey(seat)) {
                 var position = riverPositions.get(seat).get(i);
                 x = position.x * WORLD_SCALE - width / 2;
                 z = position.z * WORLD_SCALE;
             }
-            rivers.put(discard.tile(), new RiverPose(side(seat), x + width / 2, z));
+            rivers.put(discard.tile(), new RiverPose(side(seat), x + width / 2, z, standing));
             anchor(discard.tile(), side(seat), x + width / 2, z, thickness(tileWidth), tileWidth);
             if (discard.tile() == suppressed) continue;
             boolean focus = view.focus() != null && view.focus().tile() == discard.tile();
@@ -282,19 +307,19 @@ final class TableImmersiveTable {
             double localX = riichi ? v.z() : v.x(), localZ = riichi ? -v.x() : v.z();
             double x = localX * Math.cos(angle) - localZ * Math.sin(angle);
             double z = localX * Math.sin(angle) + localZ * Math.cos(angle);
-            var end = TableProjection.seat(target.side(), target.x() + x, target.z() + z, v.h());
-            TableProjection.Point start;
-            if (source != null) {
-                double scale = sourceWidth / (double) tileWidth;
-                start = new TableProjection.Point((float) (source.x() + localX * scale),
-                    (float) (source.y() + localZ * scale + (thickness(tileWidth) - v.h())
-                        / thickness(tileWidth) * Math.max(2, sourceWidth / 8)));
-            } else {
-                double scale = 1;
-                start = TableProjection.seat(target.side(), opponentX + localX * scale,
-                    (publicAreas.isEmpty() ? outerRail(target.side()) : ChineseTableLayout.handZ(dimensions) * WORLD_SCALE) + (thickness(tileWidth) / 2 - v.h()) * scale,
-                    (tileWidth * ratio / 2 - localZ) * scale);
+            if (source == null) {
+                double handZ = publicAreas.isEmpty() ? outerRail(target.side()) : ChineseTableLayout.handZ(dimensions) * WORLD_SCALE;
+                double startH = target.standing() ? tileWidth * ratio * .55 : 0;
+                double cx = opponentX + (target.x() - opponentX) * progress;
+                double cz = handZ + (target.z() - handZ) * progress;
+                double ch = startH * (1 - progress) + Math.sin(Math.PI * net.minecraft.util.Mth.clamp(fraction, 0, 1)) * (tsumogiri ? 20 : 42);
+                return TableProjection.seat(target.side(), cx + x, cz + z, ch + v.h());
             }
+            var end = TableProjection.seat(target.side(), target.x() + x, target.z() + z, v.h());
+            double scale = sourceWidth / (double) tileWidth;
+            var start = new TableProjection.Point((float) (source.x() + localX * scale),
+                (float) (source.y() + localZ * scale + (thickness(tileWidth) - v.h())
+                    / thickness(tileWidth) * Math.max(2, sourceWidth / 8)));
             return ImmersiveMotion.interpolate(start, end, progress, fraction, tsumogiri);
         }, face -> {
             double depth = 0;

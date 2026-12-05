@@ -22,6 +22,7 @@ final class TableBoard {
 
     private static final String[] WINDS = {"east", "south", "west", "north"};
     private static final int RIVER_GAP = 4;
+    private static final int CONSOLE_TEXT_SCALE = 3, CONSOLE_TEXT_WIDTH = 48;
     static final int MIN_RIVER_WIDTH = 8;
     static final int MIN_MELD_WIDTH = 10;
     private final Rect bounds, center;
@@ -32,6 +33,7 @@ final class TableBoard {
     private final int[] riverRows = new int[4];
     private final Map<Integer, Point> tiles = new HashMap<>();
     private final Map<Integer, Integer> tileWidths = new HashMap<>();
+    private net.minecraft.core.BlockPos tablePos;
     private java.util.function.IntUnaryOperator artwork = TileMesh::face;
     private TileMaterial material = TileMaterial.BONE;
     private net.minecraft.world.item.DyeColor back;
@@ -82,6 +84,7 @@ final class TableBoard {
     }
 
     int riverTileWidth() { return riverWidth; }
+    TableBoard table(net.minecraft.core.BlockPos pos) { tablePos = pos; return this; }
     int riverTileWidth(int seat) {
         return immersive == null ? riverWidth : immersive.riverWidth(seat, 0);
     }
@@ -135,6 +138,9 @@ final class TableBoard {
     }
 
     Point point(int tile) { return immersive == null ? tiles.get(tile) : immersive.point(tile); }
+    net.minecraft.client.gui.navigation.ScreenRectangle exposedHand(int seat) {
+        return immersive == null ? null : immersive.exposedHand(seat);
+    }
     void discard(GuiGraphics graphics, int tile, TableHand.Point source, int sourceWidth, double opponentX,
                  boolean tsumogiri, boolean riichi, double fraction) {
         if (immersive != null) immersive.discard(graphics, tile, source, sourceWidth, opponentX, tsumogiri, riichi, fraction);
@@ -389,11 +395,12 @@ final class TableBoard {
         graphics.pose().pushPose();
         graphics.pose().mulPoseMatrix(TableProjection.surface(0, 0, 0, 8.5));
         graphics.pose().pushPose();
-        graphics.pose().scale(3, 3, 1);
+        graphics.pose().scale(CONSOLE_TEXT_SCALE, CONSOLE_TEXT_SCALE, 1);
         if (settings.show(TableSettings.Information.ROUND)) MahjongUi.text(graphics, font,
-            view.roundLabel(), -24, -9, 48, MahjongUi.ACCENT, true);
+            view.roundLabel(), -CONSOLE_TEXT_WIDTH / 2, -9, CONSOLE_TEXT_WIDTH, MahjongUi.ACCENT, true);
         if (settings.show(TableSettings.Information.REMAINING) && view.remaining() >= 0) MahjongUi.text(graphics, font,
-            Component.translatable("ui.mchjong.remaining.short", view.remaining()), -24, 1, 48, MahjongUi.TEXT, true);
+            Component.translatable("ui.mchjong.remaining.short", view.remaining()),
+            -CONSOLE_TEXT_WIDTH / 2, 1, CONSOLE_TEXT_WIDTH, MahjongUi.TEXT, true);
         graphics.pose().popPose();
         graphics.pose().popPose();
         consoleSides(graphics, view);
@@ -403,8 +410,9 @@ final class TableBoard {
     private void consoleSides(GuiGraphics graphics, TableBoardState view) {
         var settings = TableSettings.get();
         var font = Minecraft.getInstance().font;
+        boolean differences = TablePointDisplay.active(tablePos);
         for (int seat = 0; seat < players; seat++) {
-            Component label = panelSeatLabel(view, settings, seat);
+            Component label = panelSeatLabel(view, settings, seat, differences);
             if (label.getString().isEmpty()) continue;
             int side = side(seat, viewer, players);
             graphics.pose().pushPose();
@@ -454,13 +462,17 @@ final class TableBoard {
             + WINDS[Math.floorMod(seat - view.dealer(), view.players())] + ".short") : view.indicator().seats().get(seat);
     }
 
-    private static Component panelPoints(TableBoardState view, TableSettings settings, int seat) {
+    private static Component panelPoints(TableBoardState view, TableSettings settings, int seat, boolean differences) {
         return settings.show(TableSettings.Information.POINTS)
-            ? Component.literal(Long.toString(view.seats().get(seat).points())) : Component.empty();
+            ? TablePointDisplay.component(view, seat, differences) : Component.empty();
     }
 
     static Component panelSeatLabel(TableBoardState view, TableSettings settings, int seat) {
-        Component wind = panelWind(view, settings, seat), points = panelPoints(view, settings, seat);
+        return panelSeatLabel(view, settings, seat, false);
+    }
+
+    static Component panelSeatLabel(TableBoardState view, TableSettings settings, int seat, boolean differences) {
+        Component wind = panelWind(view, settings, seat), points = panelPoints(view, settings, seat, differences);
         if (wind.getString().isEmpty()) return points;
         return points.getString().isEmpty() ? wind : wind.copy().append(" ").append(points);
     }
@@ -474,8 +486,13 @@ final class TableBoard {
         var font = Minecraft.getInstance().font;
         var indicator = view.indicator();
         if (settings.show(TableSettings.Information.ROUND)) {
-            graphics.pose().pushPose(); graphics.pose().mulPoseMatrix(TableProjection.surface(0, 0, -14, 8.5)); graphics.pose().scale(1.4f, 1.4f, 1);
-            MahjongUi.text(graphics, font, indicator.title(), -40, -5, 80, MahjongUi.MUTED, true);
+            var caption = indicator.title();
+            int width = font.width(caption);
+            float scale = Math.min(CONSOLE_TEXT_SCALE, (float) (CONSOLE_TEXT_SCALE * CONSOLE_TEXT_WIDTH) / Math.max(1, width));
+            graphics.pose().pushPose();
+            graphics.pose().mulPoseMatrix(TableProjection.surface(0, 0, -14, 8.5));
+            graphics.pose().scale(scale, scale, 1);
+            graphics.drawString(font, caption, -width / 2, -5, MahjongUi.MUTED, false);
             graphics.pose().popPose();
         }
         if (settings.show(TableSettings.Information.REMAINING) && view.remaining() >= 0) {
@@ -500,7 +517,8 @@ final class TableBoard {
             boolean labels = settings.show(ClientVariantDefinitions.get(view.seats().get(seat).variant()).seatBadge());
             if (labels) label = view.indicator() == null ? Component.translatable("wind.mchjong."
                 + WINDS[Math.floorMod(seat - view.dealer(), players)] + ".short") : view.indicator().seats().get(seat);
-            if (settings.show(TableSettings.Information.POINTS)) label = label.copy().append(" " + view.seats().get(seat).points());
+            if (settings.show(TableSettings.Information.POINTS))
+                label = label.copy().append(" ").append(TablePointDisplay.component(view, seat, TablePointDisplay.active(tablePos)));
             graphics.pose().pushPose();
             graphics.pose().translate(cx, cy, 0);
             graphics.pose().mulPose(Axis.ZP.rotationDegrees(-90 * side));

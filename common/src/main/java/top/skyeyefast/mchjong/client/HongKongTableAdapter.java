@@ -111,7 +111,8 @@ final class HongKongTableAdapter {
             }
         }
         return new TableResultState(Component.translatable(wins.isEmpty() ? "result.mchjong.exhaustive" : "hong_kong.mchjong.results"),
-            viewer, seats, wins, deltas, TableResultState.ranks(seats), List.of(), List.of(), List.copyOf(payments));
+            viewer, seats, wins, List.of(), deltas, TableResultState.ranks(seats), List.of(), List.of(), List.copyOf(payments),
+            win == null ? List.of() : TableResultState.singleWinnerTransfers(win.winner(), deltas), game.dealer(), 0, true);
     }
 
     static List<String> between(HongKongView before, HongKongView after) {

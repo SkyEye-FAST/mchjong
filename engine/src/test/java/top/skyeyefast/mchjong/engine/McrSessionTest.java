@@ -86,6 +86,7 @@ class McrSessionTest {
         assertEquals(1, win.winner());
         for (int seat = 0; seat < 4; seat++) {
             var view = session.view(id(seat));
+            assertTrue(session.acknowledgeSettlement(id(seat), TABLE, session.incarnation(), view.game().decision()));
             assertTrue(session.confirmNextHand(id(seat), TABLE, session.incarnation(), view.game().decision()));
         }
         for (int seat = 0; seat < 4; seat++) assertEquals(MatchAutomation.DEFAULT, session.roomView(id(seat)).automation());
@@ -233,7 +234,7 @@ class McrSessionTest {
         play(second, 3, MELDED_KONG);
         play(second, 1, WIN);
         assertEquals(1, ((McrSettlement.Win) second.view(id(1)).game().result()).winner());
-        assertTrue(second.view(id(1)).canConfirmNextHand());
+        assertEquals(SettlementTiming.Stage.PRESENTATION, second.roomView(id(1)).settlement().stage());
         var otherMatch = McrSession.start(TABLE, ROSTER, 711, Tile.standard144Set());
         assertNotEquals(session.incarnation(), otherMatch.incarnation());
     }
@@ -271,19 +272,17 @@ class McrSessionTest {
             assertTrue(session.confirmNextHand(id(seat), TABLE, end.incarnation(), end.game().decision()));
             assertFalse(session.confirmNextHand(id(seat), TABLE, end.incarnation(), end.game().decision()));
             assertEquals(1, session.view(id(seat)).game().handNumber());
-            assertFalse(session.view(id(seat)).canConfirmNextHand());
         }
         session = McrCodec.restoreSession(McrCodec.saveSession(session));
-        assertFalse(session.view(id(3)).canConfirmNextHand());
+        assertEquals(-1, session.view(id(3)).game().viewerSeat());
         session.synchronizeSeats(MOUNTS);
-        assertEquals(7, session.view(id(3)).confirmed());
-        assertTrue(session.view(id(3)).canConfirmNextHand());
+        assertEquals(7, session.roomView(id(3)).settlement().skipped());
         assertFalse(session.confirmNextHand(id(3), TABLE, end.incarnation(), end.game().decision()));
         var current = session.view(id(3));
         assertTrue(session.confirmNextHand(id(3), TABLE, current.incarnation(), current.game().decision()));
         var next = session.view(id(3));
         assertEquals(2, next.game().handNumber());
-        assertEquals(0, next.confirmed());
+        assertNull(session.roomView(id(3)).settlement());
         assertEquals(-30, next.game().seats().get(0).points());
         assertFalse(next.game().seats().get(0).winForbidden());
         assertEquals(1, next.game().penalties().size());
@@ -310,7 +309,7 @@ class McrSessionTest {
             duplicate.getAsJsonObject("room").getAsJsonArray("participants").get(0));
         assertThrows(IllegalArgumentException.class, () -> McrCodec.restoreSession(duplicate.toString()));
         var missing = JsonParser.parseString(saved).getAsJsonObject();
-        missing.remove("confirmed");
+        missing.remove("age");
         assertThrows(IllegalArgumentException.class, () -> McrCodec.restoreSession(missing.toString()));
         assertEquals(saved, McrCodec.saveSession(session));
     }
@@ -323,9 +322,9 @@ class McrSessionTest {
         var seating = new RoomSeating();
         seating.positioned(4);
         var room = new TableSession.State(TABLE, MahjongVariant.MCR, 4, ROSTER.getFirst().id(),
-            ROSTER, seating.save(), TableSession.Lifecycle.PLAYING, 1, 1, 711, false, null, null, 0, 0, false, java.util.Collections.nCopies(4, MatchAutomation.DEFAULT));
+            ROSTER, seating.save(), TableSession.Lifecycle.PLAYING, 1, 1, 711, false, null, null, 0, 0, false, java.util.Collections.nCopies(4, MatchAutomation.DEFAULT), null);
         var clocks = java.util.Collections.nCopies(4, new TimeControl.Clock(control.moveSeconds() * 20, control.reserveSeconds() * 20, false));
-        var session = McrSession.restore(new McrSession.State(McrSession.State.FORMAT, room, Tile.standard144Set(), 0,
+        var session = McrSession.restore(new McrSession.State(McrSession.State.FORMAT, room, Tile.standard144Set(),
             control, clocks, 0, game.save(), false, null, null, List.of()));
         session.synchronizeSeats(MOUNTS);
         return session;
@@ -426,15 +425,19 @@ class McrSessionTest {
         var end = session.view(id(0));
         assertEquals(McrGame.Phase.HAND_END, end.game().phase());
         for (int seat = 0; seat < 3; seat++)
-            assertTrue(session.confirmNextHand(id(seat), TABLE, end.incarnation(), end.game().decision()));
+            assertTrue(session.acknowledgeSettlement(id(seat), TABLE, end.incarnation(), end.game().decision()));
+        session.tick();
+        assertEquals(SettlementTiming.Stage.PRESENTATION, session.roomView(id(0)).settlement().stage());
         session.unseat(id(3));
-        tick(session, McrSession.SETTLEMENT_TICKS - 1);
+        session.tick();
+        assertEquals(SettlementTiming.POINTS_TICKS, session.roomView(id(0)).settlement().ticks());
+        tick(session, SettlementTiming.POINTS_TICKS - 1);
         var restored = McrCodec.restoreSession(McrCodec.saveSession(session));
         restored.synchronizeSeats(Map.of(id(0), 0));
-        assertEquals(1, restored.view(id(0)).settlementTicks());
+        assertEquals(1, restored.roomView(id(0)).settlement().ticks());
         restored.tick();
         assertEquals(2, restored.view(id(0)).game().handNumber());
-        assertEquals(0, restored.view(id(0)).confirmed());
+        assertNull(restored.roomView(id(0)).settlement());
         assertTrue(restored.save().clocks().stream().allMatch(clock -> clock.reserveTicks() == 20));
         assertFalse(restored.confirmNextHand(id(0), TABLE, end.incarnation(), end.game().decision()));
     }

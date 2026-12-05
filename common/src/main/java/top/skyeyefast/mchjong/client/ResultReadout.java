@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 import top.skyeyefast.mchjong.engine.ScoreAnnouncements;
 import top.skyeyefast.mchjong.engine.RiichiView;
+import top.skyeyefast.mchjong.engine.SettlementTiming;
 
 /** Client presentation only: one row/recording at a time, then points, then the limit. */
 public final class ResultReadout {
@@ -24,7 +25,7 @@ public final class ResultReadout {
     private Stage stage = Stage.YAKU;
     private boolean complete;
     private final boolean[] graded;
-    private long next, quietSince = -1, pointsAt = -1;
+    private long next, quietSince = -1, pointsAt = -1, winnerReadyAt = -1;
 
     public ResultReadout(RiichiView view, long now) {
         table = view.tableId(); hand = view.handNumber(); viewer = view.viewerSeat(); wins = view.wins();
@@ -99,6 +100,9 @@ public final class ResultReadout {
         }
         if (stage == Stage.LIMIT && now - quietSince < 250) return null;
         if (winner + 1 < visible.length) {
+            if (winnerReadyAt < 0) winnerReadyAt = now;
+            if (now - winnerReadyAt < SettlementTiming.DETAILS_HOLD_TICKS * 50L) return null;
+            winnerReadyAt = -1;
             winner++;
             stage = Stage.NEXT_WINNER;
             next = now + 350;

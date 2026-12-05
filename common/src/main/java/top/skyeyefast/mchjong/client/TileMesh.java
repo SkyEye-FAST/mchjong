@@ -135,18 +135,9 @@ public final class TileMesh {
     public static void drawBack(PoseStack pose, VertexConsumer vertices, boolean faceDown, int light,
                                 TileMaterial material, DyeColor dye) {
         int color = backColor(material, dye);
-        boolean materialBack = usesMaterialBack(material, dye);
-        if (materialBack) {
-            band(pose, vertices, CAP_OUTLINE, -DEPTH / 2, OUTLINE, -.0343f, color, light, true, 0, 0);
-            band(pose, vertices, OUTLINE, -.0343f, OUTLINE, CORE_BACK, color, light, true, 0, 0);
-            cap(pose, vertices, CAP_OUTLINE, -DEPTH / 2, true, true, faceDown, color, light);
-        } else {
-            // The dyed shell stays solid independently of the transparent decorative layer.
-            float u = .5f / TILE_WIDTH, v = .5f / TILE_HEIGHT;
-            band(pose, vertices, CAP_OUTLINE, -DEPTH / 2, OUTLINE, -.0343f, color, light, false, u, v);
-            band(pose, vertices, OUTLINE, -.0343f, OUTLINE, CORE_BACK, color, light, false, u, v);
-            cap(pose, vertices, CAP_OUTLINE, -DEPTH / 2, true, true, faceDown, color, light);
-        }
+        band(pose, vertices, CAP_OUTLINE, -DEPTH / 2, OUTLINE, -.0343f, color, light, true, 0, 0);
+        band(pose, vertices, OUTLINE, -.0343f, OUTLINE, CORE_BACK, color, light, true, 0, 0);
+        cap(pose, vertices, CAP_OUTLINE, -DEPTH / 2, true, true, faceDown, color, light);
     }
 
     public static void drawBackPattern(PoseStack pose, VertexConsumer vertices, boolean faceDown, int light) {

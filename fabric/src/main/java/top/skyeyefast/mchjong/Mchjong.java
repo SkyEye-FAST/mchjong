@@ -18,6 +18,9 @@ import org.slf4j.LoggerFactory;
 import top.skyeyefast.mchjong.item.MahjongSupplies;
 import top.skyeyefast.mchjong.item.TileData;
 import top.skyeyefast.mchjong.item.TileMaterial;
+import top.skyeyefast.mchjong.network.BotAdviceNetworking;
+import top.skyeyefast.mchjong.network.BotAdviceReply;
+import top.skyeyefast.mchjong.network.BotAdviceRequest;
 import top.skyeyefast.mchjong.network.RiichiActionPayload;
 import top.skyeyefast.mchjong.network.RiichiControlPayload;
 import top.skyeyefast.mchjong.network.TableClockPayload;
@@ -160,6 +163,10 @@ public class Mchjong implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(TableClockPayload.TYPE, (server, player, handler, buffer, sender) -> {
             var payload = TableClockPayload.decode(buffer);
             server.execute(() -> TableNetworking.receive(player, payload));
+        });
+        ServerPlayNetworking.registerGlobalReceiver(BotAdviceRequest.TYPE, (server, player, handler, buffer, sender) -> {
+            var payload = BotAdviceRequest.decode(buffer);
+            server.execute(() -> BotAdviceNetworking.receive(player, payload));
         });
         LOGGER.info("Initializing {} for Fabric", MOD_ID);
     }

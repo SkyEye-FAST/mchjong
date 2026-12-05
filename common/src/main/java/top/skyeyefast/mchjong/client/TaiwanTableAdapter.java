@@ -102,8 +102,10 @@ final class TaiwanTableAdapter {
         }
         var payments = result.transfers().stream().<Component>map(t -> Component.translatable("taiwan.mchjong.payment",
             seats.get(t.from()).name(), seats.get(t.to()).name(), t.amount(), t.base(), t.handTai(), t.dealerTai())).toList();
+        var transfers = result.transfers().stream().filter(t -> t.amount() > 0)
+            .map(t -> new PointTransfer(t.from(), t.to(), t.amount())).toList();
         return new TableResultState(Component.translatable(result.winner() == null ? "taiwan.mchjong.draw_result" : "taiwan.mchjong.results"),
-            board.viewerSeat(), seats, wins, result.deltas(), ranks(seats), List.of(), List.of(), payments);
+            board.viewerSeat(), seats, wins, List.of(), result.deltas(), ranks(seats), List.of(), List.of(), payments, transfers, board.dealer(), 0, true);
     }
 
     static List<String> between(TaiwanSession.View before, TaiwanSession.View after) {
