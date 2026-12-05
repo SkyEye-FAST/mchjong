@@ -5,7 +5,7 @@ import java.util.List;
 /** Detached state for an unfinished Riichi hand recording. */
 record ReplayRecorderState(int number, int round, int dealer, int honba, int sticks,
                            List<Integer> initialPoints, List<List<Integer>> initialHands,
-                           List<Integer> initialDora, List<ReplayHand.Event> events,
+                           List<Integer> initialDora, ReplayWall wall, List<ReplayHand.Event> events,
                            List<ReplayHand.Decision> decisions, List<ReplayHand.Win> wins,
                            int pendingDeclaration, int indicators) {
     ReplayRecorderState {

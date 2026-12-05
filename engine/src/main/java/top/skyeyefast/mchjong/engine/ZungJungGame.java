@@ -12,9 +12,7 @@ public final class ZungJungGame {
     public enum Phase { SHUFFLE, BUILD_WALL, DEAL, DRAW, TURN, REACTION, HAND_END, MATCH_END }
 
     public static final int MATCH_HANDS = 16;
-    static final long WALL_SEED_STEP = 0x9e3779b97f4a7c15L;
 
-    private final long seed;
     private final boolean manual;
     private final List<Integer> stock;
     private final ManualHandling handling = new ManualHandling();
@@ -77,17 +75,16 @@ public final class ZungJungGame {
     public ZungJungGame(long seed) { this(seed, ZungJungWall.STOCK, false); }
 
     public ZungJungGame(long seed, List<Integer> stock, boolean manual) {
-        this(seed, stock, manual, 1, ZungJungWall.shuffled(0, stock, seed, List.of(0, 0, 0, 0)));
+        this(stock, manual, 1, ZungJungWall.shuffled(0, stock, seed, List.of(0, 0, 0, 0)));
     }
 
     /** Private physical placement for deterministic engine scenarios. */
     public ZungJungGame(long seed, List<Integer> physicalWall, ZungJungOpening opening, boolean manual) {
-        this(seed, ZungJungWall.STOCK, manual, 1, new ZungJungGameState.Deal(opening, physicalWall, List.of(0, 0, 0, 0)));
+        this(ZungJungWall.STOCK, manual, 1, new ZungJungGameState.Deal(opening, physicalWall, List.of(0, 0, 0, 0)));
     }
 
-    private ZungJungGame(long seed, List<Integer> stock, boolean manual, int number, ZungJungGameState.Deal deal) {
+    private ZungJungGame(List<Integer> stock, boolean manual, int number, ZungJungGameState.Deal deal) {
         if (!ZungJungWall.validStock(stock)) throw new IllegalArgumentException("Invalid Zung Jung stock");
-        this.seed = seed;
         this.stock = List.copyOf(stock);
         this.manual = manual;
         handNumber = number;
@@ -125,7 +122,7 @@ public final class ZungJungGame {
         if (take.seat() == dealer()) player.drawn = tile;
     }
 
-    public boolean nextHand() { return nextHand(seed + WALL_SEED_STEP * handNumber); }
+    public boolean nextHand() { return nextHand(TableSession.randomSeed()); }
 
     boolean nextHand(long wallSeed) {
         if (phase != Phase.HAND_END) return false;
@@ -137,11 +134,11 @@ public final class ZungJungGame {
     }
 
     public ZungJungGameState save() {
-        return new ZungJungGameState(ZungJungGameState.FORMAT, seed, manual, stock, handNumber, decision, revision, deal, moves);
+        return new ZungJungGameState(ZungJungGameState.FORMAT, 0L, manual, stock, handNumber, decision, revision, deal, moves);
     }
 
     public static ZungJungGame restore(ZungJungGameState state) {
-        var game = new ZungJungGame(state.seed(), state.stock(), state.manual(), state.handNumber(), state.deal());
+        var game = new ZungJungGame(state.stock(), state.manual(), state.handNumber(), state.deal());
         state.moves().forEach(game::applyRecorded);
         if (state.decision() < game.decision || state.revision() < game.revision)
             throw new IllegalArgumentException("Invalid saved Zung Jung decision tokens");
@@ -152,7 +149,7 @@ public final class ZungJungGame {
     }
 
     static ZungJungGame replayHand(ZungJungReplayHand hand) {
-        return new ZungJungGame(0, ZungJungWall.STOCK, hand.manual(), hand.number(), hand.deal());
+        return new ZungJungGame(ZungJungWall.STOCK, hand.manual(), hand.number(), hand.deal());
     }
 
     void applyRecorded(ZungJungGameState.Move move) {

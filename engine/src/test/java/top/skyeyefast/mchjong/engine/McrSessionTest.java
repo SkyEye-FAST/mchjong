@@ -108,9 +108,10 @@ class McrSessionTest {
         assertTrue(session.view(id(0)).paused());
         assertEquals(-1, session.view(id(0)).game().viewerSeat());
         assertTrue(session.synchronizeSeats(MOUNTS));
-        var reference = new McrGame(711);
-        for (int seat = 0; seat < 4; seat++)
-            assertEquals(reference.hand(seat), session.view(id(seat)).game().seats().get(seat).hand());
+        for (int seat = 0; seat < 4; seat++) {
+            var hand = session.view(id(seat)).game().seats().get(seat);
+            assertEquals(seat == 0 ? 14 : 13, hand.hand().size() + hand.flowers().size());
+        }
         assertThrows(UnsupportedOperationException.class, () -> session.save().room().participants().clear());
         assertThrows(IllegalArgumentException.class, () -> McrSession.start(TABLE, ROSTER, 1, Tile.set(false)));
         assertThrows(IllegalArgumentException.class, () -> McrSession.start(TABLE, ROSTER.subList(0, 3), 1, Tile.standard144Set()));
@@ -121,34 +122,36 @@ class McrSessionTest {
     @Test void senderBindingRejectsForeignStaleAndUnmountedRequestsWithoutMutation() {
         var session = McrSession.start(TABLE, ROSTER, 711, Tile.standard144Set());
         session.synchronizeSeats(MOUNTS);
-        var offered = session.view(id(0));
+        int active = session.save().game().turn();
+        int other = (active + 1) % 4;
+        var offered = session.view(id(active));
         String saved = McrCodec.saveSession(session);
         assertFalse(session.act(OUTSIDER, TABLE, offered.incarnation(), offered.game().decision(), 0));
-        assertFalse(session.act(id(1), TABLE, offered.incarnation(), offered.game().decision(), 0));
-        assertFalse(session.act(id(0), OUTSIDER, offered.incarnation(), offered.game().decision(), 0));
-        assertFalse(session.act(id(0), TABLE, UUID.randomUUID(), offered.game().decision(), 0));
-        assertFalse(session.act(id(0), TABLE, offered.incarnation(), offered.game().decision() - 1, 0));
-        assertFalse(session.act(id(0), TABLE, offered.incarnation(), offered.game().decision(), 999));
+        assertFalse(session.act(id(other), TABLE, offered.incarnation(), offered.game().decision(), 0));
+        assertFalse(session.act(id(active), OUTSIDER, offered.incarnation(), offered.game().decision(), 0));
+        assertFalse(session.act(id(active), TABLE, UUID.randomUUID(), offered.game().decision(), 0));
+        assertFalse(session.act(id(active), TABLE, offered.incarnation(), offered.game().decision() - 1, 0));
+        assertFalse(session.act(id(active), TABLE, offered.incarnation(), offered.game().decision(), 999));
         assertEquals(saved, McrCodec.saveSession(session));
         var mounts = new HashMap<>(MOUNTS);
-        mounts.remove(id(0));
-        mounts.put(OUTSIDER, 0);
+        mounts.remove(id(active));
+        mounts.put(OUTSIDER, active);
         assertTrue(session.synchronizeSeats(mounts));
-        assertEquals(-1, session.view(id(0)).game().viewerSeat());
-        assertHidden(session.view(id(0)).game());
+        assertEquals(-1, session.view(id(active)).game().viewerSeat());
+        assertHidden(session.view(id(active)).game());
         assertHidden(session.view(OUTSIDER).game());
-        assertTrue(session.view(id(1)).game().actions().isEmpty());
-        assertFalse(session.act(id(0), TABLE, offered.incarnation(), offered.game().decision(), 0));
-        mounts.put(id(0), 1); // Being mounted at somebody else's seat is not authorization.
+        assertTrue(session.view(id(other)).game().actions().isEmpty());
+        assertFalse(session.act(id(active), TABLE, offered.incarnation(), offered.game().decision(), 0));
+        mounts.put(id(active), other); // Being mounted at somebody else's seat is not authorization.
         session.synchronizeSeats(mounts);
-        assertEquals(-1, session.view(id(0)).game().viewerSeat());
-        assertEquals(-1, session.view(id(1)).game().viewerSeat(), "Ambiguous physical occupancy grants neither player access");
+        assertEquals(-1, session.view(id(active)).game().viewerSeat());
+        assertEquals(-1, session.view(id(other)).game().viewerSeat(), "Ambiguous physical occupancy grants neither player access");
         assertTrue(session.synchronizeSeats(MOUNTS));
-        long revision = session.view(id(0)).revision();
+        long revision = session.view(id(active)).revision();
         assertFalse(session.synchronizeSeats(MOUNTS));
-        assertEquals(revision, session.view(id(0)).revision());
-        assertTrue(session.act(id(0), TABLE, offered.incarnation(), offered.game().decision(), 0));
-        assertFalse(session.act(id(0), TABLE, offered.incarnation(), offered.game().decision(), 0));
+        assertEquals(revision, session.view(id(active)).revision());
+        assertTrue(session.act(id(active), TABLE, offered.incarnation(), offered.game().decision(), 0));
+        assertFalse(session.act(id(active), TABLE, offered.incarnation(), offered.game().decision(), 0));
     }
 
     @Test void sharedExitVotePausesMcrActionsAndSurvivesRestore() {
@@ -403,8 +406,7 @@ class McrSessionTest {
         tick(session, 20);
         assertEquals(tile, session.save().game().players().get(3).river().getLast().tile());
 
-        var flowers = McrSession.start(TABLE, ROSTER, 711, Tile.standard144Set());
-        flowers.synchronizeSeats(MOUNTS);
+        var flowers = session(fixed(4, new McrGameTest.Fixture().at(0, FlowerTile.SPRING.id()).tail(0, 0).build()));
         assertEquals(McrGame.Phase.INITIAL_FLOWERS, flowers.save().game().phase());
         tick(flowers, McrSession.AUTO_ACTION_TICKS - 1);
         var before = flowers.save();

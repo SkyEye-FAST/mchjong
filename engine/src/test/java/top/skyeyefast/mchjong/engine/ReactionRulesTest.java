@@ -388,6 +388,52 @@ class ReactionRulesTest {
         assertEquals(List.of(new PointTransfer(2, 1, 16000), new PointTransfer(0, 1, 16000)), f.game.view(null).transfers());
     }
 
+    @Test void paoTriggersOnlyWhenTheCalledMeldCompletesTheDragonOrWindSet() {
+        Fixture f = new Fixture(RiichiPreset.MAHJONG_SOUL_4);
+        var white = f.take("555z");
+        var green = f.take("666z");
+        f.game.players[0].melds.add(new Meld(Meld.Type.TRIPLET, white, 1, white.getFirst()));
+        f.game.players[0].melds.add(new Meld(Meld.Type.TRIPLET, green, 2, green.getFirst()));
+        f.hand(0, "7777z34p1m");
+        int chiTile = f.take("5p").getFirst();
+        f.game.players[3].hand.add(chiTile);
+        int red = f.game.players[0].hand.stream().filter(t -> Tile.kind(t) == Tile.RED).findFirst().orElseThrow();
+        f.start(0, red);
+        f.act(0, RiichiAction.Type.CLOSED_KAN, red);
+        f.passOthers();
+        assertEquals(-1, f.game.players[0].dragonPao);
+        f.act(0, RiichiAction.Type.DISCARD, f.game.players[0].drawn);
+        f.passOthers();
+        for (int seat = 1; seat < 3; seat++) {
+            f.act(seat, RiichiAction.Type.DISCARD, f.game.players[seat].drawn);
+            f.passOthers();
+        }
+        f.act(3, RiichiAction.Type.DISCARD, chiTile);
+        f.act(0, RiichiAction.Type.CHI);
+        f.passOthers();
+        assertEquals(-1, f.game.players[0].dragonPao);
+
+        Fixture pos = new Fixture(RiichiPreset.MAHJONG_SOUL_4);
+        var w = pos.take("555z");
+        var g = pos.take("666z");
+        pos.game.players[0].melds.add(new Meld(Meld.Type.TRIPLET, w, 1, w.getFirst()));
+        pos.game.players[0].melds.add(new Meld(Meld.Type.TRIPLET, g, 3, g.getFirst()));
+        pos.hand(0, "77z12345m");
+        int thirdDragon = pos.take("7z").getFirst();
+        pos.game.players[2].hand.add(thirdDragon);
+        int junk = pos.take("1p").getFirst();
+        pos.game.players[0].hand.add(junk);
+        pos.start(0, junk);
+        pos.act(0, RiichiAction.Type.DISCARD, junk);
+        pos.passOthers();
+        pos.act(1, RiichiAction.Type.DISCARD, pos.game.players[1].drawn);
+        pos.passOthers();
+        pos.act(2, RiichiAction.Type.DISCARD, thirdDragon);
+        pos.act(0, RiichiAction.Type.PON);
+        pos.passOthers();
+        assertEquals(2, pos.game.players[0].dragonPao);
+    }
+
     @Test void exhaustiveDrawRecordsEachNotReadySeatPayingEachReadySeat() {
         Fixture f = new Fixture(RiichiPreset.TENHOU_4);
         f.hand(0, "123456m234p678s1z");

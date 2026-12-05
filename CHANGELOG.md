@@ -13,6 +13,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Show cached or asynchronously resolved player skins in offline portraits on profiles, leaderboards, tables and replays.
 - Use a compact indicator and deposit panel in replays, and scale long names on immersive seat plates to fit.
 
+### Fixed
+
+- In Riichi mahjong, assign Big Three Dragons and Big Four Winds liability only to the player who fed the completing dragon or wind set.
+- In Sichuan mahjong, no longer rule a player an active flower pig after a kong forces a void-suit draw that the player then discards.
+- Shuffle every hand from a fresh secure random seed, so walls cannot be predicted from earlier replays, and record the real Riichi mahjong wall in replays when debug seeds or rigged walls are used.
+
 ## [0.12.0] - 2026-12-05
 
 ### Added

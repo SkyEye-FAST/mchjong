@@ -257,6 +257,10 @@ class SichuanReplayTest {
         var header = com.google.gson.JsonParser.parseString(ReplayCodec.encode(match.header())).getAsJsonObject();
         header.getAsJsonArray("finalRanks").add(1);
         assertThrows(IllegalArgumentException.class, () -> ReplayCodec.decode(header.toString(), ReplayMatch.Header.class));
+        var legacy = com.google.gson.JsonParser.parseString(encoded).getAsJsonObject();
+        legacy.getAsJsonObject("sichuan").getAsJsonArray("hands").get(0).getAsJsonObject()
+            .getAsJsonArray("decisions").get(0).getAsJsonObject().addProperty("adjudication", false);
+        assertEquals(match, ReplayCodec.decode(legacy.toString(), ReplayMatch.class));
     }
 
     private static void seated(SichuanSession session) {

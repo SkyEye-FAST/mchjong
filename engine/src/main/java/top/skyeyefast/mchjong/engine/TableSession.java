@@ -1,5 +1,6 @@
 package top.skyeyefast.mchjong.engine;
 
+import java.security.SecureRandom;
 import java.util.HashSet;
 import java.util.Arrays;
 import java.util.List;
@@ -25,6 +26,7 @@ public abstract class TableSession {
     public enum Lifecycle { LOBBY, PLAYING, FINISHED }
     public static final int AWAY_GRACE_TICKS = 5 * 20;
     public static final int IDLE_MATCH_TICKS = 15 * 60 * 20;
+    private static final SecureRandom RANDOM = new SecureRandom();
     protected static final int AUTO_ACTION_TICKS = 12;
 
     UUID tableId;
@@ -649,6 +651,8 @@ public abstract class TableSession {
         return true;
     }
 
+    static long randomSeed() { return RANDOM.nextLong(); }
+
     protected final void returnToLobby(boolean retainParticipants) {
         exitVote = null;
         pendingLeaveDecision = null;
@@ -662,7 +666,7 @@ public abstract class TableSession {
         resetReadiness();
         seating = new RoomSeating();
         lifecycle = Lifecycle.LOBBY;
-        seed += 0x9e3779b97f4a7c15L;
+        seed = randomSeed();
         settlement.clear();
         clearMatch();
         rosterChanged();
@@ -884,7 +888,7 @@ public abstract class TableSession {
     }
 
     private void beginSeating() {
-        seating.begin(capacity, manual, debug.wallSeed(seed ^ decision, 0));
+        seating.begin(capacity, manual, debug.wallSeed(randomSeed(), 0));
         resetReadiness();
         if (!manual) assignSeats();
     }

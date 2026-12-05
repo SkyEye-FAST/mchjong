@@ -16,7 +16,16 @@ class GameLifecycleTest {
         RiichiAction.Type.NUKI, RiichiAction.Type.CLOSED_KAN, RiichiAction.Type.ADDED_KAN, RiichiAction.Type.NEXT);
 
     static RiichiGame started(RiichiPreset rules, long seed) {
+        return started(rules, seed, false);
+    }
+
+    static RiichiGame started(RiichiPreset rules, long seed, boolean debugSeed) {
         RiichiSession session = new RiichiSession(new UUID(seed, seed + 1), rules, seed);
+        if (debugSeed) {
+            var debug = new TableDebugSettings();
+            debug.seed = seed + 0x9e3779b97f4a7c15L;
+            session.configureDebug(debug);
+        }
         for (int seat = 0; seat < rules.players(); seat++) {
             UUID id = new UUID(1, seat + 1);
             assertTrue(session.join(id, "Player " + seat, seat));
@@ -377,7 +386,7 @@ class GameLifecycleTest {
     // Match progression has two player-count paths; preset differences have focused rule tests.
     @ParameterizedTest @EnumSource(value = RiichiPreset.class, names = {"TENHOU_4", "MAHJONG_SOUL_3"}) @Timeout(30)
     void completeHanchanAndReloadsPreserveTilesPointsAndPrivacy(RiichiPreset rules) {
-        RiichiGame game = started(rules, 1234567 + rules.ordinal());
+        RiichiGame game = started(rules, 1234567 + rules.ordinal(), true);
         Set<RiichiGame.Phase> reloadedPhases = EnumSet.noneOf(RiichiGame.Phase.class);
         var chosenActions = new ArrayList<RiichiAction>();
         for (int step = 0; step < 20000; step++) {
@@ -426,7 +435,9 @@ class GameLifecycleTest {
             }
             if (reloadedPhases.add(game.phase())) {
                 var before = game.view(null);
+                var debug = game.session.debug;
                 game = reloadMounted(game);
+                game.session.configureDebug(debug);
                 assertEquals(before.seats(), game.view(null).seats());
                 assertEquals(before.wall(), game.view(null).wall());
                 assertPrivateViews(game);

@@ -85,7 +85,7 @@ public final class SichuanSession extends TableSession {
     protected void startMatch() {
         resetAutomation();
         if (!equipped()) throw new IllegalStateException("Cannot start Sichuan without stock");
-        game = new SichuanGame(seed, rules, stock, manual, debug.wallSeed(seed, 0)); lifecycle = Lifecycle.PLAYING;
+        game = new SichuanGame(debug.wallSeed(TableSession.randomSeed(), 0), rules, stock, manual); lifecycle = Lifecycle.PLAYING;
         long now = System.currentTimeMillis();
         replay = new ReplayMatch(UUID.randomUUID(), tableId, now, now,
             participants().stream().map(player -> new ReplayMatch.Participant(player.id(), player.name(), player.bot())).toList(),

@@ -128,7 +128,9 @@ public final class McrSession extends TableSession {
     protected void startMatch() {
         if (!equipped()) throw new IllegalStateException("Cannot start MCR without its complete stock");
         roster(participants());
-        game = McrGame.fromStock(debug.wallSeed(seed, 0), stock, manual);
+        long wallSeed = debug.wallSeed(TableSession.randomSeed(), 0);
+        long openingSeed = debug.seed == null ? 0L : wallSeed ^ 0x517cc1b727220a95L;
+        game = McrGame.fromStock(wallSeed, openingSeed, stock, manual);
         long now = System.currentTimeMillis();
         replay = new ReplayMatch(UUID.randomUUID(), tableId, now, now,
             participants().stream().map(player -> new ReplayMatch.Participant(player.id(), player.name(), player.bot())).toList(),
@@ -203,7 +205,9 @@ public final class McrSession extends TableSession {
     }
 
     @Override protected void nextHand() {
-        game.nextHand(debug.wallSeed(seed + McrGame.WALL_SEED_STEP * game.handNumber(), game.handNumber()));
+        long wallSeed = debug.wallSeed(TableSession.randomSeed(), game.handNumber());
+        long openingSeed = debug.seed == null ? 0L : wallSeed ^ 0x517cc1b727220a95L;
+        game.nextHand(wallSeed, openingSeed);
         if (replay != null) recorder = manual ? null : new McrReplayRecorder(game);
         resetDecision(true);
         changed(false);

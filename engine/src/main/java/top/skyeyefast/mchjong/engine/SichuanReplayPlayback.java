@@ -46,9 +46,7 @@ public final class SichuanReplayPlayback {
         for (int index = 0; index < decisions.size(); index++) {
             var choice = decisions.get(index);
             var before = game.save();
-            if (choice.adjudication()) {
-                if (!game.adjudicateActiveFlowerPig(choice.seat())) throw new IllegalArgumentException("Invalid Sichuan replay adjudication");
-            } else if (!game.actions(choice.seat()).equals(choice.options())
+            if (!game.actions(choice.seat()).equals(choice.options())
                 || !game.act(choice.seat(), game.decision(), choice.selected()))
                 throw new IllegalArgumentException("Sichuan replay choice was not issued");
             var after = game.save();

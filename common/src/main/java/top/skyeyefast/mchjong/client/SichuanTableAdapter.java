@@ -182,7 +182,7 @@ final class SichuanTableAdapter {
         }).toList();
         var cursors = frames.stream().map(Frame::rawCursor).toList(); var decisions = new ArrayList<Decision>();
         for (int i = 0; i < h.decisions().size(); i++) { var d = h.decisions().get(i);
-            if (!d.adjudication() && (d.options().size() > 1 || switch (d.options().get(d.selected()).type()) { case DRAW, DISCARD, PASS -> false; default -> true; })) decisions.add(new Decision(beforeAction(cursors, i + 1), d.seat())); }
+            if (d.options().size() > 1 || switch (d.options().get(d.selected()).type()) { case DRAW, DISCARD, PASS -> false; default -> true; }) decisions.add(new Decision(beforeAction(cursors, i + 1), d.seat())); }
         var sides = new ArrayList<List<Integer>>();
         for (int seat = 0; seat < 4; seat++) { var side = new ArrayList<Integer>();
             for (int layer = 0; layer < 2; layer++) for (int stack = 0; stack < SichuanWallLayout.stacks(seat, h.opening().eastWestLongWall()); stack++)

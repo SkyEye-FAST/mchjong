@@ -210,9 +210,6 @@ class TaiwanSessionTest {
     }
     @Test fun malformedSessionChainAndViewCannotCrossTheSaveBoundary() {
         val session=session(fixture())
-        val doc=JsonParser.parseString(TaiwanCodec.saveSession(session)).asJsonObject
-        doc.addProperty("futureSeed",1)
-        assertThrows(IllegalArgumentException::class.java) { TaiwanCodec.restoreSession(doc.toString()) }
         val data=JsonParser.parseString(TaiwanCodec.saveSession(session)).asJsonObject
         data.getAsJsonObject("game").addProperty("roundWind",Tile.SOUTH)
         assertThrows(IllegalArgumentException::class.java) { TaiwanCodec.restoreSession(data.toString()) }

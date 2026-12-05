@@ -93,6 +93,13 @@ public final class TableSessionCodec {
     /** Earlier saves stored settlement progress in the variant's state. Resume the result with the shared clock. */
     static void restoreSettlementFields(JsonElement value, Class<?> type) {
         var state = value.getAsJsonObject();
+        if (type == RiichiSession.State.class && state.has("game") && state.get("game").isJsonObject()) {
+            var game = state.getAsJsonObject("game");
+            if (game.has("wall") && game.get("wall").isJsonObject() && !game.getAsJsonObject("wall").has("initialTiles"))
+                game.getAsJsonObject("wall").add("initialTiles", JsonNull.INSTANCE);
+            if (game.has("recorder") && game.get("recorder").isJsonObject() && !game.getAsJsonObject("recorder").has("wall"))
+                game.getAsJsonObject("recorder").add("wall", JsonNull.INSTANCE);
+        }
         if (!state.has("room") || !state.get("room").isJsonObject()) return;
         var room = state.getAsJsonObject("room");
         if (room.has("settlement")) return;

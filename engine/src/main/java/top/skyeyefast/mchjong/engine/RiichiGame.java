@@ -12,7 +12,6 @@ import static top.skyeyefast.mchjong.engine.RiichiAction.Type.*;
 
 /** One already-started Riichi match. The owning session provides room authority. */
 public final class RiichiGame {
-    private static final long WALL_SEED_STEP = 0x9e3779b97f4a7c15L;
     public static final int DEAL_TICKS = 56;
     public static final int AUTO_ACTION_TICKS = 12;
     public enum Phase { SHUFFLE, BUILD_WALL, DEAL, DRAW, TURN, REACTION, HAND_END, MATCH_END }
@@ -20,7 +19,6 @@ public final class RiichiGame {
     final RiichiSession session;
     final RiichiRules rules;
     final UUID tableId;
-    final long seed;
     final boolean manual;
     final List<Integer> suppliedTiles;
     final TimeControl timeControl;
@@ -68,7 +66,6 @@ public final class RiichiGame {
         this.session = Objects.requireNonNull(session);
         rules = session.rules;
         tableId = session.tableId;
-        seed = session.seed;
         manual = session.manual;
         suppliedTiles = List.copyOf(session.suppliedTiles);
         timeControl = session.timeControl;
@@ -304,11 +301,10 @@ public final class RiichiGame {
 
     void createWall() {
         if (!equipped()) throw new IllegalStateException("Cannot deal without a physical set");
-        wall = new Wall(rules, session.debug.wallSeed(wallSeed(handNumber), handNumber - 1), dealer, suppliedTiles, !manual);
+        wall = new Wall(rules, session.debug.wallSeed(TableSession.randomSeed(), handNumber - 1), dealer, suppliedTiles, !manual);
         session.rigWall(wall, dealer);
+        wall.captureInitial();
     }
-
-    long wallSeed(int hand) { return seed + WALL_SEED_STEP * hand; }
 
     int next(int seat) { return (seat + 1) % rules.players(); }
     int wind(int seat) { return Math.floorMod(seat - dealer, rules.players()); }
@@ -486,9 +482,10 @@ public final class RiichiGame {
             case OPEN_KAN -> Meld.Type.OPEN_QUAD;
             default -> throw new IllegalStateException("Not a call");
         };
-        player.melds.add(new Meld(type, tiles, lastFrom, lastTile));
-        if (recorder != null) recorder.call(seat, player.melds.get(player.melds.size() - 1));
-        recordPao(seat, lastFrom, type == Meld.Type.OPEN_QUAD);
+        Meld called = new Meld(type, tiles, lastFrom, lastTile);
+        player.melds.add(called);
+        if (recorder != null) recorder.call(seat, called);
+        recordPao(seat, called);
         interrupt();
         turn = seat;
         if (action.type() == OPEN_KAN) { completeKan(seat, false); return; }
@@ -543,13 +540,16 @@ public final class RiichiGame {
         draw(seat, true, true);
     }
 
-    private void recordPao(int seat, int from, boolean openKan) {
+    private void recordPao(int seat, Meld called) {
         RiichiPlayerState player = players[seat];
-        long dragons = player.melds.stream().filter(m -> m.kind() >= Tile.WHITE).count();
-        long winds = player.melds.stream().filter(m -> m.kind() >= Tile.EAST && m.kind() <= Tile.NORTH).count();
-        if (dragons == 3 && player.dragonPao < 0) player.dragonPao = from;
-        if (winds == 4 && player.windPao < 0) player.windPao = from;
-        if (openKan && rules.suukantsuPao() && player.melds.stream().filter(Meld::quad).count() == 4) player.kanPao = from;
+        int kind = called.kind();
+        if (kind >= Tile.WHITE && player.melds.stream().filter(m -> m.kind() >= Tile.WHITE).count() == 3
+            && player.dragonPao < 0) player.dragonPao = called.fromSeat();
+        if (kind >= Tile.EAST && kind <= Tile.NORTH
+            && player.melds.stream().filter(m -> m.kind() >= Tile.EAST && m.kind() <= Tile.NORTH).count() == 4
+            && player.windPao < 0) player.windPao = called.fromSeat();
+        if (called.type() == Meld.Type.OPEN_QUAD && rules.suukantsuPao()
+            && player.melds.stream().filter(Meld::quad).count() == 4) player.kanPao = called.fromSeat();
     }
 
     /** Server-owned automation and timeouts, paced independently from client animations. */

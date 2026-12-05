@@ -42,9 +42,9 @@ final class McrWall {
 
     int remaining() { return remaining; }
     McrOpening opening() { return opening; }
-    void open(long seed, int dealer) {
+    void open(long openingSeed, int dealer) {
         if (opening != null) throw new IllegalStateException("Wall already opened");
-        opening = McrOpening.roll(new Random(seed), dealer);
+        opening = McrOpening.roll(new Random(openingSeed), dealer);
     }
     int nextDrawSlot() { return front == McrWallLayout.SLOTS ? Tile.ABSENT : McrWallLayout.drawSlot(opening, front); }
     int nextReplacementSlot() { return back == McrWallLayout.SLOTS ? Tile.ABSENT : McrWallLayout.replacementSlot(opening, back); }

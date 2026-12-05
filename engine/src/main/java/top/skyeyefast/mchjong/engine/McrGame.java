@@ -10,8 +10,8 @@ import java.util.Objects;
 public final class McrGame {
     public enum Phase { SHUFFLE, BUILD_WALL, DEAL, INITIAL_FLOWERS, REPLACE_FLOWER, DRAW, TURN, REACTION, HAND_END, MATCH_END }
 
-    static final long WALL_SEED_STEP = 0x9e3779b97f4a7c15L;
-    private long seed;
+    private long pendingWallSeed;
+    private transient long pendingOpeningSeed;
     private boolean manual;
     private List<Integer> stock;
     private ManualHandling handling = new ManualHandling();
@@ -50,20 +50,24 @@ public final class McrGame {
     }
 
     public static McrGame fromStock(long seed, List<Integer> stock, boolean manual) {
-        if (!manual) return fromStock(seed, stock);
-        return new McrGame(seed, stock);
+        return fromStock(seed, 0L, stock, manual);
     }
 
-    private McrGame(long seed, List<Integer> stock) {
+    static McrGame fromStock(long wallSeed, long openingSeed, List<Integer> stock, boolean manual) {
+        if (!manual) return fromStock(wallSeed, stock);
+        return new McrGame(wallSeed, openingSeed, stock);
+    }
+
+    private McrGame(long wallSeed, long openingSeed, List<Integer> stock) {
         if (!Tile.validStandard144Set(stock)) throw new IllegalArgumentException("Invalid MCR stock");
-        this.seed = seed;
+        pendingWallSeed = wallSeed;
+        pendingOpeningSeed = openingSeed;
         this.stock = List.copyOf(stock);
         manual = true;
         startHand(null);
     }
 
     private McrGame(long seed, McrWall wall) {
-        this.seed = seed;
         stock = wall.tiles();
         startHand(wall);
     }
@@ -83,7 +87,6 @@ public final class McrGame {
     }
 
     private McrGame(long seed, int index, List<Integer> layout, McrOpening opening, List<Integer> points) {
-        this.seed = seed;
         stock = List.copyOf(layout);
         handIndex = index;
         for (int seat = 0; seat < 4; seat++) players[seat].points = points.get(seat);
@@ -91,7 +94,7 @@ public final class McrGame {
     }
 
     private McrGame(McrGameState state) {
-        seed = state.seed();
+        pendingWallSeed = state.seed();
         manual = state.manual();
         stock = state.stock();
         handling = ManualHandling.restore(state.handling());
@@ -101,7 +104,6 @@ public final class McrGame {
         turn = state.turn();
         phase = state.phase();
         wall = state.wall() == null ? null : McrWall.restore(state.wall());
-        if (manual) initialWall = new McrWall(seed + WALL_SEED_STEP * handIndex, dealer(), stock, false).tiles();
         claimTile = state.claimTile();
         claimFrom = state.claimFrom();
         pendingKong = state.pendingKong();
@@ -131,6 +133,21 @@ public final class McrGame {
         }
         if (phase == Phase.REACTION && responsesComplete())
             throw new IllegalArgumentException("Saved reaction window has already completed");
+        if (manual && (phase == Phase.BUILD_WALL || phase == Phase.DEAL)) initialWall = reconstructInitialWall();
+    }
+
+    private List<Integer> reconstructInitialWall() {
+        var tiles = new ArrayList<>(wall.tiles());
+        if (phase == Phase.DEAL) {
+            var plan = McrWallLayout.initialDeal(wall.opening());
+            int count = dealOffset();
+            var cursors = new int[4];
+            for (int index = 0; index < count; index++) {
+                var take = plan.get(index);
+                tiles.set(take.slot(), players[take.seat()].hand.get(cursors[take.seat()]++));
+            }
+        }
+        return List.copyOf(tiles);
     }
 
     /** Detached private state. Legal-action caches are rebuilt rather than trusted on restore. */
@@ -145,7 +162,7 @@ public final class McrGame {
                 player.drawn, player.points, winForbidden[seat]));
             if (replies[seat] != null) submitted.add(new McrGameState.Reply(seat, replies[seat]));
         }
-        return new McrGameState(McrGameState.FORMAT, seed, revision, decision, handNumber(), turn, phase,
+        return new McrGameState(McrGameState.FORMAT, phase == Phase.SHUFFLE ? pendingWallSeed : 0L, revision, decision, handNumber(), turn, phase,
             wall == null ? null : wall.save(), seats, claimTile, claimFrom, pendingKong, drawWallLast, drawKong, submitted, penalties, result,
             manual, stock, handling.save());
     }
@@ -221,10 +238,13 @@ public final class McrGame {
             public int turn() { return turn; }
             public void phase(ManualHandling.Stage stage) { changePhase(Phase.valueOf(stage.name())); }
             public void shuffled() {
-                wall = new McrWall(seed + WALL_SEED_STEP * handIndex, dealer(), stock, false);
+                wall = new McrWall(pendingWallSeed, dealer(), stock, false);
                 initialWall = wall.tiles();
             }
-            public void opened() { wall.open(seed + WALL_SEED_STEP * handIndex, dealer()); }
+            public void opened() {
+                wall.open(pendingOpeningSeed != 0L ? pendingOpeningSeed : TableSession.randomSeed(), dealer());
+                pendingOpeningSeed = 0L;
+            }
             public void packet(int seat, int count) {
                 var plan = McrWallLayout.initialDeal(opening());
                 int offset = dealOffset();
@@ -290,13 +310,14 @@ public final class McrGame {
 
     /** Starts the next hand only at HAND_END; otherwise returns false unchanged, including at MATCH_END. */
     public boolean nextHand() {
-        return nextHand(seed + WALL_SEED_STEP * (handIndex + 1));
+        return nextHand(TableSession.randomSeed(), 0L);
     }
 
-    boolean nextHand(long wallSeed) {
+    boolean nextHand(long wallSeed, long openingSeed) {
         if (phase != Phase.HAND_END) return false;
         handIndex++;
-        seed = wallSeed - WALL_SEED_STEP * handIndex;
+        pendingWallSeed = wallSeed;
+        pendingOpeningSeed = openingSeed;
         startHand(manual ? null : new McrWall(wallSeed, dealer(), stock));
         revision = Math.addExact(revision, 1);
         return true;
