@@ -47,8 +47,11 @@ class TimeControlTest {
     }
 
     @Test void chineseVariantsDiscardTheDrawnTileOnTimeoutAndSichuanPausesForExitVotes() {
+        var debug = new TableDebugSettings();
+        debug.seed = 31L;
         for (TableSession session : List.of(new McrSession(UUID.randomUUID(), 31),
             new SichuanSession(UUID.randomUUID(), 31), new TaiwanSession(UUID.randomUUID(), 31))) {
+            session.configureDebug(debug);
             for (int seat = 0; seat < 4; seat++) assertTrue(session.join(new UUID(2, seat), "Player " + seat, seat));
             UUID host = session.participants[0].id;
             assertTrue(session.configureClock(host, new TimeControl(0, 1)));

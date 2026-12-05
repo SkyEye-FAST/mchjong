@@ -19,8 +19,8 @@ class McrPersistenceTest {
         assertEquals(1, replay.handCount());
         assertEquals(header, replay.header());
 
-        for (var variant : List.of(MahjongVariant.RIICHI, MahjongVariant.MCR, MahjongVariant.SICHUAN, MahjongVariant.TAIWAN)) {
-            String saved = legacyFixture(variant.name().toLowerCase(java.util.Locale.ROOT) + "-table");
+        for (var variant : MahjongVariant.values()) {
+            String saved = legacyFixture(variant.key() + "-table");
             var restored = TableSessionCodec.restore(saved);
             assertEquals(variant, restored.variant());
             if (restored instanceof TaiwanSession taiwan) assertEquals(1, taiwan.save().completed().size());

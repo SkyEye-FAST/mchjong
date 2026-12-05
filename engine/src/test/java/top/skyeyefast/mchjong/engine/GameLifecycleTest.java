@@ -264,29 +264,6 @@ class GameLifecycleTest {
         assertFalse(game.view(game.players[0].member.id).actions().stream().anyMatch(a -> a.type() == RiichiAction.Type.SETTLEMENT_DONE));
     }
 
-    @Test void earlierSavesAndReplaysCanResumeAHandWithoutRecordedTransfers() {
-        var game = started(RiichiPreset.TENHOU_4, 209);
-        RiichiSettlement.abort(game, "nine_terminals");
-        var saved = JsonParser.parseString(TableSessionCodec.save(game.session)).getAsJsonObject();
-        var state = saved.getAsJsonObject("state");
-        state.getAsJsonObject("room").remove("settlement");
-        var hand = state.getAsJsonObject("game");
-        hand.remove("transfers");
-        hand.addProperty("presentedDecision", -1);
-        hand.addProperty("presentedSeats", 0);
-        hand.addProperty("skippedDecision", -1);
-        hand.addProperty("skippedSeats", 0);
-        for (var replay : saved.getAsJsonObject("replays").asMap().values()) {
-            replay.getAsJsonObject().getAsJsonObject("riichi").getAsJsonArray("hands")
-                .get(0).getAsJsonObject().remove("transfers");
-            assertEquals(1, ReplayCodec.decode(replay.toString(), ReplayMatch.class).handCount());
-        }
-        var restored = (RiichiSession) TableSessionCodec.restore(saved.toString());
-        assertEquals(RiichiView.Phase.HAND_END, restored.view(null).phase());
-        assertEquals(SettlementTiming.Stage.POINTS, restored.view(null).settlement().stage());
-        assertTrue(restored.view(null).transfers().isEmpty());
-    }
-
     @Test void settlementWaitCanBeSkippedWithServerIssuedActions() {
         RiichiGame game = started(RiichiPreset.TENHOU_4, 204);
         UUID player = game.players[0].member.id;

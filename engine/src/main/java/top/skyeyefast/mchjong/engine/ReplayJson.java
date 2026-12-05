@@ -71,8 +71,6 @@ final class ReplayJson {
     }
 
     static boolean requireFields(JsonElement value, Type type, BiConsumer<JsonElement, Type> requireFields) {
-        if (type == ReplayHand.class && value.isJsonObject() && !value.getAsJsonObject().has("transfers"))
-            value.getAsJsonObject().add("transfers", JsonNull.INSTANCE);
         if (type == SichuanReplayHand.Decision.class && value.isJsonObject() && value.getAsJsonObject().has("adjudication")) {
             var adjudication = value.getAsJsonObject().get("adjudication");
             if (!adjudication.isJsonPrimitive() || !adjudication.getAsJsonPrimitive().isBoolean())

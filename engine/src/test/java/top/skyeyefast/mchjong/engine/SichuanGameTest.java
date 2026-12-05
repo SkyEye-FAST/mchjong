@@ -78,7 +78,7 @@ class SichuanGameTest {
         assertEquals(MatchAutomation.DEFAULT, session.roomView(id(2)).automation());
         assertFalse(session.configureAutomation(id(1), session.tableId(), session.incarnation(), before.game().decision() - 1, MatchAutomation.Option.WIN, true));
         var preference = session.roomView(id(1)).automation();
-        session = SichuanCodec.restoreSession(SichuanCodec.saveSession(session));
+        session = (SichuanSession) TableSessionCodec.restore(TableSessionCodec.save(session));
         assertNull(session.roomView(id(1)).automation());
         session.synchronizeSeats(Map.of(id(0), 0, id(1), 1, id(2), 2, id(3), 3));
         assertEquals(preference, session.roomView(id(1)).automation());
@@ -734,7 +734,7 @@ class SichuanGameTest {
         assertTrue(session.answerExit(id(2), vote, false));
         for (int tick = 0; tick < 199; tick++) session.tick();
         assertEquals(clocks, session.save().clocks());
-        var restored = SichuanCodec.restoreSession(SichuanCodec.saveSession(session));
+        var restored = (SichuanSession) TableSessionCodec.restore(TableSessionCodec.save(session));
         assertEquals(1, restored.roomView(id(0)).settlement().ticks());
         assertEquals(1, restored.roomView(id(0)).settlement().skipped());
         restored.synchronizeSeats(Map.of(id(0), 0), java.util.Set.of(id(0), id(1), id(2), id(3)));
@@ -776,7 +776,7 @@ class SichuanGameTest {
         assertEquals(SettlementTiming.Stage.PRESENTATION, session.roomView(id(0)).settlement().stage());
         assertFalse(session.confirmNextHand(id(0), session.tableId(), session.incarnation(), session.game().decision()));
         var completed = session.save().game(); session.tick(); assertEquals(completed, session.save().game());
-        assertEquals(session.game().scores(), SichuanCodec.restoreSession(SichuanCodec.saveSession(session)).game().scores());
+        assertEquals(session.game().scores(), ((SichuanSession) TableSessionCodec.restore(TableSessionCodec.save(session))).game().scores());
     }
 
     private static UUID id(int seat) { return new UUID(42, seat + 1); }
