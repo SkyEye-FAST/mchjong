@@ -17,6 +17,9 @@ class ManualHandlingTest {
 
     private static RiichiGame game(RiichiPreset rules, boolean manual, boolean manualTimeout) {
         RiichiSession session = new RiichiSession(UUID.randomUUID(), rules, 8192);
+        var debug = new TableDebugSettings();
+        debug.seed = 8192L;
+        session.configureDebug(debug);
         assertTrue(session.configureEquipment(manual, Tile.set(rules.sanma(), rules.defaultRedFives())));
         for (int seat = 0; seat < rules.players(); seat++) {
             assertTrue(session.join(id(seat), "Player " + seat, seat));

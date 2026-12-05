@@ -60,6 +60,10 @@ public final class MchjongForge {
                     top.skyeyefast.mchjong.compat.patchouli.ManualGift.give(player);
             }
         });
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) -> {
+            if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)
+                top.skyeyefast.mchjong.config.ServerPresets.leave(player);
+        });
         MinecraftForge.EVENT_BUS.addListener((RegisterCommandsEvent event) ->
             top.skyeyefast.mchjong.world.TableCommands.register(event.getDispatcher()));
         var recipes = DeferredRegister.create(Registries.RECIPE_SERIALIZER, MahjongContent.MOD_ID);

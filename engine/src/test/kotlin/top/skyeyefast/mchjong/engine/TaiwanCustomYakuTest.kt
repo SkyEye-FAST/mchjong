@@ -124,7 +124,7 @@ class TaiwanCustomYakuTest {
         assertTrue(TaiwanReplayPlayback.samePosition(game.save(), TaiwanReplayPlayback.timeline(restored, 0).frames().last().state()))
         val roster = players.map { TableParticipant(it.id, it.name, it.bot, false, BotDifficulty.EASY, null, true) }
         val session = TaiwanSession.start(UUID(81,1), roster, 4, Tile.standard144Set(), rules)
-        val resumed = TaiwanCodec.restoreSession(TaiwanCodec.saveSession(session))
+        val resumed = TableSessionCodec.restore(TableSessionCodec.save(session)) as TaiwanSession
         assertEquals(session.save().rules(), resumed.save().rules())
         assertTrue(TaiwanReplayPlayback.samePosition(session.game().save(), resumed.game().save()))
     }

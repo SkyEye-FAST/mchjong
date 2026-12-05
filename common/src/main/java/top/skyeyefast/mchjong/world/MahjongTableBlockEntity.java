@@ -38,11 +38,32 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     private static final Logger LOGGER = LoggerFactory.getLogger("mchjong");
     private static final SecureRandom SEEDS = new SecureRandom();
     private static final java.util.Set<MahjongTableBlockEntity> TABLES = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    private record SentView(Object connection, long revision, WorldSettings.Policy policy, BotServiceState botState) {}
+    private static java.lang.ref.WeakReference<net.minecraft.server.MinecraftServer> cachedPlayersServer = new java.lang.ref.WeakReference<>(null);
+    private static int cachedPlayersTick = -1;
+    private static int cachedPlayersCount = -1;
+    private static java.util.Set<UUID> cachedPlayers = java.util.Set.of();
+
     private TableHost host;
     private byte[] unreadableSave;
     private int ticks;
     private long sentRevision = -1;
+    private long savedRevision = -1;
     private WorldSettings.Policy sentWorldPolicy;
+    private BotServiceState sentBotState;
+    private final java.util.Map<UUID, SentView> nearbyViews = new java.util.HashMap<>();
+    private TableSession preparedSession;
+    private boolean preparedLobby;
+    private long preparedRevision = -1;
+    private long preparedEquipmentVersion = -1;
+    private boolean preparedAutomatic;
+    private top.skyeyefast.mchjong.engine.WorldPolicy preparedPolicy;
+    private java.util.List<top.skyeyefast.mchjong.engine.ExternalBot> preparedBots;
+    private boolean preparedAvailable;
+    private java.util.List<top.skyeyefast.mchjong.engine.PreparationProblem> cachedProblems = java.util.List.of();
+    private TableEquipment.Stock cachedStock;
+    private int cachedRedOptions;
+    private boolean seatsSyncedOnce;
     private ClientTableState clientState;
     private BotServiceState clientBotService;
     private WorldSettings.Policy clientWorldPolicy;
@@ -112,7 +133,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         refreshParticipants(false);
         flushReplays();
         setChanged();
-        sentRevision = -1;
+        invalidateViews();
         return true;
     }
 
@@ -121,7 +142,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         if (session == null || !session.removeLobbyPlayer(player)) return false;
         refreshParticipants(false);
         setChanged();
-        sentRevision = -1;
+        invalidateViews();
         return true;
     }
 
@@ -184,23 +205,69 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
 
     private void installDebugMatch(TableHost replacement) {
         host = replacement;
+        invalidatePreparation();
+        invalidateViews();
         synchronizeEquipment();
         appearanceChanged();
         setChanged();
         publishNearbyViews();
     }
 
+    private void invalidatePreparation() {
+        preparedSession = null;
+        preparedRevision = -1;
+        preparedEquipmentVersion = -1;
+    }
+
+    private void invalidateViews() {
+        sentRevision = -1;
+        nearbyViews.clear();
+    }
+
     private TableHost serverHost() {
         if (level == null || level.isClientSide) throw new IllegalStateException("Private state accessed outside server");
         if (unreadableSave != null) return null;
         if (host == null) host = new TableHost(UUID.randomUUID(), SEEDS.nextLong());
-        host.session().configureDebug(TableDebugCommands.settings(level.getServer()));
-        var policy = WorldSettings.of(level.getServer()).policy();
-        if (host.prepare(equipment, automatic(), policy.gamePolicy())) appearanceChanged();
+        var session = host.session();
+        session.configureDebug(TableDebugCommands.settings(level.getServer()));
+        var policy = WorldSettings.of(level.getServer()).policy().gamePolicy();
+        boolean auto = automatic();
+        long eqVersion = equipment.version();
+        boolean lobby = session.lobby();
+        var externalBots = BotServiceClient.availableBots();
+        if (preparedSession != session || preparedLobby != lobby
+            || (lobby && preparedRevision != session.revision())
+            || preparedEquipmentVersion != eqVersion || preparedAutomatic != auto
+            || !policy.equals(preparedPolicy)
+            || (host.riichi() != null && !externalBots.equals(preparedBots))) {
+            var prepared = host.prepare(equipment, auto, policy);
+            if (prepared.appearanceChanged()) appearanceChanged();
+            cachedProblems = prepared.problems();
+            cachedStock = prepared.stock();
+            cachedRedOptions = equipment.redOptions();
+            preparedSession = host.session();
+            preparedLobby = preparedSession.lobby();
+            preparedRevision = preparedSession.revision();
+            preparedEquipmentVersion = equipment.version();
+            preparedAutomatic = auto;
+            preparedPolicy = policy;
+            preparedBots = externalBots;
+            preparedAvailable = host.available(equipment, cachedStock);
+        }
         synchronizeEquipment();
-        if (!host.available(equipment)) return null;
+        if (!preparedAvailable) return null;
         synchronizeSeats();
         return host;
+    }
+
+    TableEquipment.Stock cachedStock() {
+        serverHost();
+        return cachedStock;
+    }
+
+    int cachedRedOptions() {
+        serverHost();
+        return cachedRedOptions;
     }
 
     private RiichiGame serverGame() {
@@ -238,11 +305,31 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         } finally { syncingEquipment = false; }
     }
 
+    private static java.util.Set<UUID> connectedPlayers(net.minecraft.server.MinecraftServer server) {
+        int tick = server.getTickCount();
+        var list = server.getPlayerList().getPlayers();
+        if (cachedPlayersServer.get() == server && cachedPlayersTick == tick && cachedPlayersCount == list.size())
+            return cachedPlayers;
+        var connected = new java.util.HashSet<UUID>(Math.max((int) (list.size() / 0.75f) + 1, 16));
+        for (ServerPlayer player : list) connected.add(player.getUUID());
+        cachedPlayersServer = new java.lang.ref.WeakReference<>(server);
+        cachedPlayersTick = tick;
+        cachedPlayersCount = list.size();
+        cachedPlayers = java.util.Collections.unmodifiableSet(connected);
+        return cachedPlayers;
+    }
+
+    private static boolean hasOccupant(TableSession session) {
+        for (int seat = 0; seat < session.capacity(); seat++) if (session.occupied(seat)) return true;
+        return false;
+    }
+
     private void synchronizeSeats() {
         TableSession session = host.session();
+        if (seatsSyncedOnce && session.lobby() && !hasOccupant(session)) return;
+        seatsSyncedOnce = true;
         var mounted = new java.util.HashMap<UUID, Integer>();
-        var connected = new java.util.HashSet<UUID>();
-        for (ServerPlayer player : ((ServerLevel) level).getServer().getPlayerList().getPlayers()) connected.add(player.getUUID());
+        var connected = connectedPlayers(((ServerLevel) level).getServer());
         for (SeatEntity seat : level.getEntitiesOfClass(SeatEntity.class, new AABB(worldPosition).inflate(4))) {
             if (seat.tablePos().equals(worldPosition) && !seat.isRemoved()
                 && seat.getFirstPassenger() instanceof net.minecraft.world.entity.TamableAnimal companion) {
@@ -283,7 +370,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     /** Recipient-only, short-lived cue at the actual furniture; never moves or mounts a player. */
     private void tickSeatHints() {
         var session = host.session();
-        if (!session.lobby() || session.roomView(null).seating() != top.skyeyefast.mchjong.engine.RoomSeating.Stage.POSITIONING) {
+        if (!session.lobby() || session.seatingStage() != top.skyeyefast.mchjong.engine.RoomSeating.Stage.POSITIONING) {
             hintedSeats.clear(); seatHintEnds.clear(); return;
         }
         var serverLevel = (ServerLevel) level;
@@ -307,7 +394,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
 
     top.skyeyefast.mchjong.engine.TableRoomView projectedRoom(UUID viewer) {
         var room = host.session().roomView(viewer);
-        return room.withEquipmentProblems(room.lobby() ? equipment.preparationProblems(host.session(), automatic()) : java.util.List.of());
+        return room.withEquipmentProblems(room.lobby() ? cachedProblems : java.util.List.of());
     }
 
     public ClientTableState clientState() { return clientState; }
@@ -348,19 +435,42 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         table.tickSeatHints();
         table.flushReplays();
         var worldPolicy = WorldSettings.of(level.getServer()).policy();
-        if (host.session().revision() != table.sentRevision || !worldPolicy.equals(table.sentWorldPolicy) || table.ticks % 40 == 0) {
+        long revision = host.session().revision();
+        if (revision != table.savedRevision) {
             table.setChanged();
-            table.publishNearbyViews();
+            table.savedRevision = revision;
+        }
+        var botState = host.riichi() == null ? null : host.botState(host.riichi());
+        if (revision != table.sentRevision || !worldPolicy.equals(table.sentWorldPolicy)
+            || !java.util.Objects.equals(botState, table.sentBotState) || table.ticks % 40 == 0) {
+            table.publishNearbyViews(worldPolicy, botState);
         }
     }
 
     private void publishNearbyViews() {
+        var worldPolicy = WorldSettings.of(level.getServer()).policy();
+        var botState = host.riichi() == null ? null : host.botState(host.riichi());
+        publishNearbyViews(worldPolicy, botState);
+    }
+
+    private void publishNearbyViews(WorldSettings.Policy worldPolicy, BotServiceState botState) {
+        long revision = host.session().revision();
+        var nearby = new java.util.HashSet<UUID>();
         for (ServerPlayer player : ((ServerLevel) level).players()) {
-            if (player.distanceToSqr(worldPosition.getX() + 0.5, worldPosition.getY(), worldPosition.getZ() + 0.5) <= 24 * 24)
+            if (player.distanceToSqr(worldPosition.getX() + 0.5, worldPosition.getY(), worldPosition.getZ() + 0.5) > 24 * 24)
+                continue;
+            if (player.connection == null || !player.connection.isAcceptingMessages()) continue;
+            nearby.add(player.getUUID());
+            var current = new SentView(player.connection, revision, worldPolicy, botState);
+            if (!current.equals(nearbyViews.get(player.getUUID()))) {
                 sendView(player, false, false);
+                nearbyViews.put(player.getUUID(), current);
+            }
         }
-        sentRevision = host.session().revision();
-        sentWorldPolicy = WorldSettings.of(level.getServer()).policy();
+        nearbyViews.keySet().retainAll(nearby);
+        sentRevision = revision;
+        sentWorldPolicy = worldPolicy;
+        sentBotState = botState;
     }
 
     private boolean automaticPayments() {
@@ -462,8 +572,9 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     private void equipmentChanged() {
         debugPaymentChanges = null;
         debugPaymentRevision = -1;
+        invalidatePreparation();
         appearanceChanged();
-        sentRevision = -1;
+        invalidateViews();
     }
 
     public void openStorage(ServerPlayer player) {
@@ -533,8 +644,9 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         var removed = equipment.removeCloth();
         if (removed.isEmpty()) return false;
         give(player, removed);
+        invalidatePreparation();
         appearanceChanged();
-        sentRevision = -1;
+        invalidateViews();
         return true;
     }
 
@@ -549,8 +661,9 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         var previous = equipment.installCloth(stack);
         if (!player.isCreative()) stack.shrink(1);
         give(player, previous);
+        invalidatePreparation();
         appearanceChanged();
-        sentRevision = -1;
+        invalidateViews();
         return true;
     }
 
@@ -636,7 +749,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             return "message.mchjong.occupied";
         }
         setChanged();
-        sentRevision = -1;
+        invalidateViews();
         return null;
     }
 
@@ -680,7 +793,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             if (current.seat() == seat) {
                 if (session.join(player.getUUID(), player.getGameProfile().getName(), seat)) {
                     setChanged();
-                    sentRevision = -1;
+                    invalidateViews();
                     sendView(player, false, false);
                 }
                 return;
@@ -698,7 +811,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             return;
         }
         setChanged();
-        sentRevision = -1;
+        invalidateViews();
         sendView(player, false, false);
     }
 
@@ -740,7 +853,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             return false;
         }
         setChanged();
-        sentRevision = -1;
+        invalidateViews();
         return true;
     }
 
@@ -750,7 +863,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             && (current.allowsCompanionPlayers() || current.entityBot(companion))) {
             current.leaveEntityBot(companion);
             setChanged();
-            sentRevision = -1;
+            invalidateViews();
         }
     }
 
@@ -777,7 +890,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
                 && assigned >= 0 && level.getBlockState(TableGeometry.stool(worldPosition, assigned)).is(MahjongContent.STOOL);
             session.unseat(player, voluntary);
             setChanged();
-            sentRevision = -1;
+            invalidateViews();
         }
     }
 
@@ -801,9 +914,9 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     /** Applies an action by its index in the session's issued options. */
     public void tableAction(ServerPlayer player, TableActionPayload payload) {
         TableSession session = serverSession();
-        if (session == null || !authorizedPlayer(player)) return;
+        if (session == null || !session.tableId().equals(payload.tableId()) || !authorizedPlayer(player)) return;
         if (session.act(player.getUUID(), payload.tableId(), payload.incarnation(), payload.decision(), payload.actionIndex())) {
-            sentRevision = -1;
+            invalidateViews();
             setChanged();
         }
         sendView(player, false, false);
@@ -812,12 +925,12 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     /** Records the player's presentation acknowledgment or skip vote. */
     public void confirmNextHand(ServerPlayer player, NextHandPayload payload) {
         TableSession session = serverSession();
-        if (session == null || !authorizedPlayer(player)) return;
+        if (session == null || !session.tableId().equals(payload.tableId()) || !authorizedPlayer(player)) return;
         boolean accepted = payload.presented()
             ? session.acknowledgeSettlement(player.getUUID(), payload.tableId(), payload.incarnation(), payload.decision())
             : session.confirmNextHand(player.getUUID(), payload.tableId(), payload.incarnation(), payload.decision());
         if (accepted) {
-            sentRevision = -1;
+            invalidateViews();
             setChanged();
         }
         sendView(player, false, false);
@@ -825,14 +938,13 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
 
     public void actRoom(ServerPlayer player, TableRoomActionPayload payload) {
         TableSession session = serverSession();
-        if (session == null || player.serverLevel() != level || !player.isAlive() || player.isSpectator()
-            || authorizedViewer(player) == null) return;
+        if (session == null || !session.tableId().equals(payload.tableId()) || !authorizedPlayer(player)) return;
         var offered = session.roomView(player.getUUID()).actions();
         boolean leaving = payload.actionIndex() >= 0 && payload.actionIndex() < offered.size()
             && (offered.get(payload.actionIndex()).type() == top.skyeyefast.mchjong.engine.RoomAction.Type.LEAVE_ROOM
                 || offered.get(payload.actionIndex()).type() == top.skyeyefast.mchjong.engine.RoomAction.Type.KICK);
         if (session.actRoom(player.getUUID(), payload.tableId(), payload.incarnation(), payload.decision(), payload.actionIndex())) {
-            sentRevision = -1;
+            invalidateViews();
             setChanged();
             if (leaving) refreshParticipants(false);
         }
@@ -850,21 +962,21 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             || authorizedViewer(player) == null
             || !host.selectVariant(player.getUUID(), payload.incarnation(), payload.decision(), payload.variant())) return;
         serverHost();
-        sentRevision = -1;
+        invalidateViews();
         setChanged();
         sendView(player, false, true);
     }
 
     public void configureRules(ServerPlayer player, top.skyeyefast.mchjong.network.RiichiRulesPayload payload) {
         var current = participantSession(player);
+        if (current == null || !current.tableId().equals(payload.tableId())) return;
         var selection = payload.selection().resolve(MahjongVariant.RIICHI, id -> top.skyeyefast.mchjong.config.YakuSets.find(id, MahjongVariant.RIICHI));
         var rules = selection == null ? null : payload.rules(selection);
-        if (current != null && current.tableId().equals(payload.tableId())
-            && rules != null && equipment.canSupplyReds(rules.sanma(), rules.redFives())
+        if (rules != null && equipment.canSupplyReds(rules.sanma(), rules.redFives())
             && current.configureRules(player.getUUID(), payload.decision(), rules)) {
             serverRiichiSession(); // Recheck both physical boxes against the accepted rules before publishing readiness.
             setChanged();
-            sentRevision = -1;
+            invalidateViews();
             refreshParticipants(false);
         }
         sendView(player, false, true);
@@ -872,10 +984,10 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
 
     public void configureVisibility(ServerPlayer player, top.skyeyefast.mchjong.network.RiichiVisibilityPayload payload) {
         var current = participantSession(player);
-        if (current != null && current.tableId().equals(payload.tableId())
-            && current.configureHandVisibility(player.getUUID(), payload.decision(), payload.visibility())) {
+        if (current == null || !current.tableId().equals(payload.tableId())) return;
+        if (current.configureHandVisibility(player.getUUID(), payload.decision(), payload.visibility())) {
             setChanged();
-            sentRevision = -1;
+            invalidateViews();
             refreshParticipants(false);
         }
         sendView(player, false, true);
@@ -884,8 +996,9 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     public void configureRules(ServerPlayer player, MahjongVariant variant, UUID tableId, UUID incarnation, long decision,
                                Supplier<? extends TableRules> proposal) {
         var session = serverSession();
-        if (session == null || session.variant() != variant || !authorizedPlayer(player)) return;
-        if (session.tableId().equals(tableId) && session.incarnation().equals(incarnation) && decision == session.decision()) {
+        if (session == null || session.variant() != variant || !session.tableId().equals(tableId)
+            || !authorizedPlayer(player)) return;
+        if (session.incarnation().equals(incarnation) && decision == session.decision()) {
             var rules = proposal.get();
             if (rules != null && session.configureRules(player.getUUID(), decision, rules)) roomConfigurationChanged();
         }
@@ -895,8 +1008,9 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     public void configureClock(ServerPlayer player, MahjongVariant variant, UUID tableId, UUID incarnation, long decision,
                                TimeControl control) {
         var session = serverSession();
-        if (session == null || session.variant() != variant || !authorizedPlayer(player)) return;
-        if (session.tableId().equals(tableId) && session.incarnation().equals(incarnation)
+        if (session == null || session.variant() != variant || !session.tableId().equals(tableId)
+            || !authorizedPlayer(player)) return;
+        if (session.incarnation().equals(incarnation)
             && decision == session.decision() && session.configureClock(player.getUUID(), control)) roomConfigurationChanged();
         TableViewSenders.send(this, session, player, false, true);
     }
@@ -904,28 +1018,28 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     private void roomConfigurationChanged() {
         serverHost();
         setChanged();
-        sentRevision = -1;
+        invalidateViews();
         refreshParticipants(false);
     }
 
     public void reorderHand(ServerPlayer player, top.skyeyefast.mchjong.network.RiichiHandOrderPayload payload) {
         RiichiGame current = participantGame(player);
-        if (current != null && current.tableId().equals(payload.tableId())
-            && current.reorderHand(player.getUUID(), payload.decision(), payload.source(), payload.target(), payload.after())) {
+        if (current == null || !current.tableId().equals(payload.tableId())) return;
+        if (current.reorderHand(player.getUUID(), payload.decision(), payload.source(), payload.target(), payload.after())) {
             setChanged();
-            sentRevision = -1;
+            invalidateViews();
         }
         sendView(player, false, false);
     }
 
     public void sessionControl(ServerPlayer player, TableSessionControlPayload payload) {
-        TableSession session = player.serverLevel() == level && player.isAlive() && !player.isSpectator()
-            && (payload.operation() == TableSessionControlPayload.Operation.RESOLVE_LEAVE
-                || authorizedViewer(player) != null) ? serverSession() : null;
-        if (session == null || !session.tableId().equals(payload.tableId())) {
-            sendView(player, false, true);
-            return;
-        }
+        if (player.serverLevel() != level || !player.isAlive() || player.isSpectator()) return;
+        TableSession session = serverSession();
+        if (session == null || !session.tableId().equals(payload.tableId())) return;
+        boolean authorized = payload.operation() == TableSessionControlPayload.Operation.RESOLVE_LEAVE
+            ? session.leaveDecision(player.getUUID()) || authorizedViewer(player) != null
+            : authorizedViewer(player) != null;
+        if (!authorized) return;
         boolean changed = switch (payload.operation()) {
             case CONVENIENCE_HINTS -> session.configureConvenienceHints(player.getUUID(), payload.token(), payload.enabled());
             case MANUAL_TIMEOUT -> session.configureManualTimeout(player.getUUID(), payload.token(), payload.enabled());
@@ -937,7 +1051,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         if (changed) {
             refreshParticipants(payload.operation() == TableSessionControlPayload.Operation.REQUEST_EXIT);
             setChanged();
-            sentRevision = -1;
+            invalidateViews();
             flushReplays();
         } else if (payload.operation() == TableSessionControlPayload.Operation.REQUEST_EXIT) {
             player.displayClientMessage(Component.translatable("message.mchjong.exit_unavailable"), false);
@@ -947,27 +1061,20 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
 
     public void matchAutomation(ServerPlayer player, top.skyeyefast.mchjong.network.MatchAutomationPayload payload) {
         TableSession session = serverSession();
-        if (session == null || player.serverLevel() != level || !player.isAlive() || player.isSpectator()
-            || authorizedViewer(player) == null) {
-            sendView(player, false, true);
-            return;
-        }
+        if (session == null || !session.tableId().equals(payload.tableId()) || !authorizedPlayer(player)) return;
         boolean changed = session.configureAutomation(player.getUUID(), payload.tableId(), payload.incarnation(),
             payload.decision(), payload.option(), payload.enabled());
         if (changed) {
             refreshParticipants(false);
             setChanged();
-            sentRevision = -1;
+            invalidateViews();
         }
         sendView(player, false, true);
     }
 
     public void riichiControl(ServerPlayer player, RiichiControlPayload payload) {
         RiichiSession session = participantSession(player);
-        if (session == null || !session.tableId().equals(payload.tableId())) {
-            sendView(player, false, true);
-            return;
-        }
+        if (session == null || !session.tableId().equals(payload.tableId())) return;
         RiichiGame game = session.game();
         boolean changed = switch (payload.operation()) {
             case AUTO_SORT -> game != null && game.configureAutoPlay(player.getUUID(), payload.token(), top.skyeyefast.mchjong.engine.RiichiAutoPlay.Option.SORT, payload.enabled());
@@ -977,7 +1084,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         if (changed) {
             refreshParticipants(false);
             setChanged();
-            sentRevision = -1;
+            invalidateViews();
             flushReplays();
         }
         sendView(player, false, true);
@@ -996,16 +1103,22 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         super.saveAdditional(tag);
         equipment.save(tag);
         if (unreadableSave != null) tag.putByteArray("session", unreadableSave);
-        else if (host != null) tag.putByteArray("session", host.save().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        else if (host != null) {
+            tag.putByteArray("session", host.save().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            savedRevision = host.session().revision();
+        }
     }
 
     @Override public void load(CompoundTag tag) {
         super.load(tag);
         equipment.load(tag);
+        invalidatePreparation();
+        seatsSyncedOnce = false;
         if (tag.contains("boxes")) {
             host = null;
             unreadableSave = null;
-            sentRevision = -1;
+            invalidateViews();
+            savedRevision = -1;
         }
         if (tag.contains("session")) {
             byte[] saved = tag.getByteArray("session");
@@ -1015,14 +1128,19 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
                     .decode(java.nio.ByteBuffer.wrap(saved)).toString();
                 host = TableHost.restore(encoded);
                 unreadableSave = null;
+                invalidateViews();
+                savedRevision = host.session().revision();
             } catch (MahjongVariant.UnknownName missing) {
                 host = null;
                 unreadableSave = null;
-                sentRevision = -1;
+                invalidateViews();
+                savedRevision = -1;
                 LOGGER.warn("Dropped mahjong table session at {} for missing variant {}", worldPosition, missing.variantName());
             } catch (RuntimeException | java.nio.charset.CharacterCodingException error) {
                 unreadableSave = saved;
                 host = null;
+                invalidateViews();
+                savedRevision = -1;
                 LOGGER.error("Cannot load mahjong table at {}. Original save retained.", worldPosition, error);
             }
         }

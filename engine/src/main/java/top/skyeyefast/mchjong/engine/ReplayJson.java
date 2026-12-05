@@ -71,8 +71,12 @@ final class ReplayJson {
     }
 
     static boolean requireFields(JsonElement value, Type type, BiConsumer<JsonElement, Type> requireFields) {
-        if (type == ReplayHand.class && value.isJsonObject() && !value.getAsJsonObject().has("transfers"))
-            value.getAsJsonObject().add("transfers", JsonNull.INSTANCE);
+        if (type == SichuanReplayHand.Decision.class && value.isJsonObject() && value.getAsJsonObject().has("adjudication")) {
+            var adjudication = value.getAsJsonObject().get("adjudication");
+            if (!adjudication.isJsonPrimitive() || !adjudication.getAsJsonPrimitive().isBoolean())
+                throw new JsonParseException("Invalid Sichuan replay adjudication");
+            value.getAsJsonObject().remove("adjudication");
+        }
         if (type != ReplayMatch.class && type != ReplayMatch.Header.class) return false;
         boolean header = type == ReplayMatch.Header.class;
         var object = value.getAsJsonObject();

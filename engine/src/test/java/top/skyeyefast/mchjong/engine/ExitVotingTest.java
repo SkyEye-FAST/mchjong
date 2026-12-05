@@ -25,7 +25,7 @@ class ExitVotingTest {
         assertTrue(session.requestExit(HOST));
         int age = session.save().age();
         var clocks = session.save().clocks();
-        session = McrCodec.restoreSession(McrCodec.saveSession(session));
+        session = (McrSession) TableSessionCodec.restore(TableSessionCodec.save(session));
         session.synchronizeSeats(java.util.Map.of(HOST, 0, other, 1));
         for (int i = 0; i < 12; i++) session.tick();
         assertEquals(age, session.save().age());

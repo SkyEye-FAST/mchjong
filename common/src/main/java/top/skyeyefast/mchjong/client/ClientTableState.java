@@ -5,7 +5,6 @@ import java.util.Objects;
 import java.util.UUID;
 import top.skyeyefast.mchjong.engine.ExternalBot;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
-import top.skyeyefast.mchjong.engine.RiichiRoomSettings;
 import top.skyeyefast.mchjong.engine.TableRoomView;
 import top.skyeyefast.mchjong.engine.TimeControl;
 
@@ -53,9 +52,6 @@ public final class ClientTableState {
     public MahjongVariant variant() { return room.variant(); }
     public TableRoomView room() { return room; }
     public Snapshot snapshot() { return snapshot; }
-    public RiichiRoomSettings riichiSettings() {
-        return snapshot instanceof RiichiClientDefinition.Snapshot riichi ? riichi.settings() : null;
-    }
     public <T extends Snapshot> T snapshot(Class<T> type) { return type.isInstance(snapshot) ? type.cast(snapshot) : null; }
     public long ageMillis() { return Math.max(0, System.nanoTime() - receivedNanos) / 1_000_000L; }
 }

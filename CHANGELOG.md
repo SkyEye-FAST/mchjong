@@ -7,12 +7,28 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- Add `TableSession.seatingStage()` to the Variant API.
+
 ### Changed
 
 - Lower the minimum versions of Forge and JEI, and declare the supported Fabric API minimum.
+- Show cached or asynchronously resolved player skins in offline portraits on profiles, leaderboards, tables and replays.
+- Use a compact indicator and deposit panel in replays, and scale long names on immersive seat plates to fit.
+- Cap stored replays at 200 per player, clear deletion markers once completed matches are removed for all participants or after 30 days without a replay, and combine replay and statistics chunked transfers into one packet.
+- Offload replay reads, writes, and uncached profile reads onto the statistics worker thread, cache per-player replay index headers, keep only compact summary counters in the server statistics index, and avoid resending unchanged table views or rechecking unchanged equipment every tick.
 
 ### Fixed
 
+- In Riichi mahjong, assign Big Three Dragons and Big Four Winds liability only to the player who fed the completing dragon or wind set.
+- In Sichuan mahjong, no longer rule a player an active flower pig after a kong forces a void-suit draw that the player then discards.
+- Shuffle every hand from a fresh secure random seed, so walls cannot be predicted from earlier replays, and record the real Riichi mahjong wall in replays when debug seeds or rigged walls are used.
+- Ignore table requests from players who may not use the table instead of rebuilding and resending the table, and limit bot advice requests to one every half second per player.
+- Set aside an unreadable statistics archive instead of stopping statistics for the whole server, and keep the server starting when a server preset archive is invalid.
+- Keep the other client table settings when one saved setting cannot be read.
+- Let the host change the variant while experience is still owed to an offline player; that experience is no longer awarded.
+- Reduce rendering work for tables of Chinese-family variants and for computer player portraits, and retry a failed skin lookup after a minute.
 - On Forge, connect Patchouli, Touhou Little Maid seats and Ponder scenes again, and show the Create workshop Ponder scenes on both loaders when Create is installed.
 - Move scoring cards into a mahjong box with Shift-click, show the scoring-card markings in recipe viewers, and let broken oak or white furniture stack with crafted furniture again.
 

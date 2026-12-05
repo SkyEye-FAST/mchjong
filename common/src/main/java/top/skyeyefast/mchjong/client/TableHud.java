@@ -17,6 +17,7 @@ import top.skyeyefast.mchjong.item.TileMaterial;
 
 /** Shared player cards, presence, score, public hand summaries and focus presentation. */
 final class TableHud {
+    private static final float MIN_NAME_SCALE = 0.62f;
     /**
      * A seat plate: a groove in the seated view and a translucent plate over the immersive table; the viewer's plate
      * is red, and the seat whose turn it is has a brass frame.
@@ -82,13 +83,17 @@ final class TableHud {
         g.pose().translate(stripX + inset * unit, stripY + (stripHeight - (stripUnits - 2) * unit) / 2, 0);
         g.pose().scale(unit, unit, 1);
         int available = Math.max(0, Math.round(stripWidth / unit) - 2 * inset);
-        int nameSpace = available;
-        if (stacked || labelWidth == 0) {
-            MahjongUi.text(g, font, name, 0, 0, available, nameColor, true, true);
-        } else {
-            nameSpace = portraitFits ? Math.min(nameWidth, available - labelWidth - separation) : 0;
-            if (nameSpace < nameWidth && nameSpace < font.width("…")) nameSpace = 0;
-            if (nameSpace > 0) MahjongUi.text(g, font, name, 0, 0, nameSpace, nameColor, false, true);
+        boolean centered = stacked || labelWidth == 0;
+        int nameSpace = centered ? available : portraitFits ? Math.max(0, Math.min(nameWidth, available - labelWidth - separation)) : 0;
+        float nameScale = nameWidth == 0 ? 1 : Math.min(1, Math.max(MIN_NAME_SCALE, (float) nameSpace / nameWidth));
+        int textSpace = (int) Math.floor(nameSpace / nameScale + 0.0001f);
+        boolean shortened = nameWidth > textSpace;
+        if (nameSpace > 0) {
+            g.pose().pushPose();
+            g.pose().translate(0, (8 - 8 * nameScale) / 2, 0);
+            g.pose().scale(nameScale, nameScale, 1);
+            MahjongUi.text(g, font, name, 0, 0, textSpace, nameColor, centered, true);
+            g.pose().popPose();
         }
         if (labelWidth > 0) {
             int labelX = stacked ? (available - labelWidth) / 2 : nameSpace > 0 ? nameSpace + separation : 0;
@@ -105,7 +110,7 @@ final class TableHud {
             g.drawString(font, status, 0, 0, MahjongUi.TEXT, true);
             g.pose().popPose();
         }
-        return nameWidth > nameSpace;
+        return shortened;
     }
 
     static void text(Font font, GuiGraphics g, Component text, int x, int y, int width, int color, float scale) {

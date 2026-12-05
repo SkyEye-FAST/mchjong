@@ -337,30 +337,31 @@ class RoomSeatingTest {
             act(game, id(0), RoomAction.Type.BEGIN_SEATING);
             arriveAndReady(game);
             assertFalse(game.roomView(null).lobby());
+            int hostSeat = game.seatOf(id(0));
             var preference = new RiichiAutoPlay(false, false);
-            game.game().players[0].autoPlay = preference;
+            game.game().players[hostSeat].autoPlay = preference;
             long revision = game.revision();
             game.unseat(id(0));
             assertTrue(game.revision() > revision);
-            assertEquals(PlayerPresence.AWAY, game.roomView(null).seats().getFirst().presence());
+            assertEquals(PlayerPresence.AWAY, game.roomView(null).seats().get(hostSeat).presence());
             for (int tick = 1; tick < TableSession.AWAY_GRACE_TICKS; tick++) game.tick();
-            assertEquals(PlayerPresence.AWAY, game.roomView(null).seats().getFirst().presence());
-            assertFalse(game.join(id(0), "Host", 2));
-            game.synchronizeSeats(Map.of(id(0), 0, id(1), 1), java.util.Set.of(id(0), id(1)));
+            assertEquals(PlayerPresence.AWAY, game.roomView(null).seats().get(hostSeat).presence());
+            assertFalse(game.join(id(0), "Host", (hostSeat + 2) % preset.players()));
+            game.synchronizeSeats(Map.of(id(0), hostSeat, id(1), game.seatOf(id(1))), java.util.Set.of(id(0), id(1)));
             game.tick();
-            assertEquals(PlayerPresence.SEATED, game.roomView(null).seats().getFirst().presence());
-            assertEquals(preference, game.game().players[0].autoPlay);
+            assertEquals(PlayerPresence.SEATED, game.roomView(null).seats().get(hostSeat).presence());
+            assertEquals(preference, game.game().players[hostSeat].autoPlay);
             assertTrue(game.isHost(id(0)));
 
             game.unseat(id(0));
             for (int tick = 1; tick < TableSession.AWAY_GRACE_TICKS; tick++) game.tick();
             revision = game.revision();
-            assertEquals(PlayerPresence.AWAY, game.roomView(null).seats().getFirst().presence());
+            assertEquals(PlayerPresence.AWAY, game.roomView(null).seats().get(hostSeat).presence());
             game.tick();
             assertTrue(game.revision() > revision);
-            assertEquals(PlayerPresence.DISCONNECTED, game.roomView(null).seats().getFirst().presence());
-            assertEquals(0, game.seatOf(id(0)));
-            assertEquals(preference, game.game().players[0].autoPlay);
+            assertEquals(PlayerPresence.DISCONNECTED, game.roomView(null).seats().get(hostSeat).presence());
+            assertEquals(hostSeat, game.seatOf(id(0)));
+            assertEquals(preference, game.game().players[hostSeat].autoPlay);
             assertTrue(game.isHost(id(0)));
         }
     }

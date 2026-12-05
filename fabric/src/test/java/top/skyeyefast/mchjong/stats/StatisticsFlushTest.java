@@ -20,7 +20,6 @@ import top.skyeyefast.mchjong.engine.WorldPolicy;
 import top.skyeyefast.mchjong.engine.stats.LeaderboardView;
 import top.skyeyefast.mchjong.engine.stats.MatchSummary;
 import top.skyeyefast.mchjong.engine.stats.ProfileView;
-import top.skyeyefast.mchjong.network.StatisticsPayload;
 import top.skyeyefast.mchjong.replay.ReplayStore;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -84,12 +83,12 @@ class StatisticsFlushTest {
 
         var profile = index.profile(owner);
         assertTrue(Double.isNaN(profile.entries().getFirst().statistics().readyAtDrawRate()));
-        String json = StatisticsPayload.JSON.toJson(profile);
+        String json = StatisticsServer.JSON.toJson(profile);
         assertTrue(json.contains("\"readyAtDrawRate\":null"));
-        assertEquals(profile, StatisticsPayload.JSON.fromJson(json, ProfileView.class));
+        assertEquals(profile, StatisticsServer.JSON.fromJson(json, ProfileView.class));
 
         var leaderboard = index.leaderboard(MahjongVariant.MCR, 4, owner);
-        assertEquals(leaderboard, StatisticsPayload.JSON.fromJson(StatisticsPayload.JSON.toJson(leaderboard), LeaderboardView.class));
+        assertEquals(leaderboard, StatisticsServer.JSON.fromJson(StatisticsServer.JSON.toJson(leaderboard), LeaderboardView.class));
         assertEquals(1, leaderboard.boards().getFirst().own().position());
         assertTrue(leaderboard.boards().getFirst().entries().stream().allMatch(entry -> entry.position() == 1));
     }
@@ -168,5 +167,60 @@ class StatisticsFlushTest {
         assertTrue(index.ready());
         assertEquals(List.of(MatchSummary.of(match, owner)), store.load(owner).matches());
         assertEquals(owner, index.find("East"));
+    }
+
+    @Test void malformedArchiveIsQuarantinedWithoutStallingIndexOrFlush() throws Exception {
+        var session = pendingSession();
+        var match = session.pendingReplays().getFirst();
+        UUID owner = match.participants().getFirst().id();
+        UUID guest = match.participants().get(1).id();
+        Path statistics = Files.createDirectory(directory.resolve("statistics"));
+        Files.writeString(statistics.resolve(owner + ".json"), "{not json");
+        var store = new StatisticsStore(statistics, json);
+        var index = new StatisticsIndex(store);
+        var persistence = new StatisticsPersistence(directory, json, store, index, Runnable::run);
+
+        persistence.initialize();
+        assertTrue(index.ready());
+        assertNull(store.load(owner));
+        try (var archived = Files.list(statistics)) {
+            assertEquals(List.of(), archived.filter(p -> p.getFileName().toString().equals(owner + ".json")).toList());
+        }
+        try (var quarantined = Files.list(statistics)) {
+            assertEquals(1, quarantined.filter(p -> p.getFileName().toString().startsWith(owner + ".json.")
+                && p.getFileName().toString().endsWith(".invalid")).count());
+        }
+
+        Files.writeString(statistics.resolve(guest + ".json"), "{\"format\":1,\"name\":\"\",\"matches\":[]}");
+        assertFalse(persistence.flush(session, null));
+        persistence.drain();
+        assertTrue(persistence.flush(session, null));
+        assertFalse(session.hasPendingSideEffects());
+        assertEquals(List.of(MatchSummary.of(match, owner)), store.load(owner).matches());
+        assertEquals(List.of(MatchSummary.of(match, guest)), store.load(guest).matches());
+        try (var quarantined = Files.list(statistics)) {
+            assertEquals(1, quarantined.filter(p -> p.getFileName().toString().startsWith(guest + ".json.")
+                && p.getFileName().toString().endsWith(".invalid")).count());
+        }
+    }
+
+    @Test void loadsLegacy0120StatisticsArchiveAndBuildsProfile() throws Exception {
+        UUID player = new UUID(1, 1);
+        Path statistics = Files.createDirectory(directory.resolve("statistics"));
+        try (var input = StatisticsFlushTest.class.getResourceAsStream("/legacy-replays/statistics-archive.json")) {
+            Files.copy(java.util.Objects.requireNonNull(input), statistics.resolve(player + ".json"));
+        }
+        var store = new StatisticsStore(statistics, json);
+        var index = new StatisticsIndex(store);
+        var persistence = new StatisticsPersistence(directory, json, store, index, Runnable::run);
+        persistence.initialize();
+        assertTrue(index.ready());
+        var loaded = store.load(player);
+        assertNotNull(loaded);
+        assertEquals(1, loaded.matches().size());
+        var profile = index.profile(player);
+        assertNotNull(profile);
+        assertEquals(1, profile.totalMatches());
+        assertEquals("Player 0", profile.name());
     }
 }

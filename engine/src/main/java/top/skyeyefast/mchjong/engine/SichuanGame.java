@@ -9,12 +9,10 @@ import static top.skyeyefast.mchjong.engine.SichuanAction.Type.*;
 
 public final class SichuanGame {
     public enum Phase { SHUFFLE, BUILD_WALL, DEAL, VOIDING, TURN, REACTION, HAND_END, MATCH_END }
-    private static final long WALL_SEED_STEP = 0x9e3779b97f4a7c15L;
     private final SichuanRules rules;
     private SichuanWall wall;
     private SichuanWall.State initialOpening;
     private List<List<Integer>> initialHands;
-    private long nextWallSeed;
     private int handNumber = 1;
     private final List<Hand> completedHands = new ArrayList<>();
     private final Player[] players = new Player[4];
@@ -39,13 +37,9 @@ public final class SichuanGame {
     public SichuanGame(long seed) { this(seed, SichuanPreset.SBR_2025.config(), Tile.sichuanSet()); }
     public SichuanGame(long seed, SichuanRules rules, List<Integer> stock) { this(seed, rules, stock, false); }
     public SichuanGame(long seed, SichuanRules rules, List<Integer> stock, boolean manual) {
-        this(seed, rules, stock, manual, seed);
-    }
-    SichuanGame(long seed, SichuanRules rules, List<Integer> stock, boolean manual, long firstWallSeed) {
         this.rules = Objects.requireNonNull(rules);
         this.manual = manual;
-        nextWallSeed = seed + WALL_SEED_STEP;
-        startHand(new SichuanWall(firstWallSeed, 0, stock, rules.eastWestLongWall()));
+        startHand(new SichuanWall(seed, 0, stock, rules.eastWestLongWall()));
         validate();
     }
 
@@ -151,7 +145,7 @@ public final class SichuanGame {
 
     private SichuanGame(State state) {
         rules = state.rules(); wall = SichuanWall.restore(state.wall());
-        nextWallSeed = state.nextWallSeed(); handNumber = state.handNumber(); completedHands.addAll(state.completedHands());
+        handNumber = state.handNumber(); completedHands.addAll(state.completedHands());
         phase = state.phase(); revision = state.revision(); decision = state.decision(); turn = state.turn();
         focus = state.focus(); supplier = state.supplier(); pendingKong = state.pendingKong();
         replacementDraw = state.replacementDraw(); afterKong = state.afterKong(); kongLedgerStart = state.kongLedgerStart();
@@ -198,17 +192,16 @@ public final class SichuanGame {
         return SichuanSettlement.points(entries);
     }
     public boolean nextHand() {
-        return nextHand(nextWallSeed);
+        return nextHand(TableSession.randomSeed());
     }
     boolean nextHand(TableDebugSettings debug) {
-        return nextHand(debug.wallSeed(nextWallSeed, handNumber));
+        return nextHand(debug.wallSeed(TableSession.randomSeed(), handNumber));
     }
     private boolean nextHand(long wallSeed) {
         if (phase != Phase.HAND_END) return false;
         int nextDealer = result.nextDealer(dealer());
         handNumber++;
         startHand(new SichuanWall(wallSeed, nextDealer, Tile.sichuanSet(), rules.eastWestLongWall()));
-        nextWallSeed += WALL_SEED_STEP;
         changed(); validate(); return true;
     }
     public SichuanView view(int seat) { return SichuanView.project(this, seat, true); }
@@ -269,16 +262,6 @@ public final class SichuanGame {
     }
     private boolean activeFlowerPig(int seat) {
         return ledger.stream().anyMatch(entry -> entry.type() == SichuanSettlement.Type.FLOWER_PIG && entry.payer() == seat);
-    }
-    public boolean adjudicateActiveFlowerPig(int seat) {
-        if (seat < 0 || seat > 3 || ended() || phase == Phase.VOIDING || players[seat].won || activeFlowerPig(seat) || !activeFlowerPigViolation(seat)) return false;
-        transfer(SichuanSettlement.Type.FLOWER_PIG, seat, -1, rules.activeFlowerPigPenalty(), -1);
-        refundKongs(seat, 0);
-        if (phase == Phase.REACTION) {
-            responses[seat] = new SichuanAction(PASS);
-            if (responsesComplete()) resolveResponses();
-        }
-        changed(); return true;
     }
     private void offerCall(List<SichuanAction> actions, int seat, SichuanAction action) {
         if (!activeFlowerPig(seat)) { actions.add(action); return; }
@@ -542,17 +525,11 @@ public final class SichuanGame {
         if (player.won) return SichuanSettlement.DrawStatus.WON;
         boolean missing = player.melds.stream().anyMatch(meld -> meld.kind() / 9 == player.voidSuit)
             || player.hand.stream().anyMatch(tile -> Tile.kind(tile) / 9 == player.voidSuit);
-        if (activeFlowerPig(seat) || activeFlowerPigViolation(seat))
+        if (activeFlowerPig(seat))
             return SichuanSettlement.DrawStatus.ACTIVE_FLOWER_PIG;
         if (missing) return SichuanSettlement.DrawStatus.PASSIVE_FLOWER_PIG;
         return SichuanHandAnalyzer.readyValue(player.hand, player.melds, player.voidSuit, rules) > 0
             ? SichuanSettlement.DrawStatus.READY : SichuanSettlement.DrawStatus.NOT_READY;
-    }
-    private boolean activeFlowerPigViolation(int seat) {
-        var player = players[seat];
-        return player.melds.stream().anyMatch(meld -> meld.kind() / 9 == player.voidSuit)
-            || player.hand.stream().anyMatch(tile -> tile != player.drawn && Tile.kind(tile) / 9 == player.voidSuit)
-                && player.river.stream().anyMatch(discard -> Tile.kind(discard.tile()) / 9 != player.voidSuit);
     }
     private void changed() { revision = Math.addExact(revision, 1); decision = Math.addExact(decision, 1); }
 
@@ -560,7 +537,7 @@ public final class SichuanGame {
         validate();
         var submitted = new ArrayList<Response>();
         for (int seat = 0; seat < 4; seat++) if (responses[seat] != null) submitted.add(new Response(seat, responses[seat]));
-        return new State(State.FORMAT, rules, nextWallSeed, handNumber, completedHands, phase, revision, decision, turn, wall.save(),
+        return new State(State.FORMAT, rules, 0L, handNumber, completedHands, phase, revision, decision, turn, wall.save(),
             Arrays.stream(players).map(Player::save).toList(), focus, supplier, pendingKong,
             replacementDraw, afterKong, kongLedgerStart, submitted, wins, ledger, result, manual, handling.save());
     }

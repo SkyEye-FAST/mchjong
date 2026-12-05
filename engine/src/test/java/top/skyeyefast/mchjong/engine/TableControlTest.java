@@ -15,7 +15,7 @@ class TableControlTest {
         var session = activeMcr(game, human, 1);
         for (int i = 0; i < 6; i++) session.tick();
         var clocks = session.save().clocks();
-        session = McrCodec.restoreSession(McrCodec.saveSession(session));
+        session = (McrSession) TableSessionCodec.restore(TableSessionCodec.save(session));
         long decision = session.view(null).game().decision();
         for (int i = 0; i < 20; i++) session.tick();
         assertEquals(decision, session.view(null).game().decision(), "No seated human pauses bots too");

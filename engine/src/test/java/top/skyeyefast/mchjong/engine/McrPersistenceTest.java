@@ -19,8 +19,8 @@ class McrPersistenceTest {
         assertEquals(1, replay.handCount());
         assertEquals(header, replay.header());
 
-        for (var variant : List.of(MahjongVariant.RIICHI, MahjongVariant.MCR, MahjongVariant.SICHUAN, MahjongVariant.TAIWAN)) {
-            String saved = legacyFixture(variant.name().toLowerCase(java.util.Locale.ROOT) + "-table");
+        for (var variant : MahjongVariant.values()) {
+            String saved = legacyFixture(variant.key() + "-table");
             var restored = TableSessionCodec.restore(saved);
             assertEquals(variant, restored.variant());
             if (restored instanceof TaiwanSession taiwan) assertEquals(1, taiwan.save().completed().size());
@@ -100,8 +100,10 @@ class McrPersistenceTest {
             assertTrue(match.nextHand());
             assertFalse(match.winForbidden(0));
             assertEquals(-30, match.points(0));
+            assertEquals(2, match.handNumber());
+            assertEquals(1, match.dealer());
         }
-        assertSamePosition(game, restored);
+        assertEquals(game.penalties(), restored.penalties());
         roundTrip(restored);
     }
 
@@ -125,7 +127,7 @@ class McrPersistenceTest {
         roundTrip(restored);
     }
 
-    @Test void completedSelfDrawRestoresWithoutRepayingAndRetainsTheNextWallSeed() {
+    @Test void completedSelfDrawRestoresWithoutRepayingAndAdvancesToNextHand() {
         var game = fixed(8, new Fixture().hand(0, "19m19p19s1234567z1m").build());
         play(game, 0, WIN);
         var restored = roundTrip(game);
@@ -135,7 +137,9 @@ class McrPersistenceTest {
         rejected(json, object -> object.getAsJsonObject("result").addProperty("type", "unknown"));
         assertTrue(game.nextHand());
         assertTrue(restored.nextHand());
-        assertSamePosition(game, restored);
+        assertEquals(2, restored.handNumber());
+        assertEquals(1, restored.dealer());
+        for (int seat = 0; seat < 4; seat++) assertEquals(game.points(seat), restored.points(seat));
     }
 
     @Test void malformedOrInconsistentSavesAreRejectedWithoutChangingTheLiveGame() {

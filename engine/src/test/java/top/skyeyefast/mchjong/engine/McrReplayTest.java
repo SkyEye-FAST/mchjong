@@ -55,7 +55,7 @@ class McrReplayTest {
         session.synchronizeSeats(Map.of(id(0), 0, id(1), 1, id(2), 2, id(3), 3));
         for (int step = 0; step < 650 && session.view(id(0)).game().result() == null; step++) {
             if (step == 10) {
-                session = McrCodec.restoreSession(McrCodec.saveSession(session));
+                session = (McrSession) TableSessionCodec.restore(TableSessionCodec.save(session));
                 session.configureWorld(policy);
                 session.synchronizeSeats(Map.of(id(0), 0, id(1), 1, id(2), 2, id(3), 3));
             }
@@ -77,14 +77,14 @@ class McrReplayTest {
         }
         assertNotNull(session.view(id(0)).game().result());
         assertEquals(1, session.pendingReplays().size());
-        var restored = McrCodec.restoreSession(McrCodec.saveSession(session));
+        var restored = (McrSession) TableSessionCodec.restore(TableSessionCodec.save(session));
         assertEquals(1, restored.pendingReplays().size());
         var archived = restored.pendingReplays().getFirst();
         assertEquals(1, archived.handCount());
         McrReplayPlayback.timeline(archived, 0);
-        assertEquals(1, McrCodec.restoreSession(McrCodec.saveSession(restored)).pendingReplays().size());
+        assertEquals(1, TableSessionCodec.restore(TableSessionCodec.save(restored)).pendingReplays().size());
         restored.acknowledgeReplay(archived.id());
-        assertTrue(McrCodec.restoreSession(McrCodec.saveSession(restored)).pendingReplays().isEmpty());
+        assertTrue(TableSessionCodec.restore(TableSessionCodec.save(restored)).pendingReplays().isEmpty());
     }
 
     @Test @Timeout(20) void secondHandPlaybackUsesItsOwnOpeningAndCarriedPoints() {

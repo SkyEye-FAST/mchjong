@@ -64,7 +64,7 @@ class SichuanRoomSettingsTest {
         assertFalse(session.configureRules(id(0), decision, SichuanPreset.SBR_2025.config()));
         assertEquals(custom, session.roomSettings().rules());
         assertTrue(session.roomSettings().custom());
-        var restored = SichuanCodec.restoreSession(SichuanCodec.saveSession(session));
+        var restored = (SichuanSession) TableSessionCodec.restore(TableSessionCodec.save(session));
         assertEquals(session.roomSettings(), restored.roomSettings());
         assertNull(restored.view(id(0)));
         assertNotEquals(session.incarnation(), restored.incarnation());
@@ -74,7 +74,7 @@ class SichuanRoomSettingsTest {
         assertFalse(restored.configureRules(id(0), restored.decision(), SichuanPreset.SBR_2025.config()));
         assertEquals(playing, restored.save());
         assertEquals(custom, restored.view(null).game().rules());
-        var matchRestore = SichuanCodec.restoreSession(SichuanCodec.saveSession(restored));
+        var matchRestore = (SichuanSession) TableSessionCodec.restore(TableSessionCodec.save(restored));
         assertEquals(custom, matchRestore.roomSettings().rules());
         assertEquals(custom, matchRestore.game().rules());
         assertEquals(custom, matchRestore.view(null).game().rules());

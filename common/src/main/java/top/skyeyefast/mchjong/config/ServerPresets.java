@@ -27,10 +27,20 @@ public final class ServerPresets {
         directory = configDirectory;
         appearances.clear();
         voiceChoices.clear();
+        faces = new byte[0];
+        backs = new byte[0];
+        sticks = new byte[0];
+        voices = new byte[0];
+        sharedSticks = Map.of();
+        sharedVoices = java.util.Set.of();
+        monitor = null;
         ticks = 0;
-        try { monitor = new PresetDirectory(configDirectory.resolve("mchjong/server-presets")); }
-        catch (IOException failure) { throw new IllegalStateException("Cannot watch server presets", failure); }
-        reload(configDirectory);
+        try {
+            monitor = new PresetDirectory(configDirectory.resolve("mchjong/server-presets"));
+            reload(configDirectory);
+        } catch (IOException | RuntimeException failure) {
+            com.mojang.logging.LogUtils.getLogger().error("Cannot load server presets", failure);
+        }
     }
 
     public static void tick(net.minecraft.server.MinecraftServer server) {
@@ -92,7 +102,7 @@ public final class ServerPresets {
         ResourceLocation publicId = sharedSticks.containsKey(requested) || BuiltinPresets.STICKS.contains(requested)
             ? requested : DEFAULT_PRESET;
         String name = player.getGameProfile().getName();
-        appearances.put(name, publicId);
+        if (publicId.equals(appearances.put(name, publicId))) return;
         var payload = new top.skyeyefast.mchjong.network.StickAppearancePayload(name, publicId);
         for (var target : player.serverLevel().getServer().getPlayerList().getPlayers())
             target.connection.send(PayloadPackets.clientbound(payload));
@@ -105,5 +115,11 @@ public final class ServerPresets {
         var payload = new top.skyeyefast.mchjong.network.VoiceAppearancePayload(name, publicId);
         for (var target : player.serverLevel().getServer().getPlayerList().getPlayers())
             target.connection.send(PayloadPackets.clientbound(payload));
+    }
+
+    public static void leave(ServerPlayer player) {
+        String name = player.getGameProfile().getName();
+        appearances.remove(name);
+        voiceChoices.remove(name);
     }
 }

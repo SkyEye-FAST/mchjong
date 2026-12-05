@@ -14,6 +14,8 @@ class SichuanGameTest {
     private static final String WAIT = "1m 2m 3m 4m 5m 6m 1p 2p 3p 4p 5p 6p 9p";
 
     @Test void manualDealsReachTheAutomaticPositionAcrossRestoresAndHands() {
+        var debug = new TableDebugSettings();
+        debug.seed = 41L;
         for (var preset : SichuanPreset.values()) {
             var automatic = new SichuanGame(41, preset.config(), Tile.sichuanSet());
             var manual = new SichuanGame(41, preset.config(), Tile.sichuanSet(), true);
@@ -39,8 +41,8 @@ class SichuanGameTest {
                 for (var key : List.of("revision", "decision", "manual", "handling")) { expected.remove(key); position.remove(key); }
                 assertEquals(expected, position);
                 if (manual.phase() == SichuanGame.Phase.HAND_END) {
-                    assertTrue(automatic.nextHand());
-                    assertTrue(manual.nextHand());
+                    assertTrue(automatic.nextHand(debug));
+                    assertTrue(manual.nextHand(debug));
                     continue;
                 }
                 var current = automatic;
@@ -76,7 +78,7 @@ class SichuanGameTest {
         assertEquals(MatchAutomation.DEFAULT, session.roomView(id(2)).automation());
         assertFalse(session.configureAutomation(id(1), session.tableId(), session.incarnation(), before.game().decision() - 1, MatchAutomation.Option.WIN, true));
         var preference = session.roomView(id(1)).automation();
-        session = SichuanCodec.restoreSession(SichuanCodec.saveSession(session));
+        session = (SichuanSession) TableSessionCodec.restore(TableSessionCodec.save(session));
         assertNull(session.roomView(id(1)).automation());
         session.synchronizeSeats(Map.of(id(0), 0, id(1), 1, id(2), 2, id(3), 3));
         assertEquals(preference, session.roomView(id(1)).automation());
@@ -431,10 +433,8 @@ class SichuanGameTest {
         players.set(3, new SichuanPlayerState(pig.hand(), pig.melds(), List.of(discarded), pig.voidSuit(), false, pig.drawn(), -1, Tile.ABSENT));
         game = SichuanGame.restore(copy(state, players, state.wall()));
         choose(game, 0, DISCARD, Tile.parseKind("8p")); passAll(game);
-        assertEquals(SichuanSettlement.DrawStatus.ACTIVE_FLOWER_PIG, game.result().drawStatus().get(3));
-        assertEquals(1, game.result().ledger().stream().filter(entry -> entry.type() == SichuanSettlement.Type.FLOWER_PIG
-            && entry.amount() == 24 && entry.recipient() == -1).count());
-        assertEquals(-24, game.result().deltas().stream().mapToInt(Integer::intValue).sum());
+        assertEquals(SichuanSettlement.DrawStatus.PASSIVE_FLOWER_PIG, game.result().drawStatus().get(3));
+        assertTrue(game.result().ledger().stream().noneMatch(entry -> entry.type() == SichuanSettlement.Type.FLOWER_PIG));
 
         var kong = position(new int[]{2, 2, 2, 2}, false, "9m 9m 9m 9m", "", "", "");
         choose(kong, 0, CONCEALED_KONG, 8); choose(kong, 0, DRAW, -1);
@@ -599,22 +599,27 @@ class SichuanGameTest {
         assertEquals(4, score.value());
     }
 
-    @Test void maximumReadyValueExcludesWinCircumstancesAndSanctionedReadyPigCannotCollect() {
+    @Test void maximumReadyValueExcludesWinCircumstancesAndCongenitalVoidTileAfterKongRemainsPassivePig() {
         var stock = new ArrayList<>(Tile.sichuanSet());
         var hand = take(stock, "1m 1m 2m 2m 3m 3m 4m 4m 5p 5p 6p 6p 7p");
         assertEquals(4, SichuanHandAnalyzer.readyValue(hand, List.of(), 2, SichuanPreset.SBR_2025.config()));
-        var game = position(new int[]{2, 2, 2, 2}, true,
-            "1m 2m 3m 4m 5m 6m 1p 2p 3p 4p 5p 6p 9p 9s", WAIT, "", "");
-        assertFalse(game.adjudicateActiveFlowerPig(1));
-        assertTrue(game.adjudicateActiveFlowerPig(0));
-        assertFalse(game.adjudicateActiveFlowerPig(0));
-        game = SichuanCodec.restore(SichuanCodec.save(game));
-        choose(game, 0, DISCARD, Tile.parseKind("9s")); passAll(game);
-        assertEquals(SichuanSettlement.DrawStatus.ACTIVE_FLOWER_PIG, game.result().drawStatus().get(0));
-        assertEquals(1, game.result().ledger().stream().filter(entry -> entry.type() == SichuanSettlement.Type.FLOWER_PIG).count());
-        assertTrue(game.result().ledger().stream().noneMatch(entry -> entry.type() == SichuanSettlement.Type.READY_PAYMENT
-            && (entry.payer() == 0 || entry.recipient() == 0)));
-        assertEquals(-24, game.result().deltas().stream().mapToInt(Integer::intValue).sum());
+        var game = position(new int[]{2, 2, 2, 2}, false,
+            "1m 4p 4p 4p 4p 2m 3m 5m 6m 7m 1p 2p 3p 6p", "", "", "");
+        choose(game, 0, DISCARD, Tile.parseKind("1m")); passAll(game);
+        for (int seat = 1; seat < 4; seat++) {
+            choose(game, seat, DRAW, -1);
+            int drawn = game.save().players().get(seat).drawn();
+            choose(game, seat, DISCARD, Tile.kind(drawn)); passAll(game);
+        }
+        game = nextDraw(game, Tile.parseKind("5s"));
+        choose(game, 0, DRAW, -1);
+        game = nextDraw(game, Tile.parseKind("7s"));
+        choose(game, 0, CONCEALED_KONG, Tile.parseKind("4p"));
+        choose(game, 0, DRAW, -1);
+        game = emptyWall(game);
+        choose(game, 0, DISCARD, Tile.parseKind("5s")); passAll(game);
+        assertEquals(SichuanSettlement.DrawStatus.PASSIVE_FLOWER_PIG, game.result().drawStatus().get(0));
+        assertTrue(game.result().ledger().stream().noneMatch(entry -> entry.type() == SichuanSettlement.Type.FLOWER_PIG));
     }
 
     @Test void drawWaitsListEveryCompletionAndRejectHandsHoldingTheVoidSuit() {
@@ -657,7 +662,6 @@ class SichuanGameTest {
         var restored = SichuanCodec.restore(SichuanCodec.save(game));
         long oldDecision = restored.decision();
         assertTrue(restored.nextHand()); assertTrue(game.nextHand());
-        assertEquals(game.save().wall(), restored.save().wall());
         assertEquals(2, restored.handNumber()); assertEquals(1, restored.dealer());
         assertEquals(List.of(13, 14, 13, 13), restored.save().players().stream().map(player -> player.hand().size()).toList());
         assertEquals(points, restored.scores());
@@ -730,7 +734,7 @@ class SichuanGameTest {
         assertTrue(session.answerExit(id(2), vote, false));
         for (int tick = 0; tick < 199; tick++) session.tick();
         assertEquals(clocks, session.save().clocks());
-        var restored = SichuanCodec.restoreSession(SichuanCodec.saveSession(session));
+        var restored = (SichuanSession) TableSessionCodec.restore(TableSessionCodec.save(session));
         assertEquals(1, restored.roomView(id(0)).settlement().ticks());
         assertEquals(1, restored.roomView(id(0)).settlement().skipped());
         restored.synchronizeSeats(Map.of(id(0), 0), java.util.Set.of(id(0), id(1), id(2), id(3)));
@@ -772,7 +776,7 @@ class SichuanGameTest {
         assertEquals(SettlementTiming.Stage.PRESENTATION, session.roomView(id(0)).settlement().stage());
         assertFalse(session.confirmNextHand(id(0), session.tableId(), session.incarnation(), session.game().decision()));
         var completed = session.save().game(); session.tick(); assertEquals(completed, session.save().game());
-        assertEquals(session.game().scores(), SichuanCodec.restoreSession(SichuanCodec.saveSession(session)).game().scores());
+        assertEquals(session.game().scores(), ((SichuanSession) TableSessionCodec.restore(TableSessionCodec.save(session))).game().scores());
     }
 
     private static UUID id(int seat) { return new UUID(42, seat + 1); }

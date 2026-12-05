@@ -6,14 +6,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParseException;
 import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonSerializer;
-import com.google.gson.stream.JsonReader;
-import com.google.gson.stream.JsonToken;
-import java.io.IOException;
-import java.io.StringReader;
-import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Set;
@@ -38,7 +32,6 @@ public final class TableSessionCodec {
             return new JsonPrimitive(match.id().toString());
         }).create();
         var state = definition.saveTable(session, compact);
-        checkStateSize(state);
 
         var envelope = new JsonObject();
         envelope.addProperty("format", FORMAT);
@@ -47,12 +40,14 @@ public final class TableSessionCodec {
         var replays = new JsonObject();
         histories.forEach((id, match) -> replays.add(id.toString(), full.toJsonTree(match)));
         envelope.add("replays", replays);
-        return JSON.toJson(envelope);
+        String encoded = JSON.toJson(envelope);
+        if (encoded.length() > MAX_CHARS) throw new IllegalArgumentException("Table session exceeds its size limit");
+        return encoded;
     }
 
     public static TableSession restore(String encoded) {
         try {
-            return restoreEnvelope(parse(encoded).getAsJsonObject());
+            return restoreEnvelope(StrictJson.parseObject(encoded, MAX_CHARS));
         } catch (MahjongVariant.UnknownName missing) {
             throw missing;
         } catch (RuntimeException invalid) {
@@ -69,7 +64,6 @@ public final class TableSessionCodec {
         if (!name.isJsonPrimitive() || !name.getAsJsonPrimitive().isString())
             throw new IllegalArgumentException("Invalid table variant name");
         var state = envelope.getAsJsonObject("state");
-        checkStateSize(state);
         MahjongVariant variant = MahjongVariant.valueOf(name.getAsString());
         return restoreState(envelope, state, variant);
     }
@@ -86,27 +80,15 @@ public final class TableSessionCodec {
         }
     }
 
-    private static void checkStateSize(JsonObject state) {
-        if (JSON.toJson(state).length() > MAX_CHARS) throw new IllegalArgumentException("Table session exceeds its size limit");
-    }
-
-    /** Earlier saves stored settlement progress in the variant's state. Resume the result with the shared clock. */
-    static void restoreSettlementFields(JsonElement value, Class<?> type) {
+    /** Upgrades 0.12.0 Riichi saves that predate initial wall recording in active hands. */
+    static void restoreLegacyFields(JsonElement value) {
         var state = value.getAsJsonObject();
-        if (!state.has("room") || !state.get("room").isJsonObject()) return;
-        var room = state.getAsJsonObject("room");
-        if (room.has("settlement")) return;
-        room.add("settlement", JsonNull.INSTANCE);
-        if (type != RiichiSession.State.class) {
-            state.remove("confirmed");
-        } else if (state.has("game") && state.get("game").isJsonObject()) {
-            var game = state.getAsJsonObject("game");
-            game.remove("presentedDecision");
-            game.remove("presentedSeats");
-            game.remove("skippedDecision");
-            game.remove("skippedSeats");
-            if (!game.has("transfers")) game.add("transfers", new JsonArray());
-        }
+        if (!state.has("game") || !state.get("game").isJsonObject()) return;
+        var game = state.getAsJsonObject("game");
+        if (game.has("wall") && game.get("wall").isJsonObject() && !game.getAsJsonObject("wall").has("initialTiles"))
+            game.getAsJsonObject("wall").add("initialTiles", JsonNull.INSTANCE);
+        if (game.has("recorder") && game.get("recorder").isJsonObject() && !game.getAsJsonObject("recorder").has("wall"))
+            game.getAsJsonObject("recorder").add("wall", JsonNull.INSTANCE);
     }
 
     private static void restoreHistory(JsonObject state, VariantDefinition definition, JsonObject histories) {
@@ -132,40 +114,5 @@ public final class TableSessionCodec {
             throw new IllegalArgumentException("Missing table replay history");
         used.add(id);
         return replay;
-    }
-
-    private static JsonElement parse(String encoded) {
-        if (encoded == null || encoded.isEmpty())
-            throw new IllegalArgumentException("Invalid table save size");
-        try (var reader = new JsonReader(new StringReader(encoded))) {
-            reader.setLenient(false);
-            if (reader.peek() != JsonToken.BEGIN_OBJECT) throw new JsonParseException("Expected a table save object");
-            var names = new ArrayDeque<Set<String>>();
-            while (reader.peek() != JsonToken.END_DOCUMENT) {
-                switch (reader.peek()) {
-                    case BEGIN_OBJECT, BEGIN_ARRAY -> {
-                        if (names.size() >= 32) throw new JsonParseException("Table save nested too deeply");
-                        if (reader.peek() == JsonToken.BEGIN_OBJECT) reader.beginObject();
-                        else reader.beginArray();
-                        names.push(new HashSet<>());
-                    }
-                    case END_OBJECT, END_ARRAY -> {
-                        if (reader.peek() == JsonToken.END_OBJECT) reader.endObject();
-                        else reader.endArray();
-                        names.pop();
-                    }
-                    case NAME -> {
-                        if (!names.element().add(reader.nextName())) throw new JsonParseException("Duplicate table save field");
-                    }
-                    case STRING, NUMBER -> reader.nextString();
-                    case BOOLEAN -> reader.nextBoolean();
-                    case NULL -> reader.nextNull();
-                    default -> throw new JsonParseException("Unexpected table save token");
-                }
-            }
-            return JSON.fromJson(encoded, JsonObject.class);
-        } catch (IOException | JsonParseException invalid) {
-            throw new IllegalArgumentException("Invalid table session save", invalid);
-        }
     }
 }

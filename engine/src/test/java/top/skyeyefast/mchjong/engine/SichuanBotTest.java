@@ -204,13 +204,13 @@ class SichuanBotTest {
         discard(game, "9p");
         var session = active(game, 1);
         var clocks = session.save().clocks();
-        session = SichuanCodec.restoreSession(SichuanCodec.saveSession(session));
+        session = (SichuanSession) TableSessionCodec.restore(TableSessionCodec.save(session));
         session.synchronizeSeats(Map.of(HUMAN, 0));
         for (int tick = 0; tick < 12; tick++) session.tick();
         assertEquals(List.of(1, 2, 3), session.game().result().wins().stream().map(SichuanSettlement.Win::seat).toList());
         assertEquals(clocks, session.save().clocks());
         assertEquals(SettlementTiming.Stage.PRESENTATION, session.roomView(HUMAN).settlement().stage());
-        session = SichuanCodec.restoreSession(SichuanCodec.saveSession(session));
+        session = (SichuanSession) TableSessionCodec.restore(TableSessionCodec.save(session));
         session.synchronizeSeats(Map.of(HUMAN, 0));
         var end = session.view(HUMAN);
         assertTrue(session.acknowledgeSettlement(HUMAN, session.tableId(), end.incarnation(), end.game().decision()));

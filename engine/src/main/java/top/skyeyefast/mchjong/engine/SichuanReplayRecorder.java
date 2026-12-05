@@ -33,35 +33,29 @@ public final class SichuanReplayRecorder {
         return new State(initial.number(), initial.initialPoints(), initial.opening(), initial.initialHands(), decisions, events);
     }
     public void accepted(SichuanGame.State before, int seat, List<SichuanAction> options, int selected, SichuanGame after) {
-        var choice = new SichuanReplayHand.Decision(seat, options, selected, false);
-        decisions.add(choice); events.addAll(effects(before, choice, after.save(), decisions.size()));
-    }
-    public void adjudicated(SichuanGame.State before, int seat, SichuanGame after) {
-        var choice = new SichuanReplayHand.Decision(seat, List.of(), -1, true);
+        var choice = new SichuanReplayHand.Decision(seat, options, selected);
         decisions.add(choice); events.addAll(effects(before, choice, after.save(), decisions.size()));
     }
     static List<SichuanReplayHand.Event> effects(SichuanGame.State before, SichuanReplayHand.Decision choice,
                                                SichuanGame.State after, int cursor) {
         var events = new ArrayList<SichuanReplayHand.Event>();
         int seat = choice.seat();
-        if (!choice.adjudication()) {
-            var action = choice.options().get(choice.selected());
-            var kind = switch (action.type()) {
-                case VOID_SUIT -> VOID_SUIT;
-                case DRAW -> DRAW;
-                case DISCARD -> DISCARD;
-                case ADDED_KONG -> ADDED_KONG;
-                case PASS -> PASS;
-                case PUNG, DISCARD_KONG, CONCEALED_KONG, WIN -> RESPONSE;
-                // Recording starts after an ordinary table's deal.
-                case SHUFFLE, BUILD_WALL, PICK_UP_DICE, ROLL_DICE, TAKE_PACKET -> throw new IllegalStateException("Dealing is not recorded");
-            };
-            int tile = action.tiles().isEmpty() ? Tile.ABSENT : action.tiles().get(0);
-            if (kind == DRAW) for (int slot = 0; slot < 108; slot++)
-                if (before.wall().slots().get(slot) >= 0 && after.wall().slots().get(slot) == Tile.ABSENT)
-                    tile = before.wall().slots().get(slot);
-            events.add(new SichuanReplayHand.Event(kind, cursor, seat, tile, -1));
-        }
+        var action = choice.options().get(choice.selected());
+        var kind = switch (action.type()) {
+            case VOID_SUIT -> VOID_SUIT;
+            case DRAW -> DRAW;
+            case DISCARD -> DISCARD;
+            case ADDED_KONG -> ADDED_KONG;
+            case PASS -> PASS;
+            case PUNG, DISCARD_KONG, CONCEALED_KONG, WIN -> RESPONSE;
+            // Recording starts after an ordinary table's deal.
+            case SHUFFLE, BUILD_WALL, PICK_UP_DICE, ROLL_DICE, TAKE_PACKET -> throw new IllegalStateException("Dealing is not recorded");
+        };
+        int tile = action.tiles().isEmpty() ? Tile.ABSENT : action.tiles().get(0);
+        if (kind == DRAW) for (int slot = 0; slot < 108; slot++)
+            if (before.wall().slots().get(slot) >= 0 && after.wall().slots().get(slot) == Tile.ABSENT)
+                tile = before.wall().slots().get(slot);
+        events.add(new SichuanReplayHand.Event(kind, cursor, seat, tile, -1));
         if (before.phase() == SichuanGame.Phase.VOIDING && after.phase() != SichuanGame.Phase.VOIDING)
             events.add(new SichuanReplayHand.Event(VOID_SUITS, cursor, seat, Tile.ABSENT, -1));
         for (int owner = 0; owner < 4; owner++) {

@@ -10,7 +10,7 @@ final class ForgeNetworking {
 
     static void register() {
         var channel = NetworkRegistry.ChannelBuilder.named(ResourceIds.of("mchjong", "play"))
-            .networkProtocolVersion(() -> "25").clientAcceptedVersions("25"::equals).serverAcceptedVersions("25"::equals).simpleChannel();
+            .networkProtocolVersion(() -> "26").clientAcceptedVersions("26"::equals).serverAcceptedVersions("26"::equals).simpleChannel();
         channel.messageBuilder(VoiceChoicePayload.class, 0, NetworkDirection.PLAY_TO_SERVER)
             .encoder(VoiceChoicePayload::write).decoder(VoiceChoicePayload::decode).consumerMainThread((payload, context) -> {
                 if (context.get().getSender() != null) payload.handle(context.get().getSender());
@@ -84,9 +84,12 @@ final class ForgeNetworking {
         channel.messageBuilder(TableViewPayload.class, 20, NetworkDirection.PLAY_TO_CLIENT)
             .encoder(TableViewPayload::write).decoder(TableViewPayload::decode)
             .consumerMainThread((payload, context) -> TablePayloadVariants.receive(payload)).add();
-        channel.messageBuilder(ReplayPayload.class, 22, NetworkDirection.PLAY_TO_CLIENT)
-            .encoder(ReplayPayload::write).decoder(ReplayPayload::decode)
-            .consumerMainThread((payload, context) -> top.skyeyefast.mchjong.client.ClientReplays.receive(payload)).add();
+        channel.messageBuilder(ChunkedPayload.class, 22, NetworkDirection.PLAY_TO_CLIENT)
+            .encoder(ChunkedPayload::write).decoder(ChunkedPayload::decode)
+            .consumerMainThread((payload, context) -> {
+                if (payload.kind().statistics()) top.skyeyefast.mchjong.client.ClientStatistics.receive(payload);
+                else top.skyeyefast.mchjong.client.ClientReplays.receive(payload);
+            }).add();
         channel.messageBuilder(PresetBundlePayload.class, 23, NetworkDirection.PLAY_TO_CLIENT)
             .encoder(PresetBundlePayload::write).decoder(PresetBundlePayload::decode)
             .consumerMainThread((payload, context) -> top.skyeyefast.mchjong.client.TileFacePresets.receive(payload)).add();
@@ -100,9 +103,6 @@ final class ForgeNetworking {
         channel.messageBuilder(YakuSetsPayload.class, 30, NetworkDirection.PLAY_TO_CLIENT)
             .encoder(YakuSetsPayload::write).decoder(YakuSetsPayload::decode)
             .consumerMainThread((payload, context) -> top.skyeyefast.mchjong.client.ClientYakuSets.receive(payload)).add();
-        channel.messageBuilder(StatisticsPayload.class, 31, NetworkDirection.PLAY_TO_CLIENT)
-            .encoder(StatisticsPayload::write).decoder(StatisticsPayload::decode)
-            .consumerMainThread((payload, context) -> top.skyeyefast.mchjong.client.ClientStatistics.receive(payload)).add();
         channel.messageBuilder(VariantListPayload.class, 32, NetworkDirection.PLAY_TO_CLIENT)
             .encoder(VariantListPayload::write).decoder(VariantListPayload::decode)
             .consumerMainThread((payload, context) ->

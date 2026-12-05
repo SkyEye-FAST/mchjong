@@ -77,7 +77,7 @@ public record TableCanvas(int screenWidth, int screenHeight, boolean immersive) 
     static int sideStripHeight() { return (labelsOnCards() ? 2 : 1) * NAME_STRIP; }
 
     private static int rowWidth() {
-        return units(PORTRAIT + 2 + (labelsOnCards() ? VIEWER_SEAT_WIDTH : SEAT_WIDTH), true);
+        return units(PORTRAIT + 2 + (labelsOnCards() ? VIEWER_SEAT_WIDTH : 90), true);
     }
 
     /** A side card below the corner controls with the strip kept outside the projected tile rail. */

@@ -87,13 +87,12 @@ public final class MchjongClient implements ClientModInitializer {
             var payload = top.skyeyefast.mchjong.network.VoiceAppearancePayload.decode(buffer);
             client.execute(() -> top.skyeyefast.mchjong.client.VoicePresets.receive(payload));
         });
-        ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.ReplayPayload.TYPE, (client, handler, buffer, sender) -> {
-            var payload = top.skyeyefast.mchjong.network.ReplayPayload.decode(buffer);
-            client.execute(() -> top.skyeyefast.mchjong.client.ClientReplays.receive(payload));
-        });
-        ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.StatisticsPayload.TYPE, (client, handler, buffer, sender) -> {
-            var payload = top.skyeyefast.mchjong.network.StatisticsPayload.decode(buffer);
-            client.execute(() -> top.skyeyefast.mchjong.client.ClientStatistics.receive(payload));
+        ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.ChunkedPayload.TYPE, (client, handler, buffer, sender) -> {
+            var payload = top.skyeyefast.mchjong.network.ChunkedPayload.decode(buffer);
+            client.execute(() -> {
+                if (payload.kind().statistics()) top.skyeyefast.mchjong.client.ClientStatistics.receive(payload);
+                else top.skyeyefast.mchjong.client.ClientReplays.receive(payload);
+            });
         });
         ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.PresetBundlePayload.TYPE, (client, handler, buffer, sender) -> {
             var payload = top.skyeyefast.mchjong.network.PresetBundlePayload.decode(buffer);

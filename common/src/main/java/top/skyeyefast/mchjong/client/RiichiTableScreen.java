@@ -474,7 +474,8 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
                 var body = frame.body();
                 results = addRenderableWidget(new TableResults(font, view, facePreset(), tileMaterial(), tileBack(), tileBackPreset(),
                     body.left(), body.top(), body.width(), body.height(),
-                    selectedWinner, settlement.page(), settlement.pageStarted(), scale).readout(settlement.readout()));
+                    selectedWinner, settlement.page(), settlement.pageStarted(), scale).readout(settlement.readout())
+                    .participantIds(seat -> room() != null && seat < room().seats().size() ? room().seats().get(seat).participant().id() : null));
             }
         }
         addRenderableWidget(turnClock);
@@ -661,10 +662,6 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         callouts.forEach(button -> button.active = false);
         selectedTile = lastClickedTile = Tile.ABSENT;
         choosingRiichi = false;
-    }
-
-    void sendRoom(top.skyeyefast.mchjong.engine.TableRoomView room, int index) {
-        RoomLobbyControls.send(pos, room, index);
     }
 
     private static boolean showsConsumed(RiichiAction action) {
