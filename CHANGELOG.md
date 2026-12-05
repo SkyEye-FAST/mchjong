@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-05
+
 ### Added
 
 - Add `TableSession.seatingStage()` to the Variant API.
@@ -29,6 +31,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Keep the other client table settings when one saved setting cannot be read.
 - Let the host change the variant while experience is still owed to an offline player; that experience is no longer awarded.
 - Reduce rendering work for tables of Chinese-family variants and for computer player portraits, and retry a failed skin lookup after a minute.
+- On Minecraft 1.20.1, connect Patchouli, Touhou Little Maid seats and Ponder scenes on Forge, show the Create workshop Ponder scenes on both loaders when Create is installed, move scoring cards into a mahjong box with Shift-click, show scoring-card markings in recipe viewers, and let broken oak or white furniture stack with crafted furniture again.
+- On Minecraft 26.1.2, drop a broken table's boxes, cloth, point sticks and riichi deposit instead of deleting them, name pale oak mahjong tables in every language, and keep a table's other items in their slots when one saved item cannot be read.
 
 ## [0.12.0] - 2026-12-05
 
@@ -663,7 +667,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Deterministic high-resolution tile artwork generation and resource-pack tile-back customization.
 - GitHub Release automation for tagged versions, publishing both Fabric and NeoForge artifacts.
 
-[Unreleased]: https://github.com/SkyEye-FAST/mchjong/compare/0.12.0...HEAD
+[Unreleased]: https://github.com/SkyEye-FAST/mchjong/compare/0.12.1...HEAD
+[0.12.1]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.12.1
 [0.12.0]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.12.0
 [0.11.0]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.11.0
 [0.10.0]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.10.0
