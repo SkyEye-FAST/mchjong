@@ -6,12 +6,21 @@ on:
       - "*.*.*"
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  release:
-    name: Build and publish release
+  validate:
+    name: Validate release inputs
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      minecraft: ${{ steps.version.outputs.minecraft }}
+      compat_1201_ref: ${{ steps.version.outputs.compat_1201_ref }}
+      compat_2612_ref: ${{ steps.version.outputs.compat_2612_ref }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -70,58 +79,195 @@ jobs:
 
           python3 .github/scripts/prepare_platform_release_notes.py "${version}"
 
+      - name: Upload release notes
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-notes
+          path: |
+            release-notes.md
+            platform-release-notes.md
+          if-no-files-found: error
+          overwrite: true
+
+  build:
+    name: Build Minecraft ${{ matrix.minecraft }}
+    needs: validate
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: main
+            directory: .
+            ref: ${{ github.sha }}
+            minecraft: ${{ needs.validate.outputs.minecraft }}
+            java: '21'
+            loaders: fabric forge neoforge
+            submodules: 'false'
+          - profile: '1.20.1'
+            directory: compat-1.20.1
+            ref: ${{ needs.validate.outputs.compat_1201_ref }}
+            minecraft: '1.20.1'
+            java: '21'
+            loaders: fabric forge
+            submodules: recursive
+          - profile: '26.1.2'
+            directory: compat-26.1.2
+            ref: ${{ needs.validate.outputs.compat_2612_ref }}
+            minecraft: '26.1.2'
+            java: '25'
+            loaders: fabric neoforge
+            submodules: recursive
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+      MINECRAFT: ${{ matrix.minecraft }}
+      ARTIFACT_DIRECTORY: release-files/${{ matrix.directory }}
+    steps:
+      - name: Checkout release revision
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.ref }}
+          submodules: ${{ matrix.submodules }}
+
       - name: Setup Java
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: ${{ matrix.java }}
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
 
-      - name: Build release artifacts
-        run: bash gradlew clean buildAll --warning-mode fail --no-daemon -Pmod_version="${GITHUB_REF_NAME}"
+      - name: Configure Minecraft 26.1.2 build repositories
+        if: matrix.profile == '26.1.2'
+        shell: bash
+        run: |
+          {
+            echo 'ORG_GRADLE_PROJECT_neo_maven_url=https://maven.neoforged.net/releases'
+            echo 'ORG_GRADLE_PROJECT_loom_resources_base=https://resources.download.minecraft.net/'
+            echo 'ORG_GRADLE_PROJECT_loom_version_manifests=https://piston-meta.mojang.com/mc/game/version_manifest_v2.json'
+          } >> "${GITHUB_ENV}"
 
-      - name: Checkout reviewed Minecraft 1.20.1 port
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ steps.version.outputs.compat_1201_ref }}
-          path: compat-1.20.1
-          submodules: recursive
+      - name: Build and verify release artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(sed -n 's/^minecraft_version=//p' gradle.properties)" = "${MINECRAFT}"
+          bash gradlew buildAll --warning-mode fail --no-daemon -Pmod_version="${VERSION}"
+          for loader in ${{ matrix.loaders }}; do
+            jar="${loader}/build/libs/mchjong-${loader}-${MINECRAFT}-${VERSION}.jar"
+            test -f "${jar}"
+            mkdir -p "${ARTIFACT_DIRECTORY}/${loader}/build/libs"
+            cp "${jar}" "${ARTIFACT_DIRECTORY}/${jar}"
+          done
 
-      - name: Build Minecraft 1.20.1 release artifacts
-        working-directory: compat-1.20.1
-        run: bash gradlew buildAll --warning-mode fail --no-daemon -Pmod_version="${GITHUB_REF_NAME}"
-
-      - name: Checkout reviewed Minecraft 26.1.2 port
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ steps.version.outputs.compat_2612_ref }}
-          path: compat-26.1.2
-          submodules: recursive
-
-      - name: Setup Java 25
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "25"
-
-      - name: Build Minecraft 26.1.2 release artifacts
-        working-directory: compat-26.1.2
+      - name: Stage signed engine in Central Portal
+        shell: bash
         env:
-          ORG_GRADLE_PROJECT_neo_maven_url: https://maven.neoforged.net/releases
-          ORG_GRADLE_PROJECT_loom_resources_base: https://resources.download.minecraft.net/
-          ORG_GRADLE_PROJECT_loom_version_manifests: https://piston-meta.mojang.com/mc/game/version_manifest_v2.json
-        run: bash gradlew buildAll --warning-mode fail --no-daemon -Pmod_version="${GITHUB_REF_NAME}"
+          CENTRAL_PORTAL_USERNAME: ${{ secrets.CENTRAL_PORTAL_USERNAME }}
+          CENTRAL_PORTAL_PASSWORD: ${{ secrets.CENTRAL_PORTAL_PASSWORD }}
+          MAVEN_CENTRAL_SIGNING_KEY: ${{ secrets.MAVEN_CENTRAL_SIGNING_KEY }}
+          MAVEN_CENTRAL_SIGNING_PASSWORD: ${{ secrets.MAVEN_CENTRAL_SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for secret in CENTRAL_PORTAL_USERNAME CENTRAL_PORTAL_PASSWORD MAVEN_CENTRAL_SIGNING_KEY MAVEN_CENTRAL_SIGNING_PASSWORD; do
+            if [[ ! "${!secret:-}" =~ [^[:space:]] ]]; then
+              echo "Missing Maven Central secret ${secret}" >&2
+              exit 1
+            fi
+          done
+
+          token="$(printf '%s:%s' "${CENTRAL_PORTAL_USERNAME}" "${CENTRAL_PORTAL_PASSWORD}" | base64 -w0)"
+          echo "::add-mask::${token}"
+          portal=https://central.sonatype.com/api/v1/publisher
+          central_get() {
+            curl --fail --silent --show-error --retry 3 --max-time 30 --get \
+              --header "Authorization: Bearer ${token}" "$@"
+          }
+
+          version="${VERSION}+${MINECRAFT}"
+          coordinate="top.skyeyefast:mchjong-engine:${version}"
+          manifest="${ARTIFACT_DIRECTORY}/central-deployment"
+          published="$(central_get "${portal}/published" --data-urlencode namespace=top.skyeyefast \
+            --data-urlencode name=mchjong-engine --data-urlencode "version=${version}" \
+            | jq -r '.published | if type == "boolean" then . else error("Missing Central publication status") end')"
+          if [[ "${published}" == true ]]; then
+            echo "Skipping ${coordinate}: already published on Maven Central"
+            echo published > "${manifest}"
+            exit 0
+          fi
+
+          page=0
+          while true; do
+            deployments="$(central_get "${portal}/deployments" --data-urlencode "page=${page}")"
+            deployment="$(jq -r --arg coordinate "${coordinate}" --arg version "${version}" '
+                first(.deployments[]
+                  | select(.deploymentState | IN("PENDING", "VALIDATING", "VALIDATED", "PUBLISHING", "PUBLISHED"))
+                  | select(any(.deploymentComponents[]?;
+                      (.path // "" | rtrimstr("/")) == ("top/skyeyefast/mchjong-engine/" + $version)
+                      or .purl == ("pkg:maven/top.skyeyefast/mchjong-engine@" + $version)
+                      or .purl == ("pkg:maven/top.skyeyefast/mchjong-engine@" + ($version | @uri)))
+                    or (.deploymentName == $coordinate and (.deploymentComponents | length) == 0))
+                  | (.deploymentId | strings // error("Missing Central deployment ID"))) // empty
+            ' <<< "${deployments}")"
+            pages="$(jq -er '.pageCount | numbers' <<< "${deployments}")"
+            page=$((page + 1))
+            if [[ -n "${deployment}" ]] || (( page >= pages )); then
+              break
+            fi
+          done
+
+          if [[ -z "${deployment}" ]]; then
+            log="${RUNNER_TEMP}/nmcp.log"
+            bash gradlew :bundle:stageEngineForCentral --warning-mode fail --no-daemon --console=plain \
+              -Pmod_version="${VERSION}" -PcentralPublishingType=USER_MANAGED | tee "${log}"
+            deployment="$(sed -n "s/^Nmcp: deployment bundle '\([^']*\)' uploaded\.$/\1/p" "${log}")"
+          else
+            echo "Reusing Central Portal deployment ${deployment} for ${coordinate}"
+          fi
+          if [[ ! "${deployment}" =~ ^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]; then
+            echo "Missing or invalid Central Portal deployment ID for ${coordinate}" >&2
+            exit 1
+          fi
+          printf '%s\n' "${deployment}" > "${manifest}"
+
+      - name: Upload verified artifacts and Central deployment ID
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-build-${{ matrix.profile }}
+          path: release-files/
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    name: Publish release
+    needs: [validate, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v7
+
+      - name: Download release notes
+        uses: actions/download-artifact@v8
+        with:
+          name: release-notes
+
+      - name: Download release artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: release-build-*
+          merge-multiple: true
 
       - name: Verify release artifacts
         shell: bash
         run: |
           set -euo pipefail
-          version="${{ steps.version.outputs.version }}"
-          minecraft="${{ steps.version.outputs.minecraft }}"
+          version="${{ needs.validate.outputs.version }}"
+          minecraft="${{ needs.validate.outputs.minecraft }}"
           for loader in fabric forge neoforge; do
             test -f "${loader}/build/libs/mchjong-${loader}-${minecraft}-${version}.jar"
           done
@@ -132,77 +278,66 @@ jobs:
             test -f "compat-26.1.2/${loader}/build/libs/mchjong-${loader}-26.1.2-${version}.jar"
           done
 
-      - name: Publish engines to Maven Central
+      - name: Publish validated engines to Maven Central
         shell: bash
         env:
           CENTRAL_PORTAL_USERNAME: ${{ secrets.CENTRAL_PORTAL_USERNAME }}
           CENTRAL_PORTAL_PASSWORD: ${{ secrets.CENTRAL_PORTAL_PASSWORD }}
-          MAVEN_CENTRAL_SIGNING_KEY: ${{ secrets.MAVEN_CENTRAL_SIGNING_KEY }}
-          MAVEN_CENTRAL_SIGNING_PASSWORD: ${{ secrets.MAVEN_CENTRAL_SIGNING_PASSWORD }}
+          MAIN_MINECRAFT: ${{ needs.validate.outputs.minecraft }}
+          VERSION: ${{ needs.validate.outputs.version }}
         run: |
           set -euo pipefail
-          for secret in CENTRAL_PORTAL_USERNAME CENTRAL_PORTAL_PASSWORD MAVEN_CENTRAL_SIGNING_KEY MAVEN_CENTRAL_SIGNING_PASSWORD; do
-            if [[ ! "${!secret}" =~ [^[:space:]] ]]; then
-              echo "Missing Maven Central secret ${secret}" >&2
-              exit 1
-            fi
-          done
-
           token="$(printf '%s:%s' "${CENTRAL_PORTAL_USERNAME}" "${CENTRAL_PORTAL_PASSWORD}" | base64 -w0)"
+          echo "::add-mask::${token}"
           portal=https://central.sonatype.com/api/v1/publisher
-          central_get() {
-            curl --fail --silent --show-error --retry 3 --max-time 30 --get \
+          central_post() {
+            curl --fail-with-body --silent --show-error --max-time 30 --request POST \
               --header "Authorization: Bearer ${token}" "$@"
           }
 
+          ready=()
           for tree in . compat-1.20.1 compat-26.1.2; do
-            minecraft="$(sed -n 's/^minecraft_version=//p' "${tree}/gradle.properties")"
-            version="${GITHUB_REF_NAME}+${minecraft:?Missing minecraft_version}"
-            coordinate="top.skyeyefast:mchjong-engine:${version}"
-            published="$(central_get "${portal}/published" --data-urlencode namespace=top.skyeyefast \
-              --data-urlencode name=mchjong-engine --data-urlencode "version=${version}" \
-              | jq -r '.published | if type == "boolean" then . else error("Missing Central publication status") end')"
-            if [[ "${published}" == true ]]; then
-              echo "Skipping ${coordinate}: already published on Maven Central"
-              continue
-            fi
+            minecraft="${MAIN_MINECRAFT}"
+            if [[ "${tree}" != . ]]; then minecraft="${tree#compat-}"; fi
+            version="${VERSION}+${minecraft}"
+            deployment="$(<"${tree}/central-deployment")"
+            if [[ "${deployment}" == published ]]; then continue; fi
+            [[ "${deployment}" =~ ^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]
 
-            page=0
+            deadline=$((SECONDS + 600))
             while true; do
-              deployments="$(central_get "${portal}/deployments" --data-urlencode "page=${page}")"
-              state="$(jq -r --arg coordinate "${coordinate}" --arg version "${version}" '
-                first(.deployments[]
-                  | select(.deploymentState | IN("PENDING", "VALIDATING", "VALIDATED", "PUBLISHING", "PUBLISHED"))
-                  | select(any(.deploymentComponents[]?;
-                      (.path // "" | rtrimstr("/")) == ("top/skyeyefast/mchjong-engine/" + $version)
-                      or .purl == ("pkg:maven/top.skyeyefast/mchjong-engine@" + $version)
-                      or .purl == ("pkg:maven/top.skyeyefast/mchjong-engine@" + ($version | @uri)))
-                    or (.deploymentName == $coordinate and (.deploymentComponents | length) == 0))
-                  | .deploymentState) // empty
-              ' <<< "${deployments}")"
-              pages="$(jq -er '.pageCount | numbers' <<< "${deployments}")"
-              page=$((page + 1))
-              if [[ -n "${state}" ]] || (( page >= pages )); then
-                break
-              fi
+              status="$(central_post --retry 3 "${portal}/status?id=${deployment}")"
+              state="$(jq -er '.deploymentState | strings' <<< "${status}")"
+              case "${state}" in
+                PUBLISHING|PUBLISHED)
+                  echo "Skipping ${version}: Central Portal deployment is ${state}"
+                  break
+                  ;;
+                VALIDATED)
+                  jq -e --arg version "${version}" 'any(.purls[];
+                    . == ("pkg:maven/top.skyeyefast/mchjong-engine@" + $version)
+                    or . == ("pkg:maven/top.skyeyefast/mchjong-engine@" + ($version | @uri)))' <<< "${status}" > /dev/null
+                  ready+=("${deployment}")
+                  break
+                  ;;
+                PENDING|VALIDATING)
+                  if (( SECONDS >= deadline )); then
+                    echo "Central Portal validation timed out for ${version}" >&2
+                    exit 1
+                  fi
+                  sleep 5
+                  ;;
+                *)
+                  echo "Central Portal validation failed for ${version}: ${status}" >&2
+                  exit 1
+                  ;;
+              esac
             done
-            if [[ -n "${state}" ]]; then
-              echo "Skipping ${coordinate}: Central Portal deployment is ${state}"
-              continue
-            fi
+          done
 
-            (
-              cd "${tree}"
-              export JAVA_HOME="${JAVA_HOME_21_X64}"
-              if [[ "${tree}" == compat-26.1.2 ]]; then
-                export JAVA_HOME="${JAVA_HOME_25_X64}"
-                export ORG_GRADLE_PROJECT_neo_maven_url=https://maven.neoforged.net/releases
-                export ORG_GRADLE_PROJECT_loom_resources_base=https://resources.download.minecraft.net/
-                export ORG_GRADLE_PROJECT_loom_version_manifests=https://piston-meta.mojang.com/mc/game/version_manifest_v2.json
-              fi
-              export PATH="${JAVA_HOME}/bin:${PATH}"
-              bash gradlew :bundle:nmcpPublishAggregationToCentralPortal --warning-mode fail --no-daemon -Pmod_version="${GITHUB_REF_NAME}"
-            )
+          for deployment in "${ready[@]}"; do
+            central_post "${portal}/deployment/${deployment}"
+            echo "Publishing Central Portal deployment ${deployment}"
           done
 
       - name: Publish GitHub Release
@@ -211,12 +346,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          version="${{ steps.version.outputs.version }}"
+          version="${{ needs.validate.outputs.version }}"
 
           gh release create "${GITHUB_REF_NAME}" \
-            "fabric/build/libs/mchjong-fabric-${{ steps.version.outputs.minecraft }}-${version}.jar#${{ steps.version.outputs.minecraft }} Fabric / Quilt" \
-            "neoforge/build/libs/mchjong-neoforge-${{ steps.version.outputs.minecraft }}-${version}.jar#${{ steps.version.outputs.minecraft }} NeoForge" \
-            "forge/build/libs/mchjong-forge-${{ steps.version.outputs.minecraft }}-${version}.jar#${{ steps.version.outputs.minecraft }} Forge" \
+            "fabric/build/libs/mchjong-fabric-${{ needs.validate.outputs.minecraft }}-${version}.jar#${{ needs.validate.outputs.minecraft }} Fabric / Quilt" \
+            "neoforge/build/libs/mchjong-neoforge-${{ needs.validate.outputs.minecraft }}-${version}.jar#${{ needs.validate.outputs.minecraft }} NeoForge" \
+            "forge/build/libs/mchjong-forge-${{ needs.validate.outputs.minecraft }}-${version}.jar#${{ needs.validate.outputs.minecraft }} Forge" \
             "compat-1.20.1/fabric/build/libs/mchjong-fabric-1.20.1-${version}.jar#1.20.1 Fabric / Quilt" \
             "compat-1.20.1/forge/build/libs/mchjong-forge-1.20.1-${version}.jar#1.20.1 Forge" \
             "compat-26.1.2/fabric/build/libs/mchjong-fabric-26.1.2-${version}.jar#26.1.2 Fabric / Quilt" \
@@ -232,9 +367,9 @@ jobs:
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           curseforge-id: 1708733
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          files: fabric/build/libs/mchjong-fabric-${{ steps.version.outputs.minecraft }}-${{ steps.version.outputs.version }}.jar
-          name: MChjong ${{ steps.version.outputs.version }} for 1.21.1 Fabric / Quilt
-          version: ${{ steps.version.outputs.version }}
+          files: fabric/build/libs/mchjong-fabric-${{ needs.validate.outputs.minecraft }}-${{ needs.validate.outputs.version }}.jar
+          name: MChjong ${{ needs.validate.outputs.version }} for 1.21.1 Fabric / Quilt
+          version: ${{ needs.validate.outputs.version }}
           version-type: release
           changelog-file: platform-release-notes.md
           environment: client | server
@@ -256,9 +391,9 @@ jobs:
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           curseforge-id: 1708733
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          files: neoforge/build/libs/mchjong-neoforge-${{ steps.version.outputs.minecraft }}-${{ steps.version.outputs.version }}.jar
-          name: MChjong ${{ steps.version.outputs.version }} for 1.21.1 NeoForge
-          version: ${{ steps.version.outputs.version }}
+          files: neoforge/build/libs/mchjong-neoforge-${{ needs.validate.outputs.minecraft }}-${{ needs.validate.outputs.version }}.jar
+          name: MChjong ${{ needs.validate.outputs.version }} for 1.21.1 NeoForge
+          version: ${{ needs.validate.outputs.version }}
           version-type: release
           changelog-file: platform-release-notes.md
           environment: client | server
@@ -274,9 +409,9 @@ jobs:
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           curseforge-id: 1708733
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          files: forge/build/libs/mchjong-forge-${{ steps.version.outputs.minecraft }}-${{ steps.version.outputs.version }}.jar
-          name: MChjong ${{ steps.version.outputs.version }} for 1.21.1 Forge
-          version: ${{ steps.version.outputs.version }}
+          files: forge/build/libs/mchjong-forge-${{ needs.validate.outputs.minecraft }}-${{ needs.validate.outputs.version }}.jar
+          name: MChjong ${{ needs.validate.outputs.version }} for 1.21.1 Forge
+          version: ${{ needs.validate.outputs.version }}
           version-type: release
           changelog-file: platform-release-notes.md
           environment: client | server
@@ -292,9 +427,9 @@ jobs:
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           curseforge-id: 1708733
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          files: compat-1.20.1/fabric/build/libs/mchjong-fabric-1.20.1-${{ steps.version.outputs.version }}.jar
-          name: MChjong ${{ steps.version.outputs.version }} for 1.20.1 Fabric / Quilt
-          version: ${{ steps.version.outputs.version }}
+          files: compat-1.20.1/fabric/build/libs/mchjong-fabric-1.20.1-${{ needs.validate.outputs.version }}.jar
+          name: MChjong ${{ needs.validate.outputs.version }} for 1.20.1 Fabric / Quilt
+          version: ${{ needs.validate.outputs.version }}
           version-type: release
           changelog-file: platform-release-notes.md
           environment: client | server
@@ -316,9 +451,9 @@ jobs:
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           curseforge-id: 1708733
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          files: compat-1.20.1/forge/build/libs/mchjong-forge-1.20.1-${{ steps.version.outputs.version }}.jar
-          name: MChjong ${{ steps.version.outputs.version }} for 1.20.1 Forge
-          version: ${{ steps.version.outputs.version }}
+          files: compat-1.20.1/forge/build/libs/mchjong-forge-1.20.1-${{ needs.validate.outputs.version }}.jar
+          name: MChjong ${{ needs.validate.outputs.version }} for 1.20.1 Forge
+          version: ${{ needs.validate.outputs.version }}
           version-type: release
           changelog-file: platform-release-notes.md
           environment: client | server
@@ -334,9 +469,9 @@ jobs:
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           curseforge-id: 1708733
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          files: compat-26.1.2/fabric/build/libs/mchjong-fabric-26.1.2-${{ steps.version.outputs.version }}.jar
-          name: MChjong ${{ steps.version.outputs.version }} for 26.1.2 Fabric / Quilt
-          version: ${{ steps.version.outputs.version }}
+          files: compat-26.1.2/fabric/build/libs/mchjong-fabric-26.1.2-${{ needs.validate.outputs.version }}.jar
+          name: MChjong ${{ needs.validate.outputs.version }} for 26.1.2 Fabric / Quilt
+          version: ${{ needs.validate.outputs.version }}
           version-type: release
           changelog-file: platform-release-notes.md
           environment: client | server
@@ -358,9 +493,9 @@ jobs:
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           curseforge-id: 1708733
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          files: compat-26.1.2/neoforge/build/libs/mchjong-neoforge-26.1.2-${{ steps.version.outputs.version }}.jar
-          name: MChjong ${{ steps.version.outputs.version }} for 26.1.2 NeoForge
-          version: ${{ steps.version.outputs.version }}
+          files: compat-26.1.2/neoforge/build/libs/mchjong-neoforge-26.1.2-${{ needs.validate.outputs.version }}.jar
+          name: MChjong ${{ needs.validate.outputs.version }} for 26.1.2 NeoForge
+          version: ${{ needs.validate.outputs.version }}
           version-type: release
           changelog-file: platform-release-notes.md
           environment: client | server

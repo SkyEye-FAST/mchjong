@@ -187,12 +187,14 @@ Unreleased changelog entries into `## [x.y.z] - YYYY-MM-DD`, update the changelo
 links, and leave an empty Unreleased section for subsequent development.
 
 The [release workflow](../.github/workflows/release.yml) removes the snapshot
-suffix for the published artifacts. It builds the tagged `main` revision and
-both pinned ports, uploads the engine of each Minecraft version to Maven Central
-as `top.skyeyefast:mchjong-engine:x.y.z+<Minecraft version>`, then publishes to
-GitHub Releases, Modrinth and CurseForge. Publishing requires the `MODRINTH_TOKEN`
-and `CURSEFORGE_TOKEN` repository secrets, and for Maven Central the
+suffix for the published artifacts. It builds and tests the tagged `main`
+revision and both pinned ports in parallel. Each build stages its signed engine
+with `:bundle:stageEngineForCentral`, which must be present in the pinned ports.
+After all three builds pass, the publish job releases the staged engines to Maven
+Central as `top.skyeyefast:mchjong-engine:x.y.z+<Minecraft version>` and publishes
+the loader JARs to GitHub Releases, Modrinth and CurseForge. Publishing requires
+the `MODRINTH_TOKEN` and `CURSEFORGE_TOKEN` repository secrets. Maven Central needs
 `CENTRAL_PORTAL_USERNAME`, `CENTRAL_PORTAL_PASSWORD`, `MAVEN_CENTRAL_SIGNING_KEY`
-and `MAVEN_CENTRAL_SIGNING_PASSWORD` secrets. A rerun skips any engine version
-that Central already has or is still publishing.
+and `MAVEN_CENTRAL_SIGNING_PASSWORD` secrets. A rerun reuses existing Central
+deployments and skips engine versions that are publishing or already published.
 After publication, advance `main` to the next patch snapshot for development.
