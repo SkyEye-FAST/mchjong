@@ -104,7 +104,7 @@ processResources {
         neo_loader_min_version: rootProject.neo_loader_min_version,
         patchouli_version: rootProject.patchouli_version,
         jei_min_version: rootProject.jei_min_version,
-        rei_version: rootProject.rei_version,
+        rei_min_version: rootProject.rei_min_version,
         touhou_little_maid_min_version: rootProject.touhou_little_maid_min_version
     ]
     inputs.properties properties

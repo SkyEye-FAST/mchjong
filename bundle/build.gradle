@@ -138,12 +138,19 @@ tasks.register('verifyCentralPublishingCredentials') {
     doLast { requireCentralCredentials() }
 }
 
+def centralPublishingType = providers.gradleProperty('centralPublishingType').orElse('AUTOMATIC')
 nmcpAggregation {
     centralPortal {
         username.set(centralCredentials.centralPortalUsername.orElse(''))
         password.set(centralCredentials.centralPortalPassword.orElse(''))
-        publishingType.set('AUTOMATIC')
+        publishingType.set(centralPublishingType)
         publicationName.set("top.skyeyefast:mchjong-engine:${engineVersion}")
+    }
+}
+
+if (centralPublishingType.get() == 'USER_MANAGED') {
+    tasks.register('stageEngineForCentral') {
+        dependsOn tasks.named('nmcpPublishAggregationToCentralPortal')
     }
 }
 

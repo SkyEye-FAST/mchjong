@@ -14,8 +14,8 @@ class TaiwanReplayTest {
     private val players = (0..3).map { ReplayMatch.Participant(UUID(71,it.toLong()),"Player $it",it != 0) }
     private fun match(hand: TaiwanReplayHand) = ReplayMatch(UUID.randomUUID(),UUID(72,1),1,2,players,
         MahjongVariant.TAIWAN,false,TaiwanReplay(hand.recording().rules(),listOf(hand)))
-    private inner class Run(var game: TaiwanGame) {
-        var recorder = TaiwanReplayRecorder(1,List(4) { 0L },game)
+    private inner class Run(var game: TaiwanGame, number: Int = 1, scores: List<Long> = List(4) { 0L }) {
+        var recorder = TaiwanReplayRecorder(number,scores,game)
         fun act(seat: Int, type: Type, kind: Int? = null) {
             val d = game.decisions().single { it.seat == seat }
             val selected = d.actions.indexOfFirst { it.type == type && (kind == null || it.tiles.any { t -> Tile.kind(t) == kind }) }
@@ -57,6 +57,9 @@ class TaiwanReplayTest {
     @Test fun bothWallsOrdinaryPlayAndRecorderRestoreKeepExactPhysicalState() {
         for (preset in TaiwanPreset.entries) {
             val run = Run(TaiwanGame.shuffled(4,preset.rules()))
+            val sameSeed = TaiwanGame.shuffled(4,preset.rules())
+            assertEquals(sameSeed.wall.physicalSlots(),run.game.wall.physicalSlots())
+            assertEquals((0..3).map { sameSeed.player(it).concealed },(0..3).map { run.game.player(it).concealed })
             run.act(0,Type.DISCARD); run.restore()
             run.act(run.game.decisions().first().seat,Type.PASS); run.restore() // Partial reaction.
             run.pass()
@@ -64,6 +67,10 @@ class TaiwanReplayTest {
             assertEquals(if (preset == TaiwanPreset.POCKET_COMMON) 144 else 136,hand.recording().wall().size)
             assertTrue(hand.events().any { it.kind() == Kind.DRAW })
             assertNull(hand.settlement().winner())
+            assertEquals(0,run.game.wall.drawable)
+            assertEquals(run.game.opening.dealer,hand.settlement().nextDealer())
+            assertEquals(1,hand.settlement().nextContinuation())
+            assertEquals(0L,hand.settlement().deltas().sum())
         }
     }
     @Test fun initialAndContinuousFlowersAreAutomaticFramesWithNoInventedDecision() {
@@ -171,42 +178,71 @@ class TaiwanReplayTest {
             header.copy(finalRanks=listOf(1,1,3,4))
         }
     }
-    @Test fun fullOneHumanThreeBotMatchArchivesOnceWithExactLongStandingsAndPermissions() {
-        val roster = players.map { TableParticipant(it.id,it.name,it.bot,false,BotDifficulty.EASY,null,true) }
+    @Test fun finalHandWithThreeBotsReplacesThePendingArchiveAndKeepsStandingsAndPermissions() {
+        val seated = players.drop(1) + players.first()
+        val human = seated[3].id
+        val roster = seated.map { TableParticipant(it.id,it.name,it.bot,false,BotDifficulty.EASY,null,true) }
         val rules = TaiwanPreset.SOUTHERN_COMMON.rules()
-        var room = TaiwanSession.start(UUID(72,1),roster,4,Tile.set(false,RedFives.NONE),rules)
-        fun mount() = room.synchronizeSeats(mapOf(players[0].id to 0))
-        mount(); var ticks=0; var restores=0
-        while (room.lifecycle() != TableSession.Lifecycle.FINISHED) {
-            assertTrue(++ticks < 200_000)
-            val game=room.game()
-            if (game.phase == TaiwanGame.Phase.FINISHED) {
-                room=TaiwanCodec.restoreSession(TaiwanCodec.saveSession(room)); mount(); restores++
-                if (game.settlement!!.winner != null)
-                    assertTrue(room.acknowledgeSettlement(players[0].id,room.tableId(),room.incarnation(),room.game().decision))
-                assertTrue(room.confirmNextHand(players[0].id,room.tableId(),room.incarnation(),room.game().decision))
+        val start = TaiwanSession.start(UUID(72,1),roster,4,TaiwanWall.expected(rules),rules).save()
+        val hands = mutableListOf<TaiwanReplayHand>()
+        fun record(game: TaiwanGame, play: (Run) -> Unit) {
+            val run = Run(game,hands.size+1,hands.lastOrNull()?.finalScores() ?: List(4) { 0L })
+            play(run)
+            hands += run.recorder.finish(run.game)
+        }
+        for (rotation in 0 until 15) {
+            val dealer = rotation % 4
+            val wind = Tile.EAST + rotation / 4
+            val winner = (dealer + 1) % 4
+            if (rotation == 2) {
+                val caller = listOf(0,0,0,3,4,5,9,10,11,18,19,20,24,25,26,31)
+                record(fixture(mapOf(dealer to listOf(0),3 to caller),tail=listOf(31),rules=rules,dealer=dealer)) { run ->
+                    run.act(dealer,Type.DISCARD,0); run.act(3,Type.OPEN_KONG); run.pass(); run.act(3,Type.WIN)
+                }
             } else {
-                val view=room.view(players[0].id).game()
-                if (view.actions().isNotEmpty()) assertTrue(room.act(players[0].id,room.tableId(),room.incarnation(),view.decision(),TaiwanBot.choose(view)))
-                room.tick()
-                if (ticks==17) { room=TaiwanCodec.restoreSession(TaiwanCodec.saveSession(room)); mount() }
+                if (rotation == 3) {
+                    record(fixture(mapOf(3 to wait+30),draws=listOf(32,32,32,30,33),rules=rules,dealer=3)) { run ->
+                        run.act(3,Type.DISCARD,30); run.pass()
+                        for (seat in 0..2) { run.act(seat,Type.DISCARD,32); run.pass() }
+                        run.act(3,Type.READY_DISCARD,30); run.pass()
+                        run.act(0,Type.DISCARD,33); run.act(3,Type.WIN); run.pass()
+                    }
+                }
+                record(fixture(mapOf(dealer to listOf(33),winner to wait),rules=rules,dealer=dealer,roundWind=wind,
+                    continuation=if (rotation == 3) 1 else 0)) { run ->
+                    run.act(dealer,Type.DISCARD,33); run.act(winner,Type.WIN); run.pass()
+                }
             }
         }
-        assertTrue(restores >= 15)
+        val previous = start.replay().copy(payload=TaiwanReplay(start.rules(),hands))
+        val last = fixture(mapOf(3 to listOf(33),0 to wait),rules=rules,dealer=3,roundWind=Tile.NORTH)
+        val recorder = TaiwanReplayRecorder(hands.size+1,hands.last().finalScores(),last)
+        val futureSeed = start.futureSeed() + (start.futureSeed() - start.room().seed()) * hands.size
+        var room = TaiwanSession.restore(TaiwanSession.State(start.format(),start.room(),start.rules(),start.stock(),start.control(),
+            start.clocks(),0,futureSeed,hands.map { it.finalState() },last.save(),previous,recorder.save(),listOf(previous),false))
+        fun mount() = room.synchronizeSeats(mapOf(human to 3))
+        mount()
+        val view = room.view(human).game()
+        val discard = view.actions().indexOfFirst { it.type() == Type.DISCARD && Tile.kind(it.tiles().single()) == 33 }
+        assertTrue(room.act(human,room.tableId(),room.incarnation(),view.decision(),discard))
+        room = TaiwanCodec.restoreSession(TaiwanCodec.saveSession(room)); mount()
+        repeat(TableSession.AUTO_ACTION_TICKS) { room.tick() }
+        assertEquals(TableSession.Lifecycle.FINISHED,room.lifecycle())
         val archive=room.pendingReplays().single()
+        assertEquals(previous.id,archive.id); assertEquals(hands.size+1,archive.handCount())
         assertTrue(archive.complete); assertEquals(room.scores(),archive.header().exactScores)
         assertEquals(room.scores().map { s -> 1+room.scores().count { it>s } },archive.header().finalRanks)
-        assertEquals(3,archive.participants.count { it.bot }); assertTrue(archive.permits(players[0].id))
+        assertEquals(3,archive.participants.count { it.bot }); assertTrue(archive.permits(human))
         assertFalse(archive.permits(players[1].id)); assertFalse(archive.permits(UUID.randomUUID()))
-        val summary = MatchSummary.of(archive,players[0].id)
-        assertEquals(0,summary.seat())
-        assertEquals(archive.header().finalRanks[0],summary.rank())
-        assertEquals(room.scores()[0],summary.finalPoints())
+        val summary = MatchSummary.of(archive,human)
+        assertEquals(3,summary.seat())
+        assertEquals(archive.header().finalRanks[3],summary.rank())
+        assertEquals(room.scores()[3],summary.finalPoints())
         assertNull(MatchSummary.of(archive,players[1].id))
-        assertEquals(3,summary.wins())
-        assertEquals(3,summary.dealIns())
-        assertEquals(15,summary.calledHands())
-        assertEquals(3,summary.patterns()["mchjong:taiwan/declared_ready"])
+        assertEquals(5,summary.wins())
+        assertEquals(4,summary.dealIns())
+        assertEquals(1,summary.calledHands())
+        assertEquals(1,summary.patterns()["mchjong:taiwan/declared_ready"])
         ReplayCodec.validate(archive)
         room=TaiwanCodec.restoreSession(TaiwanCodec.saveSession(room)); mount(); repeat(10) { room.tick() }
         assertEquals(listOf(archive),room.pendingReplays())

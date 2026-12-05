@@ -13,10 +13,12 @@ import top.skyeyefast.mchjong.engine.TaiwanFixtures.wait
 class TaiwanSessionTest {
     private val roster=List(4) { TableParticipant(UUID(0,it+1L),"Player $it") }
     private fun mount(session: TaiwanSession) = session.synchronizeSeats(roster.mapIndexed { s,p -> p.id() to s }.toMap())
-    private fun session(game: TaiwanGame): TaiwanSession {
+    private fun session(game: TaiwanGame, completed: List<TaiwanGameState> = emptyList()): TaiwanSession {
         val initial=TaiwanSession.start(UUID.randomUUID(),roster,81,TaiwanWall.expected(game.rules),game.rules)
         val s=initial.save()
-        return TaiwanSession.restore(TaiwanSession.State(s.format(),s.room(),s.rules(),s.stock(),s.control(),s.clocks(),0,s.futureSeed(),emptyList(),game.save(),null,null,emptyList(),false)).also { mount(it) }
+        val futureSeed = s.futureSeed() + (s.futureSeed() - s.room().seed()) * completed.size
+        return TaiwanSession.restore(TaiwanSession.State(s.format(),s.room(),s.rules(),s.stock(),s.control(),s.clocks(),
+            0,futureSeed,completed,game.save(),null,null,emptyList(),false)).also { mount(it) }
     }
     private fun restore(session: TaiwanSession): TaiwanSession = TaiwanCodec.restoreSession(TaiwanCodec.saveSession(session)).also {
         assertEquals(session.scores(),it.scores()); assertNotEquals(session.incarnation(),it.incarnation())
@@ -149,75 +151,61 @@ class TaiwanSessionTest {
         assertTrue(timed.game().player(1).passedWin)
     }
 
-    /** Deterministic legal-action driver for lifecycle tests, not a production opponent. */
-    private fun choose(view: TaiwanView): Int {
-        val actions=view.actions()
-        actions.indexOfFirst { it.type()==Type.WIN }.takeIf { it>=0 }?.let { return it }
-        if (view.phase()==TaiwanGame.Phase.REACTION) return actions.indexOfFirst { it.type()==Type.PASS }
-        actions.indexOfFirst { it.type()==Type.READY_DISCARD }.takeIf { it>=0 }?.let { return it }
-        val own=view.seats()[view.recipient()]
-        val candidates=actions.withIndex().filter { it.value.type()==Type.DISCARD }.distinctBy { Tile.kind(it.value.tiles().single()) }
-        return candidates.minWith(compareBy<IndexedValue<TaiwanGameState.Action>> {
-            TaiwanHandAnalyzer.shanten(own.concealed()-it.value.tiles().single(),own.melds(),view.recipient())
-        }.thenByDescending { isolated(own.concealed(),Tile.kind(it.value.tiles().single())) }).index
+    private fun advance(session: TaiwanSession) {
+        val token = session.game().decision
+        for (p in roster) assertTrue(session.acknowledgeSettlement(p.id(),session.tableId(),session.incarnation(),token))
+        for (p in roster) assertTrue(session.confirmNextHand(p.id(),session.tableId(),session.incarnation(),token))
     }
-    private fun isolated(hand: List<Int>, kind: Int): Int {
-        val counts=hand.groupingBy(Tile::kind).eachCount()
-        var support=2*(counts.getValue(kind)-1)
-        if (kind<27) for (near in kind-2..kind+2) if (near!=kind && near>=0 && near/9==kind/9) support+=counts[near]?:0
-        return -support
-    }
-    @Test fun bothPresetsCompleteFourRoundsWithRepeatFinalDealersAndRestoredScores() {
+
+    @Test fun bothPresetsRotateFourRoundsAndRetainTheFinalDealerAfterAWin() {
         for (preset in TaiwanPreset.entries) {
-            var session=TaiwanSession.start(UUID.randomUUID(),roster,4,TaiwanWall.expected(preset.rules()),preset.rules())
-            mount(session)
-            var actions=0; var hands=0; var rotations=0; var continuation=0; var sawRepeat=false
-            var finalPosition: TaiwanSession.State? = null
-            val totals=MutableList(4) { 0L }
-            while (session.lifecycle()!=TableSession.Lifecycle.FINISHED) {
-                val game=session.game()
-                if (rotations==15 && finalPosition==null) finalPosition=session.save()
-                assertEquals(rotations%4,game.opening.dealer); assertEquals(Tile.EAST+rotations/4,game.roundWind); assertEquals(continuation,game.continuation)
-                if (game.phase==TaiwanGame.Phase.FINISHED) {
-                    assertTrue(++hands<250)
-                    val result=game.settlement!!
-                    for (seat in 0..3) totals[seat]+=result.deltas[seat]
-                    assertEquals(totals,session.scores())
-                    session=restore(session)
-                    val retain=result.nextDealer==game.opening.dealer
-                    if (retain) sawRepeat=true else rotations++
-                    continuation=result.nextContinuation
-                    if (result.winner != null) for (p in roster)
-                        assertTrue(session.acknowledgeSettlement(p.id(),session.tableId(),session.incarnation(),session.game().decision))
-                    for (p in roster) assertTrue(session.confirmNextHand(p.id(),session.tableId(),session.incarnation(),session.game().decision))
+            val rules = preset.rules()
+            val completed = mutableListOf<TaiwanGameState>()
+            val totals = MutableList(4) { 0L }
+            fun record(room: TaiwanSession) {
+                val hand = room.game().save()
+                completed += hand
+                for (seat in 0..3) totals[seat] += hand.settlement().deltas()[seat]
+                assertEquals(totals, room.scores())
+            }
+            for (rotation in 0..15) {
+                val dealer = rotation % 4
+                val wind = Tile.EAST + rotation / 4
+                val winner = (dealer + 1) % 4
+                if (rotation == 15) {
+                    val repeat = session(fixture(mapOf(dealer to wait + 33),rules=rules,dealer=dealer,roundWind=wind),completed)
+                    submit(repeat,dealer,Type.WIN)
+                    record(repeat)
+                    assertFalse(repeat.matchEnded())
+                    assertEquals(TableSession.Lifecycle.PLAYING,repeat.lifecycle())
+                    val restored = restore(repeat)
+                    advance(restored)
+                    assertEquals(dealer,restored.game().opening.dealer)
+                    assertEquals(wind,restored.game().roundWind)
+                    assertEquals(1,restored.game().continuation)
+                }
+                val hand = fixture(mapOf(dealer to listOf(33),winner to wait),rules=rules,dealer=dealer,
+                    roundWind=wind,continuation=if (rotation == 15) 1 else 0)
+                val room = session(hand,completed)
+                submit(room,dealer,Type.DISCARD,33)
+                submit(room,winner,Type.WIN)
+                for (decision in room.game().decisions().toList()) submit(room,decision.seat,Type.PASS)
+                record(room)
+                assertEquals(rotation == 15,room.matchEnded())
+                if (rotation < 15) {
+                    advance(room)
+                    assertEquals(winner,room.game().opening.dealer)
+                    assertEquals(Tile.EAST + (rotation + 1) / 4,room.game().roundWind)
+                    assertEquals(0,room.game().continuation)
+                    assertEquals(totals,room.scores())
                 } else {
-                    assertTrue(++actions<60_000)
-                    val d=game.decisions().first()
-                    val view=session.view(roster[d.seat].id()).game()
-                    assertTrue(session.act(roster[d.seat].id(),session.tableId(),session.incarnation(),d.token,choose(view)))
+                    assertEquals(TableSession.Lifecycle.FINISHED,room.lifecycle())
+                    val restored = restore(room)
+                    assertEquals(totals,restored.scores())
+                    assertFalse(restored.confirmNextHand(roster[0].id(),restored.tableId(),restored.incarnation(),restored.game().decision))
+                    assertTrue(restored.view(null).game().seats().all { it.concealed().isEmpty() })
                 }
             }
-            val last=session.game().settlement!!
-            for (s in 0..3) totals[s]+=last.deltas[s]
-            assertEquals(15,rotations); assertEquals(3,session.game().opening.dealer); assertEquals(Tile.NORTH,session.game().roundWind)
-            assertNotEquals(3,last.winner); assertTrue(session.matchEnded()); assertTrue(sawRepeat)
-            assertEquals(totals,session.scores()); session=restore(session); assertEquals(totals,session.scores())
-            assertFalse(session.confirmNextHand(roster[0].id(),session.tableId(),session.incarnation(),session.game().decision))
-            assertTrue(session.view(UUID.randomUUID()).game().seats().all { it.concealed().isEmpty() })
-            // Exercise a guaranteed final-dealer win using a separately played physical fixture.
-            val position=checkNotNull(finalPosition)
-            val dealerWin=fixture(mapOf(3 to wait+33),rules=preset.rules(),dealer=3,roundWind=Tile.NORTH,continuation=position.game().continuation())
-            act(dealerWin,3,Type.WIN)
-            val repeat=TaiwanSession.restore(TaiwanSession.State(position.format(),position.room(),position.rules(),position.stock(),position.control(),position.clocks(),
-                0,position.futureSeed(),position.completed(),dealerWin.save(),null,null,emptyList(),false))
-            mount(repeat)
-            assertFalse(repeat.matchEnded()); assertEquals(TableSession.Lifecycle.PLAYING,repeat.lifecycle())
-            for (p in roster)
-                assertTrue(repeat.acknowledgeSettlement(p.id(),repeat.tableId(),repeat.incarnation(),repeat.game().decision))
-            for (p in roster) assertTrue(repeat.confirmNextHand(p.id(),repeat.tableId(),repeat.incarnation(),repeat.game().decision))
-            assertEquals(3,repeat.game().opening.dealer); assertEquals(Tile.NORTH,repeat.game().roundWind)
-            assertEquals(dealerWin.continuation+1,repeat.game().continuation)
-            restore(repeat)
         }
     }
     @Test fun malformedSessionChainAndViewCannotCrossTheSaveBoundary() {

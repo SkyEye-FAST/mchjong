@@ -43,6 +43,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
+          cache-read-only: ${{ github.event_name != 'push' || (github.ref_name != github.event.repository.default_branch && !startsWith(github.ref, 'refs/heads/compat/')) }}
 
       - name: Build snapshot artifacts
         shell: bash

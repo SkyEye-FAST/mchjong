@@ -25,8 +25,11 @@ runtime with the corresponding Gradle property. Recipe viewers use
 `-PrecipeBrowser=jei` or `-PrecipeBrowser=rei`. Maid integrations use
 `-PwithMaid=true`; Fabric's Mod Menu integration uses `-PwithModMenu=true`.
 Check the [integration table](../README.md#optional-integrations)
-for loader availability. Patchouli uses `-PwithPatchouli=true`. Dependency versions are set in
-[gradle.properties](../gradle.properties), not in these command-line properties.
+for loader availability. Patchouli uses `-PwithPatchouli=true`.
+
+[gradle.properties](../gradle.properties) sets the development dependency
+versions. The loader metadata uses separate minimum versions where the mod
+supports older releases of a dependency.
 
 ## Source organization
 
@@ -186,13 +189,16 @@ target. At the release commit, `gradle.properties` must still contain
 Unreleased changelog entries into `## [x.y.z] - YYYY-MM-DD`, update the changelog
 links, and leave an empty Unreleased section for subsequent development.
 
-The [release workflow](https://github.com/SkyEye-FAST/mchjong/blob/main/.github/workflows/release.yml) removes the snapshot
-suffix for the published artifacts. It builds the tagged `main` revision and
-both pinned ports, uploads the engine of each Minecraft version to Maven Central
-as `top.skyeyefast:mchjong-engine:x.y.z+<Minecraft version>`, then publishes to
-GitHub Releases, Modrinth and CurseForge. Publishing requires the `MODRINTH_TOKEN`
-and `CURSEFORGE_TOKEN` repository secrets, and for Maven Central the
-`CENTRAL_PORTAL_USERNAME`, `CENTRAL_PORTAL_PASSWORD`, `MAVEN_CENTRAL_SIGNING_KEY`
-and `MAVEN_CENTRAL_SIGNING_PASSWORD` secrets. A rerun skips any engine version
-that Central already has or is still publishing.
+The [release workflow](https://github.com/SkyEye-FAST/mchjong/blob/main/.github/workflows/release.yml)
+removes the snapshot suffix for the published artifacts. It builds and tests the
+tagged `main` revision and both pinned ports in parallel. Each build stages its
+signed engine with `:bundle:stageEngineForCentral`, which must be present in the
+pinned ports.
+After all three builds pass, the publish job releases the staged engines to Maven
+Central as `top.skyeyefast:mchjong-engine:x.y.z+<Minecraft version>` and publishes
+the loader JARs to GitHub Releases, Modrinth and CurseForge. Publishing requires
+the `MODRINTH_TOKEN` and `CURSEFORGE_TOKEN` repository secrets. Maven Central needs
+the `CENTRAL_PORTAL_USERNAME`, `CENTRAL_PORTAL_PASSWORD`, `MAVEN_CENTRAL_SIGNING_KEY`
+and `MAVEN_CENTRAL_SIGNING_PASSWORD` secrets. A rerun reuses existing Central
+deployments and skips engine versions that are publishing or already published.
 After publication, advance `main` to the next patch snapshot for development.
