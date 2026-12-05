@@ -33,14 +33,20 @@ class RoomSeatingTest {
     @Test void allFourVariantsRequireFreshIncarnationAndRegisteredRestoration() {
         UUID actor = id(0); TableSession session = new RiichiSession(UUID.randomUUID(), RiichiPreset.TENHOU_4, 4);
         session.join(actor, "Host", 0);
-        for (var variant : List.of(MahjongVariant.MCR, MahjongVariant.SICHUAN, MahjongVariant.TAIWAN, MahjongVariant.RIICHI)) {
+        for (var variant : List.of(MahjongVariant.SICHUAN, MahjongVariant.MCR, MahjongVariant.TAIWAN, MahjongVariant.RIICHI)) {
             UUID previous = session.incarnation();
             assertNull(session.selectVariant(actor, UUID.randomUUID(), session.decision(), variant));
             var next = session.selectVariant(actor, previous, session.decision(), variant);
             assertNotNull(next); assertEquals(variant, next.variant()); assertEquals(session.tableId(), next.tableId());
             assertEquals(0, next.seatOf(actor)); assertNotEquals(previous, next.incarnation());
             assertNull(next.selectVariant(actor, previous, next.decision(), session.variant()));
+            if (variant == MahjongVariant.SICHUAN) assertTrue(next.configureEquipment(false, Tile.sichuanSet()));
             var restored = TableSessionCodec.restore(TableSessionCodec.save(next));
+            if (variant == MahjongVariant.SICHUAN) {
+                assertInstanceOf(SichuanSession.class, restored);
+                assertEquals(4, restored.capacity());
+                assertTrue(restored.equipped());
+            }
             assertEquals(variant, restored.variant()); assertNotEquals(next.incarnation(), restored.incarnation());
             session = restored;
         }

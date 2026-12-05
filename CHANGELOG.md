@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed
+
+- Lower the minimum versions of Forge and JEI, and declare the supported Fabric API minimum.
+
 ## [0.12.0] - 2026-12-05
 
 ### Added

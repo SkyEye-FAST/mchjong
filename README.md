@@ -24,8 +24,9 @@ installations also require Fabric API.
 | 1.20.1 | `compat/1.20.1` | 17 | Fabric, Forge |
 | 26.1.2 | `compat/26.1.2` | 25 | Fabric, NeoForge |
 
-Quilt uses the matching Fabric artifact. This branch builds the Minecraft 1.20.1
-profile; use the matching Fabric or Forge artifact.
+Quilt uses the matching Fabric artifact. For Minecraft 1.20.1, the minimum
+versions are Fabric Loader 0.16.10 with Fabric API 0.92.2+1.20.1, and Forge
+47.4.10.
 Unreleased builds are available as artifacts from
 [Snapshot CI](https://github.com/SkyEye-FAST/mchjong/actions/workflows/snapshot.yml).
 See [CHANGELOG.md](CHANGELOG.md) for changes in published and upcoming versions.
