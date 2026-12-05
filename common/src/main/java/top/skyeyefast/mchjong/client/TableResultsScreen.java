@@ -130,7 +130,8 @@ abstract class TableResultsScreen extends Screen {
                 var body = frame.body();
                 results = addRenderableWidget(new TableResults(font, p.result(), p.preset(), p.material(), p.back(), p.backPreset(),
                     body.left(), body.top(), body.width(), body.height(), winner, settlement.page(), settlement.pageStarted(), s)
-                    .readout(settlement.readout()).artwork(p.artwork()));
+                    .readout(settlement.readout()).artwork(p.artwork())
+                    .participantIds(seat -> seat < p.room().seats().size() ? p.room().seats().get(seat).participant().id() : null));
             }
         }
         if (results != null) camera.releasePointHold();

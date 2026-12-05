@@ -473,7 +473,8 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
                 var body = frame.body();
                 results = addRenderableWidget(new TableResults(font, view, facePreset(), tileMaterial(), tileBack(), tileBackPreset(),
                     body.left(), body.top(), body.width(), body.height(),
-                    selectedWinner, settlement.page(), settlement.pageStarted(), scale).readout(settlement.readout()));
+                    selectedWinner, settlement.page(), settlement.pageStarted(), scale).readout(settlement.readout())
+                    .participantIds(seat -> room() != null && seat < room().seats().size() ? room().seats().get(seat).participant().id() : null));
             }
         }
         addRenderableWidget(turnClock);

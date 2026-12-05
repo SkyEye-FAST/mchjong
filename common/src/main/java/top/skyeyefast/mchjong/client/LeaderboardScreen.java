@@ -141,7 +141,7 @@ public final class LeaderboardScreen extends Screen {
         if (position <= 3) MahjongUi.big(g, font, place, x + 15, y + (height - 16) / 2, MahjongUi.fade(MahjongUi.rankColor(position), alpha), 2, 0);
         else MahjongUi.big(g, font, place, x + 15, y + (height - 8) / 2, MahjongUi.fade(MahjongUi.MUTED, alpha), 1, 0);
         int face = height - 6;
-        PlayerPortrait.draw(g, false, false, entry.name(), x + 32, y + 3, face, alpha);
+        PlayerPortrait.draw(g, entry.uuid(), false, false, entry.name(), x + 32, y + 3, face, alpha);
         String value = StatisticsLabels.value(category, entry.value());
         int valueWidth = MahjongUi.big(g, font, Component.literal(value), x + span - 10, y + (height - 16) / 2,
             MahjongUi.fade(position == 1 ? MahjongUi.ACCENT : MahjongUi.TEXT, alpha), 2, 1);

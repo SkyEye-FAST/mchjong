@@ -10,6 +10,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Changed
 
 - Lower the minimum versions of Forge, NeoForge and optional integrations including JEI, Create and Patchouli, and declare the supported Fabric API minimum.
+- Show cached or asynchronously resolved player skins in offline portraits on profiles, leaderboards, tables and replays.
+- Use a compact indicator and deposit panel in replays, and scale long names on immersive seat plates to fit.
 
 ## [0.12.0] - 2026-12-05
 

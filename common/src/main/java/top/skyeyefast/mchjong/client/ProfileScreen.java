@@ -133,7 +133,7 @@ public final class ProfileScreen extends Screen {
     }
 
     private void header(GuiGraphics g) {
-        PlayerPortrait.draw(g, false, false, view.name(), left + 1, top + 8, 26);
+        PlayerPortrait.draw(g, view.uuid(), false, false, view.name(), left + 1, top + 8, 26);
         int x = left + 36;
         MahjongUi.big(g, font, Component.literal(view.name()), x, top + 7, MahjongUi.TEXT, 2, -1);
         MahjongUi.text(g, font, CountedText.of("profile.mchjong.matches", 0, view.totalMatches()), x, top + 26,

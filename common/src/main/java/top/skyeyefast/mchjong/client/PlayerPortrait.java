@@ -1,31 +1,36 @@
 package top.skyeyefast.mchjong.client;
 
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-import top.skyeyefast.mchjong.engine.RiichiView;
 import top.skyeyefast.mchjong.world.SeatEntity;
 
 /**
- * Faces that fill their square. Players show their skin's face from Minecraft's player list; a companion seated at a
- * table shows the head of her own current model, rendered from her entity; practice bots have a drawn portrait.
+ * Faces that fill their square. Online players show their skin's face from Minecraft's player list and offline players
+ * resolve their skin asynchronously from their UUID; a companion seated at a table shows the head of her own current
+ * model, rendered from her entity; practice bots have a drawn portrait.
  */
 final class PlayerPortrait {
     /** A computer player is a mahjong tile with a face, drawn as an image. */
-    private static final net.minecraft.resources.ResourceLocation BOT = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mchjong", "portrait/bot");
+    private static final ResourceLocation BOT = ResourceLocation.fromNamespaceAndPath("mchjong", "portrait/bot");
+    private static final Map<UUID, ResourceLocation> SKINS = new ConcurrentHashMap<>();
+    private static final Map<String, ResourceLocation> NAMED_SKINS = new ConcurrentHashMap<>();
+    private static final Set<UUID> FETCHING = ConcurrentHashMap.newKeySet();
+    private static final Set<UUID> FAILED = ConcurrentHashMap.newKeySet();
     private PlayerPortrait() {}
-
-    static int draw(GuiGraphics graphics, RiichiView.Seat player, int x, int y, int size) {
-        if (!player.occupied()) return 0;
-        return draw(graphics, player.entityBot(), player.bot(), player.name(), x, y, size);
-    }
 
     static int draw(GuiGraphics graphics, top.skyeyefast.mchjong.engine.TableParticipant player, int x, int y, int size) {
         return draw(graphics, player, x, y, size, 1);
@@ -33,14 +38,22 @@ final class PlayerPortrait {
 
     static int draw(GuiGraphics graphics, top.skyeyefast.mchjong.engine.TableParticipant player, int x, int y, int size, float alpha) {
         if (player.id() == null) return 0;
-        return draw(graphics, player.entityBot(), player.bot(), player.name(), x, y, size, alpha);
+        return draw(graphics, player.id(), player.entityBot(), player.bot(), player.name(), x, y, size, alpha);
     }
 
     static int draw(GuiGraphics graphics, boolean entityBot, boolean bot, String name, int x, int y, int size) {
-        return draw(graphics, entityBot, bot, name, x, y, size, 1);
+        return draw(graphics, null, entityBot, bot, name, x, y, size, 1);
     }
 
     static int draw(GuiGraphics graphics, boolean entityBot, boolean bot, String name, int x, int y, int size, float alpha) {
+        return draw(graphics, null, entityBot, bot, name, x, y, size, alpha);
+    }
+
+    static int draw(GuiGraphics graphics, UUID id, boolean entityBot, boolean bot, String name, int x, int y, int size) {
+        return draw(graphics, id, entityBot, bot, name, x, y, size, 1);
+    }
+
+    static int draw(GuiGraphics graphics, UUID id, boolean entityBot, boolean bot, String name, int x, int y, int size, float alpha) {
         if (graphics != null && alpha > 0.03f) {
             if (entityBot) {
                 graphics.fill(x, y, x + size, y + size, MahjongUi.fade(MahjongUi.INPUT, alpha));
@@ -65,14 +78,13 @@ final class PlayerPortrait {
                     }
                 }
             } else {
-                var connection = Minecraft.getInstance().getConnection();
-                var info = connection == null ? null : connection.getPlayerInfo(name);
+                var texture = resolveSkin(id, name);
                 if (alpha < 1) {
                     com.mojang.blaze3d.systems.RenderSystem.enableBlend();
                     com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
                     graphics.setColor(1, 1, 1, alpha);
                 }
-                PlayerFaceRenderer.draw(graphics, info == null ? DefaultPlayerSkin.getDefaultTexture() : info.getSkin().texture(), x, y, size);
+                PlayerFaceRenderer.draw(graphics, texture, x, y, size);
                 if (alpha < 1) {
                     graphics.setColor(1, 1, 1, 1);
                     com.mojang.blaze3d.systems.RenderSystem.disableBlend();
@@ -80,6 +92,58 @@ final class PlayerPortrait {
             }
         }
         return size + 4;
+    }
+
+    private static ResourceLocation resolveSkin(UUID id, String name) {
+        var minecraft = Minecraft.getInstance();
+        var connection = minecraft.getConnection();
+        if (connection != null) {
+            var info = id != null ? connection.getPlayerInfo(id) : null;
+            if (info == null && name != null) info = connection.getPlayerInfo(name);
+            if (info != null) {
+                var texture = info.getSkin().texture();
+                var profileId = info.getProfile().getId();
+                if (profileId != null) SKINS.put(profileId, texture);
+                if (name != null && !name.isEmpty()) NAMED_SKINS.put(name.toLowerCase(java.util.Locale.ROOT), texture);
+                return texture;
+            }
+        }
+        var cached = id == null ? null : SKINS.get(id);
+        if (cached == null && id == null && name != null) cached = NAMED_SKINS.get(name.toLowerCase(java.util.Locale.ROOT));
+        if (cached != null) return cached;
+        if (id == null) return DefaultPlayerSkin.getDefaultTexture();
+        if (!FAILED.contains(id) && FETCHING.add(id)) {
+            Util.backgroundExecutor().execute(() -> fetchSkin(minecraft, id));
+        }
+        return DefaultPlayerSkin.get(id).texture();
+    }
+
+    private static void fetchSkin(Minecraft minecraft, UUID id) {
+        try {
+            var service = minecraft.getMinecraftSessionService();
+            var result = service == null ? null : service.fetchProfile(id, false);
+            var profile = result == null ? null : result.profile();
+            if (profile == null) {
+                FAILED.add(id);
+                FETCHING.remove(id);
+                return;
+            }
+            minecraft.execute(() -> {
+                try {
+                    minecraft.getSkinManager().getOrLoad(profile).whenComplete((skin, error) -> {
+                        if (skin != null) SKINS.putIfAbsent(id, skin.texture());
+                        else FAILED.add(id);
+                        FETCHING.remove(id);
+                    });
+                } catch (RuntimeException ignored) {
+                    FAILED.add(id);
+                    FETCHING.remove(id);
+                }
+            });
+        } catch (RuntimeException ignored) {
+            FAILED.add(id);
+            FETCHING.remove(id);
+        }
     }
 
     /**

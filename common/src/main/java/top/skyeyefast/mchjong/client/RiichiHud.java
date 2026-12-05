@@ -50,19 +50,31 @@ final class RiichiHud {
         var settings = TableSettings.get();
         boolean deposits = settings.show(TableSettings.Information.DEPOSITS), dora = settings.show(TableSettings.Information.DORA);
         if (!dora && !deposits) return;
-        // Five indicator slots, face down until revealed; each deposit is a short stick with its count.
         float unit = TableCanvas.interfaceScale(true);
-        int tile = 11, slots = 5, stick = 16;
-        int tileHeight = Math.round(tile * TileDimensions.LARGE.ratio()) + INDICATOR_DEPTH;
-        String honba = "×" + view.honba(), riichiSticks = "×" + view.riichiSticks();
-        int tiles = dora ? slots * tile : 0;
-        int sticks = deposits ? 2 * (stick + 2) + font.width(honba) + 6 + font.width(riichiSticks) : 0;
-        int width = Math.max(tiles, sticks) + 12;
-        int height = 12 + (dora ? tileHeight : 0) + (dora && deposits ? 4 : 0) + (deposits ? 8 : 0);
-        graphics.pose().pushPose();
         int margin = Math.round(4 * unit);
+        graphics.pose().pushPose();
         graphics.pose().translate(margin, margin, 0);
         graphics.pose().scale(unit, unit, 1);
+        var size = cornerHeader(font, graphics, indicators, view.honba(), view.riichiSticks(), dora, deposits, preset, material, dye, backPreset);
+        graphics.pose().popPose();
+        regions.add(new Region(margin, margin, Math.round(size[0] * unit), Math.round(size[1] * unit), details));
+    }
+
+    static int cornerWidth(Font font, int honba, int riichi, boolean dora, boolean deposits) {
+        int sticks = deposits ? 42 + font.width("×" + honba) + font.width("×" + riichi) : 0;
+        return Math.max(dora ? 55 : 0, sticks) + 12;
+    }
+
+    /** Draws the compact indicator and deposit panel in interface units. */
+    static int[] cornerHeader(Font font, GuiGraphics graphics, List<Integer> indicators, int honbaCount, int riichiCount,
+                              boolean dora, boolean deposits, TileFacePreset preset, TileMaterial material, DyeColor dye, ResourceLocation backPreset) {
+        int tile = 11, slots = 5, stick = 16;
+        int tileHeight = Math.round(tile * TileDimensions.LARGE.ratio()) + INDICATOR_DEPTH;
+        String honba = "×" + honbaCount, riichiSticks = "×" + riichiCount;
+        int tiles = dora ? slots * tile : 0;
+        int sticks = deposits ? 2 * (stick + 2) + font.width(honba) + 6 + font.width(riichiSticks) : 0;
+        int width = cornerWidth(font, honbaCount, riichiCount, dora, deposits);
+        int height = 12 + (dora ? tileHeight : 0) + (dora && deposits ? 4 : 0) + (deposits ? 8 : 0);
         MahjongUi.panel(graphics, 0, 0, width, height);
         int y = 6;
         if (dora) {
@@ -81,8 +93,7 @@ final class RiichiHud {
             graphics.blitSprite(ResourceLocation.fromNamespaceAndPath("mchjong", "hud/riichi_stick"), x, y + 3, stick, 2);
             graphics.drawString(font, riichiSticks, x + stick + 2, y, MahjongUi.TEXT, true);
         }
-        graphics.pose().popPose();
-        regions.add(new Region(margin, margin, Math.round(width * unit), Math.round(height * unit), details));
+        return new int[]{width, height};
     }
 
     Component tooltip(int x, int y) {
@@ -205,6 +216,7 @@ final class RiichiHud {
         boolean labelsOnCards = board != null && board.perspective() && settings.panelText == TableSettings.PanelText.VIEWER;
         for (int seat = 0; seatsVisible && seat < view.seats().size(); seat++) {
             var player = view.seats().get(seat);
+            var participant = room != null && seat < room.seats().size() ? room.seats().get(seat).participant() : null;
             PlayerPresence presence = room != null && seat < room.seats().size() ? room.seats().get(seat).presence() : null;
             boolean disconnected = player.occupied() && !player.bot() && presence == PlayerPresence.DISCONNECTED;
             Component wind = Component.translatable("wind.mchjong." + WINDS[Math.floorMod(seat - view.dealer(), view.rules().players())]);
@@ -278,7 +290,7 @@ final class RiichiHud {
                         ready, labelsOnCards ? shortLine : Component.empty(),
                         disconnected ? MahjongUi.NEGATIVE : MahjongUi.TEXT, seat == view.viewerSeat(), turn,
                         side == 2,
-                        (px, py, size) -> PlayerPortrait.draw(graphics, player, px, py, size));
+                        (px, py, size) -> PlayerPortrait.draw(graphics, participant == null ? null : participant.id(), player.entityBot(), player.bot(), player.name(), px, py, size));
                     if (reveal && side != 0 && side != 2) cardHeight += Math.round(12 * unit);
                     int stickWidth = Math.round(24 * unit);
                     if (riichi) graphics.blitSprite(ResourceLocation.fromNamespaceAndPath("mchjong", "hud/riichi_stick"),
@@ -287,7 +299,7 @@ final class RiichiHud {
                     if (disconnected) graphics.fill(markerX, markerY, markerX + marker, markerY + marker, MahjongUi.NEGATIVE);
                     else if (presence == PlayerPresence.AWAY) graphics.renderOutline(markerX, markerY, marker, marker, MahjongUi.MUTED);
                 } else {
-                    int inset = name.getString().isEmpty() ? 0 : PlayerPortrait.draw(graphics, player, x + 4, top + 3, 14);
+                    int inset = name.getString().isEmpty() ? 0 : PlayerPortrait.draw(graphics, participant == null ? null : participant.id(), player.entityBot(), player.bot(), player.name(), x + 4, top + 3, 14);
                     Component label = name.getString().isEmpty() ? shortLine : name;
                     text(font, graphics, label, x + 4 + inset, top + 6, cardWidth - 8 - inset,
                         disconnected ? MahjongUi.NEGATIVE : MahjongUi.TEXT);
@@ -295,7 +307,7 @@ final class RiichiHud {
                         cardWidth - 8, disconnected ? MahjongUi.NEGATIVE : turn ? MahjongUi.ACCENT : MahjongUi.MUTED);
                 }
             } else {
-                int inset = name.getString().isEmpty() ? 0 : PlayerPortrait.draw(graphics, player, x + 5, top + 2, 10);
+                int inset = name.getString().isEmpty() ? 0 : PlayerPortrait.draw(graphics, participant == null ? null : participant.id(), player.entityBot(), player.bot(), player.name(), x + 5, top + 2, 10);
                 int readyWidth = font.width(ready);
                 int nameWidth = cardWidth - 10 - inset - (reveal ? readyWidth + 4 : 0);
                 text(font, graphics, name, x + 5 + inset, top + 3, nameWidth,
