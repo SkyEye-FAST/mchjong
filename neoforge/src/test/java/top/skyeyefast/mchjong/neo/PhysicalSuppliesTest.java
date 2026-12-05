@@ -422,7 +422,8 @@ class PhysicalSuppliesTest {
         assertEquals(14, dealer.hand().size() + dealer.flowers().size(), "Initial flowers are held separately before replacement");
         assertEquals(view, top.skyeyefast.mchjong.engine.McrCodec.decodeSessionView(
             top.skyeyefast.mchjong.engine.McrCodec.encodeSessionView(view)));
-        assertTrue(session.act(east, view.tableId(), view.incarnation(), view.game().decision(), 0));
+        var actor = participants.get(view.game().turn()).id();
+        assertTrue(session.act(actor, view.tableId(), view.incarnation(), view.game().decision(), 0));
         String state = top.skyeyefast.mchjong.engine.TableSessionCodec.save(session);
         var restored = (top.skyeyefast.mchjong.engine.McrSession) top.skyeyefast.mchjong.engine.TableSessionCodec.restore(state);
         assertTrue(restored.view(east).paused());
