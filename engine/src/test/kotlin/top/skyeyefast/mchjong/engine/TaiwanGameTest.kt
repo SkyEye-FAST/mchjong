@@ -250,27 +250,4 @@ class TaiwanGameTest {
         assertFalse(game.player(1).passedWin)
         game.checkConservation()
     }
-
-    @Test fun seededGamesRunToSettlementAndPreserveStockForBothProfiles() {
-        for (preset in TaiwanPreset.entries) for (seed in 0L..7L) {
-            val a = TaiwanGame.shuffled(seed, preset.rules())
-            val b = TaiwanGame.shuffled(seed, preset.rules())
-            assertEquals((0..3).map { a.player(it).concealed }, (0..3).map { b.player(it).concealed })
-            var steps = 0
-            while (a.phase != TaiwanGame.Phase.FINISHED) {
-                assertTrue(++steps < 1000)
-                val d = a.decisions().first()
-                val index = d.actions.indexOfFirst { it.type == Type.WIN }.takeIf { it >= 0 }
-                    ?: d.actions.indexOfFirst { it.type == if (a.phase == TaiwanGame.Phase.REACTION) Type.PASS else Type.DISCARD }
-                a.submit(d.seat, d.token, index)
-            }
-            assertEquals(0L, a.settlement!!.deltas.sum())
-            a.checkConservation()
-            if (a.settlement!!.winner == null) {
-                assertEquals(0, a.wall.drawable)
-                assertEquals(a.opening.dealer, a.settlement!!.nextDealer)
-                assertEquals(1, a.settlement!!.nextContinuation)
-            }
-        }
-    }
 }

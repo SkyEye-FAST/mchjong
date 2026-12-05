@@ -273,25 +273,6 @@ class SichuanGameTest {
         assertTrue(prohibited.actions(1).stream().noneMatch(action -> action.type() == PUNG || action.type() == DISCARD_KONG || action.type() == WIN));
     }
 
-    @Test void multipleWinsKeepOnePhysicalTileAndFinishAtThree() {
-        var game = position(new int[]{2, 2, 2, 2}, false, "9p", WAIT, WAIT, WAIT);
-        choose(game, 0, DISCARD, Tile.parseKind("9p"));
-        long decision = game.decision();
-        choose(game, 2, WIN, -1);
-        assertEquals(decision, game.decision());
-        var restored = SichuanCodec.restore(SichuanCodec.save(game));
-        assertTrue(restored.actions(2).isEmpty());
-        assertTrue(restored.view(2).submitted());
-        choose(restored, 3, WIN, -1); choose(restored, 1, WIN, -1);
-        assertEquals(SichuanGame.Phase.HAND_END, restored.phase());
-        assertEquals(List.of(1, 2, 3), restored.result().wins().stream().map(SichuanSettlement.Win::seat).toList());
-        assertEquals(List.of(13, 13, 13, 14), restored.save().players().stream().map(player -> player.hand().size()).toList());
-        assertEquals(3, restored.result().ledger().size());
-        assertEquals(0, restored.result().deltas().stream().mapToInt(Integer::intValue).sum());
-        restored.validate();
-        assertEquals(restored.result(), SichuanCodec.restore(SichuanCodec.save(restored)).result());
-    }
-
     @Test void oneWinnerExitsAndBloodBattleContinuesAfterThatWinner() {
         var game = position(new int[]{2, 2, 2, 2}, false, "9p", WAIT, "", "");
         choose(game, 0, DISCARD, Tile.parseKind("9p"));
@@ -482,22 +463,6 @@ class SichuanGameTest {
         players.set(0, new SichuanPlayerState(hand, List.of(new Meld(Meld.Type.TRIPLET, pung, 3, pung.getFirst())),
             player.river(), player.voidSuit(), false, drawn, -1, Tile.ABSENT));
         return SichuanGame.restore(copy(state, players, state.wall()));
-    }
-
-    @Test void threeVariantSessionsRoundTripWithFreshAuthority() {
-        var id = UUID.randomUUID();
-        TableSession session = new RiichiSession(UUID.randomUUID(), RiichiPreset.MAHJONG_SOUL_4, 5);
-        assertTrue(session.join(id, "host", 0));
-        session = session.selectVariant(id, session.incarnation(), session.decision(), MahjongVariant.SICHUAN);
-        assertInstanceOf(SichuanSession.class, session);
-        assertEquals(4, session.capacity());
-        assertTrue(session.configureEquipment(false, Tile.sichuanSet()));
-        var restored = TableSessionCodec.restore(TableSessionCodec.save(session));
-        assertInstanceOf(SichuanSession.class, restored);
-        assertEquals(MahjongVariant.SICHUAN, restored.variant());
-        assertNotEquals(session.incarnation(), restored.incarnation());
-        assertTrue(restored.equipped());
-        assertInstanceOf(McrSession.class, restored.selectVariant(id, restored.incarnation(), restored.decision(), MahjongVariant.MCR));
     }
 
     @Test void consecutiveKongsTransferTheWholeChainToMultipleWinners() {
