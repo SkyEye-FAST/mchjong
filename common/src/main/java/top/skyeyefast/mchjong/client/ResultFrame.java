@@ -9,7 +9,8 @@ import net.minecraft.network.chat.Component;
 /**
  * Where an expanded settlement goes, for every variant: one wooden panel over the table, the page tabs at its top left
  * in the toolbar's row, the settlement in the middle, and along its foot the button back to the table at the left and
- * the primary action at the right. Units are canvas pixels; {@code scale} is {@link TableCanvas#interfaceScale}.
+ * the primary action at the right. The point changes keep this layout without the panel. Units are canvas pixels;
+ * {@code scale} is {@link TableCanvas#interfaceScale}.
  */
 record ResultFrame(int width, int height, float scale, int toolbarLeft) {
     ResultFrame(int width, int height, float scale) { this(width, height, scale, width); }
@@ -52,8 +53,15 @@ record ResultFrame(int width, int height, float scale, int toolbarLeft) {
         return new ScreenRectangle(right() - span, footer(), span, footerHeight());
     }
 
-    /** The panel behind everything above, drawn before the widgets. */
-    void paint(GuiGraphics graphics) {
+    /**
+     * The panel behind everything above, drawn before the widgets. The point changes instead lie over the table, which
+     * a light shade sets back, so each plaque stands at its player's seat.
+     */
+    void paint(GuiGraphics graphics, TableResults.Page page) {
+        if (page == TableResults.Page.POINTS) {
+            graphics.fill(0, 0, width, height, 0x50000000);
+            return;
+        }
         graphics.pose().pushPose();
         graphics.pose().scale(scale, scale, 1);
         MahjongUi.panel(graphics, 4, 2, (int) (width / scale) - 8, (int) (height / scale) - 4);

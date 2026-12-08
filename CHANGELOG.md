@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed
+
+- Draw interface panels, buttons, receipts and seals with felt, wood, bone, jade, brass, lacquer and paper textures, and show the point changes of a hand as player plaques at their seats over the table, with arrows from each payer to the receiver.
+
 ## [0.12.1] - 2026-12-05
 
 ### Added

@@ -394,7 +394,7 @@ public final class ReplayScreen extends Screen {
             }
             graphics.pose().pushPose();
             graphics.pose().scale(ui, ui, 1);
-            if (shown) new ResultFrame(uiWidth, uiHeight, 1).paint(graphics);
+            if (shown) new ResultFrame(uiWidth, uiHeight, 1).paint(graphics, resultPage);
             else {
                 if (hasCornerPanel()) {
                     var state = frame().board();

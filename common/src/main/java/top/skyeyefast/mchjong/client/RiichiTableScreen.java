@@ -885,7 +885,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
                 Math.max(2, tileWidth / 8), facePreset(), tileMaterial(), tileBack(), tileBackPreset());
         }
         informationTooltip = information.tooltip(drawMouseX, drawMouseY);
-        if (results != null) new ResultFrame(layoutWidth, layoutHeight, TableCanvas.interfaceScale(immersive())).paint(graphics);
+        if (results != null) new ResultFrame(layoutWidth, layoutHeight, TableCanvas.interfaceScale(immersive())).paint(graphics, settlement.page());
         super.render(graphics, drawMouseX, drawMouseY, partialTick);
         renderStatuses(graphics, view);
         if (informationTooltip != null && !overWidget(drawMouseX, drawMouseY)) {

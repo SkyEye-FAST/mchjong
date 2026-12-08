@@ -75,9 +75,19 @@ resource processing and is not checked in. See [Custom content](ASSETS.md) when
 changing the resource formats used by pack authors.
 
 The `art` directory keeps the sources of resources that are not drawn by hand:
+`art/textures` turns material photographs into the interface sprites,
 `art/audio` synthesizes the table sounds and `art/blender` renders the mod icon.
 Each script writes into the common resources; rerun it after changing its inputs
-and commit the outputs.
+and commit the outputs. The texture script needs Python 3 with NumPy and Pillow:
+
+```sh
+python art/textures/sprites.py
+```
+
+Its photographs are 256-pixel copies of images generated for this project. To
+change a material, replace its photograph or adjust its mean color and contrast
+in the script. A sprite's `.mcmeta` file records its tile size or nine-slice
+border, so update it when the script changes either.
 
 ## Verification
 

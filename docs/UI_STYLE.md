@@ -22,6 +22,9 @@ materials and from tile thickness, not from staggered or slanted layouts:
   own row is a lacquer-red groove (`ownGroove`). A list that can grow takes the
   space available and scrolls; never size its background to the entries it has
   today.
+- **Plaques.** A player in the standings or the point changes stands on a black
+  lacquer plaque with a brass rim (`plaque`); the viewer's own plaque is
+  lacquer red.
 - **Tiles.** Buttons are tiles lying on the felt, with an ivory face over a
   visible body (`MahjongButton`, `MahjongUi.tile`). Only the one primary action
   of a screen is brass. Destructive actions, such as leaving or dissolving a
@@ -46,10 +49,13 @@ materials and from tile thickness, not from staggered or slanted layouts:
   widgets are rebuilt. Content must reach its final state immediately when
   animations are turned off in the personal settings.
 
-The felt and wood textures are hand-drawn images in the common resources, not
-patterns drawn in code. Selected,
-focused and disabled controls must be distinguishable without relying on color
-alone.
+Surfaces are textures tiled at one texel per interface pixel: the felt, paper,
+and the bone, jade, brass, lacquer and stone of tiles and plaques. Frames,
+grooves, plaque rims and the seal are nine-slice sprites drawn over them. Change
+these textures with the texture script described in the
+[development guide](DEVELOPMENT.md#source-organization) instead of drawing
+patterns in code. Selected, focused and disabled controls must be
+distinguishable without relying on color alone.
 
 The shared widgets retain Minecraft's keyboard navigation, narration, text
 editing, drag handling and sounds. Preserve these behaviors when changing a

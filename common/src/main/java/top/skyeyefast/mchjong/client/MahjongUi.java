@@ -13,8 +13,9 @@ import top.skyeyefast.mchjong.engine.VariantApi;
  * is a tile turned face up and lifted, the others lie face down. Only the primary action of a screen is brass;
  * destructive actions are lacquer red.
  * Text stands on its own: frames and fills are backgrounds for whole groups, never for single words, and large text
- * is the vanilla font scaled by whole numbers with the vanilla drop shadow. Everything is drawn with fills, two tiled
- * sprites and text so it ports across Minecraft versions; interaction stays in Minecraft's native widget classes.
+ * is the vanilla font scaled by whole numbers with the vanilla drop shadow. Surfaces are material textures tiled at one
+ * texel per interface pixel, and frames, grooves and plaques are nine-slice sprites over them; interaction stays in
+ * Minecraft's native widget classes.
  */
 public final class MahjongUi {
     /** Dim over the world behind screens that do not cover it. */
@@ -47,9 +48,6 @@ public final class MahjongUi {
     /** Ink on ivory. */
     public static final int INK = 0xff2b2218;
     public static final int RED_INK = 0xffb22c24;
-    /** The viewer's own row: the groove tinted with lacquer. */
-    public static final int OWN = 0xff5c2219;
-    public static final int OWN_FRAME = 0xff8c3e32;
     public static final int RANK_1 = 0xfff6dc96;
     public static final int RANK_2 = 0xffd6deda;
     public static final int RANK_3 = 0xffda9664;
@@ -61,32 +59,42 @@ public final class MahjongUi {
 
     static final int IVORY = 0xfff0e9d6, IVORY_HI = 0xfffcf8ec, IVORY_LO = 0xffd6cbb0;
     static final int BACK = 0xff2e7a62, BACK_HI = 0xff42967a, BACK_LO = 0xff1f5846;
-    static final int LACQUER = 0xffba3428, LACQUER_HI = 0xffd65646, LACQUER_LO = 0xff92241c, LACQUER_BACK = 0xff641610;
+    static final int LACQUER_HI = 0xffd65646, LACQUER_LO = 0xff92241c;
     static final int TILE_EDGE = 0xff2f261c;
-    static final int WOOD_HI = 0xff945434, WOOD_LO = 0xff542a16, WOOD_LINE = 0xff28140a;
-    static final int GREY = 0xff969690, GREY_HI = 0xffaaaaa0, GREY_LO = 0xff828278, GREY_BODY = 0xff505c56;
+    static final int GREY = 0xff969690, GREY_HI = 0xffaaaaa0, GREY_LO = 0xff828278;
 
-    private static final ResourceLocation FELT = ResourceLocation.fromNamespaceAndPath("mchjong", "felt");
-    private static final ResourceLocation WOOD = ResourceLocation.fromNamespaceAndPath("mchjong", "wood");
+    private static final ResourceLocation FELT = sprite("felt"), WOOD_FRAME = sprite("frame"), GROOVE = sprite("groove"),
+        PLAQUE = sprite("plaque"), PAPER = sprite("paper"), SEAL_SPRITE = sprite("seal"),
+        BONE = sprite("material/bone"), JADE = sprite("material/jade"), BRASS_PLATE = sprite("material/brass"),
+        LACQUER_PLATE = sprite("material/lacquer"), BLACK_LACQUER = sprite("material/lacquer_black"),
+        STONE = sprite("material/stone");
+    /** Width of a panel's wooden frame, inside which the felt begins. */
+    static final int FRAME_WIDTH = 5;
+    /** Multipliers that sink the felt into a groove and darken red lacquer for the viewer's own rows. */
+    private static final int GROOVE_TINT = 0xffbcbcbc, OWN_TINT = 0xff8a7c7c;
 
-    /** How a tile-shaped control is drawn. */
+    private static ResourceLocation sprite(String name) { return ResourceLocation.fromNamespaceAndPath("mchjong", name); }
+
+    /** How a tile-shaped control is drawn: the material of its face and body, each with a tint, and its edge lines. */
     public enum Style {
-        /** An ordinary control: an ivory face over a green body. */
-        TILE(IVORY, IVORY_HI, IVORY_LO, BACK, INK),
+        /** An ordinary control: a bone face over a jade body. */
+        TILE(BONE, -1, JADE, -1, IVORY_HI, IVORY_LO, INK),
         /** The one primary action of a screen: a brass face with ink. */
-        PRIMARY(BRASS, 0xfff0d48a, 0xffb08a3c, 0xff6e5018, INK),
+        PRIMARY(BRASS_PLATE, -1, BRASS_PLATE, 0xff81733f, 0xfff0d48a, 0xffb08a3c, INK),
         /** A destructive action such as leaving or dissolving a room: solid lacquer with an ivory caption. */
-        DANGER(LACQUER, LACQUER_HI, LACQUER_LO, LACQUER_BACK, IVORY_HI),
-        /** An unselected choice in a group: the green back on top, the ivory body below. */
-        DOWN(BACK, BACK_HI, BACK_LO, IVORY_LO, TEXT),
-        /** An unselected choice that cannot be chosen now: still face down, with a dim caption. */
-        DOWN_DISABLED(BACK_LO, BACK, 0xff1a4a3a, 0xffa89e86, 0xff86a89a),
-        DISABLED(GREY, GREY_HI, GREY_LO, GREY_BODY, 0xff5f5f58);
+        DANGER(LACQUER_PLATE, -1, LACQUER_PLATE, 0xff896c66, LACQUER_HI, LACQUER_LO, IVORY_HI),
+        /** An unselected choice in a group: the jade back on top, the bone body below. */
+        DOWN(JADE, -1, BONE, 0xffe3ded1, BACK_HI, BACK_LO, TEXT),
+        /** An unselected choice that cannot be chosen now: still face down but darker, with a dim caption. */
+        DOWN_DISABLED(JADE, 0xffabb8b5, BONE, 0xffb3ada0, BACK, 0xff1a4a3a, 0xff86a89a),
+        DISABLED(STONE, -1, STONE, 0xff889c99, GREY_HI, GREY_LO, 0xff5f5f58);
 
-        final int face, highlight, shade, body, caption;
+        final ResourceLocation face, body;
+        final int faceTint, bodyTint, highlight, shade, caption;
 
-        Style(int face, int highlight, int shade, int body, int caption) {
-            this.face = face; this.highlight = highlight; this.shade = shade; this.body = body; this.caption = caption;
+        Style(ResourceLocation face, int faceTint, ResourceLocation body, int bodyTint, int highlight, int shade, int caption) {
+            this.face = face; this.faceTint = faceTint; this.body = body; this.bodyTint = bodyTint;
+            this.highlight = highlight; this.shade = shade; this.caption = caption;
         }
 
         /** Caption color; captions on the dark faces carry the vanilla shadow, captions on ivory do not. */
@@ -122,27 +130,29 @@ public final class MahjongUi {
     }
 
     /**
-     * Felt in a wooden frame with a drop shadow: dark line, lit top and left, shaded bottom and right, dark line, then
-     * the felt sunk below the frame.
+     * Draws a GUI sprite, tiled or nine-sliced as its metadata says, multiplied by {@code tint} (ARGB; -1 leaves it as
+     * drawn, and the alpha fades it).
      */
+    static void sprite(GuiGraphics g, ResourceLocation sprite, int x, int y, int width, int height, int tint) {
+        if (width <= 0 || height <= 0) return;
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+        g.setColor(((tint >> 16) & 255) / 255f, ((tint >> 8) & 255) / 255f, (tint & 255) / 255f, (tint >>> 24) / 255f);
+        g.blitSprite(sprite, x, y, width, height);
+        g.setColor(1, 1, 1, 1);
+        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+    }
+
+    /** Felt in a mitred wooden frame with a drop shadow; the frame's rails cast a shadow onto the felt's top and left. */
     public static void panel(GuiGraphics g, int x, int y, int width, int height) {
-        int frame = 4;
         g.fill(x + 3, y + 3, x + width + 3, y + height + 3, SHADOW);
-        g.fill(x, y, x + width, y + height, WOOD_LINE);
-        g.blitSprite(WOOD, x + 1, y + 1, width - 2, height - 2);
-        g.fill(x + 1, y + 1, x + width - 1, y + 2, WOOD_HI);
-        g.fill(x + 1, y + 1, x + 2, y + height - 1, WOOD_HI);
-        g.fill(x + 1, y + height - 2, x + width - 1, y + height - 1, WOOD_LO);
-        g.fill(x + width - 2, y + 1, x + width - 1, y + height - 1, WOOD_LO);
-        g.fill(x + frame - 1, y + frame - 1, x + width - frame + 1, y + height - frame + 1, WOOD_LINE);
-        felt(g, x + frame, y + frame, width - 2 * frame, height - 2 * frame);
-        g.fill(x + frame, y + frame, x + width - frame, y + frame + 1, INPUT);
-        g.fill(x + frame, y + frame, x + frame + 1, y + height - frame, INPUT);
+        felt(g, x + FRAME_WIDTH, y + FRAME_WIDTH, width - 2 * FRAME_WIDTH, height - 2 * FRAME_WIDTH);
+        sprite(g, WOOD_FRAME, x, y, width, height, -1);
     }
 
     /** Bare felt, for areas that are already framed. */
     public static void felt(GuiGraphics g, int x, int y, int width, int height) {
-        if (width > 0 && height > 0) g.blitSprite(FELT, x, y, width, height);
+        sprite(g, FELT, x, y, width, height, -1);
     }
 
     /** A full-screen panel inset from the window edges, for screens without their own layout box. */
@@ -157,7 +167,8 @@ public final class MahjongUi {
     }
 
     public static void groove(GuiGraphics g, int x, int y, int width, int height, float alpha) {
-        groove(g, x, y, width, height, fade(SURFACE, alpha), fade(INPUT, alpha), fade(EDGE, alpha));
+        sprite(g, FELT, x, y, width, height, fade(GROOVE_TINT, alpha));
+        sprite(g, GROOVE, x, y, width, height, fade(-1, alpha));
     }
 
     /** The viewer's own row: a groove tinted with lacquer. */
@@ -166,21 +177,28 @@ public final class MahjongUi {
     }
 
     public static void ownGroove(GuiGraphics g, int x, int y, int width, int height, float alpha) {
-        groove(g, x, y, width, height, fade(OWN, alpha), fade(0xff3a120c, alpha), fade(OWN_FRAME, alpha));
+        sprite(g, LACQUER_PLATE, x, y, width, height, fade(OWN_TINT, alpha));
+        sprite(g, GROOVE, x, y, width, height, fade(-1, alpha));
     }
 
-    private static void groove(GuiGraphics g, int x, int y, int width, int height, int fill, int dark, int light) {
+    /**
+     * A lacquered plaque with a brass rim: the card of one player, such as a seat at the point changes or a row of the
+     * final standings. The viewer's plaque is red lacquer. It casts a shadow because it lies on the surface rather than
+     * in it.
+     */
+    public static void plaque(GuiGraphics g, int x, int y, int width, int height, boolean own, float alpha) {
         if (width <= 0 || height <= 0) return;
-        g.fill(x, y, x + width, y + height, fill);
-        g.fill(x, y, x + width, y + 1, dark);
-        g.fill(x, y, x + 1, y + height, dark);
-        g.fill(x, y + height - 1, x + width, y + height, light);
-        g.fill(x + width - 1, y, x + width, y + height, light);
+        g.fill(x + 2, y + 2, x + width + 2, y + height + 2, fade(SHADOW, alpha));
+        sprite(g, own ? LACQUER_PLATE : BLACK_LACQUER, x, y, width, height, fade(own ? OWN_TINT : -1, alpha));
+        sprite(g, PLAQUE, x, y, width, height, fade(-1, alpha));
     }
 
-    /** An ivory slip: the background of a receipt such as the scoring rows of a win. */
+    /** A paper slip with a soft shadow: the background of a receipt such as the scoring rows of a win. */
     public static void receipt(GuiGraphics g, int x, int y, int width, int height) {
-        box(g, x, y, width, height, IVORY, TILE_EDGE);
+        if (width <= 0 || height <= 0) return;
+        g.fill(x + 2, y + 2, x + width + 2, y + height + 2, SHADOW);
+        sprite(g, PAPER, x, y, width, height, -1);
+        g.renderOutline(x, y, width, height, 0xffb4a684);
         g.fill(x + 1, y + 1, x + width - 1, y + 2, IVORY_HI);
     }
 
@@ -205,11 +223,11 @@ public final class MahjongUi {
         g.fill(x + depth, y + depth, x + width + depth, y + height + depth, fade(SHADOW, alpha));
         g.fill(x, y, x + width, y + height, fade(TILE_EDGE, alpha));
         int faceBottom = y + height - 1 - edge;
-        g.fill(x + 1, faceBottom, x + width - 1, y + height - 1, fade(style.body, alpha));
-        int face = hover ? mix(style.face, 0xffffffff, 0.14f) : style.face;
-        g.fill(x + 1, y + 1, x + width - 1, faceBottom, fade(face, alpha));
-        g.fill(x + 1, y + 1, x + width - 1, y + 2, fade(hover ? mix(style.highlight, 0xffffffff, 0.14f) : style.highlight, alpha));
+        sprite(g, style.body, x + 1, faceBottom, width - 2, y + height - 1 - faceBottom, fade(style.bodyTint, alpha));
+        sprite(g, style.face, x + 1, y + 1, width - 2, faceBottom - y - 1, fade(style.faceTint, alpha));
+        g.fill(x + 1, y + 1, x + width - 1, y + 2, fade(style.highlight, alpha));
         g.fill(x + 1, faceBottom - 1, x + width - 1, faceBottom, fade(style.shade, alpha));
+        if (hover) g.fill(x + 1, y + 1, x + width - 1, faceBottom, fade(0x26ffffff, alpha));
         if (focused) g.renderOutline(x - 1, y - 1, width + 2, height + 2, fade(BRASS, alpha));
     }
 
@@ -234,12 +252,7 @@ public final class MahjongUi {
      * it takes the caption color of the control it sits on.
      */
     public static void icon(GuiGraphics g, String name, int x, int y, int width, int height, int color) {
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
-        g.setColor(((color >> 16) & 255) / 255f, ((color >> 8) & 255) / 255f, (color & 255) / 255f, (color >>> 24) / 255f);
-        g.blitSprite(ResourceLocation.fromNamespaceAndPath("mchjong", "icon/" + name), x, y, width, height);
-        g.setColor(1, 1, 1, 1);
-        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+        sprite(g, sprite("icon/" + name), x, y, width, height, color);
     }
 
     /**
@@ -283,20 +296,17 @@ public final class MahjongUi {
     }
 
     /**
-     * A red seal stamped at a slight angle, centered at (cx, cy): lacquer with an ivory inner rule and its text at
-     * twice the font size. {@code scale} enlarges it for the stamping motion.
+     * A cinnabar seal impression stamped at a slight angle, centered at (cx, cy): worn ink with a paper-colored inner
+     * rule and its text at twice the font size. {@code scale} enlarges it for the stamping motion.
      */
     public static void seal(GuiGraphics g, Font font, Component text, int cx, int cy, float scale) {
         int textWidth = font.width(text) * 2;
-        int width = Math.max(64, textWidth + 24), height = 36;
+        int width = Math.max(64, textWidth + 28), height = 38;
         g.pose().pushPose();
         g.pose().translate(cx, cy, 0);
         g.pose().mulPose(Axis.ZP.rotationDegrees(-9));
         g.pose().scale(scale, scale, 1);
-        int left = -width / 2, top = -height / 2;
-        g.fill(left, top, left + width, top + height, LACQUER_LO);
-        g.fill(left + 2, top + 2, left + width - 2, top + height - 2, LACQUER);
-        g.renderOutline(left + 5, top + 5, width - 10, height - 10, IVORY_HI);
+        sprite(g, SEAL_SPRITE, -width / 2, -height / 2, width, height, -1);
         g.pose().scale(2, 2, 1);
         g.drawString(font, text, -font.width(text) / 2, -4, IVORY_HI, false);
         g.pose().popPose();

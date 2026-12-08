@@ -176,7 +176,7 @@ abstract class TableResultsScreen extends Screen {
                     p.preset(), p.material(), p.back(), p.backPreset(), mx, my, p.artwork(),
                     TablePointDisplay.active(pos), informationBounds);
             }
-            if (results != null) new ResultFrame(c.width(), c.height(), s).paint(g);
+            if (results != null) new ResultFrame(c.width(), c.height(), s).paint(g, settlement.page());
             g.pose().pushPose(); g.pose().translate(0, 0, 600);
             TableExitControls.renderVote(g, font, p.room(), c.width(), c.height(), s);
             super.render(g, mx, my, partial);
