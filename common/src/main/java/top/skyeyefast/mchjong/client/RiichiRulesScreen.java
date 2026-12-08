@@ -189,6 +189,15 @@ public final class RiichiRulesScreen extends Screen implements TableChildScreen 
             bind(reset, () -> editReason() != null ? editReason() : !canSupplyReds(draft.sanma(), draft.preset().defaultRedFives())
                 ? text("rules.mchjong.insufficient_reds") : null, null);
         });
+        if (group == Category.BASIC) rows.add(y -> addRenderableWidget(MahjongButton.create(text("rules.mchjong.templates"), ignored ->
+            minecraft.setScreen(new RuleTemplatesScreen<>(this, MahjongVariant.RIICHI, RiichiRules.class, () -> draft,
+                loaded -> { draft = loaded; numbers.clear(); rejected = false; },
+                loaded -> {
+                    var presetProblem = presetReason(loaded.preset());
+                    if (presetProblem != null) return presetProblem;
+                    return loaded.custom() ? customReason() : editReason();
+                })))
+            .bounds(layout.bodyLeft(), y, layout.bodyWidth(), 20).build()));
         layout = SettingsLayout.of(width, height, Category.values().length * 22, rows.size() * 24 + 14);
         for (var category : Category.values()) {
             var label = text(category.key());

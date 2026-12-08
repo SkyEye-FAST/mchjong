@@ -16,6 +16,7 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
     }
     private final net.minecraft.client.gui.screens.Screen parent;
     private final net.minecraft.core.BlockPos tablePos;
+    private MahjongButton payExact;
     public PointStickScreen(PointStickMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         var root = TableChildScreen.root(net.minecraft.client.Minecraft.getInstance().screen);
@@ -30,6 +31,20 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
         super.init();
         // Leave room for a recipe browser's bottom controls when the viewport can fit both.
         if (height - imageHeight >= 24 + MahjongUi.PANEL_MARGIN) topPos = Math.min(topPos, height - imageHeight - 24);
+        payExact = addRenderableWidget(MahjongButton.create(Component.translatable("sticks.mchjong.pay_exact"), ignored ->
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, PointStickMenu.PAY_EXACT_BUTTON))
+            .bounds(leftPos + MahjongUi.INSET, topPos + 132, ROW_LABEL_WIDTH, 20).build().primary());
+        updatePayExact();
+    }
+
+    @Override protected void containerTick() {
+        super.containerTick();
+        updatePayExact();
+    }
+
+    private void updatePayExact() {
+        if (payExact == null) return;
+        payExact.active = menu.payableAmount() > 0 && menu.getCarried().isEmpty() && menu.recipientSide() < players();
     }
 
     @Override public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
@@ -59,6 +74,11 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
                 total == menu.score(row) ? MahjongUi.POSITIVE : MahjongUi.ACCENT, false);
         }
         MahjongUi.text(graphics, font, playerInventoryTitle, 113, 120, 162, MahjongUi.MUTED, false);
+        int payable = menu.payableAmount();
+        if (payable > 0) {
+            MahjongUi.text(graphics, font, Component.translatable("sticks.mchjong.pay_exact_amount", payable),
+                MahjongUi.INSET, 156, ROW_LABEL_WIDTH, MahjongUi.ACCENT, false);
+        }
     }
 
     /** The player row under the pointer, or -1; a row covers its name and its total. */

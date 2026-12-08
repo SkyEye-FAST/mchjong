@@ -478,7 +478,7 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             if (current != null && current.decision() == snapshotDecision && table().clientRoom().exitVote() == null) {
                 if (localY <= startY - (immersive() ? 96 : 48)) {
                     int action = current.tileAction(tile);
-                    if (action >= 0 && !current.paused() && !pending) discard(tile, action);
+                    if (action >= 0 && !current.paused() && !pending) send(current, action);
                     return true;
                 }
                 if (!handOrder().autoSort()) {
@@ -524,6 +524,43 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
         if (key == GLFW.GLFW_KEY_ESCAPE && handlingDrag.active()) { handlingDrag.clear(); return true; }
         if (key == GLFW.GLFW_KEY_ESCAPE && handDragTile >= 0) { cancelHandDrag(); return true; }
         if (key == GLFW.GLFW_KEY_ESCAPE && selected >= 0) { cancelSelection(); return true; }
+        if (getFocused() instanceof net.minecraft.client.gui.components.EditBox) return super.keyPressed(key, scanCode, modifiers);
+        var current = controls();
+        if (table() != null && table().clientRoom() != null && table().clientRoom().exitVote() != null)
+            return super.keyPressed(key, scanCode, modifiers);
+        if (TableKeyMappings.matches(TableKeyMappings.TOGGLE_VIEW, key, scanCode)) {
+            toggleView();
+            return true;
+        }
+        if (current != null && !pending && !current.paused() && TableKeyMappings.matches(TableKeyMappings.PASS, key, scanCode)) {
+            int pass = actionTypes().indexOf("PASS");
+            if (pass >= 0) {
+                send(current, pass);
+                return true;
+            }
+        }
+        String automationKey = TableKeyMappings.automationKey(key, scanCode);
+        if (automationKey != null && automation.trigger(automationKey)) return true;
+        var model = orderedModel();
+        if (current != null && !current.ended() && model != null && model.board() != null
+            && (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT)) {
+            int viewer = model.board().viewerSeat();
+            if (viewer >= 0 && viewer < model.board().seats().size()) {
+                var handTiles = model.board().seats().get(viewer).hand();
+                if (!handTiles.isEmpty() && handTiles.stream().noneMatch(t -> t < 0)) {
+                    select(TableKeyMappings.cycleSelection(handTiles, selected, key == GLFW.GLFW_KEY_RIGHT ? 1 : -1));
+                    return true;
+                }
+            }
+        }
+        if (current != null && !pending && !current.paused() && !current.ended() && getFocused() == null && selected >= 0
+            && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER)) {
+            int tile = selected;
+            current.chooseTile(tile, index -> {
+                if (index >= 0) send(current, index);
+            }, this::select);
+            return true;
+        }
         return super.keyPressed(key, scanCode, modifiers);
     }
     private final class ActionButton extends MahjongButton {

@@ -86,6 +86,18 @@ final class TableAutomation {
         rebuild.run();
     }
 
+    boolean trigger(String key) {
+        if (key == null || pending || !available()) return false;
+        for (var choice : options.get()) {
+            if (!choice.key().equals(key)) continue;
+            if (!choice.local()) pending = true;
+            choice.send().run();
+            rebuild.run();
+            return true;
+        }
+        return false;
+    }
+
     /**
      * The toggles sit as one column of touching tiles in a grooved group; the strip at the group's foot expands or
      * collapses the captions. Seated, the group has the width reported by {@link #width} and ends at {@code bottom}.

@@ -15,6 +15,7 @@ import top.skyeyefast.mchjong.world.MahjongContent;
 /** Dedicated compartments and server-authorized face printing over native inventory synchronization. */
 public final class MahjongBoxScreen extends AbstractContainerScreen<MahjongBoxMenu> {
     private boolean openingPreset;
+    private MahjongButton fillTiles;
     private MahjongButton dyeBack;
     private MahjongButton presetChoice;
     private MahjongButton backChoice;
@@ -34,6 +35,9 @@ public final class MahjongBoxScreen extends AbstractContainerScreen<MahjongBoxMe
         super.init();
         // Leave room for a recipe browser's bottom controls when the viewport can fit both.
         if (height - imageHeight >= 24 + MahjongUi.PANEL_MARGIN) topPos = Math.min(topPos, height - imageHeight - 24);
+        fillTiles = addRenderableWidget(MahjongButton.create(Component.translatable("box.mchjong.fill_tiles"), ignored ->
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, MahjongBoxMenu.FILL_TILES_BUTTON))
+            .bounds(leftPos + 196, topPos + 56, 94, 18).build());
         presetChoice = addRenderableWidget(MahjongButton.create(Component.empty(), ignored ->
             openPreset(new MahjongBoxFaceScreen(this)))
             .bounds(leftPos + 196, topPos + 133, 94, 20).build());
@@ -66,6 +70,7 @@ public final class MahjongBoxScreen extends AbstractContainerScreen<MahjongBoxMe
     }
 
     private void updateActions() {
+        fillTiles.active = menu.canFillTiles();
         presetChoice.setMessage(Component.translatable("box.mchjong.preset_choice", TileFacePresets.label(facePreset())));
         presetChoice.setTooltip(TileFacePresets.source(facePreset()).tooltip(TileFacePresets.label(facePreset()), facePreset().id()));
         var reagent = menu.getSlot(MahjongSupplies.DYE_SLOT).getItem();
@@ -125,10 +130,10 @@ public final class MahjongBoxScreen extends AbstractContainerScreen<MahjongBoxMe
         int supplies = items.stream().filter(stack -> stack.is(MahjongContent.POINT_STICK) || stack.is(MahjongContent.SCORING_CARD)).mapToInt(stack -> stack.getCount()).sum();
         var deck = MahjongSupplies.deck(items);
         boolean ready = deck != null;
-        MahjongUi.text(graphics, font, CountedText.of("box.mchjong.tiles", 0, tiles), 196, 25, 94, MahjongUi.TEXT, false);
-        MahjongUi.text(graphics, font, CountedText.of("box.mchjong.supplies", 0, supplies), 196, 41, 94, MahjongUi.MUTED, false);
+        MahjongUi.text(graphics, font, CountedText.of("box.mchjong.tiles", 0, tiles), 196, 22, 94, MahjongUi.TEXT, false);
+        MahjongUi.text(graphics, font, CountedText.of("box.mchjong.supplies", 0, supplies), 196, 33, 94, MahjongUi.MUTED, false);
         MahjongUi.text(graphics, font, ready ? Component.translatable(deck.sanma() ? "box.mchjong.sanma_set" : "box.mchjong.set", Component.translatable(deck.redFives().translationKey()))
-            : Component.translatable("box.mchjong.incomplete"), 196, 57, 94,
+            : Component.translatable("box.mchjong.incomplete"), 196, 44, 94,
             ready ? MahjongUi.POSITIVE : MahjongUi.ACCENT, false);
         MahjongUi.text(graphics, font, Component.translatable("box.mchjong.dye_storage"), 196, 77, 94, MahjongUi.TEXT, false);
         var reagent = items.get(MahjongSupplies.DYE_SLOT);

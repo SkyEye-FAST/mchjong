@@ -1195,6 +1195,46 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             cancelSelection();
             return true;
         }
+        if (getFocused() instanceof net.minecraft.client.gui.components.EditBox) return super.keyPressed(key, scanCode, modifiers);
+        RiichiView view = view();
+        if (view != null && view.exitVote() != null) return super.keyPressed(key, scanCode, modifiers);
+        if (TableKeyMappings.matches(TableKeyMappings.TOGGLE_VIEW, key, scanCode)) {
+            toggleView();
+            return true;
+        }
+        if (view != null && TableKeyMappings.matches(TableKeyMappings.PASS, key, scanCode) && !decision.pending()) {
+            for (int i = 0; i < view.actions().size(); i++) {
+                if (view.actions().get(i).type() == RiichiAction.Type.PASS) {
+                    send(view, i);
+                    return true;
+                }
+            }
+        }
+        String automationKey = TableKeyMappings.automationKey(key, scanCode);
+        if (automationKey != null && automation.trigger(automationKey)) return true;
+        if (view != null && view.viewerSeat() >= 0 && view.viewerSeat() < view.seats().size()
+            && (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT)) {
+            var handTiles = view.seats().get(view.viewerSeat()).hand();
+            var candidates = choosingRiichi
+                ? handTiles.stream().filter(t -> tileAction(view, t, RiichiAction.Type.RIICHI) >= 0).toList()
+                : handTiles;
+            if (!candidates.isEmpty() && candidates.stream().noneMatch(t -> t < 0)) {
+                clearAdvice();
+                selectedTile = TableKeyMappings.cycleSelection(candidates, selectedTile, key == GLFW.GLFW_KEY_RIGHT ? 1 : -1);
+                setFocused(null);
+                rebuild();
+                return true;
+            }
+        }
+        if (view != null && getFocused() == null && selectedTile >= 0 && !decision.pending() && !dealing()
+            && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER)) {
+            clearAdvice();
+            int action = choosingRiichi ? tileAction(view, selectedTile, RiichiAction.Type.RIICHI) : discardAction(view, selectedTile);
+            if (action >= 0) {
+                send(view, action);
+                return true;
+            }
+        }
         return super.keyPressed(key, scanCode, modifiers);
     }
 

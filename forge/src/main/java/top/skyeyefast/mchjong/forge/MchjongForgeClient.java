@@ -41,6 +41,10 @@ public final class MchjongForgeClient {
         event.registerReloadListener((ResourceManagerReloadListener) RuleHelp::reload);
     }
 
+    @SubscribeEvent public static void keys(net.minecraftforge.client.event.RegisterKeyMappingsEvent event) {
+        for (var mapping : TableKeyMappings.all()) event.register(mapping);
+    }
+
 
     @SubscribeEvent public static void setup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
