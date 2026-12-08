@@ -26,9 +26,9 @@ public final class MchjongClient implements ClientModInitializer {
         if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("touhou_little_maid"))
             top.skyeyefast.mchjong.compat.maid.client.MaidSeatMounts.register();
         net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin.register(context ->
-            context.addModels(top.skyeyefast.mchjong.client.RiichiStickModel.ID));
-        top.skyeyefast.mchjong.client.RiichiStickModel.initialize(() -> net.minecraft.client.Minecraft.getInstance()
-            .getModelManager().getModel(top.skyeyefast.mchjong.client.RiichiStickModel.ID));
+            context.addModels(top.skyeyefast.mchjong.client.RiichiStickModel.MODELS));
+        top.skyeyefast.mchjong.client.RiichiStickModel.initialize(id -> net.minecraft.client.Minecraft.getInstance()
+            .getModelManager().getModel(id));
         net.fabricmc.fabric.api.resource.ResourceManagerHelper.get(net.minecraft.server.packs.PackType.CLIENT_RESOURCES)
             .registerReloadListener(new net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener() {
                 @Override public net.minecraft.resources.ResourceLocation getFabricId() { return MahjongContent.id("tile_face_presets"); }

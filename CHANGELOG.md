@@ -9,7 +9,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
-- Add the plum blossom, ancient coin, double lozenge, key fret and diamond tile backs, and the ivory, red lacquer, black lacquer, jade and chain riichi sticks to the built-in presets.
+- Add the plum blossom, ancient coin, double lozenge, key fret and diamond tile backs, and the ivory, red lacquer, black lacquer, jade and copper chain riichi sticks to the built-in presets.
 - Add dropdown choices to `RoomLobby.Option` in the Variant API.
 
 ### Changed

@@ -22,11 +22,12 @@ public final class RiichiStickPresets {
     public static final ResourceLocation DEFAULT = BuiltinPresets.DEFAULT;
     public record Definition(String name, ResourceLocation texture, float length, float width, float height) {}
     static final float DEFAULT_LENGTH = 11.2f, DEFAULT_WIDTH = .96f, DEFAULT_HEIGHT = .4f;
+    /** Drawn with the mod's own chain model ({@link RiichiStickModel#COPPER_CHAIN}), laid down like a block stick. */
+    public static final ResourceLocation COPPER_CHAIN = id("copper_chain");
     private static final Map<ResourceLocation, Block> BLOCKS = Map.of(
-        id("bamboo"), Blocks.BAMBOO, id("lightning_rod"), Blocks.LIGHTNING_ROD,
-        id("end_rod"), Blocks.END_ROD, id("chain"), Blocks.CHAIN);
+        id("bamboo"), Blocks.BAMBOO, id("lightning_rod"), Blocks.LIGHTNING_ROD, id("end_rod"), Blocks.END_ROD);
     private static final Map<ResourceLocation, Definition> BUILTIN_TEXTURES = BuiltinPresets.STICKS.stream()
-        .filter(id -> !BLOCKS.containsKey(id)).collect(java.util.stream.Collectors.toUnmodifiableMap(id -> id,
+        .filter(id -> !BLOCKS.containsKey(id) && !COPPER_CHAIN.equals(id)).collect(java.util.stream.Collectors.toUnmodifiableMap(id -> id,
             id -> new Definition("preset.mchjong.stick." + id.getPath(), id("textures/preset/stick/" + id.getPath() + ".png"),
                 DEFAULT_LENGTH, DEFAULT_WIDTH, DEFAULT_HEIGHT)));
     private static Map<ResourceLocation, Definition> local = Map.of(), server = Map.of();
@@ -47,8 +48,8 @@ public final class RiichiStickPresets {
         if (DEFAULT.equals(id)) return Component.translatable("preset.mchjong.default_stick");
         var block = block(id);
         if (block != null) return block.getName();
+        if (BuiltinPresets.STICKS.contains(id)) return Component.translatable("preset.mchjong.stick." + id.getPath());
         var definition = definition(id);
-        if (BUILTIN_TEXTURES.containsKey(id)) return Component.translatable(definition.name());
         return definition == null ? Component.literal(id.toString()) : Component.literal(definition.name());
     }
     public static ResourceLocation texture(ResourceLocation id) {

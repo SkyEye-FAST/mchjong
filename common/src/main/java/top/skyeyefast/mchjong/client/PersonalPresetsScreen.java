@@ -100,6 +100,8 @@ public final class PersonalPresetsScreen extends Screen implements TableChildScr
             var block = RiichiStickPresets.block(id);
             if (block != null) {
                 graphics.renderItem(new ItemStack(block.asItem()), contentLeft + (previewWidth - 16) / 2, listTop() + 2 + i * 22);
+            } else if (RiichiStickPresets.COPPER_CHAIN.equals(id)) {
+                chain(graphics, contentLeft + 4, listTop() + 7 + i * 22, previewWidth - 8);
             } else graphics.blit(RiichiStickPresets.texture(id),
                 contentLeft + 4, listTop() + 7 + i * 22, previewWidth - 8, 7, 0, 0, 384, 32, 384, 32);
         }
@@ -108,6 +110,19 @@ public final class PersonalPresetsScreen extends Screen implements TableChildScr
         if (saveFailed) MahjongUi.text(graphics, font, Component.translatable("settings.mchjong.save_failed"),
             contentLeft, layout.paging() - 10, contentSpan, MahjongUi.NEGATIVE, false);
         super.render(graphics, x, y, partialTick);
+    }
+    /** The copper chain lying along a row, drawn from its model texture's three-texel strip of links at twice the size. */
+    private static void chain(GuiGraphics graphics, int x, int y, int width) {
+        int links = width / 32;
+        var pose = graphics.pose();
+        pose.pushPose();
+        // Turning a quarter left lays the strip's length along the row; its width then spans y to y + 6.
+        pose.translate(x + (width - links * 32) / 2, y + 6, 0);
+        pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(-90));
+        pose.scale(2, 2, 1);
+        for (int link = 0; link < links; link++)
+            graphics.blit(RiichiStickModel.COPPER_CHAIN_TEXTURE, 0, link * 16, 3, 16, 0, 0, 3, 16, 16, 16);
+        pose.popPose();
     }
     private java.util.List<ResourceLocation> choices() {
         return (tab == 0 ? RiichiStickPresets.choices() : VoicePresets.choices()).stream()

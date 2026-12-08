@@ -40,26 +40,28 @@ public final class RiichiDeposits {
             var id = stick.seat() == view.viewerSeat() ? TableSettings.get().riichiStickPreset
                 : RiichiStickPresets.forPlayer(view.seats().get(stick.seat()).name());
             var block = RiichiStickPresets.block(id);
-            boolean bamboo = block == Blocks.BAMBOO, chain = block == Blocks.CHAIN;
+            boolean bamboo = block == Blocks.BAMBOO, chain = RiichiStickPresets.COPPER_CHAIN.equals(id);
             var preset = RiichiStickPresets.definition(id);
             float length = preset == null ? 1 : preset.length() / RiichiStickPresets.DEFAULT_LENGTH;
             float width = preset == null ? 1 : preset.width() / RiichiStickPresets.DEFAULT_WIDTH;
             float height = preset == null ? 1 : preset.height() / RiichiStickPresets.DEFAULT_HEIGHT;
             float nativeCross = chain ? .14f : bamboo ? .12f : .08f;
-            // The chain model uses two crossed planes, each three texels wide and centered on the block axis.
+            // The copper chain model is two crossed planes, each three texels wide, centered on the block axis and turned 45 degrees.
             float chainRadius = (float) (nativeCross * 1.5 / (16 * Math.sqrt(2)));
             float renderedHeight = chain ? 2 * chainRadius : bamboo ? .025f : block != null ? .02f : HEIGHT * height;
+            boolean upright = chain || block != null;
             pose.pushPose();
             pose.mulPose(Axis.YP.rotationDegrees(stick.seat() * 90));
             pose.translate(0, TableGeometry.FELT_Y + (automatic ? .044 : .002) + stick.layer() * (renderedHeight + .002)
                 + Math.sin(progress * Math.PI) * .09, RiichiTableScene.HAND_Z + (LANE_Z - RiichiTableScene.HAND_Z) * progress);
-            if (block != null) {
-                // Vanilla block models stand upright. Lay their long axis along the deposit lane.
+            if (upright) {
+                // Block models stand upright. Lay their long axis along the deposit lane.
                 float nativeLength = bamboo ? HALF_LENGTH * 2 : HALF_LENGTH * 1.45f;
                 pose.translate(nativeLength / 2, chain ? chainRadius - nativeCross / 2 : 0, -nativeCross / 2);
                 pose.mulPose(Axis.ZP.rotationDegrees(90));
                 pose.scale(nativeCross, nativeLength, nativeCross);
-                ModelRendering.block(block.defaultBlockState(), pose, buffers, light);
+                if (chain) ModelRendering.stick(pose, buffers, RiichiStickModel.copperChain(), light);
+                else ModelRendering.block(block.defaultBlockState(), pose, buffers, light);
             } else {
                 pose.scale(HALF_LENGTH / FurnitureMesh.STICK_HALF_LENGTH * length,
                     renderedHeight / FurnitureMesh.STICK_HEIGHT,

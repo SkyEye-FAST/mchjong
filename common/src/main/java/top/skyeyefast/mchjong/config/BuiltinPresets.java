@@ -7,7 +7,7 @@ import net.minecraft.resources.ResourceLocation;
 public final class BuiltinPresets {
     public static final ResourceLocation DEFAULT = id("default");
     public static final List<ResourceLocation> STICKS = List.of(id("bamboo"), id("lightning_rod"), id("end_rod"),
-        id("ivory"), id("red_lacquer"), id("black_lacquer"), id("jade"), id("chain"));
+        id("ivory"), id("red_lacquer"), id("black_lacquer"), id("jade"), id("copper_chain"));
     public static final List<ResourceLocation> BACKS = List.of(id("creeper"), id("mojang"), id("plum_blossom"),
         id("coin"), id("double_lozenge"), id("key_fret"), id("diamond"));
 

@@ -21,8 +21,11 @@ import top.skyeyefast.mchjong.world.MahjongContent;
 
 @Mod.EventBusSubscriber(modid = MahjongContent.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class MchjongForgeClient {
-    private static final ModelResourceLocation RIICHI = new ModelResourceLocation(RiichiStickModel.ID, "standalone");
     private MchjongForgeClient() {}
+
+    private static ModelResourceLocation standalone(net.minecraft.resources.ResourceLocation id) {
+        return new ModelResourceLocation(id, "standalone");
+    }
 
     public static void registerConfigScreen(net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext context) {
         context.registerExtensionPoint(net.minecraftforge.client.ConfigScreenHandler.ConfigScreenFactory.class,
@@ -30,7 +33,7 @@ public final class MchjongForgeClient {
     }
 
     @SubscribeEvent public static void models(ModelEvent.RegisterAdditional event) {
-        event.register(RIICHI);
+        for (var id : RiichiStickModel.MODELS) event.register(standalone(id));
     }
 
     @SubscribeEvent public static void resources(RegisterClientReloadListenersEvent event) {
@@ -41,8 +44,7 @@ public final class MchjongForgeClient {
 
     @SubscribeEvent public static void setup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
-            RiichiStickModel.initialize(() -> Minecraft.getInstance().getModelManager()
-                .getModel(RIICHI));
+            RiichiStickModel.initialize(id -> Minecraft.getInstance().getModelManager().getModel(standalone(id)));
             MenuScreens.register(MahjongContent.BOX_MENU, MahjongBoxScreen::new);
             MenuScreens.register(MahjongContent.TABLE_MENU, MahjongTableScreen::new);
             MenuScreens.register(MahjongContent.STICK_MENU, PointStickScreen::new);

@@ -17,7 +17,8 @@ public final class MchjongNeoForgeClient {
             (ignored, parent) -> new top.skyeyefast.mchjong.client.PersonalSettingsScreen(parent));
     }
     @SubscribeEvent public static void models(net.neoforged.neoforge.client.event.ModelEvent.RegisterAdditional event) {
-        event.register(net.minecraft.client.resources.model.ModelResourceLocation.standalone(top.skyeyefast.mchjong.client.RiichiStickModel.ID));
+        for (var id : top.skyeyefast.mchjong.client.RiichiStickModel.MODELS)
+            event.register(net.minecraft.client.resources.model.ModelResourceLocation.standalone(id));
     }
     @SubscribeEvent public static void resources(net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent event) {
         event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)
@@ -28,8 +29,8 @@ public final class MchjongNeoForgeClient {
     @SubscribeEvent public static void setup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
         if (net.neoforged.fml.ModList.get().isLoaded("touhou_little_maid"))
             event.enqueueWork(top.skyeyefast.mchjong.compat.maid.client.MaidSeatMounts::register);
-        event.enqueueWork(() -> top.skyeyefast.mchjong.client.RiichiStickModel.initialize(() -> net.minecraft.client.Minecraft.getInstance()
-            .getModelManager().getModel(net.minecraft.client.resources.model.ModelResourceLocation.standalone(top.skyeyefast.mchjong.client.RiichiStickModel.ID))));
+        event.enqueueWork(() -> top.skyeyefast.mchjong.client.RiichiStickModel.initialize(id -> net.minecraft.client.Minecraft.getInstance()
+            .getModelManager().getModel(net.minecraft.client.resources.model.ModelResourceLocation.standalone(id))));
         if (net.neoforged.fml.ModList.get().isLoaded("create"))
             event.enqueueWork(top.skyeyefast.mchjong.compat.create.CreatePonder::register);
         else if (net.neoforged.fml.ModList.get().isLoaded("ponder"))
