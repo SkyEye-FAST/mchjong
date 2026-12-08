@@ -57,11 +57,11 @@ public final class MahjongUi {
     public static final int PLATE = 0xc80e2822;
     public static final int PLATE_OWN = 0xd85c2219;
 
-    static final int IVORY = 0xfff0e9d6, IVORY_HI = 0xfffcf8ec, IVORY_LO = 0xffd6cbb0;
+    static final int IVORY_HI = 0xfffcf8ec, IVORY_LO = 0xffd6cbb0;
     static final int BACK = 0xff2e7a62, BACK_HI = 0xff42967a, BACK_LO = 0xff1f5846;
     static final int LACQUER_HI = 0xffd65646, LACQUER_LO = 0xff92241c;
     static final int TILE_EDGE = 0xff2f261c;
-    static final int GREY = 0xff969690, GREY_HI = 0xffaaaaa0, GREY_LO = 0xff828278;
+    static final int GREY_HI = 0xffaaaaa0, GREY_LO = 0xff828278;
 
     private static final ResourceLocation FELT = sprite("felt"), WOOD_FRAME = sprite("frame"), GROOVE = sprite("groove"),
         PLAQUE = sprite("plaque"), PAPER = sprite("paper"), SEAL_SPRITE = sprite("seal"),
@@ -69,7 +69,11 @@ public final class MahjongUi {
         LACQUER_PLATE = sprite("material/lacquer"), BLACK_LACQUER = sprite("material/lacquer_black"),
         STONE = sprite("material/stone");
     /** Width of a panel's wooden frame, inside which the felt begins. */
-    static final int FRAME_WIDTH = 5;
+    static final int FRAME_WIDTH = 4;
+    /** From a panel's outer edge to its content: the frame and the clear felt that keeps controls off the frame. */
+    public static final int INSET = FRAME_WIDTH + 8;
+    /** From the window edge to a panel that fills the window, and from the window edge to that panel's content. */
+    static final int PANEL_MARGIN = 4, PANEL_CONTENT_MARGIN = PANEL_MARGIN + INSET;
     /** Multipliers that sink the felt into a groove and darken red lacquer for the viewer's own rows. */
     private static final int GROOVE_TINT = 0xffbcbcbc, OWN_TINT = 0xff8a7c7c;
 
@@ -157,8 +161,8 @@ public final class MahjongUi {
 
     /** A full-screen panel inset from the window edges, for screens without their own layout box. */
     public static void backdrop(GuiGraphics g, int width, int height, int contentWidth) {
-        int span = Math.min(contentWidth, width - 24);
-        panel(g, (width - span) / 2 - 8, 6, span + 16, height - 12);
+        int span = Math.min(contentWidth, width - 2 * PANEL_CONTENT_MARGIN);
+        panel(g, (width - span) / 2 - INSET, PANEL_MARGIN, span + 2 * INSET, height - 2 * PANEL_MARGIN);
     }
 
     /** A groove cut into the felt: dark top and left, lit bottom and right. */
@@ -200,6 +204,13 @@ public final class MahjongUi {
         sprite(g, PAPER, x, y, width, height, -1);
         g.renderOutline(x, y, width, height, 0xffb4a684);
         g.fill(x + 1, y + 1, x + width - 1, y + 2, IVORY_HI);
+    }
+
+    /** A flat square of a control's face material inside a dark edge, such as a checked box. */
+    static void face(GuiGraphics g, int x, int y, int width, int height, Style style) {
+        if (width <= 2 || height <= 2) return;
+        g.fill(x, y, x + width, y + height, TILE_EDGE);
+        sprite(g, style.face, x + 1, y + 1, width - 2, height - 2, style.faceTint);
     }
 
     /** Dotted leader between a receipt row's name and its value. */

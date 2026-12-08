@@ -376,7 +376,7 @@ public final class UiPreview implements ClientModInitializer {
             requirePress(client, "rules.mchjong.title");
         }));
         if (List.of("riichi", "sichuan", "taiwan").contains(variant)) {
-            captures.add(new ScreenCapture("rules-preset", "TableChoiceScreen", () -> requirePress(client, "rules.mchjong.preset")));
+            captures.add(new ScreenCapture("rules-preset", "Overlay", () -> requirePress(client, "rules.mchjong.preset")));
         }
         if (variant.equals("riichi") || variant.equals("taiwan")) {
             captures.add(new ScreenCapture("rules-yaku", "YakuSelectionScreen", () -> {
@@ -407,7 +407,7 @@ public final class UiPreview implements ClientModInitializer {
             requirePress(client, "settings.mchjong.scope.personal");
             requirePress(client, "settings.mchjong.title");
         }));
-        captures.add(new ScreenCapture("choice", "TableChoiceScreen", () -> {
+        captures.add(new ScreenCapture("choice", "Overlay", () -> {
             requirePress(client, "settings.mchjong.tab.2");
             requirePress(client, "settings.mchjong.panel_text");
         }));

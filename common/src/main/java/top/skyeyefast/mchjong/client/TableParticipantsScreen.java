@@ -37,7 +37,7 @@ public final class TableParticipantsScreen extends Screen implements TableChildS
         var room = room();
         if (room == null) return;
         revision = room.revision();
-        span = Math.min(380, width - 48);
+        span = Math.min(380, width - 2 * MahjongUi.PANEL_CONTENT_MARGIN);
         panelHeight = Math.min(88 + room.seats().size() * 32, height - 32);
         left = (width - span) / 2;
         top = (height - panelHeight) / 2;
@@ -71,7 +71,7 @@ public final class TableParticipantsScreen extends Screen implements TableChildS
             }
         }
         addRenderableWidget(MahjongButton.create(Component.translatable("gui.back"), ignored -> onClose())
-            .bounds(left, top + panelHeight - 26, span, 20).build().primary());
+            .bounds(left, top + panelHeight - MahjongUi.INSET - 20, span, 20).build().primary());
     }
 
     private int controlsWidth(TableRoomView room, int seat) {
@@ -91,8 +91,8 @@ public final class TableParticipantsScreen extends Screen implements TableChildS
     }
 
     @Override public void render(GuiGraphics graphics, int x, int y, float partialTick) {
-        MahjongUi.panel(graphics, left - 6, top, span + 12, panelHeight);
-        MahjongUi.text(graphics, font, title, left + 7, top + 12, span - 14, MahjongUi.TEXT, false);
+        MahjongUi.panel(graphics, left - MahjongUi.INSET, top, span + 2 * MahjongUi.INSET, panelHeight);
+        MahjongUi.text(graphics, font, title, left, top + MahjongUi.INSET, span, MahjongUi.TEXT, false);
         TableRoomView room = room();
         if (room != null) {
             for (int seat = 0; seat < room.seats().size(); seat++) {

@@ -99,15 +99,16 @@ public final class SichuanRulesScreen extends Screen implements TableChildScreen
             if (index < extras) {
                 var matched = SichuanPreset.match(draft);
                 var label = Component.translatable("rules.mchjong.preset", Component.translatable(matched == null ? "sichuan.mchjong.rules.custom" : matched.translationKey()));
-                var button = addRenderableWidget(MahjongButton.create(index == 0 ? label : Component.translatable("rules.mchjong.restore_defaults"), ignored -> {
-                    if (index == 0) minecraft.setScreen(new TableChoiceScreen(this, Component.translatable("rules.mchjong.choose_preset"),
+                var button = addRenderableWidget(MahjongButton.create(index == 0 ? label : Component.translatable("rules.mchjong.restore_defaults"), pressed -> {
+                    if (index == 0) MahjongDropdown.open(this, (MahjongButton) pressed, Component.translatable("rules.mchjong.choose_preset"),
                         Arrays.stream(SichuanPreset.values()).map(value -> (Component) Component.translatable(value.translationKey())).toList(),
                         selectedPreset == null ? -1 : selectedPreset.ordinal(), value -> {
                             var next = SichuanPreset.values()[value];
                             if (next != selectedPreset) { selectedPreset = next; draft = next.config(); numbers.clear(); rejected = false; }
-                        }, value -> editReason()));
+                        }, value -> editReason());
                     else if (selectedPreset != null) { draft = selectedPreset.config(); numbers.clear(); rejected = false; init(); }
                 }).bounds(left, top, span, 20).build());
+                if (index == 0) button.dropdown();
                 if (index == 1) { if (selectedPreset != null) editors.add(button); else button.active = false; }
                 continue;
             }

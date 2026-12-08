@@ -33,11 +33,11 @@ final class TableHandDisplayScreen extends Screen implements TableChildScreen {
         boolean editable = editReason() == null;
         var values = PlayerHandVisibility.values();
         var visibility = addRenderableWidget(MahjongButton.create(Component.translatable("settings.mchjong.toggle",
-            Component.translatable("settings.mchjong.hand_visibility.label"), visibilityName(settings.playerHandVisibility())), ignored ->
-                minecraft.setScreen(new TableChoiceScreen(this, Component.translatable("settings.mchjong.hand_visibility.label"),
+            Component.translatable("settings.mchjong.hand_visibility.label"), visibilityName(settings.playerHandVisibility())), pressed ->
+                MahjongDropdown.open(this, (MahjongButton) pressed, Component.translatable("settings.mchjong.hand_visibility.label"),
                     Arrays.stream(values).map(TableHandDisplayScreen::visibilityName).toList(), settings.playerHandVisibility().ordinal(),
-                    i -> table.configureVisibility(values[i]), i -> editReason())))
-            .bounds(layout.left(), layout.contentTop(), layout.span(), 20).build());
+                    i -> table.configureVisibility(values[i]), i -> editReason()))
+            .bounds(layout.left(), layout.contentTop(), layout.span(), 20).build().dropdown());
         visibility.active = editable;
         if (!editable) visibility.setTooltip(Tooltip.create(editReason()));
         var open = addRenderableWidget(MahjongButton.create(Component.translatable("settings.mchjong.toggle",

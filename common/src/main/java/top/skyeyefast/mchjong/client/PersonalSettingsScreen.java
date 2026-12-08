@@ -6,6 +6,7 @@ import net.minecraft.network.chat.Component;
 
 /** Client-local settings entry point for loader mod lists. */
 public final class PersonalSettingsScreen extends Screen implements TableChildScreen {
+    private static final int PANEL_HEIGHT = 136;
     private final Screen parent;
     private int left, top, span;
 
@@ -20,20 +21,20 @@ public final class PersonalSettingsScreen extends Screen implements TableChildSc
 
     @Override protected void init() {
         clearWidgets();
-        span = Math.min(300, width - 48);
+        span = Math.min(300, width - 2 * MahjongUi.PANEL_CONTENT_MARGIN);
         left = (width - span) / 2;
-        top = (height - 130) / 2;
+        top = (height - PANEL_HEIGHT) / 2;
         addRenderableWidget(MahjongButton.create(Component.translatable("settings.mchjong.preferences"), ignored ->
             minecraft.setScreen(new TableSettingsScreen(this))).bounds(left, top + 38, span, 20).build());
         addRenderableWidget(MahjongButton.create(Component.translatable("settings.mchjong.personal_presets"), ignored ->
             minecraft.setScreen(new PersonalPresetsScreen(this))).bounds(left, top + 64, span, 20).build());
         addRenderableWidget(MahjongButton.create(Component.translatable("gui.done"), ignored -> onClose())
-            .bounds(left, top + 104, span, 20).build().primary());
+            .bounds(left, top + PANEL_HEIGHT - MahjongUi.INSET - 20, span, 20).build().primary());
     }
 
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        MahjongUi.panel(graphics, left - 6, top, span + 12, 130);
-        MahjongUi.text(graphics, font, title, left + 7, top + 12, span - 14, MahjongUi.TEXT, false);
+        MahjongUi.panel(graphics, left - MahjongUi.INSET, top, span + 2 * MahjongUi.INSET, PANEL_HEIGHT);
+        MahjongUi.text(graphics, font, title, left, top + MahjongUi.INSET, span, MahjongUi.TEXT, false);
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 

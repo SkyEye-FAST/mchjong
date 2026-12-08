@@ -103,7 +103,7 @@ abstract class TableResultsScreen extends Screen {
         if (p.room().manual() && p.room().viewerSeat() >= 0) {
             // The bottom-right corner stays clear of the status panel, results tabs and confirmation button.
             var drawer = TableToolbar.drawer(pos, p.room().viewerSeat(), 0, h - Math.round(48 * s), s, () -> {});
-            drawer.setX(w - Math.round(10 * s) - drawer.getWidth());
+            drawer.setX((framed ? frame.right() : w - Math.round(10 * s)) - drawer.getWidth());
             if (framed) {
                 // An expanded settlement fills that corner, so the drawer joins its foot between the two buttons.
                 int from = frame.tableButton().right(), to = frame.primary().left();
@@ -123,7 +123,7 @@ abstract class TableResultsScreen extends Screen {
                 if (!p.result().payments().isEmpty()) pages.add(TableResults.Page.PAYMENTS);
                 int tabWidth = frame.tabWidth(font, pages, s);
                 for (int i = 0; i < pages.size(); i++) { var tab = pages.get(i);
-                    addRenderableWidget(new MahjongButton(frame.tabX(i, tabWidth), frame.top(), tabWidth, frame.tabHeight(),
+                    addRenderableWidget(new MahjongButton(frame.tabX(i, tabWidth), frame.tabTop(), tabWidth, frame.tabHeight(),
                         ResultFrame.tabLabel(tab), ignored -> {
                             settlement.select(tab, () -> send(p, true)); rebuild(); }).selected(tab == settlement.page()).textScale(s));
                 }

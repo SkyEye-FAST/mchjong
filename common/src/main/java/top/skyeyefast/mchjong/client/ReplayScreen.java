@@ -51,6 +51,7 @@ public final class ReplayScreen extends Screen {
     private TableResults result;
     private TableResults.Page resultPage;
     private boolean resultExpanded = true;
+    private MahjongButton showResults;
     private final java.util.List<AbstractWidget> resultControls = new ArrayList<>();
     private ReplayWallPanel wallPanel;
     private final java.util.List<AbstractWidget> playbackControls = new ArrayList<>();
@@ -93,11 +94,13 @@ public final class ReplayScreen extends Screen {
         var exportLabel = Component.translatable(top.skyeyefast.mchjong.engine.TenhouReplay.supports(match) ? "replay.mchjong.export" : "replay.mchjong.export_native");
         int backWidth = Math.max(56, font.width(Component.translatable("gui.back")) + 20);
         int exportWidth = font.width(exportLabel) + 20;
+        int backX = ResultFrame.contentEnd(uiWidth, 1) - backWidth, topButtonHeight = 18;
+        var frame = new ResultFrame(uiWidth, uiHeight, 1, backX);
         addRenderableWidget(MahjongButton.create(Component.translatable("gui.back"), ignored -> onClose())
-            .bounds(uiWidth - 8 - backWidth, 8, backWidth, 22).build());
+            .bounds(backX, frame.top(), backWidth, topButtonHeight).build());
+        topButtonsLeft = backX - 4 - exportWidth;
         playbackControls.add(addRenderableWidget(MahjongButton.create(exportLabel, ignored -> export())
-            .bounds(uiWidth - 12 - backWidth - exportWidth, 8, exportWidth, 22).build()));
-        topButtonsLeft = uiWidth - 12 - backWidth - exportWidth;
+            .bounds(topButtonsLeft, frame.top(), exportWidth, topButtonHeight).build()));
 
         // The control bar: wall | hand | decisions | steps and speed, laid out to fit the uiWidth.
         var wallLabel = Component.translatable("replay.mchjong.wall");
@@ -172,7 +175,6 @@ public final class ReplayScreen extends Screen {
         if (speed) playbackControls.add(addRenderableWidget(speedButton));
 
         // The settlement takes the same frame as at the table, with the next hand as its primary action.
-        var frame = new ResultFrame(uiWidth, uiHeight, 1, uiWidth - 8 - backWidth);
         var body = frame.body();
         result = addRenderableWidget(new TableResults(font, playback.result(), PRESET, top.skyeyefast.mchjong.item.TileMaterial.BONE,
             null, TileBackPresets.DEFAULT, body.left(), body.top(), body.width(), body.height(), 0, resultPage, 0, 1)
@@ -185,7 +187,7 @@ public final class ReplayScreen extends Screen {
         for (int i = 0; i < pages.size(); i++) { var page = pages.get(i);
             resultControls.add(addRenderableWidget(MahjongButton.create(ResultFrame.tabLabel(page), ignored -> {
                 resultPage = page; resultExpanded = true; rebuildWidgets();
-            }).bounds(frame.tabX(i, tabWidth), frame.top(), tabWidth, frame.tabHeight()).build().selected(page == resultPage)));
+            }).bounds(frame.tabX(i, tabWidth), frame.tabTop(), tabWidth, frame.tabHeight()).build().selected(page == resultPage)));
         }
         var tableButton = frame.tableButton();
         resultControls.add(addRenderableWidget(MahjongButton.create(Component.translatable("ui.mchjong.view_table"), ignored -> {
@@ -200,9 +202,8 @@ public final class ReplayScreen extends Screen {
         var resultsLabel = Component.translatable("ui.mchjong.view_results");
         int resultsWidth = font.width(resultsLabel) + 20;
         // Below export and back, so the opposite seat keeps the top middle.
-        var showResults = addRenderableWidget(MahjongButton.create(resultsLabel, ignored -> { resultExpanded = true; rebuildWidgets(); })
-            .bounds(uiWidth - 8 - resultsWidth, 34, resultsWidth, 22).build());
-        playbackControls.add(showResults);
+        showResults = addRenderableWidget(MahjongButton.create(resultsLabel, ignored -> { resultExpanded = true; rebuildWidgets(); })
+            .bounds(frame.right() - resultsWidth, frame.top() + topButtonHeight + 4, resultsWidth, 22).build());
 
         wallPanel = addRenderableWidget(new ReplayWallPanel(font, match, playback, PRESET, 8, 36, uiWidth - 16, Math.max(96, barY - 40)));
         int listWidth = Math.min(200, uiWidth - 28);
@@ -259,7 +260,7 @@ public final class ReplayScreen extends Screen {
         rounds.visible = rounds.active = roundsOpen;
         boolean shown = resultShown();
         for (var control : playbackControls) control.visible = !shown;
-        playbackControls.getLast().visible = !shown && frame().settled() && !resultExpanded;
+        showResults.visible = !wallOpen && !roundsOpen && frame().settled() && !resultExpanded;
         previousDecision.active = !wallOpen && hasDecision(-1);
         nextDecision.active = !wallOpen && hasDecision(1);
     }
@@ -385,8 +386,15 @@ public final class ReplayScreen extends Screen {
             if (!shown) {
                 if (!wallOpen) {
                     var state = frame().board().replay(viewer);
+                    // Keep the far hand below the toolbar without moving the replay controls or the player's hand.
+                    int boardTop = ResultFrame.contentStart(ui);
+                    float scale = 1 - boardTop / (float) TableCanvas.HEIGHT;
+                    graphics.pose().pushPose();
+                    graphics.pose().translate(TableCanvas.WIDTH * (1 - scale) / 2, boardTop, 0);
+                    graphics.pose().scale(scale, scale, 1);
                     board.render(graphics, state, PRESET, Tile.ABSENT, top.skyeyefast.mchjong.item.TileMaterial.BONE,
                         null, TileBackPresets.DEFAULT, null, null, 0, this::artwork, true);
+                    graphics.pose().popPose();
                     renderPlayerPlates(graphics, state, tableX, tableY);
                 }
                 viewerHand.render(graphics, Tile.ABSENT, Tile.ABSENT, ignored -> 0, Tile.ABSENT, PRESET, top.skyeyefast.mchjong.item.TileMaterial.BONE,
@@ -435,9 +443,14 @@ public final class ReplayScreen extends Screen {
         int side = TableBoard.side(seat, viewer, match.participants().size());
         var card = TableCanvas.card(side);
         return switch (side) {
-            case 0 -> new net.minecraft.client.gui.navigation.ScreenRectangle(card.left(), Math.round((barY - 4) * ui) - card.height(),
+            case 0 -> new net.minecraft.client.gui.navigation.ScreenRectangle(
+                card.left() + Math.round((TableCanvas.PORTRAIT + 4) * ui), Math.round((barY - 4) * ui) - card.height(),
                 card.width(), card.height());
-            case 1 -> TableCanvas.sideSeat(true, Math.round((TableCanvas.labelsOnCards() ? 44 : 60) * ui));
+            case 1 -> {
+                int top = TableCanvas.labelsOnCards() ? 44 : 60;
+                if (showResults.visible) top = Math.max(top, showResults.getBottom() + 4);
+                yield TableCanvas.sideSeat(true, Math.round(top * ui));
+            }
             case 2 -> {
                 var state = frame().board();
                 int clearance = hasCornerPanel() ? Math.max(88, 8 + RiichiHud.cornerWidth(font, state.honba(), state.riichiSticks(), hasDora(), hasDeposits())) : 4;

@@ -29,7 +29,8 @@ public final class ReplayBrowserScreen extends Screen {
     @Override public boolean isPauseScreen() { return false; }
     @Override public void renderBackground(GuiGraphics graphics, int x, int y, float partialTick) {}
     @Override protected void init() {
-        int span = width - 32, left = 16;
+        int left = MahjongUi.PANEL_CONTENT_MARGIN, span = width - 2 * left;
+        int footer = height - MahjongUi.PANEL_CONTENT_MARGIN - 22, actions = footer - 26;
         String text = search == null ? index.search() : search.getValue();
         search = addRenderableWidget(new MahjongEditBox(font, left, 42, span - 140, 20,
             Component.translatable("replay.mchjong.search")));
@@ -42,28 +43,32 @@ public final class ReplayBrowserScreen extends Screen {
                 ? "replay.mchjong.oldest" : "replay.mchjong.newest"), ignored -> refresh(0, !index.oldestFirst()))
             .bounds(left + span - 74, 42, 74, 20).build());
         selected = Math.clamp(selected, 0, Math.max(0, index.matches().size() - 1));
-        matches = addRenderableWidget(new MatchList(left, 68, span, height - 136));
+        int listTop = 68;
+        matches = addRenderableWidget(new MatchList(left, listTop, span, actions - 6 - listTop));
         matches.move(0);
         setInitialFocus(matches);
         var open = addRenderableWidget(MahjongButton.create(Component.translatable("replay.mchjong.open"), ignored -> matches.activate())
-            .bounds(left, height - 62, (span - 6) / 2, 22).build());
+            .bounds(left, actions, (span - 6) / 2, 22).build());
         var delete = addRenderableWidget(MahjongButton.create(Component.translatable("replay.mchjong.delete"), ignored -> confirmDelete())
-            .bounds(left + (span + 6) / 2, height - 62, (span - 6) / 2, 22).build().danger());
+            .bounds(left + (span + 6) / 2, actions, (span - 6) / 2, 22).build().danger());
         open.active = delete.active = !index.matches().isEmpty();
         var previous = addRenderableWidget(MahjongButton.create(Component.literal("<"), ignored -> refresh(index.page() - 1, index.oldestFirst()))
-            .bounds(left, height - 36, 35, 22).build());
+            .bounds(left, footer, 35, 22).build());
         previous.active = index.page() > 0;
         var next = addRenderableWidget(MahjongButton.create(Component.literal(">"), ignored -> refresh(index.page() + 1, index.oldestFirst()))
-            .bounds(left + span - 35, height - 36, 35, 22).build());
+            .bounds(left + span - 35, footer, 35, 22).build());
         next.active = index.more();
         addRenderableWidget(MahjongButton.create(Component.translatable("gui.done"), ignored -> onClose())
-            .bounds(width / 2 - 55, height - 36, 110, 22).build());
+            .bounds(width / 2 - 55, footer, 110, 22).build());
     }
     @Override public void render(GuiGraphics graphics, int x, int y, float partialTick) {
         graphics.fill(0, 0, width, height, MahjongUi.BACKDROP);
-        MahjongUi.panel(graphics, 6, 6, width - 12, height - 12);
-        int titleWidth = MahjongUi.big(graphics, font, title, 16, 16, MahjongUi.TEXT, 2, -1);
-        graphics.drawString(font, Component.translatable("replay.mchjong.archive_note", index.page() + 1), 16 + titleWidth + 10, 23, MahjongUi.MUTED, true);
+        MahjongUi.backdrop(graphics, width, height, width);
+        int inset = MahjongUi.PANEL_CONTENT_MARGIN;
+        int titleWidth = MahjongUi.big(graphics, font, title, inset, inset, MahjongUi.TEXT, 2, -1);
+        int noteX = inset + titleWidth + 10;
+        MahjongUi.text(graphics, font, Component.translatable("replay.mchjong.archive_note", index.page() + 1),
+            noteX, inset + 7, width - inset - noteX, MahjongUi.MUTED, false, true);
         super.render(graphics, x, y, partialTick);
     }
     @Override public void onClose() { minecraft.setScreen(minecraft.level == null ? null : parent); }

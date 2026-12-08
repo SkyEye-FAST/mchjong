@@ -35,7 +35,7 @@ public final class RoomLobby {
     private final Screen parent;
     private final BlockPos pos;
     private final Runnable rebuild;
-    private final RoomBotMenu botMenu;
+    private final MahjongDropdown botMenu;
     private final Map<Integer, MahjongButton> botButtons = new HashMap<>();
     private int tab;
     private int page;
@@ -67,14 +67,14 @@ public final class RoomLobby {
      */
     private record Layout(int width, int height) {
         static final int GAP = 4, LINK = 22;
-        int left() { return 16; }
-        int right() { return width - 16; }
-        int top() { return 15; }
-        int bottom() { return height - 16; }
+        int left() { return MahjongUi.PANEL_CONTENT_MARGIN; }
+        int right() { return width - left(); }
+        int top() { return MahjongUi.PANEL_CONTENT_MARGIN; }
+        int bottom() { return height - top(); }
         int contentTop() { return top() + 31; }
         /** Top of the footer buttons. */
         int footer() { return bottom() - 24; }
-        int sidebarWidth() { return Math.clamp((width - 32) * 4 / 15, 96, 150); }
+        int sidebarWidth() { return Math.clamp((right() - left()) * 4 / 15, 96, 150); }
         /** The links sit at the bottom of the left column inside a groove; the rule list takes the space above them. */
         int linksTop() { return bottom() - 4 * LINK - 2; }
         int bodyLeft() { return left() + sidebarWidth() + 10; }
@@ -97,7 +97,7 @@ public final class RoomLobby {
         this.parent = parent;
         this.pos = pos;
         this.rebuild = rebuild;
-        botMenu = new RoomBotMenu(parent);
+        botMenu = new MahjongDropdown(parent, Component.translatable("room.mchjong.choose_bot"), () -> {});
         if (lastView != null && lastView.pos().equals(pos)) {
             tab = lastView.tab();
             variantScroll = lastView.variantScroll();
@@ -119,7 +119,7 @@ public final class RoomLobby {
         return table != null && room.equals(table.clientRoom()) && builtBots.equals(RoomMembers.externalBots(table));
     }
 
-    RoomBotMenu botMenu() { return botMenu; }
+    MahjongDropdown botMenu() { return botMenu; }
 
     int clearBotControls() {
         botMenu.dismiss();
@@ -428,10 +428,10 @@ public final class RoomLobby {
 
     private void chooseBot(TableRoomView room, List<BotChoice> choices, MahjongButton anchor) {
         if (botMenu.dismiss() || pending || !current(room)) return;
-        botMenu.open(anchor, choices.stream().map(BotChoice::label).toList(), index -> {
+        botMenu.open(anchor, choices.stream().map(BotChoice::label).toList(), -1, index -> {
             if (current(room)) send(room, choices.get(index).action());
             else botMenu.dismiss();
-        }, layout.left(), layout.top(), layout.bottom());
+        }, index -> null, layout.left(), layout.top(), layout.bottom());
     }
 
     private Component botName(TableRoomView room, int seat) {
@@ -477,7 +477,7 @@ public final class RoomLobby {
         var font = Minecraft.getInstance().font;
         var l = layout;
         graphics.fill(0, 0, width, height, MahjongUi.BACKDROP);
-        MahjongUi.panel(graphics, 6, 6, width - 12, height - 12);
+        MahjongUi.backdrop(graphics, width, height, width);
         var title = Component.translatable("lobby.mchjong.stage." + room.seating().name().toLowerCase(java.util.Locale.ROOT));
         int titleSpan = l.right() - 3 * toolbarWidth - 20 - l.left();
         int titleWidth = MahjongUi.big(null, font, title, 0, 0, MahjongUi.TEXT, 2, -1);

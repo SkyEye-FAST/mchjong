@@ -447,7 +447,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             float scale = TableCanvas.interfaceScale(immersive());
             String viewKey = immersive() ? "ui.mchjong.view_seated" : "ui.mchjong.view_immersive";
             int viewWidth = Math.round((font.width(Component.translatable(viewKey)) + 14) * scale);
-            var frame = new ResultFrame(layoutWidth, layoutHeight, scale, layoutWidth - Math.round(10 * scale) - viewWidth);
+            var frame = new ResultFrame(layoutWidth, layoutHeight, scale, ResultFrame.contentEnd(layoutWidth, scale) - viewWidth);
             var tableButton = resultsExpanded ? frame.tableButton()
                 : new net.minecraft.client.gui.navigation.ScreenRectangle(Math.round(10 * scale), uiHeight() - Math.round(48 * scale), boxWidth, Math.round(20 * scale));
             addRenderableWidget(MahjongButton.create(Component.translatable(resultsExpanded ? "ui.mchjong.view_table" : "ui.mchjong.view_results"),
@@ -466,7 +466,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
                     var page = pages.get(i);
                     var button = MahjongButton.create(ResultFrame.tabLabel(page), ignored -> {
                         settlement.select(page, () -> acknowledge(view)); rebuild();
-                    }).bounds(frame.tabX(i, tabWidth), frame.top(), tabWidth, frame.tabHeight()).build();
+                    }).bounds(frame.tabX(i, tabWidth), frame.tabTop(), tabWidth, frame.tabHeight()).build();
                     button.selected(page == settlement.page());
                     addRenderableWidget(button);
                 }
@@ -595,7 +595,8 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
                 ? TableToolbar.drawer(pos, view.viewerSeat(), frame.tableButton().right() + Math.round(5 * scale), frame.footer(), scale, this::cancelHandling)
                 : drawerButton(view.viewerSeat(), Math.round(14 * scale) + countdownWidth, scale));
             addRenderableWidget(MahjongButton.create(Component.translatable(viewKey), ignored -> toggleView())
-                .bounds(uiWidth() - Math.round(10 * scale) - viewWidth, Math.round(8 * scale), viewWidth, Math.round(20 * scale))
+                .bounds((framed ? frame.right() : uiWidth() - Math.round(10 * scale)) - viewWidth,
+                    framed ? frame.top() : Math.round(8 * scale), viewWidth, Math.round(20 * scale))
                 .build().textScale(scale));
             return;
         }

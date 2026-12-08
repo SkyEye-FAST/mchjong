@@ -290,7 +290,7 @@ public final class TableResults extends AbstractWidget {
         int pointsX = receiptWidth + 16, rightWidth = span - pointsX;
         long gain = win.points() != null ? win.points()
             : win.seat() < view.deltas().size() ? view.deltas().get(win.seat()).longValue() : 0;
-        int pointsScale = points(null, gain, 0, 0, 4) <= rightWidth ? 4 : points(null, gain, 0, 0, 3) <= rightWidth ? 3 : 2;
+        int pointsScale = points(null, gain, 0, 0, 3) <= rightWidth ? 3 : 2;
         int pointsWidth = points(null, gain, 0, 0, pointsScale);
         var notes = win.notes();
         int notesHeight = notes.isEmpty() ? 0 : 2 + 11 * notes.size();

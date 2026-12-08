@@ -17,10 +17,20 @@ record ResultFrame(int width, int height, float scale, int toolbarLeft) {
 
     private int units(float value) { return Math.round(value * scale); }
 
-    int left() { return units(14); }
-    int right() { return width - units(14); }
+    /** Where the panel's content begins on either axis: past the window margin, the frame and its clear felt. */
+    static int contentStart(float scale) { return (int) Math.ceil(MahjongUi.PANEL_CONTENT_MARGIN * scale); }
+    /** Where the panel's content ends on an axis {@code length} pixels long; the panel covers whole interface units. */
+    static int contentEnd(int length, float scale) {
+        int wholeUnits = (int) (length / scale);
+        return (int) ((wholeUnits - MahjongUi.PANEL_CONTENT_MARGIN) * scale);
+    }
+
+    int left() { return contentStart(scale); }
+    int right() { return contentEnd(width, scale); }
     /** The toolbar's row, shared by the page tabs. */
-    int top() { return units(8); }
+    int top() { return contentStart(scale); }
+    /** Leaves room for the selected tile to lift. */
+    int tabTop() { return top() + 2; }
     int tabHeight() { return units(20); }
 
     static Component tabLabel(TableResults.Page page) {
@@ -37,12 +47,12 @@ record ResultFrame(int width, int height, float scale, int toolbarLeft) {
     }
     int tabX(int index, int tabWidth) { return left() + index * (tabWidth + units(5)); }
 
-    int footer() { return height - units(28); }
+    int footer() { return contentEnd(height, scale) - footerHeight(); }
     int footerHeight() { return units(20); }
 
     /** The settlement between the tabs and the foot. */
     ScreenRectangle body() {
-        int top = top() + tabHeight() + units(8);
+        int top = tabTop() + tabHeight() + units(8);
         return new ScreenRectangle(left(), top, right() - left(), footer() - units(8) - top);
     }
 
@@ -64,7 +74,8 @@ record ResultFrame(int width, int height, float scale, int toolbarLeft) {
         }
         graphics.pose().pushPose();
         graphics.pose().scale(scale, scale, 1);
-        MahjongUi.panel(graphics, 4, 2, (int) (width / scale) - 8, (int) (height / scale) - 4);
+        int margin = MahjongUi.PANEL_MARGIN;
+        MahjongUi.panel(graphics, margin, margin, (int) (width / scale) - 2 * margin, (int) (height / scale) - 2 * margin);
         graphics.pose().popPose();
     }
 }

@@ -115,11 +115,11 @@ public final class RiichiRulesScreen extends Screen implements TableChildScreen 
         var name = text(draft.preset().presetKey());
         return draft.custom() ? text("rules.mchjong.custom_preset", name) : name;
     }
-    private void choosePreset(int count) {
+    private void choosePreset(MahjongButton anchor, int count) {
         var presets = Arrays.stream(RiichiPreset.values()).filter(p -> p.players() == count).toList();
-        minecraft.setScreen(new TableChoiceScreen(this, text("rules.mchjong.choose_preset"),
+        MahjongDropdown.open(this, anchor, text("rules.mchjong.choose_preset"),
             presets.stream().map(p -> text(p.presetKey())).toList(), presets.indexOf(draft.preset()),
-            index -> selectPreset(presets.get(index)), index -> presetReason(presets.get(index))));
+            index -> selectPreset(presets.get(index)), index -> presetReason(presets.get(index)));
     }
     private void selectPreset(RiichiPreset preset) {
         if (preset == draft.preset() || presetReason(preset) != null) return;
@@ -127,12 +127,12 @@ public final class RiichiRulesScreen extends Screen implements TableChildScreen 
         numbers.keySet().removeIf(option -> !preset.adjustable(option));
         rejected = false;
     }
-    private void chooseCount(int count) {
+    private void chooseCount(MahjongButton anchor, int count) {
         if (count == draft.players() || countReason(count) != null) return;
         var corresponding = Arrays.stream(RiichiPreset.values()).filter(p -> p.players() == count
             && p.presetKey().equals(draft.preset().presetKey())).findFirst();
         if (corresponding.isPresent()) { selectPreset(corresponding.get()); init(); }
-        else choosePreset(count);
+        else choosePreset(anchor, count);
     }
     private Component countAvailability(int count) {
         var reason = countReason(count);
@@ -149,8 +149,8 @@ public final class RiichiRulesScreen extends Screen implements TableChildScreen 
             rows.add(this::playerRow);
             rows.add(y -> {
                 var label = text("rules.mchjong.preset", presetName());
-                var button = addRenderableWidget(MahjongButton.create(label, ignored -> choosePreset(draft.players()))
-                    .bounds(layout.bodyLeft(), y, layout.bodyWidth(), 20).build());
+                var button = addRenderableWidget(MahjongButton.create(label, pressed -> choosePreset((MahjongButton) pressed, draft.players()))
+                    .bounds(layout.bodyLeft(), y, layout.bodyWidth(), 20).build().dropdown());
                 bind(button, () -> null, text("rules.mchjong.preset_help"));
             });
         }
@@ -200,7 +200,7 @@ public final class RiichiRulesScreen extends Screen implements TableChildScreen 
         labels.add(new Label(text("rules.mchjong.players"), text("rules.mchjong.players"), left, y + 6, caption - 4));
         for (int i = 0; i < 2; i++) {
             int count = 4 - i;
-            var button = addRenderableWidget(MahjongButton.create(text("ui.mchjong.players." + count), ignored -> chooseCount(count))
+            var button = addRenderableWidget(MahjongButton.create(text("ui.mchjong.players." + count), pressed -> chooseCount((MahjongButton) pressed, count))
                 .bounds(left + caption + i * (cell + 4), y, cell, 20).build().selected(count == draft.players()));
             bind(button, () -> countAvailability(count), null);
         }

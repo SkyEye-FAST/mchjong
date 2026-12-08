@@ -77,7 +77,7 @@ def save(a, name):
     Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGBA').save(path)
 
 
-def frame(wood, size=96, thick=5, shadow=2):
+def frame(wood, size=96, thick=4, shadow=1):
     """The wooden frame: outline, bevel and wood with the grain along each rail, then the felt's shadow under the top
     and left rails. Its nine-slice border is thick + shadow; the middle stays clear for the felt drawn underneath."""
     wood = np.asarray(wood, dtype=float)
@@ -93,16 +93,16 @@ def frame(wood, size=96, thick=5, shadow=2):
                 continue
             if depth >= thick:
                 if side in 'tl':
-                    a[y, x] = [0, 0, 0, (.42, .18)[depth - thick] * 255]
+                    a[y, x] = [0, 0, 0, .4 * 255]
             elif depth == 0 or depth == thick - 1:
                 a[y, x] = line
             else:
                 grain = wood[y % 64, (x * 3 + 7) % 64] if side in 'tb' else wood[(x + 11) % 64, (y * 3) % 64]
                 c = np.append(grain, 255)
                 if depth == 1:
-                    c = c * .45 + (light if side in 'tl' else dark) * .55
+                    c = c * .6 + (light if side in 'tl' else dark) * .4
                 if depth == thick - 2:
-                    c = c * .7 + (dark if side in 'tl' else light) * .3
+                    c = c * .8 + (dark if side in 'tl' else light) * .2
                 a[y, x] = c
     # Darken the mitre where two rails meet.
     for i in range(1, thick - 1):

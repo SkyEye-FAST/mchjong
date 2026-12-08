@@ -17,7 +17,7 @@ public final class MahjongBoxBackScreen extends MahjongBoxPresetScreen {
 
     @Override protected void init() {
         clearWidgets();
-        int span = Math.min(304, width - 24), left = (width - span) / 2;
+        int span = Math.min(304, width - 2 * MahjongUi.PANEL_CONTENT_MARGIN), left = (width - span) / 2;
         source.tabs(left, 34, span, value -> { source = value; page = 0; init(); }).forEach(this::addRenderableWidget);
         var choices = choices();
         int rows = Math.max(1, Math.min(5, (height - 128) / 25));
@@ -32,7 +32,7 @@ public final class MahjongBoxBackScreen extends MahjongBoxPresetScreen {
                 .tooltip(TileBackPresets.source(id).tooltip(TileBackPresets.label(id), id)).build().selected(id.equals(parent.backPreset()));
             addRenderableWidget(button);
         }
-        int navY = height - 56;
+        int footer = height - MahjongUi.PANEL_CONTENT_MARGIN - 20, navY = footer - 26;
         var previous = MahjongButton.create(Component.literal("<"), ignored -> { page--; init(); })
             .bounds(left, navY, 30, 20).build();
         previous.active = page > 0;
@@ -42,24 +42,23 @@ public final class MahjongBoxBackScreen extends MahjongBoxPresetScreen {
         next.active = (page + 1) * rows < choices.size();
         addRenderableWidget(next);
         addRenderableWidget(MahjongButton.create(Component.translatable("gui.done"), ignored -> onClose())
-            .bounds(left, height - 30, span, 20).build().primary());
+            .bounds(left, footer, span, 20).build().primary());
     }
 
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         MahjongUi.backdrop(graphics, width, height, 304);
+        int span = Math.min(304, width - 2 * MahjongUi.PANEL_CONTENT_MARGIN), left = (width - span) / 2;
         MahjongUi.text(graphics, font, Component.translatable("item.mchjong.mahjong_box").append(" › ").append(title),
-            (width - Math.min(304, width - 24)) / 2 + 10, 16,
-            Math.min(304, width - 24) - 20, MahjongUi.ACCENT, false);
+            left + 10, MahjongUi.PANEL_CONTENT_MARGIN, span - 20, MahjongUi.ACCENT, false);
         var choices = choices();
         int rows = Math.max(1, Math.min(5, (height - 128) / 25));
-        int left = (width - Math.min(304, width - 24)) / 2;
         for (int i = 0; i < rows && page * rows + i < choices.size(); i++) {
             ResourceLocation id = choices.get(page * rows + i);
             graphics.blit(TileBackPresets.texture(id), left + 7, 62 + i * 25, 14, 20,
                 0, 0, 256, 384, 256, 384);
         }
         if (choices.size() > rows) graphics.drawCenteredString(font,
-            (page + 1) + " / " + ((choices.size() - 1) / rows + 1), width / 2, height - 51, MahjongUi.MUTED);
+            (page + 1) + " / " + ((choices.size() - 1) / rows + 1), width / 2, height - MahjongUi.PANEL_CONTENT_MARGIN - 41, MahjongUi.MUTED);
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 

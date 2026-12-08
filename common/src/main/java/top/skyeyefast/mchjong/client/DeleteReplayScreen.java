@@ -20,20 +20,21 @@ public final class DeleteReplayScreen extends Screen {
     @Override public void renderBackground(GuiGraphics graphics, int x, int y, float partialTick) {}
 
     @Override protected void init() {
-        int span = Math.min(440, width - 32), left = (width - span) / 2;
+        int span = Math.min(440, width - 2 * MahjongUi.PANEL_CONTENT_MARGIN), left = (width - span) / 2;
+        int footer = height - MahjongUi.PANEL_CONTENT_MARGIN - 20;
         var cancel = addRenderableWidget(MahjongButton.create(Component.translatable("gui.cancel"), ignored -> onClose())
-            .bounds(left, height - 38, (span - 8) / 2, 20).build());
+            .bounds(left, footer, (span - 8) / 2, 20).build());
         addRenderableWidget(MahjongButton.create(Component.translatable("replay.mchjong.delete"), ignored -> {
             minecraft.setScreen(parent);
             parent.delete(match.id());
-        }).bounds(left + (span + 8) / 2, height - 38, (span - 8) / 2, 20).build());
+        }).bounds(left + (span + 8) / 2, footer, (span - 8) / 2, 20).build());
         setInitialFocus(cancel);
     }
 
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        int span = Math.min(440, width - 32), left = (width - span) / 2;
-        MahjongUi.backdrop(graphics, width, height, 470);
-        MahjongUi.text(graphics, font, title, left, 18, span, MahjongUi.TEXT, true);
+        int span = Math.min(440, width - 2 * MahjongUi.PANEL_CONTENT_MARGIN), left = (width - span) / 2;
+        MahjongUi.backdrop(graphics, width, height, 440);
+        MahjongUi.text(graphics, font, title, left, MahjongUi.PANEL_CONTENT_MARGIN + 2, span, MahjongUi.TEXT, true);
         MahjongUi.text(graphics, font, RoomMembers.names(match.names()), left, 44, span, MahjongUi.ACCENT, true);
         MahjongUi.text(graphics, font, Component.literal(match.id().toString()), left, 60, span, MahjongUi.MUTED, true);
         int y = 86;

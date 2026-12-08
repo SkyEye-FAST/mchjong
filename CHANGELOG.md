@@ -10,6 +10,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Changed
 
 - Draw interface panels, buttons, receipts and seals with felt, wood, bone, jade, brass, lacquer and paper textures, and show the point changes of a hand as player plaques at their seats over the table, with arrows from each payer to the receiver.
+- Choose presets, hand visibility, panel text, statistics variants, leaderboard categories and other single values from dropdown lists instead of separate screens or rows of tabs, and keep panel contents clear of the frame.
 
 ## [0.12.1] - 2026-12-05
 

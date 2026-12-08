@@ -34,11 +34,13 @@ public final class TableInviteScreen extends Screen implements TableChildScreen 
         List<PlayerInfo> players = minecraft.getConnection().getOnlinePlayers().stream()
             .filter(info -> !info.getProfile().getId().equals(minecraft.player.getUUID()))
             .sorted(Comparator.comparing(info -> info.getProfile().getName(), String.CASE_INSENSITIVE_ORDER)).toList();
-        span = Math.min(320, width - 48);
+        span = Math.min(320, width - 2 * MahjongUi.PANEL_CONTENT_MARGIN);
         panelHeight = Math.min(238, height - 48);
         left = (width - span) / 2;
         top = (height - panelHeight) / 2;
-        int rows = Math.max(1, (panelHeight - 96) / 24);
+        int listTop = top + MahjongUi.INSET + 24;
+        int footer = top + panelHeight - MahjongUi.INSET - 20, paging = footer - 26;
+        int rows = Math.max(1, (paging - listTop) / 24);
         pages = Math.max(1, (players.size() + rows - 1) / rows);
         page = Math.clamp(page, 0, pages - 1);
         for (int index = page * rows; index < Math.min(players.size(), (page + 1) * rows); index++) {
@@ -46,17 +48,17 @@ public final class TableInviteScreen extends Screen implements TableChildScreen 
             var button = addRenderableWidget(MahjongButton.create(Component.literal(profile.getName()), ignored -> {
                 if (minecraft.getConnection() != null) minecraft.getConnection().sendCommand("mchjong invite " + profile.getId());
                 onClose();
-            }).bounds(left, top + 36 + (index % rows) * 24, span, 20).build());
+            }).bounds(left, listTop + (index % rows) * 24, span, 20).build());
             invitations.put(profile.getName(), button);
         }
         var previous = addRenderableWidget(MahjongButton.create(Component.literal("<"), ignored -> { page--; init(); })
-            .bounds(left, top + panelHeight - 52, 32, 20).build());
+            .bounds(left, paging, 32, 20).build());
         previous.active = page > 0;
         var next = addRenderableWidget(MahjongButton.create(Component.literal(">"), ignored -> { page++; init(); })
-            .bounds(left + span - 32, top + panelHeight - 52, 32, 20).build());
+            .bounds(left + span - 32, paging, 32, 20).build());
         next.active = page + 1 < pages;
         addRenderableWidget(MahjongButton.create(Component.translatable("gui.done"), ignored -> onClose())
-            .bounds(left, top + panelHeight - 26, span, 20).build());
+            .bounds(left, footer, span, 20).build());
     }
 
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
@@ -64,9 +66,10 @@ public final class TableInviteScreen extends Screen implements TableChildScreen 
         if (room != null) invitations.forEach((name, button) -> button.active = room.seats().stream()
             .noneMatch(seat -> seat.participant().id() != null && !seat.participant().bot()
                 && seat.participant().name().equals(name)));
-        MahjongUi.panel(graphics, left - 6, top, span + 12, panelHeight);
-        MahjongUi.text(graphics, font, title, left + 7, top + 12, span - 14, MahjongUi.TEXT, false);
-        if (pages > 1) graphics.drawCenteredString(font, (page + 1) + " / " + pages, width / 2, top + panelHeight - 46, MahjongUi.MUTED);
+        MahjongUi.panel(graphics, left - MahjongUi.INSET, top, span + 2 * MahjongUi.INSET, panelHeight);
+        MahjongUi.text(graphics, font, title, left, top + MahjongUi.INSET, span, MahjongUi.TEXT, false);
+        if (pages > 1) graphics.drawCenteredString(font, (page + 1) + " / " + pages, width / 2,
+            top + panelHeight - MahjongUi.INSET - 40, MahjongUi.MUTED);
         super.render(graphics, mouseX, mouseY, partialTick);
     }
     @Override public void onClose() { minecraft.setScreen(minecraft.level == null ? null : parent); }
