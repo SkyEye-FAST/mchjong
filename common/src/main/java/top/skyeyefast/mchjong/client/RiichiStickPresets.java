@@ -12,13 +12,23 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import top.skyeyefast.mchjong.config.PresetArchives;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import top.skyeyefast.mchjong.config.BuiltinPresets;
+import top.skyeyefast.mchjong.config.PresetArchives;
 
 /** Local rendering choices for a player's riichi deposit; selections remain personal. */
 public final class RiichiStickPresets {
-    public static final ResourceLocation DEFAULT = ResourceLocation.fromNamespaceAndPath("mchjong", "default");
+    public static final ResourceLocation DEFAULT = BuiltinPresets.DEFAULT;
     public record Definition(String name, ResourceLocation texture, float length, float width, float height) {}
+    static final float DEFAULT_LENGTH = 11.2f, DEFAULT_WIDTH = .96f, DEFAULT_HEIGHT = .4f;
+    private static final Map<ResourceLocation, Block> BLOCKS = Map.of(
+        id("bamboo"), Blocks.BAMBOO, id("lightning_rod"), Blocks.LIGHTNING_ROD,
+        id("end_rod"), Blocks.END_ROD, id("chain"), Blocks.CHAIN);
+    private static final Map<ResourceLocation, Definition> BUILTIN_TEXTURES = BuiltinPresets.STICKS.stream()
+        .filter(id -> !BLOCKS.containsKey(id)).collect(java.util.stream.Collectors.toUnmodifiableMap(id -> id,
+            id -> new Definition("preset.mchjong.stick." + id.getPath(), id("textures/preset/stick/" + id.getPath() + ".png"),
+                DEFAULT_LENGTH, DEFAULT_WIDTH, DEFAULT_HEIGHT)));
     private static Map<ResourceLocation, Definition> local = Map.of(), server = Map.of();
     private static final Map<String, ResourceLocation> appearances = new HashMap<>();
     private static Set<ResourceLocation> localTextures = Set.of(), serverTextures = Set.of();
@@ -26,15 +36,19 @@ public final class RiichiStickPresets {
         java.util.stream.Stream.of(DEFAULT), BuiltinPresets.STICKS.stream()).toList();
     private RiichiStickPresets() {}
 
+    private static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath("mchjong", path); }
     public static List<ResourceLocation> choices() { return choices; }
     public static PresetSource source(ResourceLocation id) { return PresetSource.of(server.containsKey(id), local.containsKey(id)); }
+    public static Block block(ResourceLocation id) { return BLOCKS.get(id); }
     public static Definition definition(ResourceLocation id) {
-        return server.getOrDefault(id, local.get(id));
+        return server.getOrDefault(id, local.getOrDefault(id, BUILTIN_TEXTURES.get(id)));
     }
     public static Component label(ResourceLocation id) {
         if (DEFAULT.equals(id)) return Component.translatable("preset.mchjong.default_stick");
-        if (BuiltinPresets.STICKS.contains(id)) return Component.translatable("block.minecraft." + id.getPath());
+        var block = block(id);
+        if (block != null) return block.getName();
         var definition = definition(id);
+        if (BUILTIN_TEXTURES.containsKey(id)) return Component.translatable(definition.name());
         return definition == null ? Component.literal(id.toString()) : Component.literal(definition.name());
     }
     public static ResourceLocation texture(ResourceLocation id) {
@@ -74,8 +88,6 @@ public final class RiichiStickPresets {
         var result = new HashMap<ResourceLocation, Definition>();
         try {
             for (var entry : presets.entrySet()) {
-                if (DEFAULT.equals(entry.getKey()) || BuiltinPresets.STICKS.contains(entry.getKey()))
-                    throw new IOException("Reserved riichi stick preset ID");
                 var image = NativeImage.read(new ByteArrayInputStream(entry.getValue().image()));
                 if (image.getWidth() != 384 || image.getHeight() != 32) {
                     image.close();

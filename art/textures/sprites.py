@@ -1,4 +1,4 @@
-"""Interface material sprites drawn from the photographs in photos/.
+"""Interface sprites and built-in riichi-stick textures drawn from the photographs in photos/.
 
 Run with Python 3, NumPy and Pillow. Each photograph is reduced to a small seamless tile and recoloured around a fixed
 mean colour; the frame, groove, plaque and seal are then drawn from those tiles. The outputs replace the shipped sprites.
@@ -11,7 +11,8 @@ import numpy as np
 from PIL import Image
 
 PHOTOS = Path(__file__).resolve().parent / 'photos'
-OUTPUT = Path(__file__).resolve().parents[2] / 'common/src/main/resources/assets/mchjong/textures/gui/sprites'
+TEXTURES = Path(__file__).resolve().parents[2] / 'common/src/main/resources/assets/mchjong/textures'
+OUTPUT = TEXTURES / 'gui/sprites'
 # sprite: photograph, edge in texels, mean colour, luminance standard deviation, palette size
 MATERIALS = {
     'felt': ('felt', 64, '1f4d42', 8, 10),
@@ -189,6 +190,28 @@ def seal(width=72, height=38):
     save(out, 'seal')
 
 
+def riichi_sticks():
+    output = TEXTURES / 'preset/stick'
+    output.mkdir(parents=True, exist_ok=True)
+    y, x = np.ogrid[:32, :384]
+    dot = (x - 191.5) ** 2 + (y - 15.5) ** 2 <= 8 ** 2
+    for name, surface, inlay in (
+        ('ivory', 'bone', 'lacquer'),
+        ('red_lacquer', 'lacquer', 'brass'),
+        ('black_lacquer', 'lacquer_black', 'brass'),
+        ('jade', 'jade', 'bone'),
+    ):
+        photo, _, target, contrast, colours = MATERIALS[f'material/{surface}']
+        if surface == 'lacquer_black':
+            target = '272525'
+        grain = np.asarray(material(photo, 128, target, contrast, colours))
+        strip = np.tile(grain[48:80], (1, 3, 1))
+        photo, _, target, contrast, colours = MATERIALS[f'material/{inlay}']
+        insert = np.asarray(material(photo, 32, target, contrast, colours))
+        strip[dot] = np.tile(insert, (1, 12, 1))[dot]
+        Image.fromarray(strip, 'RGB').convert('RGBA').save(output / f'{name}.png')
+
+
 def main():
     for name, spec in MATERIALS.items():
         image = material(*spec)
@@ -197,6 +220,7 @@ def main():
     groove()
     plaque()
     seal()
+    riichi_sticks()
 
 
 if __name__ == '__main__':

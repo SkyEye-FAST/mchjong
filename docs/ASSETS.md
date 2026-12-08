@@ -64,8 +64,9 @@ to other players. Server definitions take precedence over matching local IDs.
 
 Each ZIP contains presets from a single category, without unrelated files.
 Inside the archive, each `<namespace>/<name>/` directory defines one persistent
-preset ID. For example, a tile-back preset with the ID `my_pack:ink` contains
-these two files:
+preset ID. A tile-back or riichi-stick preset cannot use the ID of a built-in
+preset. For example, a tile-back preset with the ID `my_pack:ink` contains these
+two files:
 
 ```text
 my_pack/ink/preset.toml

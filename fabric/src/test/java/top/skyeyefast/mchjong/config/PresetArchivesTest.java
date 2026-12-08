@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
@@ -81,6 +82,18 @@ class PresetArchivesTest {
             put(zip, "smoke/short/stick.png", image);
         }
         assertThrows(IOException.class, () -> PresetArchives.loadDirectory(directory, PresetArchives.Kind.STICK));
+    }
+
+    @Test void stickArchivesRejectReservedIds() throws Exception {
+        byte[] image = PNG.clone();
+        java.nio.ByteBuffer.wrap(image, 16, 4).putInt(384);
+        java.nio.ByteBuffer.wrap(image, 20, 4).putInt(32);
+        var stick = new PresetArchives.Stick("Ivory", image, 11.2f, .96f, .4f);
+        for (var id : List.of(BuiltinPresets.DEFAULT, ResourceLocation.parse("mchjong:ivory"))) {
+            var presets = new PresetArchives.Collection(Map.of(), Map.of(), Map.of(id, stick), Map.of());
+            byte[] archive = PresetArchives.bundle(presets, PresetArchives.Kind.STICK);
+            assertThrows(IOException.class, () -> PresetArchives.read(new ByteArrayInputStream(archive), PresetArchives.Kind.STICK));
+        }
     }
 
     @Test void voiceRecordingsStopAtEightSeconds() throws Exception {

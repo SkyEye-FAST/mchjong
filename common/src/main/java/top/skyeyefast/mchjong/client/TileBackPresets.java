@@ -12,12 +12,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import top.skyeyefast.mchjong.config.PresetArchives;
 import top.skyeyefast.mchjong.config.BuiltinPresets;
+import top.skyeyefast.mchjong.config.PresetArchives;
 
 /** The back ID travels with physical tiles; missing artwork resolves to the default pattern. */
 public final class TileBackPresets {
-    public static final ResourceLocation DEFAULT = ResourceLocation.fromNamespaceAndPath("mchjong", "default");
+    public static final ResourceLocation DEFAULT = BuiltinPresets.DEFAULT;
     private static Map<ResourceLocation, ResourceLocation> local = Map.of(), server = Map.of();
     private static Map<ResourceLocation, String> localNames = Map.of(), serverNames = Map.of();
     private static Set<ResourceLocation> localTextures = Set.of(), serverTextures = Set.of();
@@ -29,9 +29,11 @@ public final class TileBackPresets {
     public static PresetSource source(ResourceLocation id) { return PresetSource.of(server.containsKey(id), local.containsKey(id)); }
     public static Component label(ResourceLocation id) {
         if (DEFAULT.equals(id)) return Component.translatable("preset.mchjong.default_back");
-        if (id.getPath().equals("creeper") && BuiltinPresets.BACKS.contains(id))
-            return Component.translatable("entity.minecraft.creeper");
-        if (BuiltinPresets.BACKS.contains(id)) return Component.translatable("preset.mchjong.back.mojang");
+        if (BuiltinPresets.BACKS.contains(id)) return Component.translatable(switch (id.getPath()) {
+            case "creeper" -> "entity.minecraft.creeper";
+            case "diamond" -> "item.minecraft.diamond";
+            default -> "preset.mchjong.back." + id.getPath();
+        });
         String name = serverNames.getOrDefault(id, localNames.get(id));
         return name == null ? Component.literal(id.toString()) : Component.literal(name);
     }
@@ -68,8 +70,6 @@ public final class TileBackPresets {
         try {
             for (var entry : backs.entrySet()) {
                 ResourceLocation id = entry.getKey();
-                if (DEFAULT.equals(id) || BuiltinPresets.BACKS.contains(id))
-                    throw new IOException("Reserved back preset ID: " + id);
                 var image = NativeImage.read(new ByteArrayInputStream(entry.getValue().image()));
                 if (image.getWidth() != 256 || image.getHeight() != 384) {
                     image.close();

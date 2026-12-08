@@ -6,8 +6,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import top.skyeyefast.mchjong.config.BuiltinPresets;
 
 /** A player's local cosmetic choices. */
 public final class PersonalPresetsScreen extends Screen implements TableChildScreen {
@@ -99,14 +97,9 @@ public final class PersonalPresetsScreen extends Screen implements TableChildScr
         if (tab == 0) for (int i = 0; i < rows && page * rows + i < choices.size(); i++) {
             graphics.fill(contentLeft, listTop() + i * 22, contentLeft + previewWidth, listTop() + 20 + i * 22, MahjongUi.INPUT);
             var id = choices.get(page * rows + i);
-            if (BuiltinPresets.STICKS.contains(id)) {
-                var item = switch (id.getPath()) {
-                    case "bamboo" -> Items.BAMBOO;
-                    case "lightning_rod" -> Items.LIGHTNING_ROD;
-                    case "end_rod" -> Items.END_ROD;
-                    default -> throw new IllegalStateException(id.toString());
-                };
-                graphics.renderItem(new ItemStack(item), contentLeft + (previewWidth - 16) / 2, listTop() + 2 + i * 22);
+            var block = RiichiStickPresets.block(id);
+            if (block != null) {
+                graphics.renderItem(new ItemStack(block.asItem()), contentLeft + (previewWidth - 16) / 2, listTop() + 2 + i * 22);
             } else graphics.blit(RiichiStickPresets.texture(id),
                 contentLeft + 4, listTop() + 7 + i * 22, previewWidth - 8, 7, 0, 0, 384, 32, 384, 32);
         }

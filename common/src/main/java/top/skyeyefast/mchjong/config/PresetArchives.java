@@ -84,11 +84,15 @@ public final class PresetArchives {
                     }
                     faces.put(preset, new Images(label, Map.copyOf(tiles)));
                 } else if (kind == Kind.BACK) {
+                    if (BuiltinPresets.DEFAULT.equals(id) || BuiltinPresets.BACKS.contains(id))
+                        throw new IOException("Reserved tile back preset ID: " + id);
                     byte[] image = files.get(root(id) + "back.png");
                     if (!png(image, true)) throw new IOException("Missing or invalid back.png for " + id);
                     expected.add(root(id) + "back.png");
                     backs.put(id, new Back(label, image));
                 } else if (kind == Kind.STICK) {
+                    if (BuiltinPresets.DEFAULT.equals(id) || BuiltinPresets.STICKS.contains(id))
+                        throw new IOException("Reserved riichi stick preset ID: " + id);
                     byte[] image = files.get(root(id) + "stick.png");
                     if (!png(image, 384, 32)) throw new IOException("Missing or invalid stick.png for " + id);
                     float length = dimension(config.get("length"), 8, 16, "length");
