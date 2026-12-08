@@ -1682,7 +1682,6 @@
   "settings.mchjong.guides.always": "始终开启",
   "settings.mchjong.guides.hover": "鼠标悬浮时",
   "settings.mchjong.guides.off": "关闭",
-  "settings.mchjong.hand_display": "手牌显示",
   "settings.mchjong.hand_visibility.all": "对所有玩家可见",
   "settings.mchjong.hand_visibility.label": "手牌可见性",
   "settings.mchjong.hand_visibility.riichi": "对立直玩家可见",

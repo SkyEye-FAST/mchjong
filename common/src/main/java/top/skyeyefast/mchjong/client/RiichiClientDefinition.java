@@ -1,7 +1,9 @@
 package top.skyeyefast.mchjong.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -10,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.ExternalBot;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.Meld;
+import top.skyeyefast.mchjong.engine.PlayerHandVisibility;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
 import top.skyeyefast.mchjong.engine.RiichiReplay;
 import top.skyeyefast.mchjong.engine.RiichiRoomSettings;
@@ -19,6 +22,7 @@ import top.skyeyefast.mchjong.engine.TableRoomView;
 import top.skyeyefast.mchjong.engine.TimeControl;
 import top.skyeyefast.mchjong.engine.YakuCatalog;
 import top.skyeyefast.mchjong.engine.stats.MatchSummary;
+import top.skyeyefast.mchjong.network.RiichiControlPayload;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 final class RiichiClientDefinition implements ClientVariantDefinition {
@@ -56,12 +60,29 @@ final class RiichiClientDefinition implements ClientVariantDefinition {
         if (!(TableChildScreen.root(parent) instanceof RiichiTableScreen riichi)) return List.of();
         var settings = settings(table);
         var rules = settings.rules();
+        var reason = handDisplayEditReason(room);
+        var openHandsDescription = Component.translatable("settings.mchjong.open_hands.description");
+        if (reason != null) openHandsDescription.append("\n").append(reason);
+        var visibility = PlayerHandVisibility.values();
+        List<Component> names = Arrays.stream(visibility).<Component>map(value -> Component.translatable(
+            "settings.mchjong.hand_visibility." + value.name().toLowerCase(Locale.ROOT))).toList();
         return List.of(new RoomLobby.Option(Component.translatable("rules.mchjong.title"),
                 Component.translatable("rules.mchjong.summary", Component.translatable(rules.preset().presetKey()),
                     rules.players(), Component.translatable("rules.mchjong.option.match_length." + rules.matchLength())), null, true, null,
                 () -> Minecraft.getInstance().setScreen(new RiichiRulesScreen(parent, room, settings))),
-            new RoomLobby.Option(Component.translatable("settings.mchjong.hand_display"), Component.literal("›"), null, true, null,
-                () -> Minecraft.getInstance().setScreen(new TableHandDisplayScreen(parent, riichi))));
+            RoomLobby.Option.choice(Component.translatable("settings.mchjong.hand_visibility.label"), names,
+                settings.playerHandVisibility().ordinal(), reason == null, reason, index -> {
+                    if (handDisplayEditReason(riichi.room()) == null) riichi.configureVisibility(visibility[index]);
+                }),
+            new RoomLobby.Option(Component.translatable("settings.mchjong.open_hands"), Component.empty(), settings.openHands(),
+                reason == null, openHandsDescription,
+                () -> riichi.control(room, RiichiControlPayload.Operation.OPEN_HANDS, room.decision(), !settings.openHands())));
+    }
+
+    private static Component handDisplayEditReason(TableRoomView room) {
+        if (Minecraft.getInstance().getConnection() == null) return Component.translatable("rules.mchjong.disconnected");
+        if (room == null || !room.lobby() || room.exitVote() != null) return Component.translatable("rules.mchjong.phase_locked");
+        return RoomLobby.host(room) ? null : Component.translatable("rules.mchjong.host_only");
     }
 
     @Override public Component presetSubtitle(Screen parent, MahjongTableBlockEntity table) {

@@ -69,7 +69,8 @@ public final class UiPreview implements ClientModInitializer {
         }
     }
 
-    private record ScreenCapture(String name, String type, Runnable open) {
+    private record ScreenCapture(String name, String type, Runnable open, Runnable afterResize) {
+        ScreenCapture(String name, String type, Runnable open) { this(name, type, open, () -> {}); }
         boolean matches(Screen screen) { return screen != null && screen.getClass().getSimpleName().equals(type); }
     }
 
@@ -198,8 +199,9 @@ public final class UiPreview implements ClientModInitializer {
                         stage = Stage.SCREENS_OPEN;
                         return;
                     }
-                    openedScreen = client.screen;
                     resize(client, sizes.get(size));
+                    target.afterResize().run();
+                    openedScreen = client.screen;
                     wait = 12;
                     stage = Stage.SCREENS_CAPTURE;
                 }
@@ -209,6 +211,8 @@ public final class UiPreview implements ClientModInitializer {
                     save(client, "screens-" + target.name() + "-" + variantPrefix() + guiSize(client) + ".png");
                     if (++size < sizes.size()) {
                         resize(client, sizes.get(size));
+                        target.afterResize().run();
+                        openedScreen = client.screen;
                         wait = 12;
                     } else {
                         size = 0;
@@ -358,6 +362,10 @@ public final class UiPreview implements ClientModInitializer {
     private List<ScreenCapture> screens(Minecraft client) {
         var captures = new ArrayList<ScreenCapture>();
         captures.add(new ScreenCapture("lobby", client.screen.getClass().getSimpleName(), () -> {}));
+        if (variant.equals("riichi")) {
+            captures.add(new ScreenCapture("hand-visibility", "RiichiTableScreen", () ->
+                requirePress(client, "lobby.mchjong.match_settings"), () -> requirePress(client, "settings.mchjong.hand_visibility.label")));
+        }
         captures.add(new ScreenCapture("help", "TableHelpScreen", () ->
             requirePress(client, room(client).equipmentProblems().getFirst().translationKey())));
         captures.add(new ScreenCapture("table-options", "TableOptionsScreen", () -> {
@@ -376,11 +384,12 @@ public final class UiPreview implements ClientModInitializer {
             requirePress(client, "rules.mchjong.title");
         }));
         if (List.of("riichi", "sichuan", "taiwan").contains(variant)) {
-            captures.add(new ScreenCapture("rules-preset", "Overlay", () -> requirePress(client, "rules.mchjong.preset")));
+            captures.add(new ScreenCapture("rules-preset", "Overlay", () -> requirePress(client, "rules.mchjong.preset"),
+                () -> reopenDropdown(client, "rules.mchjong.preset")));
         }
         if (variant.equals("riichi") || variant.equals("taiwan")) {
             captures.add(new ScreenCapture("rules-yaku", "YakuSelectionScreen", () -> {
-                client.screen.onClose();
+                closeDropdown(client);
                 requirePress(client, variant.equals("riichi") ? "rules.mchjong.group.scoring" : "taiwan.mchjong.payment_rules");
                 requirePress(client, "rules.mchjong.yaku_set.select");
             }));
@@ -396,12 +405,6 @@ public final class UiPreview implements ClientModInitializer {
             client.screen.onClose();
             requirePress(client, "ui.mchjong.clock_settings");
         }));
-        if (variant.equals("riichi")) {
-            captures.add(new ScreenCapture("hand-display", "TableHandDisplayScreen", () -> {
-                client.screen.onClose();
-                requirePress(client, "settings.mchjong.hand_display");
-            }));
-        }
         captures.add(new ScreenCapture("settings", "TableSettingsScreen", () -> {
             client.screen.onClose();
             requirePress(client, "settings.mchjong.scope.personal");
@@ -410,9 +413,9 @@ public final class UiPreview implements ClientModInitializer {
         captures.add(new ScreenCapture("choice", "Overlay", () -> {
             requirePress(client, "settings.mchjong.tab.2");
             requirePress(client, "settings.mchjong.panel_text");
-        }));
+        }, () -> reopenDropdown(client, "settings.mchjong.panel_text")));
         captures.add(new ScreenCapture("presets", "PersonalPresetsScreen", () -> {
-            client.screen.onClose();
+            closeDropdown(client);
             client.screen.onClose();
             requirePress(client, "settings.mchjong.personal_presets");
         }));
@@ -641,6 +644,20 @@ public final class UiPreview implements ClientModInitializer {
     private static boolean lobbyScreen(Minecraft client) {
         var room = room(client);
         return room != null && room.lobby() && room.viewerSeat() >= 0 && TableScreens.isOpen(client.screen);
+    }
+
+    /** A dropdown opened over its screen closes when the window size changes; open it again from the same button. */
+    private static void reopenDropdown(Minecraft client, String key) {
+        if (!dropdownOpen(client)) requirePress(client, key);
+    }
+
+    /** Returns to the screen beneath a dropdown, unless a resize has already done so. */
+    private static void closeDropdown(Minecraft client) {
+        if (dropdownOpen(client)) client.screen.onClose();
+    }
+
+    private static boolean dropdownOpen(Minecraft client) {
+        return client.screen.getClass().getSimpleName().equals("Overlay");
     }
 
     private static void resize(Minecraft client, Size size) {

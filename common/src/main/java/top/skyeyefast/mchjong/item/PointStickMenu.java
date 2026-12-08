@@ -16,6 +16,7 @@ import top.skyeyefast.mchjong.world.TableEquipment;
 /** A physical drawer, accessible to nearby players between games and participants during play. */
 public final class PointStickMenu extends AbstractContainerMenu {
     public static final int DRAWER_SLOTS = 4 * TableEquipment.STICK_SLOTS;
+    public static final int ROW_TOP = 26, ROW_HEIGHT = 24;
     private final Inventory inventory;
     private final MahjongTableBlockEntity table;
     private final int side;
@@ -51,7 +52,7 @@ public final class PointStickMenu extends AbstractContainerMenu {
             Container contents = table == null ? new SimpleContainer(TableEquipment.STICK_SLOTS) : table.equipment().drawer(row);
             for (int slot = 0; slot < TableEquipment.STICK_SLOTS; slot++) {
                 boolean reserve = slot == TableEquipment.BUST_SLOT;
-                addSlot(new Slot(contents, slot, 113 + slot * 18 + (reserve ? 4 : 0), 22 + row * 24) {
+                addSlot(new Slot(contents, slot, 113 + slot * 18 + (reserve ? 4 : 0), ROW_TOP + row * ROW_HEIGHT) {
                     @Override public int getMaxStackSize() { return reserve ? 1 : super.getMaxStackSize(); }
                     @Override public boolean mayPlace(ItemStack stack) {
                         return stillValid(inventory.player) && accepts(stack) && (!locked() || internalCursor)
@@ -62,8 +63,8 @@ public final class PointStickMenu extends AbstractContainerMenu {
             }
         }
         for (int row = 0; row < 3; row++) for (int col = 0; col < 9; col++)
-            playerSlot(col + row * 9 + 9, 113 + col * 18, 128 + row * 18);
-        for (int col = 0; col < 9; col++) playerSlot(col, 113 + col * 18, 186);
+            playerSlot(col + row * 9 + 9, 113 + col * 18, 132 + row * 18);
+        for (int col = 0; col < 9; col++) playerSlot(col, 113 + col * 18, 190);
     }
 
     private boolean locked() { return table == null ? locked.get() != 0 : !table.equipmentEditable(); }

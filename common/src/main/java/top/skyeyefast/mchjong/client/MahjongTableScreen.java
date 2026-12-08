@@ -14,7 +14,7 @@ public final class MahjongTableScreen extends AbstractContainerScreen<MahjongTab
     public MahjongTableScreen(MahjongTableMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         imageWidth = 230;
-        imageHeight = 192;
+        imageHeight = 193;
     }
 
     @Override public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
@@ -28,7 +28,7 @@ public final class MahjongTableScreen extends AbstractContainerScreen<MahjongTab
     }
 
     @Override protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-        MahjongUi.text(graphics, font, title, 12, 9, 206, MahjongUi.TEXT, true);
+        MahjongUi.text(graphics, font, title, MahjongUi.INSET, MahjongUi.INSET, 206, MahjongUi.TEXT, true);
         int active = menu.activeBox();
         for (int slot = 0; slot < 2; slot++) {
             MahjongUi.text(graphics, font, Component.translatable("storage.mchjong.box", slot + 1),

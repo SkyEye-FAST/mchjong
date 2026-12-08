@@ -18,10 +18,10 @@ public final class TableOptionsScreen extends Screen implements TableChildScreen
     private top.skyeyefast.mchjong.world.WorldSettings.Policy policy;
     private SettingsLayout layout;
     /** A row of the current scope: a link, a switch, or a value chosen from a dropdown list when {@code choose} is set. */
-    private record Entry(Component label, Component value, Boolean checked, boolean enabled, Runnable action,
+    private record Entry(Component label, Component value, Boolean checked, boolean enabled, Component description, Runnable action,
                          List<Component> choices, int selected, java.util.function.IntConsumer choose) {
         Entry(Component label, Component value, Boolean checked, boolean enabled, Runnable action) {
-            this(label, value, checked, enabled, action, List.of(), -1, null);
+            this(label, value, checked, enabled, null, action, List.of(), -1, null);
         }
         Entry(Component label, boolean enabled, Runnable action) { this(label, Component.literal("›"), null, enabled, action); }
         static Entry toggle(String key, boolean checked, boolean enabled, Runnable action) {
@@ -30,7 +30,7 @@ public final class TableOptionsScreen extends Screen implements TableChildScreen
         /** {@code selected} is -1 when the current value, set by command, is none of the choices. */
         static Entry choice(String key, Component value, List<Component> choices, int selected, boolean enabled,
                             java.util.function.IntConsumer choose) {
-            return new Entry(Component.translatable(key + ".label"), value, null, enabled, null, choices, selected, choose);
+            return new Entry(Component.translatable(key + ".label"), value, null, enabled, null, null, choices, selected, choose);
         }
         Component message() {
             return value.getString().equals("›") ? label : Component.translatable("settings.mchjong.toggle", label,
@@ -100,7 +100,8 @@ public final class TableOptionsScreen extends Screen implements TableChildScreen
                 index -> setWorldValue("forcedPreset", index == 0 ? "none" : presets[index - 1].name().toLowerCase(java.util.Locale.ROOT))));
         } else if (tab == 1) {
             for (var option : RoomLobby.options(this, pos, room))
-                entries.add(new Entry(option.label(), option.value(), option.checked(), option.enabled(), option.action()));
+                entries.add(new Entry(option.label(), option.value(), option.checked(), option.enabled(), option.description(),
+                    option.action(), option.choices(), option.selected(), option.choose()));
         } else {
             entries.add(new Entry(Component.translatable("settings.mchjong.title"), true,
                 () -> minecraft.setScreen(new TableSettingsScreen(this))));
@@ -134,7 +135,7 @@ public final class TableOptionsScreen extends Screen implements TableChildScreen
                     ? entry.message().copy().append("\n").append(Component.translatable("settings.mchjong.convenience_hints_help"))
                     : tab == 0 && entry.label().getString().equals(Component.translatable("settings.mchjong.spectator_hand_visibility.label").getString())
                         ? entry.message().copy().append("\n").append(Component.translatable("settings.mchjong.spectator_hand_visibility.help"))
-                        : null;
+                        : entry.description() == null ? null : entry.message().copy().append("\n").append(entry.description());
             if (help != null) button.setTooltip(Tooltip.create(help));
             addRenderableWidget(button);
         }

@@ -1682,7 +1682,6 @@
   "settings.mchjong.guides.always": "常に表示",
   "settings.mchjong.guides.hover": "マウスホバー時",
   "settings.mchjong.guides.off": "非表示",
-  "settings.mchjong.hand_display": "手牌の表示",
   "settings.mchjong.hand_visibility.all": "すべてのプレイヤーに公開",
   "settings.mchjong.hand_visibility.label": "手牌の公開範囲",
   "settings.mchjong.hand_visibility.riichi": "立直したプレイヤーに公開",
