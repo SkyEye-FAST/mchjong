@@ -24,8 +24,10 @@ public final class RiichiStickPresets {
     static final float DEFAULT_LENGTH = 11.2f, DEFAULT_WIDTH = .96f, DEFAULT_HEIGHT = .4f;
     /** Drawn with the mod's own chain model ({@link RiichiStickModel#COPPER_CHAIN}), laid down like a block stick. */
     public static final ResourceLocation COPPER_CHAIN = id("copper_chain");
-    private static final Map<ResourceLocation, Block> BLOCKS = Map.of(
-        id("bamboo"), Blocks.BAMBOO, id("lightning_rod"), Blocks.LIGHTNING_ROD, id("end_rod"), Blocks.END_ROD);
+    private static final Map<ResourceLocation, java.util.function.Supplier<Block>> BLOCKS = Map.of(
+        id("bamboo"), () -> Blocks.BAMBOO,
+        id("lightning_rod"), () -> Blocks.LIGHTNING_ROD,
+        id("end_rod"), () -> Blocks.END_ROD);
     private static final Map<ResourceLocation, Definition> BUILTIN_TEXTURES = BuiltinPresets.STICKS.stream()
         .filter(id -> !BLOCKS.containsKey(id) && !COPPER_CHAIN.equals(id)).collect(java.util.stream.Collectors.toUnmodifiableMap(id -> id,
             id -> new Definition("preset.mchjong.stick." + id.getPath(), id("textures/preset/stick/" + id.getPath() + ".png"),
@@ -40,7 +42,10 @@ public final class RiichiStickPresets {
     private static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath("mchjong", path); }
     public static List<ResourceLocation> choices() { return choices; }
     public static PresetSource source(ResourceLocation id) { return PresetSource.of(server.containsKey(id), local.containsKey(id)); }
-    public static Block block(ResourceLocation id) { return BLOCKS.get(id); }
+    public static Block block(ResourceLocation id) {
+        var supplier = BLOCKS.get(id);
+        return supplier == null ? null : supplier.get();
+    }
     public static Definition definition(ResourceLocation id) {
         return server.getOrDefault(id, local.getOrDefault(id, BUILTIN_TEXTURES.get(id)));
     }
