@@ -547,7 +547,7 @@ public abstract class TableSession {
             if (player.bot() != original.bot()) return false;
             // A departing companion leaves a built-in bot in the same seat.
             if ((!player.bot() || player.entityBot())
-                && (!original.id().equals(player.id()) || !original.name().equals(player.name()))) return false;
+                && (!original.id().equals(player.id()) || !original.name().equals(ReplayMatch.recordedName(player.name())))) return false;
         }
         return true;
     }

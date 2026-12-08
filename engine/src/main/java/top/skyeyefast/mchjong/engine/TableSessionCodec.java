@@ -32,6 +32,7 @@ public final class TableSessionCodec {
             return new JsonPrimitive(match.id().toString());
         }).create();
         var state = definition.saveTable(session, compact);
+        checkStateSize(state);
 
         var envelope = new JsonObject();
         envelope.addProperty("format", FORMAT);
@@ -40,14 +41,12 @@ public final class TableSessionCodec {
         var replays = new JsonObject();
         histories.forEach((id, match) -> replays.add(id.toString(), full.toJsonTree(match)));
         envelope.add("replays", replays);
-        String encoded = JSON.toJson(envelope);
-        if (encoded.length() > MAX_CHARS) throw new IllegalArgumentException("Table session exceeds its size limit");
-        return encoded;
+        return JSON.toJson(envelope);
     }
 
     public static TableSession restore(String encoded) {
         try {
-            return restoreEnvelope(StrictJson.parseObject(encoded, MAX_CHARS));
+            return restoreEnvelope(StrictJson.parseObject(encoded, Integer.MAX_VALUE));
         } catch (MahjongVariant.UnknownName missing) {
             throw missing;
         } catch (RuntimeException invalid) {
@@ -64,8 +63,13 @@ public final class TableSessionCodec {
         if (!name.isJsonPrimitive() || !name.getAsJsonPrimitive().isString())
             throw new IllegalArgumentException("Invalid table variant name");
         var state = envelope.getAsJsonObject("state");
+        checkStateSize(state);
         MahjongVariant variant = MahjongVariant.valueOf(name.getAsString());
         return restoreState(envelope, state, variant);
+    }
+
+    private static void checkStateSize(JsonObject state) {
+        if (JSON.toJson(state).length() > MAX_CHARS) throw new IllegalArgumentException("Table session exceeds its size limit");
     }
 
     private static TableSession restoreState(JsonObject envelope, JsonObject state, MahjongVariant variant) {

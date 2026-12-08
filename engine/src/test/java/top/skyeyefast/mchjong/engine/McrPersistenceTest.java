@@ -172,6 +172,71 @@ class McrPersistenceTest {
         assertEquals(json, McrCodec.save(game));
     }
 
+    record IntKeyedSample(java.util.Map<Integer, Integer> counts) {}
+
+    @Test void strictJsonDecodesNumericMapsMcrPreservesOpeningSeedAndOldMcrSavesStillLoad() throws IOException {
+        var decoded = StrictJson.decode("{\"counts\":{\"1\":5,\"2\":9}}", IntKeyedSample.class, 4096);
+        assertEquals(java.util.Map.of(1, 5, 2, 9), decoded.counts());
+        assertThrows(IllegalArgumentException.class, () -> StrictJson.decode("{\"counts\":{\"abc\":1}}", IntKeyedSample.class, 4096));
+
+        var stock = Tile.standard144Set();
+        var unrolled = McrGame.fromStock(123L, 456L, stock, true);
+        var saved = McrCodec.save(unrolled);
+        var restored = McrCodec.restore(saved);
+        assertTrue(unrolled.act(0, unrolled.decision(), 0)); // SHUFFLE
+        assertTrue(restored.act(0, restored.decision(), 0)); // SHUFFLE
+        var afterShuffle = McrCodec.restore(McrCodec.save(restored));
+        for (int step = 0; step < 16 && (unrolled.opening() == null || afterShuffle.opening() == null); step++) {
+            for (int seat = 0; seat < 4 && unrolled.opening() == null; seat++) {
+                if (!unrolled.actions(seat).isEmpty()) {
+                    assertTrue(unrolled.act(seat, unrolled.decision(), 0));
+                    break;
+                }
+            }
+            for (int seat = 0; seat < 4 && afterShuffle.opening() == null; seat++) {
+                if (!afterShuffle.actions(seat).isEmpty()) {
+                    assertTrue(afterShuffle.act(seat, afterShuffle.decision(), 0));
+                    break;
+                }
+            }
+        }
+        assertNotNull(unrolled.opening());
+        assertEquals(unrolled.opening(), afterShuffle.opening());
+
+        String longCompanion = "Companion-" + "X".repeat(180);
+        var mcrWithLongCompanion = McrSession.start(new java.util.UUID(80, 1), List.of(
+            new TableParticipant(new java.util.UUID(81, 1), "Owner"),
+            new TableParticipant(new java.util.UUID(81, 2), longCompanion, true, false, BotDifficulty.EASY, null, true),
+            new TableParticipant(new java.util.UUID(81, 3), "Bot 3"),
+            new TableParticipant(new java.util.UUID(81, 4), "Bot 4")), 123, stock);
+        assertEquals(MahjongVariant.MCR, TableSessionCodec.restore(TableSessionCodec.save(mcrWithLongCompanion)).variant());
+
+        var legacyJson = JsonParser.parseString(saved).getAsJsonObject();
+        legacyJson.remove("openingSeed");
+        assertNotNull(McrCodec.restore(legacyJson.toString()));
+
+        var baseEnvelope = JsonParser.parseString(legacyFixture("riichi-table")).getAsJsonObject();
+        var replayText = legacyFixture("replay");
+        var replayTemplate = JsonParser.parseString(replayText).getAsJsonObject();
+        var tableId = baseEnvelope.getAsJsonObject("state").getAsJsonObject("room").get("tableId").getAsString();
+        var queue = baseEnvelope.getAsJsonObject("state").getAsJsonArray("archiveQueue");
+        var replays = baseEnvelope.getAsJsonObject("replays");
+        int copies = (8 * 1024 * 1024) / replayText.length() + 10;
+        for (int i = 0; i < copies; i++) {
+            var id = new java.util.UUID(99, i).toString();
+            var copy = replayTemplate.deepCopy();
+            copy.addProperty("id", id);
+            copy.addProperty("tableId", tableId);
+            queue.add(id);
+            replays.add(id, copy);
+        }
+        String largeEnvelope = baseEnvelope.toString();
+        assertTrue(largeEnvelope.length() > 8 * 1024 * 1024);
+        var restoredSession = TableSessionCodec.restore(largeEnvelope);
+        assertEquals(MahjongVariant.RIICHI, restoredSession.variant());
+        assertTrue(TableSessionCodec.save(restoredSession).length() > 8 * 1024 * 1024);
+    }
+
     static McrGame roundTrip(McrGame game) {
         var restored = McrCodec.restore(McrCodec.save(game));
         restored.validate();

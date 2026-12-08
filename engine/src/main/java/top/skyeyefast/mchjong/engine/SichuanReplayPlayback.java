@@ -27,9 +27,24 @@ public final class SichuanReplayPlayback {
         if (match.variant() != MahjongVariant.SICHUAN) throw new IllegalArgumentException("Not a Sichuan replay");
         var replay = match.payload(SichuanReplay.class);
         var hand = replay.hands().get(handIndex);
+        try {
+            return buildTimeline(replay, handIndex, false);
+        } catch (IllegalArgumentException currentFailure) {
+            if (hand.result().exhaustive() && hand.result().drawStatus().contains(SichuanSettlement.DrawStatus.ACTIVE_FLOWER_PIG)) {
+                try {
+                    return buildTimeline(replay, handIndex, true);
+                } catch (IllegalArgumentException legacyFailure) {
+                    currentFailure.addSuppressed(legacyFailure);
+                }
+            }
+            throw currentFailure;
+        }
+    }
+    private static Timeline buildTimeline(SichuanReplay replay, int handIndex, boolean legacyExhaustiveFlowerPig) {
+        var hand = replay.hands().get(handIndex);
         var previous = replay.hands().subList(0, handIndex).stream()
             .map(item -> new SichuanGame.Hand(item.number(), item.opening().dealer(), item.result())).toList();
-        var game = SichuanGame.replayHand(replay.rules(), previous, hand.opening());
+        var game = SichuanGame.replayHand(replay.rules(), previous, hand.opening(), legacyExhaustiveFlowerPig);
         if (!game.initialHands().equals(hand.initialHands()) || !game.scores().equals(hand.initialPoints()))
             throw new IllegalArgumentException("Sichuan replay opening disagrees with wall");
         var frames = new ArrayList<Frame>();
