@@ -22,8 +22,10 @@ public final class RiichiStickPresets {
     public record Definition(String name, Identifier texture, float length, float width, float height) {}
     static final float DEFAULT_LENGTH = 11.2f, DEFAULT_WIDTH = .96f, DEFAULT_HEIGHT = .4f;
     public static final Identifier COPPER_CHAIN = id("copper_chain");
-    private static final Map<Identifier, Block> BLOCKS = Map.of(
-        id("bamboo"), Blocks.BAMBOO, id("lightning_rod"), Blocks.LIGHTNING_ROD, id("end_rod"), Blocks.END_ROD);
+    private static final Map<Identifier, java.util.function.Supplier<Block>> BLOCKS = Map.of(
+        id("bamboo"), () -> Blocks.BAMBOO,
+        id("lightning_rod"), () -> Blocks.LIGHTNING_ROD,
+        id("end_rod"), () -> Blocks.END_ROD);
     private static final Map<Identifier, Definition> BUILTIN_TEXTURES = BuiltinPresets.STICKS.stream()
         .filter(id -> !BLOCKS.containsKey(id) && !COPPER_CHAIN.equals(id)).collect(java.util.stream.Collectors.toUnmodifiableMap(id -> id,
             id -> new Definition("preset.mchjong.stick." + id.getPath(), id("textures/preset/stick/" + id.getPath() + ".png"),
@@ -38,7 +40,10 @@ public final class RiichiStickPresets {
     private static Identifier id(String path) { return Identifier.fromNamespaceAndPath("mchjong", path); }
     public static List<Identifier> choices() { return choices; }
     public static PresetSource source(Identifier id) { return PresetSource.of(server.containsKey(id), local.containsKey(id)); }
-    public static Block block(Identifier id) { return BLOCKS.get(id); }
+    public static Block block(Identifier id) {
+        var supplier = BLOCKS.get(id);
+        return supplier == null ? null : supplier.get();
+    }
     public static Definition definition(Identifier id) {
         return server.getOrDefault(id, local.getOrDefault(id, BUILTIN_TEXTURES.get(id)));
     }
