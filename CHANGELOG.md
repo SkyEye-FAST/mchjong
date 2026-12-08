@@ -10,6 +10,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Fixed
 
 - Scale the immersive table's center console text to fit within the inner panel without overlapping side seat labels, position widget and HUD tooltips in screen coordinates over scaled table canvases, and tile material surface textures directly to remove atlas seams on buttons.
+- Make exact-change drawer payments atomic and prune unreceivable stacks before solving, keep 0.12.0 Sichuan exhaustive-draw replay compatibility, enforce the 8 MB session save limit per state rather than across archived replay histories, preserve colliding custom presets, isolate per-category preset hot reloads, enforce reader bundle limits on the server, guard rule template saves against discarding or merging entries, preserve shared, evicted and table-removal replays alongside deletion markers, scan all local native replays off the client thread with distinct Tenhou export filenames, accept long companion names in replay rosters, handle view and mouse shortcuts reliably across table and result screens, preserve manual MCR opening seeds, and fix integer-keyed `StrictJson` maps, null dropdown callbacks and Sichuan multi-winner voice attribution.
 
 ## [0.13.0] - 2026-12-08
 

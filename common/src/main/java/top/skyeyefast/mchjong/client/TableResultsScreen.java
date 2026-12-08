@@ -232,10 +232,32 @@ public abstract class TableResultsScreen extends Screen {
     private boolean overInformation(double x, double y) {
         return informationBounds.stream().anyMatch(r -> x >= r.left() && x < r.right() && y >= r.top() && y < r.bottom());
     }
+    private boolean canToggleView() {
+        var p = snapshot();
+        return p != null && p.room().exitVote() == null;
+    }
+    @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (super.keyPressed(keyCode, scanCode, modifiers)) return true;
+        if (TableKeyMappings.TOGGLE_VIEW.matches(keyCode, scanCode) && canToggleView()) {
+            toggleView();
+            return true;
+        }
+        return false;
+    }
     @Override public boolean mouseClicked(double x, double y, int button) {
-        if (!canvas().contains(x, y)) return false;
+        if (!canvas().contains(x, y)) {
+            if (TableKeyMappings.matchesMouse(TableKeyMappings.TOGGLE_VIEW, button) && canToggleView()) {
+                toggleView();
+                return true;
+            }
+            return false;
+        }
         double lx = canvas().localX(x), ly = canvas().localY(y);
         if (super.mouseClicked(lx, ly, button)) return true;
+        if (TableKeyMappings.matchesMouse(TableKeyMappings.TOGGLE_VIEW, button) && canToggleView()) {
+            toggleView();
+            return true;
+        }
         if (button == 1 && camera.cameraEnabled()) { camera.startDrag(); return true; }
         if (button == 0 && results == null && !overInformation(lx, ly)) {
             var p = snapshot();

@@ -435,10 +435,30 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
     @Override public void resetView() { presentation.reset(); }
     @Override public void tick() { presentation.tick(); }
     private void cancelSelection() { selected = lastClicked = Tile.ABSENT; rebuild(); }
+    private boolean handleMouseShortcut(int button) {
+        if (getFocused() instanceof net.minecraft.client.gui.components.EditBox) return false;
+        if (table() != null && table().clientRoom() != null && table().clientRoom().exitVote() != null) return false;
+        if (TableKeyMappings.matchesMouse(TableKeyMappings.TOGGLE_VIEW, button)) {
+            toggleView();
+            return true;
+        }
+        var current = controls();
+        if (current != null && !pending && !current.paused() && TableKeyMappings.matchesMouse(TableKeyMappings.PASS, button)) {
+            int pass = actionTypes().indexOf("PASS");
+            if (pass >= 0) {
+                send(current, pass);
+                return true;
+            }
+        }
+        String automationKey = TableKeyMappings.automationMouseKey(button);
+        return automationKey != null && automation.trigger(automationKey);
+    }
+
     @Override public boolean mouseClicked(double x, double y, int button) {
-        if (!canvas().contains(x, y)) return false;
+        if (!canvas().contains(x, y)) return handleMouseShortcut(button);
         x = canvasX(x); y = canvasY(y);
         if (super.mouseClicked(x, y, button)) return true;
+        if (handleMouseShortcut(button)) return true;
         if (button == 1) {
             if (presentation.cameraEnabled()) presentation.startDrag();
             else cancelSelection();

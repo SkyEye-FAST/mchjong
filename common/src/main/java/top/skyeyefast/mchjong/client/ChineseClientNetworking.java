@@ -50,7 +50,17 @@ final class ChineseClientNetworking {
                 boolean hearVoices = TableAudio.canHearVoices(pos);
                 if (hearVoices) {
                     enqueueMeldVoices(pos, room, previous.model(), model);
-                    if (!prior.ended() && controls.ended()) {
+                    if (controls instanceof SichuanTableControls next && prior instanceof SichuanTableControls old) {
+                        var oldWins = old.view().game().winners();
+                        var newWins = next.view().game().winners();
+                        for (int i = oldWins.size(); i < newWins.size(); i++) {
+                            var win = newWins.get(i);
+                            TableAudio.enqueueVoice(pos, room.viewerSeat(), win.seat(),
+                                room.seats().get(win.seat()).participant().name(), win.selfDraw() ? "tsumo" : "ron", 0);
+                        }
+                        if (!prior.ended() && controls.ended() && effects.contains("draw_end"))
+                            TableAudio.enqueueVoice(pos, room.viewerSeat(), -1, null, "draw_end", 0);
+                    } else if (!prior.ended() && controls.ended()) {
                         if (effects.contains("tsumo") || effects.contains("ron")) {
                             String voice = effects.contains("tsumo") ? "tsumo" : "ron";
                             var wins = controls.result(room).wins();

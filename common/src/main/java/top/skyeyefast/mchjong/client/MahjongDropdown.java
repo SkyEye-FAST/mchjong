@@ -78,7 +78,7 @@ final class MahjongDropdown extends AbstractContainerWidget {
             int choice = index;
             var button = RoomLobbyControls.button(label, getX() + INSET, 0, rowWidth, ROW, () -> { choose.accept(choice); dismiss(); })
                 .option(label, Component.empty());
-            var reason = unavailable.apply(index);
+            var reason = unavailable == null ? null : unavailable.apply(index);
             button.active = reason == null;
             if (reason != null) button.setTooltip(Tooltip.create(reason));
             buttons.add(button);

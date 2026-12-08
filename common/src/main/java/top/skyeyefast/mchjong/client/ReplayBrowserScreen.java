@@ -31,8 +31,11 @@ public final class ReplayBrowserScreen extends Screen {
     private int localPage;
     private String localVariant;
     private ReplayMatch.CompletionFilter localCompletion;
+    private ClientReplays.LocalCatalog rawLocalCatalog;
     private ClientReplays.LocalCatalog localCatalog = new ClientReplays.LocalCatalog(List.of(), 0);
     private List<ClientReplays.LocalMatch> localPageEntries = List.of();
+    private boolean localLoading;
+    private int localScanGeneration;
     private Component statusNote;
 
     public ReplayBrowserScreen(Screen parent, ReplayMatch.Index index) {
@@ -58,9 +61,32 @@ public final class ReplayBrowserScreen extends Screen {
         return localMode ? localPageEntries.stream().map(ClientReplays.LocalMatch::header).toList() : index.matches();
     }
 
-    private void reloadLocalCatalog() {
+    private void startLocalScan() {
+        localLoading = true;
+        rawLocalCatalog = null;
+        localCatalog = new ClientReplays.LocalCatalog(List.of(), 0);
+        localPageEntries = List.of();
+        int generation = ++localScanGeneration;
+        var client = minecraft;
+        ClientReplays.scanLocalAsync().whenComplete((catalog, failure) -> {
+            if (client == null) return;
+            client.execute(() -> {
+                if (generation != localScanGeneration || !localMode) return;
+                localLoading = false;
+                rawLocalCatalog = failure == null && catalog != null ? catalog : new ClientReplays.LocalCatalog(List.of(), 0);
+                if (client.screen == this) init(client, width, height);
+            });
+        });
+    }
+
+    private void applyLocalView() {
+        if (rawLocalCatalog == null) {
+            localCatalog = new ClientReplays.LocalCatalog(List.of(), 0);
+            localPageEntries = List.of();
+            return;
+        }
         String query = search == null ? index.search() : search.getValue();
-        localCatalog = ClientReplays.listLocal(query, localOldestFirst, localVariant, localCompletion);
+        localCatalog = ClientReplays.filterLocal(rawLocalCatalog, query, localOldestFirst, localVariant, localCompletion);
         int maxPage = Math.max(0, (localCatalog.matches().size() - 1) / LOCAL_PAGE_SIZE);
         localPage = Math.clamp(localPage, 0, maxPage);
         int start = localPage * LOCAL_PAGE_SIZE;
@@ -123,7 +149,7 @@ public final class ReplayBrowserScreen extends Screen {
             .tooltip(Tooltip.create(Component.translatable("replay.mchjong.filter_status"))).build().dropdown());
         completionButton.active = true;
 
-        if (localMode) reloadLocalCatalog();
+        if (localMode) applyLocalView();
         var visible = visibleHeaders();
         selected = Math.clamp(selected, 0, Math.max(0, visible.size() - 1));
         int listTop = 86;
@@ -159,7 +185,10 @@ public final class ReplayBrowserScreen extends Screen {
             statusNote != null ? MahjongUi.NEGATIVE : MahjongUi.MUTED, false, true);
         super.render(graphics, x, y, partialTick);
     }
-    @Override public void onClose() { minecraft.setScreen(minecraft.level == null ? null : parent); }
+    @Override public void onClose() {
+        localScanGeneration++;
+        minecraft.setScreen(minecraft.level == null ? null : parent);
+    }
 
     private void toggleSource() {
         statusNote = null;
@@ -169,6 +198,10 @@ public final class ReplayBrowserScreen extends Screen {
             localOldestFirst = index.oldestFirst();
             localVariant = index.variant();
             localCompletion = index.completion();
+            startLocalScan();
+        } else {
+            localScanGeneration++;
+            localLoading = false;
         }
         init(minecraft, width, height);
     }
@@ -263,7 +296,7 @@ public final class ReplayBrowserScreen extends Screen {
             var visible = visibleHeaders();
             MahjongUi.groove(graphics, getX(), getY(), width, height);
             graphics.enableScissor(getX(), getY(), getX() + width, getY() + height);
-            if (visible.isEmpty()) graphics.drawCenteredString(font,
+            if (visible.isEmpty() && !(localMode && localLoading)) graphics.drawCenteredString(font,
                 Component.translatable(localMode ? "replay.mchjong.local_empty" : "replay.mchjong.empty"),
                 getX() + width / 2, getY() + 18, MahjongUi.MUTED);
             for (int i = 0; i < visible.size(); i++) {
