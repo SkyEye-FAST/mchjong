@@ -35,7 +35,7 @@ public final class RiichiRulesScreen extends Screen implements TableChildScreen 
         }
     }
     private final Screen parent;
-    private final RiichiTableScreen table;
+    private final net.minecraft.core.BlockPos pos;
     private TableRoomView baseline;
     private RiichiRoomSettings baselineSettings;
     private RiichiRules draft, pending;
@@ -53,21 +53,43 @@ public final class RiichiRulesScreen extends Screen implements TableChildScreen 
     public RiichiRulesScreen(Screen parent, TableRoomView room, RiichiRoomSettings settings) {
         super(text("rules.mchjong.title"));
         this.parent = parent;
-        table = (RiichiTableScreen) TableChildScreen.root(parent);
+        var root = TableChildScreen.root(parent);
+        pos = root instanceof TableScreens.Lobby lobby ? lobby.tablePos()
+            : root instanceof TableScreen table ? table.tablePos()
+            : root instanceof TableResultsScreen results ? results.tablePos() : null;
         baseline = room; baselineSettings = settings; draft = settings.rules();
     }
     private static Component text(String key, Object... args) { return Component.translatable(key, args); }
-    public RiichiTableScreen tableScreen() { return table; }
+    public net.minecraft.core.BlockPos tablePos() { return pos; }
+    private top.skyeyefast.mchjong.world.MahjongTableBlockEntity tableEntity() {
+        return pos != null && minecraft != null && minecraft.level != null
+            && minecraft.level.getBlockEntity(pos) instanceof top.skyeyefast.mchjong.world.MahjongTableBlockEntity table ? table : null;
+    }
+    private TableRoomView room() {
+        var table = tableEntity();
+        return table == null ? null : table.clientRoom();
+    }
+    private RiichiRoomSettings roomSettings() {
+        return RiichiClientDefinition.settings(tableEntity());
+    }
+    private top.skyeyefast.mchjong.world.WorldSettings.Policy worldPolicy() {
+        var table = tableEntity();
+        return table == null ? null : table.clientWorldPolicy();
+    }
+    private boolean canSupplyReds(boolean sanma, RedFives reds) {
+        var table = tableEntity();
+        return table != null && (table.clientRedOptions() & 1 << ((sanma ? 3 : 0) + reds.ordinal())) != 0;
+    }
     @Override public Screen parent() { return parent; }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void renderBackground(GuiGraphics graphics, int x, int y, float partial) {}
     private boolean stale() {
-        var room = table.room();
+        var room = room();
         return room == null || !room.tableId().equals(baseline.tableId()) || !room.incarnation().equals(baseline.incarnation())
             || room.decision() != baseline.decision();
     }
     private Component editReason() {
-        var room = table.room();
+        var room = room();
         if (minecraft.getConnection() == null) return text("rules.mchjong.disconnected");
         if (pending != null) return text("rules.mchjong.pending");
         if (stale()) return text("rules.mchjong.stale");
@@ -77,7 +99,7 @@ public final class RiichiRulesScreen extends Screen implements TableChildScreen 
     }
     private Component customReason() {
         var reason = editReason();
-        return reason != null ? reason : table.worldPolicy() == null || !table.worldPolicy().allowCustomRules()
+        return reason != null ? reason : worldPolicy() == null || !worldPolicy().allowCustomRules()
             ? text("rules.mchjong.custom_locked") : null;
     }
     private Component optionReason(RiichiRuleOption option) {
@@ -87,7 +109,7 @@ public final class RiichiRulesScreen extends Screen implements TableChildScreen 
         var reason = editReason();
         if (reason != null) return reason;
         if (count == draft.players()) return null;
-        var room = table.room();
+        var room = room();
         if (room.seating() != RoomSeating.Stage.GATHERING) return text("rules.mchjong.count_stage_locked");
         if (count == 3 && room.seats().size() == 4 && room.seats().get(3).participant().id() != null)
             return text("rules.mchjong.count_occupied");
@@ -96,11 +118,11 @@ public final class RiichiRulesScreen extends Screen implements TableChildScreen 
     private Component presetReason(RiichiPreset preset) {
         var reason = countReason(preset.players());
         if (reason != null) return reason;
-        var world = table.worldPolicy();
+        var world = worldPolicy();
         if (world == null || world.forcedPreset() != null && world.forcedPreset() != preset)
             return text("rules.mchjong.forced_preset");
         var proposal = preset == draft.preset() ? draft : draft.withPreset(preset);
-        return table.canSupplyReds(proposal.sanma(), proposal.redFives()) ? null : text("rules.mchjong.insufficient_reds");
+        return canSupplyReds(proposal.sanma(), proposal.redFives()) ? null : text("rules.mchjong.insufficient_reds");
     }
     private boolean invalid() {
         for (var entry : numbers.entrySet()) {
@@ -164,7 +186,7 @@ public final class RiichiRulesScreen extends Screen implements TableChildScreen 
             var reset = addRenderableWidget(MahjongButton.create(text("rules.mchjong.restore_defaults"), ignored -> {
                 draft = draft.preset().config(); numbers.clear(); rejected = false; init();
             }).bounds(layout.bodyLeft(), y, layout.bodyWidth(), 20).build());
-            bind(reset, () -> editReason() != null ? editReason() : !table.canSupplyReds(draft.sanma(), draft.preset().defaultRedFives())
+            bind(reset, () -> editReason() != null ? editReason() : !canSupplyReds(draft.sanma(), draft.preset().defaultRedFives())
                 ? text("rules.mchjong.insufficient_reds") : null, null);
         });
         layout = SettingsLayout.of(width, height, Category.values().length * 22, rows.size() * 24 + 14);
@@ -183,8 +205,8 @@ public final class RiichiRulesScreen extends Screen implements TableChildScreen 
         var next = addRenderableWidget(MahjongButton.create(text("rules.mchjong.next"), ignored -> { page++; init(); })
             .bounds(left + span - 30, layout.paging(), 30, 20).build().shortCaption(Component.literal("›"))); next.active = page + 1 < pages;
         reload = addRenderableWidget(MahjongButton.create(text("rules.mchjong.reload"), ignored -> {
-            if (pending == null && table.room() != null && table.roomSettings() != null) {
-                baseline = table.room(); baselineSettings = table.roomSettings(); draft = baselineSettings.rules();
+            if (pending == null && room() != null && roomSettings() != null) {
+                baseline = room(); baselineSettings = roomSettings(); draft = baselineSettings.rules();
                 numbers.clear(); rejected = false; init();
             }
         }).bounds(left + 34, layout.paging(), span - 68, 20).build());
@@ -218,13 +240,13 @@ public final class RiichiRulesScreen extends Screen implements TableChildScreen 
             for (var reds : RedFives.values()) {
                 var text = Component.translatable(reds.translationKey());
                 var choice = addRenderableWidget(MahjongButton.create(text, ignored -> {
-                    if (table.canSupplyReds(draft.sanma(), reds)) {
+                    if (canSupplyReds(draft.sanma(), reds)) {
                         draft = draft.with(option, reds.ordinal()); rejected = false; init();
                     }
                 }).bounds(left + caption + reds.ordinal() * (choiceWidth + 4), y, choiceWidth, 20)
                     .build().selected(draft.redFives() == reds));
                 bind(choice, () -> optionReason(option) != null ? optionReason(option)
-                    : table.canSupplyReds(draft.sanma(), reds) ? null : text("rules.mchjong.insufficient_reds"), text("rules.mchjong.red_composition", draft.sanma() ? 0 : reds.count(0), reds.count(1), reds.count(2)));
+                    : canSupplyReds(draft.sanma(), reds) ? null : text("rules.mchjong.insufficient_reds"), text("rules.mchjong.red_composition", draft.sanma() ? 0 : reds.count(0), reds.count(1), reds.count(2)));
             }
         } else if (!option.choices().isEmpty()) {
             var choices = option.choices();
@@ -266,7 +288,7 @@ public final class RiichiRulesScreen extends Screen implements TableChildScreen 
         }
     }
     private boolean allowedByWorld() {
-        var world = table.worldPolicy();
+        var world = worldPolicy();
         return world != null && (world.forcedPreset() == null || world.forcedPreset() == draft.preset())
             && (world.allowCustomRules() || !draft.custom());
     }
@@ -282,25 +304,25 @@ public final class RiichiRulesScreen extends Screen implements TableChildScreen 
         apply.active = editReason() == null && allowedByWorld() && !invalid() && presetReason(draft.preset()) == null
             && !draft.equals(baselineSettings.rules());
         reload.visible = stale() || rejected; reload.active = pending == null;
-        cancel.setMessage(text(pending != null || rejected || table.room() == null || !RoomLobby.host(table.room()) || !table.room().lobby() ? "gui.back" : "gui.cancel"));
+        cancel.setMessage(text(pending != null || rejected || room() == null || !RoomLobby.host(room()) || !room().lobby() ? "gui.back" : "gui.cancel"));
     }
     private void submit() {
         updateControls();
-        if (!apply.active) return;
+        if (!apply.active || pos == null) return;
         pending = draft; pendingTicks = 0;
-        minecraft.getConnection().send(PayloadPackets.serverbound(new RiichiRulesPayload(table.tablePos(), baseline.tableId(), baseline.decision(), pending)));
+        minecraft.getConnection().send(PayloadPackets.serverbound(new RiichiRulesPayload(pos, baseline.tableId(), baseline.decision(), pending)));
         updateControls();
     }
     void receivedReply() {
         if (pending == null) return;
-        var room = table.room(); var settings = table.roomSettings();
+        var room = room(); var settings = roomSettings();
         boolean accepted = room != null && settings != null && room.tableId().equals(baseline.tableId())
             && room.incarnation().equals(baseline.incarnation()) && settings.rules().equals(pending);
         pending = null;
         if (accepted) onClose(); else { rejected = true; updateControls(); }
     }
     @Override public void tick() {
-        if (minecraft.level == null || table.room() == null) { minecraft.setScreen(null); return; }
+        if (minecraft.level == null || room() == null) { minecraft.setScreen(null); return; }
         if (pending != null && ++pendingTicks > 200) { pending = null; rejected = true; }
         updateControls();
     }
@@ -316,7 +338,7 @@ public final class RiichiRulesScreen extends Screen implements TableChildScreen 
         Component notice = rejected ? text("rules.mchjong.rejected") : editReason();
         if (notice == null && invalid()) notice = text("rules.mchjong.invalid");
         if (notice == null && !allowedByWorld()) notice = text("rules.mchjong.custom_locked");
-        if (notice == null && !table.canSupplyReds(draft.sanma(), draft.redFives())) notice = text("rules.mchjong.insufficient_reds");
+        if (notice == null && !canSupplyReds(draft.sanma(), draft.redFives())) notice = text("rules.mchjong.insufficient_reds");
         if (notice != null) MahjongUi.text(graphics, font, notice, layout.bodyLeft(), layout.paging() - 14, layout.bodyWidth(), MahjongUi.MUTED, false);
         super.render(graphics, mouseX, mouseY, partialTick);
     }

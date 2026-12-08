@@ -363,7 +363,7 @@ public final class UiPreview implements ClientModInitializer {
         var captures = new ArrayList<ScreenCapture>();
         captures.add(new ScreenCapture("lobby", client.screen.getClass().getSimpleName(), () -> {}));
         if (variant.equals("riichi")) {
-            captures.add(new ScreenCapture("hand-visibility", "RiichiTableScreen", () ->
+            captures.add(new ScreenCapture("hand-visibility", "RiichiLobbyScreen", () ->
                 requirePress(client, "lobby.mchjong.match_settings"), () -> requirePress(client, "settings.mchjong.hand_visibility.label")));
         }
         captures.add(new ScreenCapture("help", "TableHelpScreen", () ->
@@ -634,6 +634,7 @@ public final class UiPreview implements ClientModInitializer {
     private static boolean tableScreen(Minecraft client) {
         return client.screen instanceof top.skyeyefast.mchjong.client.ChineseTableScreen
             || client.screen instanceof top.skyeyefast.mchjong.client.RiichiTableScreen
+            || client.screen instanceof top.skyeyefast.mchjong.client.TableResultsScreen
             || client.screen instanceof top.skyeyefast.mchjong.client.ReplayScreen;
     }
 

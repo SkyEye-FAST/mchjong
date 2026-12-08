@@ -50,15 +50,14 @@ final class RiichiClientDefinition implements ClientVariantDefinition {
 
     @Override public MahjongVariant variant() { return MahjongVariant.RIICHI; }
     @Override public Screen tableScreen(BlockPos pos, boolean immersive) { return new RiichiTableScreen(pos, immersive); }
-    @Override public Screen lobbyScreen(BlockPos pos) { return tableScreen(pos, false); }
+    @Override public Screen lobbyScreen(BlockPos pos) { return new RiichiLobbyScreen(pos); }
     @Override public boolean lobbyShowing(Screen root, BlockPos pos) {
-        var table = RiichiTableScreen.active(root);
-        return table != null && table.tablePos().equals(pos);
+        return root instanceof RiichiLobbyScreen lobby && lobby.tablePos().equals(pos);
     }
 
     @Override public List<RoomLobby.Option> rulesOptions(Screen parent, MahjongTableBlockEntity table, TableRoomView room) {
-        if (!(TableChildScreen.root(parent) instanceof RiichiTableScreen riichi)) return List.of();
         var settings = settings(table);
+        if (settings == null) return List.of();
         var rules = settings.rules();
         var reason = handDisplayEditReason(room);
         var openHandsDescription = Component.translatable("settings.mchjong.open_hands.description");
@@ -72,11 +71,21 @@ final class RiichiClientDefinition implements ClientVariantDefinition {
                 () -> Minecraft.getInstance().setScreen(new RiichiRulesScreen(parent, room, settings))),
             RoomLobby.Option.choice(Component.translatable("settings.mchjong.hand_visibility.label"), names,
                 settings.playerHandVisibility().ordinal(), reason == null, reason, index -> {
-                    if (handDisplayEditReason(riichi.room()) == null) riichi.configureVisibility(visibility[index]);
+                    var current = table.clientRoom();
+                    var connection = Minecraft.getInstance().getConnection();
+                    if (connection != null && handDisplayEditReason(current) == null)
+                        connection.send(top.skyeyefast.mchjong.network.PayloadPackets.serverbound(
+                            new top.skyeyefast.mchjong.network.RiichiVisibilityPayload(
+                                table.getBlockPos(), current.tableId(), current.decision(), visibility[index])));
                 }),
             new RoomLobby.Option(Component.translatable("settings.mchjong.open_hands"), Component.empty(), settings.openHands(),
-                reason == null, openHandsDescription,
-                () -> riichi.control(room, RiichiControlPayload.Operation.OPEN_HANDS, room.decision(), !settings.openHands())));
+                reason == null, openHandsDescription, () -> {
+                    var connection = Minecraft.getInstance().getConnection();
+                    if (connection != null)
+                        connection.send(top.skyeyefast.mchjong.network.PayloadPackets.serverbound(
+                            new RiichiControlPayload(table.getBlockPos(), room.tableId(),
+                                RiichiControlPayload.Operation.OPEN_HANDS, room.decision(), !settings.openHands())));
+                }));
     }
 
     private static Component handDisplayEditReason(TableRoomView room) {
@@ -86,8 +95,9 @@ final class RiichiClientDefinition implements ClientVariantDefinition {
     }
 
     @Override public Component presetSubtitle(Screen parent, MahjongTableBlockEntity table) {
-        if (!(TableChildScreen.root(parent) instanceof RiichiTableScreen)) return Component.empty();
-        var rules = settings(table).rules();
+        var settings = settings(table);
+        if (settings == null) return Component.empty();
+        var rules = settings.rules();
         return Component.translatable("ui.mchjong.annotation", Component.translatable(rules.preset().presetKey()),
             Component.translatable("ui.mchjong.players." + rules.players()));
     }

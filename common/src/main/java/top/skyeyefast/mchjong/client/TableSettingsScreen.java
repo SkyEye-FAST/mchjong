@@ -159,7 +159,7 @@ public final class TableSettingsScreen extends Screen implements TableChildScree
         try {
             settings.save(TableSettings.configPath());
             var root = TableChildScreen.root(parent);
-            boolean table = root instanceof TableScreen || root instanceof TableScreens.Lobby;
+            boolean table = root instanceof TableScreen || root instanceof TableScreens.Lobby || root instanceof TableResultsScreen;
             minecraft.setScreen(minecraft.level == null && table ? null : parent);
         } catch (IOException failure) {
             org.slf4j.LoggerFactory.getLogger("mchjong").error("Cannot save table settings", failure);
