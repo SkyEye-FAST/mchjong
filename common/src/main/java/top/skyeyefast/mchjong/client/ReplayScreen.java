@@ -61,6 +61,7 @@ public final class ReplayScreen extends Screen {
     private final java.util.List<AbstractWidget> playbackControls = new ArrayList<>();
     /** The control bar's groove and the step counter inside it. */
     private int barX, barY, barWidth, barHeight = BAR, stepX, stepY, stepWidth;
+    private double tooltipMouseX, tooltipMouseY;
 
     public ReplayScreen(Screen parent, ReplayMatch match) {
         super(Component.translatable("replay.mchjong.title"));
@@ -426,10 +427,18 @@ public final class ReplayScreen extends Screen {
      * The table and the hand are drawn on the immersive canvas with its perspective; the interface above them is laid
      * out in interface units and drawn at the interface scale, so both share one letterboxed transform.
      */
+    @Override public void setTooltipForNextRenderPass(java.util.List<net.minecraft.util.FormattedCharSequence> tooltip,
+                                                   net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner positioner,
+                                                   boolean override) {
+        super.setTooltipForNextRenderPass(tooltip, canvas().tooltipPositioner(positioner, this, tooltipMouseX, tooltipMouseY, ui, override), override);
+    }
+
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         var canvas = canvas();
         double tableX = canvas.localX(mouseX), tableY = canvas.localY(mouseY);
         int interfaceX = (int) Math.floor(tableX / ui), interfaceY = (int) Math.floor(tableY / ui);
+        tooltipMouseX = interfaceX;
+        tooltipMouseY = interfaceY;
         canvas.begin(graphics);
         try {
             graphics.fill(0, 0, TableCanvas.WIDTH, TableCanvas.HEIGHT, MahjongUi.INPUT);

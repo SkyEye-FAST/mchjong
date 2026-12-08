@@ -50,13 +50,17 @@ public final class RiichiStickPresets {
     public static Definition definition(ResourceLocation id) {
         return server.getOrDefault(id, local.getOrDefault(id, BUILTIN_TEXTURES.get(id)));
     }
+    public static boolean isCopperChain(ResourceLocation id) {
+        return COPPER_CHAIN.equals(id) && !server.containsKey(id) && !local.containsKey(id);
+    }
     public static Component label(ResourceLocation id) {
         if (DEFAULT.equals(id)) return Component.translatable("preset.mchjong.default_stick");
         var block = block(id);
         if (block != null) return block.getName();
+        var custom = server.getOrDefault(id, local.get(id));
+        if (custom != null) return Component.literal(custom.name());
         if (BuiltinPresets.STICKS.contains(id)) return Component.translatable("preset.mchjong.stick." + id.getPath());
-        var definition = definition(id);
-        return definition == null ? Component.literal(id.toString()) : Component.literal(definition.name());
+        return Component.literal(id.toString());
     }
     public static ResourceLocation texture(ResourceLocation id) {
         var definition = definition(id);
@@ -129,6 +133,7 @@ public final class RiichiStickPresets {
         var ids = new HashSet<>(local.keySet()); ids.addAll(server.keySet());
         choices = java.util.stream.Stream.concat(java.util.stream.Stream.of(DEFAULT),
             java.util.stream.Stream.concat(BuiltinPresets.STICKS.stream(),
-                ids.stream().sorted(java.util.Comparator.comparing(ResourceLocation::toString)))).toList();
+                ids.stream().filter(id -> !BuiltinPresets.STICKS.contains(id))
+                    .sorted(java.util.Comparator.comparing(ResourceLocation::toString)))).toList();
     }
 }

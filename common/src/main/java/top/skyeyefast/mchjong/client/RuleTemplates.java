@@ -38,7 +38,12 @@ final class RuleTemplates {
     static <T> boolean save(MahjongVariant variant, String rawName, T rules) {
         String name = normalizeName(rawName);
         if (name.isEmpty() || rules == null) return false;
-        var entries = readAll(variant);
+        final Map<String, JsonObject> entries;
+        try {
+            entries = readAllStrict(variant);
+        } catch (IOException failure) {
+            return false;
+        }
         if (!entries.containsKey(name) && entries.size() >= MAX_TEMPLATES) return false;
         var tree = JSON.toJsonTree(rules);
         if (!tree.isJsonObject()) return false;
@@ -58,7 +63,12 @@ final class RuleTemplates {
     }
 
     static boolean delete(MahjongVariant variant, String name) {
-        var entries = readAll(variant);
+        final Map<String, JsonObject> entries;
+        try {
+            entries = readAllStrict(variant);
+        } catch (IOException failure) {
+            return false;
+        }
         if (entries.remove(name) == null) return false;
         return writeAll(variant, entries);
     }
@@ -71,23 +81,47 @@ final class RuleTemplates {
     }
 
     private static Map<String, JsonObject> readAll(MahjongVariant variant) {
+        try {
+            return readAll(variant, false);
+        } catch (IOException ignored) {
+            return new LinkedHashMap<>();
+        }
+    }
+
+    private static Map<String, JsonObject> readAllStrict(MahjongVariant variant) throws IOException {
+        return readAll(variant, true);
+    }
+
+    private static Map<String, JsonObject> readAll(MahjongVariant variant, boolean strict) throws IOException {
         Path path = fileFor(variant);
         var result = new LinkedHashMap<String, JsonObject>();
-        if (!Files.isRegularFile(path)) return result;
+        if (!Files.exists(path)) return result;
+        if (!Files.isRegularFile(path)) throw new IOException("Rule templates path is not a regular file: " + path);
         try {
             String raw = Files.readString(path, StandardCharsets.UTF_8);
             JsonElement parsed = JsonParser.parseString(raw);
-            if (!parsed.isJsonObject()) return result;
+            if (!parsed.isJsonObject()) throw new IOException("Invalid rule templates root: " + path);
             JsonElement templates = parsed.getAsJsonObject().get("templates");
-            if (templates == null || !templates.isJsonObject()) return result;
+            if (templates == null || !templates.isJsonObject())
+                throw new IOException("Missing rule templates map: " + path);
             for (var entry : templates.getAsJsonObject().entrySet()) {
                 String name = normalizeName(entry.getKey());
-                if (!name.isEmpty() && entry.getValue().isJsonObject() && result.size() < MAX_TEMPLATES) {
-                    result.put(name, entry.getValue().getAsJsonObject());
+                if (name.isEmpty() || !entry.getValue().isJsonObject()) {
+                    if (strict) throw new IOException("Invalid rule template entry in " + path);
+                    continue;
                 }
+                if (result.containsKey(name)) {
+                    if (strict) throw new IOException("Duplicate normalized rule template name in " + path);
+                    continue;
+                }
+                if (result.size() >= MAX_TEMPLATES) {
+                    if (strict) throw new IOException("Rule template limit exceeded in " + path);
+                    continue;
+                }
+                result.put(name, entry.getValue().getAsJsonObject());
             }
-        } catch (IOException | RuntimeException ignored) {
-            return new LinkedHashMap<>();
+        } catch (RuntimeException failure) {
+            throw new IOException("Invalid rule templates file: " + path, failure);
         }
         return result;
     }

@@ -33,12 +33,15 @@ public final class SichuanGame {
     /** Ordinary tables deal by handling actions; the dice stay private until the dealer rolls them. */
     private boolean manual;
     private ManualHandling handling = new ManualHandling();
+    /** Preserves the 0.12.0 exhaustive-draw active flower pig ruling when replaying historical archives. */
+    private final boolean legacyExhaustiveFlowerPig;
 
     public SichuanGame(long seed) { this(seed, SichuanPreset.SBR_2025.config(), Tile.sichuanSet()); }
     public SichuanGame(long seed, SichuanRules rules, List<Integer> stock) { this(seed, rules, stock, false); }
     public SichuanGame(long seed, SichuanRules rules, List<Integer> stock, boolean manual) {
         this.rules = Objects.requireNonNull(rules);
         this.manual = manual;
+        this.legacyExhaustiveFlowerPig = false;
         startHand(new SichuanWall(seed, 0, stock, rules.eastWestLongWall()));
         validate();
     }
@@ -126,8 +129,9 @@ public final class SichuanGame {
         return handling.view(source, count, opening == null ? 0 : opening.die1(), opening == null ? 0 : opening.die2(), 0);
     }
 
-    private SichuanGame(SichuanRules rules, List<Hand> completed, SichuanWall.State opening) {
+    private SichuanGame(SichuanRules rules, List<Hand> completed, SichuanWall.State opening, boolean legacyExhaustiveFlowerPig) {
         this.rules = Objects.requireNonNull(rules);
+        this.legacyExhaustiveFlowerPig = legacyExhaustiveFlowerPig;
         completedHands.addAll(completed);
         handNumber = completed.size() + 1;
         if (opening.cursor() != 0 || !Tile.validSichuanSet(opening.slots())) throw new IllegalArgumentException("Invalid replay wall");
@@ -135,12 +139,16 @@ public final class SichuanGame {
         validate();
     }
     static SichuanGame replayHand(SichuanRules rules, List<Hand> completed, SichuanWall.State opening) {
-        return new SichuanGame(rules, completed, opening);
+        return replayHand(rules, completed, opening, false);
+    }
+    static SichuanGame replayHand(SichuanRules rules, List<Hand> completed, SichuanWall.State opening, boolean legacyExhaustiveFlowerPig) {
+        return new SichuanGame(rules, completed, opening, legacyExhaustiveFlowerPig);
     }
     SichuanWall.State initialOpening() { return Objects.requireNonNull(initialOpening); }
     List<List<Integer>> initialHands() { return Objects.requireNonNull(initialHands); }
 
     private SichuanGame(State state) {
+        legacyExhaustiveFlowerPig = false;
         rules = state.rules(); wall = SichuanWall.restore(state.wall());
         handNumber = state.handNumber(); completedHands.addAll(state.completedHands());
         phase = state.phase(); revision = state.revision(); decision = state.decision(); turn = state.turn();
@@ -522,11 +530,17 @@ public final class SichuanGame {
         if (player.won) return SichuanSettlement.DrawStatus.WON;
         boolean missing = player.melds.stream().anyMatch(meld -> meld.kind() / 9 == player.voidSuit)
             || player.hand.stream().anyMatch(tile -> Tile.kind(tile) / 9 == player.voidSuit);
-        if (activeFlowerPig(seat))
+        if (activeFlowerPig(seat) || legacyExhaustiveFlowerPig && activeFlowerPigViolation(seat))
             return SichuanSettlement.DrawStatus.ACTIVE_FLOWER_PIG;
         if (missing) return SichuanSettlement.DrawStatus.PASSIVE_FLOWER_PIG;
         return SichuanHandAnalyzer.readyValue(player.hand, player.melds, player.voidSuit, rules) > 0
             ? SichuanSettlement.DrawStatus.READY : SichuanSettlement.DrawStatus.NOT_READY;
+    }
+    private boolean activeFlowerPigViolation(int seat) {
+        var player = players[seat];
+        return player.melds.stream().anyMatch(meld -> meld.kind() / 9 == player.voidSuit)
+            || player.hand.stream().anyMatch(tile -> tile != player.drawn && Tile.kind(tile) / 9 == player.voidSuit)
+                && player.river.stream().anyMatch(discard -> Tile.kind(discard.tile()) / 9 != player.voidSuit);
     }
     private void changed() { revision = Math.addExact(revision, 1); decision = Math.addExact(decision, 1); }
 

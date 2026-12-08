@@ -171,15 +171,20 @@ public final class PointStickMenu extends AbstractContainerMenu {
             if (from == to || !canWithdraw(from) || !table.canReceiveSticks(to)) return false;
             int[] plan = exactPayment(from, to);
             if (plan == null) return false;
+            ItemStack[] targetStacks = planDrawerTransfer(from, plan, to);
+            if (targetStacks == null) return false;
             for (int slotIndex = 0; slotIndex < TableEquipment.BUST_SLOT; slotIndex++) {
                 int take = plan[slotIndex];
                 if (take <= 0) continue;
                 Slot source = slots.get(from * TableEquipment.STICK_SLOTS + slotIndex);
                 ItemStack stack = source.getItem();
-                ItemStack moving = stack.split(take);
+                stack.shrink(take);
                 if (stack.isEmpty()) source.setByPlayer(ItemStack.EMPTY);
                 else source.setChanged();
-                moveToDrawer(moving, to);
+            }
+            int toBase = to * TableEquipment.STICK_SLOTS;
+            for (int slotIndex = 0; slotIndex < TableEquipment.BUST_SLOT; slotIndex++) {
+                slots.get(toBase + slotIndex).set(targetStacks[slotIndex]);
             }
             broadcastChanges();
             return true;
@@ -187,31 +192,6 @@ public final class PointStickMenu extends AbstractContainerMenu {
         if (id < 0 || id >= 4 || table != null && !table.canReceiveSticks(id)) return false;
         recipientSide.set(id);
         return true;
-    }
-
-    private void moveToDrawer(ItemStack stack, int toRow) {
-        int base = toRow * TableEquipment.STICK_SLOTS;
-        for (int pass = 0; pass < 2 && !stack.isEmpty(); pass++) {
-            for (int s = 0; s < TableEquipment.BUST_SLOT && !stack.isEmpty(); s++) {
-                Slot target = slots.get(base + s);
-                ItemStack existing = target.getItem();
-                if (pass == 0) {
-                    if (existing.isEmpty() || !ItemStack.isSameItemSameTags(existing, stack)) continue;
-                    int room = Math.min(target.getMaxStackSize(), existing.getMaxStackSize()) - existing.getCount();
-                    int moved = Math.min(room, stack.getCount());
-                    if (moved > 0) {
-                        existing.grow(moved);
-                        stack.shrink(moved);
-                        target.setChanged();
-                    }
-                } else if (existing.isEmpty() && target.mayPlace(stack)) {
-                    int moved = Math.min(target.getMaxStackSize(), stack.getCount());
-                    if (moved > 0) {
-                        target.setByPlayer(stack.split(moved));
-                    }
-                }
-            }
-        }
     }
 
     private int[] exactPayment(int fromRow, int toRow) {
@@ -228,8 +208,9 @@ public final class PointStickMenu extends AbstractContainerMenu {
         for (int s = 0; s < TableEquipment.BUST_SLOT; s++) {
             ItemStack stack = slots.get(base + s).getItem();
             if (stack.isEmpty() || !accepts(stack)) continue;
+            int cap = Math.min(stack.getCount(), maxReceivable(toRow, stack));
             int denom = MahjongComponents.points(stack);
-            if (denom > 0 && stack.getCount() > 0) sources.add(new Source(s, denom, stack.getCount()));
+            if (denom > 0 && cap > 0) sources.add(new Source(s, denom, cap));
         }
         if (sources.isEmpty()) return null;
         sources.sort((a, b) -> Integer.compare(b.denom(), a.denom()));
@@ -252,7 +233,7 @@ public final class PointStickMenu extends AbstractContainerMenu {
                 if (nodes[0] >= SOLVER_NODE_LIMIT || usedSticks >= bestTotal[0]) return;
                 nodes[0]++;
                 if (remaining == 0) {
-                    if (canFitInDrawer(fromRow, working, toRow)) {
+                    if (planDrawerTransfer(fromRow, working, toRow) != null) {
                         bestTotal[0] = usedSticks;
                         System.arraycopy(working, 0, bestCounts, 0, working.length);
                     }
@@ -274,7 +255,23 @@ public final class PointStickMenu extends AbstractContainerMenu {
         return bestTotal[0] == Integer.MAX_VALUE ? null : bestCounts;
     }
 
-    private boolean canFitInDrawer(int fromRow, int[] counts, int toRow) {
+    private int maxReceivable(int toRow, ItemStack sample) {
+        int space = 0;
+        int toBase = toRow * TableEquipment.STICK_SLOTS;
+        int maxStack = sample.getMaxStackSize();
+        for (int s = 0; s < TableEquipment.BUST_SLOT; s++) {
+            Slot slot = slots.get(toBase + s);
+            ItemStack existing = slot.getItem();
+            if (existing.isEmpty()) space += Math.min(slot.getMaxStackSize(), maxStack);
+            else if (ItemStack.isSameItemSameTags(existing, sample)) {
+                int cap = Math.min(slot.getMaxStackSize(), existing.getMaxStackSize());
+                if (cap > existing.getCount()) space += cap - existing.getCount();
+            }
+        }
+        return space;
+    }
+
+    private ItemStack[] planDrawerTransfer(int fromRow, int[] counts, int toRow) {
         ItemStack[] simStacks = new ItemStack[TableEquipment.BUST_SLOT];
         int[] simMax = new int[TableEquipment.BUST_SLOT];
         int toBase = toRow * TableEquipment.STICK_SLOTS;
@@ -288,6 +285,7 @@ public final class PointStickMenu extends AbstractContainerMenu {
             int take = counts[s];
             if (take <= 0) continue;
             ItemStack src = slots.get(fromBase + s).getItem();
+            if (!accepts(src) || src.getCount() < take) return null;
             int remaining = take;
             for (int t = 0; t < TableEquipment.BUST_SLOT && remaining > 0; t++) {
                 if (!simStacks[t].isEmpty() && ItemStack.isSameItemSameTags(simStacks[t], src)) {
@@ -308,9 +306,9 @@ public final class PointStickMenu extends AbstractContainerMenu {
                     }
                 }
             }
-            if (remaining > 0) return false;
+            if (remaining > 0) return null;
         }
-        return true;
+        return simStacks;
     }
 
     @Override public ItemStack quickMoveStack(Player player, int index) {

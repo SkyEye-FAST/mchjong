@@ -22,7 +22,8 @@ final class TableBoard {
 
     private static final String[] WINDS = {"east", "south", "west", "north"};
     private static final int RIVER_GAP = 4;
-    private static final int CONSOLE_TEXT_SCALE = 3, CONSOLE_TEXT_WIDTH = 48;
+    private static final int CONSOLE_TEXT_SCALE = 3;
+    private static final float CONSOLE_INNER_SPAN = 90f;
     static final int MIN_RIVER_WIDTH = 8;
     static final int MIN_MELD_WIDTH = 10;
     private final Rect bounds, center;
@@ -388,17 +389,19 @@ final class TableBoard {
         if (settings.panelText == TableSettings.PanelText.VIEWER) { viewerPanel(graphics, view); return; }
         if (view.indicator() != null) { variantIndicator(graphics, view); return; }
         var font = Minecraft.getInstance().font;
-        graphics.pose().pushPose();
-        graphics.pose().mulPoseMatrix(TableProjection.surface(0, 0, 0, 8.5));
-        graphics.pose().pushPose();
-        graphics.pose().scale(CONSOLE_TEXT_SCALE, CONSOLE_TEXT_SCALE, 1);
-        if (settings.show(TableSettings.Information.ROUND)) MahjongUi.text(graphics, font,
-            view.roundLabel(), -CONSOLE_TEXT_WIDTH / 2, -9, CONSOLE_TEXT_WIDTH, MahjongUi.ACCENT, true);
-        if (settings.show(TableSettings.Information.REMAINING) && view.remaining() >= 0) MahjongUi.text(graphics, font,
-            Component.translatable("ui.mchjong.remaining.short", view.remaining()),
-            -CONSOLE_TEXT_WIDTH / 2, 1, CONSOLE_TEXT_WIDTH, MahjongUi.TEXT, true);
-        graphics.pose().popPose();
-        graphics.pose().popPose();
+        var round = settings.show(TableSettings.Information.ROUND) ? view.roundLabel() : Component.empty();
+        var remaining = settings.show(TableSettings.Information.REMAINING) && view.remaining() >= 0
+            ? Component.translatable("ui.mchjong.remaining.short", view.remaining()) : Component.empty();
+        int roundWidth = font.width(round), remainingWidth = font.width(remaining);
+        if (roundWidth > 0 || remainingWidth > 0) {
+            float scale = Math.min(CONSOLE_TEXT_SCALE, CONSOLE_INNER_SPAN / Math.max(1, Math.max(roundWidth, remainingWidth)));
+            graphics.pose().pushPose();
+            graphics.pose().mulPoseMatrix(TableProjection.surface(0, 0, 0, 8.5));
+            graphics.pose().scale(scale, scale, 1);
+            if (roundWidth > 0) MahjongUi.text(graphics, font, round, -roundWidth / 2, -9, roundWidth, MahjongUi.ACCENT, true);
+            if (remainingWidth > 0) MahjongUi.text(graphics, font, remaining, -remainingWidth / 2, 1, remainingWidth, MahjongUi.TEXT, true);
+            graphics.pose().popPose();
+        }
         consoleSides(graphics, view);
     }
 
@@ -409,12 +412,14 @@ final class TableBoard {
         boolean differences = TablePointDisplay.active(tablePos);
         for (int seat = 0; seat < players; seat++) {
             Component label = panelSeatLabel(view, settings, seat, differences);
-            if (label.getString().isEmpty()) continue;
+            int width = font.width(label);
+            if (width == 0) continue;
             int side = side(seat, viewer, players);
+            float scale = Math.min(2f, 96f / width);
             graphics.pose().pushPose();
             graphics.pose().mulPoseMatrix(TableProjection.surface(side, 0, 58, 8.5));
-            graphics.pose().scale(2, 2, 1);
-            MahjongUi.text(graphics, font, label, -34, -4, 68, panelSeatColor(view, settings, seat), true);
+            graphics.pose().scale(scale, scale, 1);
+            MahjongUi.text(graphics, font, label, -width / 2, -4, width, panelSeatColor(view, settings, seat), true);
             graphics.pose().popPose();
         }
     }
@@ -484,7 +489,7 @@ final class TableBoard {
         if (settings.show(TableSettings.Information.ROUND)) {
             var caption = indicator.title();
             int width = font.width(caption);
-            float scale = Math.min(CONSOLE_TEXT_SCALE, (float) (CONSOLE_TEXT_SCALE * CONSOLE_TEXT_WIDTH) / Math.max(1, width));
+            float scale = Math.min(CONSOLE_TEXT_SCALE, CONSOLE_INNER_SPAN / Math.max(1, width));
             graphics.pose().pushPose();
             graphics.pose().mulPoseMatrix(TableProjection.surface(0, 0, -14, 8.5));
             graphics.pose().scale(scale, scale, 1);
@@ -492,8 +497,11 @@ final class TableBoard {
             graphics.pose().popPose();
         }
         if (settings.show(TableSettings.Information.REMAINING) && view.remaining() >= 0) {
-            graphics.pose().pushPose(); graphics.pose().mulPoseMatrix(TableProjection.surface(0, 0, 14, 8.5)); graphics.pose().scale(2, 2, 1);
-            MahjongUi.text(graphics, font, Component.translatable("ui.mchjong.remaining.short", view.remaining()), -32, -5, 64, MahjongUi.TEXT, true);
+            var remaining = Component.translatable("ui.mchjong.remaining.short", view.remaining());
+            int width = font.width(remaining);
+            float scale = Math.min(2f, CONSOLE_INNER_SPAN / Math.max(1, width));
+            graphics.pose().pushPose(); graphics.pose().mulPoseMatrix(TableProjection.surface(0, 0, 14, 8.5)); graphics.pose().scale(scale, scale, 1);
+            MahjongUi.text(graphics, font, remaining, -width / 2, -5, width, MahjongUi.TEXT, true);
             graphics.pose().popPose();
         }
         consoleSides(graphics, view);

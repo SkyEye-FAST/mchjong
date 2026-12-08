@@ -95,7 +95,7 @@ public final class TaiwanSession extends TableSession {
         completed.clear();
         long now = System.currentTimeMillis();
         replay = new ReplayMatch(UUID.randomUUID(),tableId,now,now,
-            participants().stream().map(p -> new ReplayMatch.Participant(p.id(),p.name(),p.bot())).toList(),
+            participants().stream().map(p -> new ReplayMatch.Participant(p.id(),ReplayMatch.recordedName(p.name()),p.bot())).toList(),
             MahjongVariant.TAIWAN,false,new TaiwanReplay(rules,List.of()));
         deal(0,Tile.EAST,0);
         lifecycle = Lifecycle.PLAYING; renewIncarnation(); updateEnd();

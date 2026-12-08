@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Objects;
 
 /** Private save data, never a client view. Only the current format is accepted. */
-public record McrGameState(int format, long seed, long revision, long decision, int handNumber,
+public record McrGameState(int format, long seed, long openingSeed, long revision, long decision, int handNumber,
                            int turn, McrGame.Phase phase, Wall wall, List<Player> players,
                            int claimTile, int claimFrom, McrAction pendingKong, boolean drawWallLast,
                            McrWinContext.KongWin drawKong, List<Reply> replies,

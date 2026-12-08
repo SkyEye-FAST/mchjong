@@ -30,18 +30,21 @@ public final class TileBackPresets {
     public static PresetSource source(ResourceLocation id) { return PresetSource.of(server.containsKey(id), local.containsKey(id)); }
     public static Component label(ResourceLocation id) {
         if (DEFAULT.equals(id)) return Component.translatable("preset.mchjong.default_back");
+        String name = serverNames.getOrDefault(id, localNames.get(id));
+        if (name != null) return Component.literal(name);
         if (BuiltinPresets.BACKS.contains(id)) return Component.translatable(switch (id.getPath()) {
             case "creeper" -> "entity.minecraft.creeper";
             case "diamond" -> "item.minecraft.diamond";
             default -> "preset.mchjong.back." + id.getPath();
         });
-        String name = serverNames.getOrDefault(id, localNames.get(id));
-        return name == null ? Component.literal(id.toString()) : Component.literal(name);
+        return Component.literal(id.toString());
     }
     public static ResourceLocation texture(ResourceLocation id) {
+        ResourceLocation custom = server.getOrDefault(id, local.get(id));
+        if (custom != null) return custom;
         if (BuiltinPresets.BACKS.contains(id)) return ResourceIds.of("mchjong",
             "textures/preset/back/" + id.getPath() + ".png");
-        return server.getOrDefault(id, local.getOrDefault(id, TileMesh.BACK));
+        return TileMesh.BACK;
     }
     public static void installLocal(Map<ResourceLocation, PresetArchives.Back> backs) throws IOException {
         local = install(backs, "local_backs", localTextures);
@@ -105,7 +108,8 @@ public final class TileBackPresets {
         ids.addAll(server.keySet());
         choices = java.util.stream.Stream.concat(java.util.stream.Stream.of(DEFAULT),
             java.util.stream.Stream.concat(BuiltinPresets.BACKS.stream(),
-                ids.stream().sorted(java.util.Comparator.comparing(ResourceLocation::toString)))).toList();
+                ids.stream().filter(id -> !BuiltinPresets.BACKS.contains(id))
+                    .sorted(java.util.Comparator.comparing(ResourceLocation::toString)))).toList();
         TileRenderTypes.reload();
     }
 }

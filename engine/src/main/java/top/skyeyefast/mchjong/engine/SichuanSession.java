@@ -70,7 +70,7 @@ public final class SichuanSession extends TableSession {
         game = new SichuanGame(debug.wallSeed(TableSession.randomSeed(), 0), rules, stock, manual); lifecycle = Lifecycle.PLAYING;
         long now = System.currentTimeMillis();
         replay = new ReplayMatch(UUID.randomUUID(), tableId, now, now,
-            participants().stream().map(player -> new ReplayMatch.Participant(player.id(), player.name(), player.bot())).toList(),
+            participants().stream().map(player -> new ReplayMatch.Participant(player.id(), ReplayMatch.recordedName(player.name()), player.bot())).toList(),
             MahjongVariant.SICHUAN, false, new SichuanReplay(rules, List.of()));
         // An ordinary-table hand is recorded from its finished deal.
         recorder = manual ? null : new SichuanReplayRecorder(game);

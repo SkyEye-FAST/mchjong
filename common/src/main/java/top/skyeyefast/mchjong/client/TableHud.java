@@ -220,7 +220,10 @@ final class TableHud {
                     .append("\n").append(statuses.get(seat));
                 if (settings.show(TableSettings.Information.RANKS)) hover = hover.copy().append("\n").append(Component.translatable("ui.mchjong.rank", 1 + state.seats().stream().filter(other -> other.points() > p.points()).count()));
                 if (member.presence() != PlayerPresence.SEATED) hover = hover.copy().append("\n").append(RoomMembers.presence(member.presence()));
-                g.renderTooltip(font, font.split(hover, 260), mouseX, mouseY);
+                var screen = net.minecraft.client.Minecraft.getInstance().screen;
+                if (immersive && screen != null) screen.setTooltipForNextRenderPass(font.split(hover, 260),
+                    net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner.INSTANCE, false);
+                else g.renderTooltip(font, font.split(hover, 260), mouseX, mouseY);
             }
         }
         if (!immersive) occupied.add(seatedHeaderAndCards(width));

@@ -223,4 +223,25 @@ class StatisticsFlushTest {
         assertEquals(1, profile.totalMatches());
         assertEquals("Player 0", profile.name());
     }
+
+    @Test void removalJournalsPendingReplayForDrainAfterTableRemoval() throws Exception {
+        var session = pendingSession();
+        var match = session.pendingReplays().getFirst();
+        UUID owner = match.participants().getFirst().id();
+        Path statistics = Files.createDirectory(directory.resolve("statistics"));
+        var store = new StatisticsStore(statistics, json);
+        var replays = new ReplayStore(directory.resolve("replays"));
+        var persistence = new StatisticsPersistence(directory, json, store, new StatisticsIndex(store), Runnable::run);
+
+        persistence.retainOnRemoval(session, replays);
+        persistence.stop();
+        assertThrows(IOException.class, () -> replays.load(owner, match.id()));
+
+        var restarted = new StatisticsPersistence(directory, json, store, new StatisticsIndex(store), Runnable::run);
+        restarted.drain();
+        assertEquals(match, replays.load(owner, match.id()));
+        try (var pending = Files.list(directory.resolve("replays-pending"))) {
+            assertEquals(0, pending.count());
+        }
+    }
 }

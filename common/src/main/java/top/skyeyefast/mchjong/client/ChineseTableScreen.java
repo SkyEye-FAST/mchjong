@@ -28,6 +28,7 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
     private boolean pending;
     private final TableViewController presentation = new TableViewController();
     private float framePartial;
+    private double tooltipMouseX, tooltipMouseY;
     private TableHand hand;
     private TableBoard board;
     private TableTurnClock turnClock;
@@ -295,6 +296,12 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
         return tile;
     }
 
+    @Override public void setTooltipForNextRenderPass(List<net.minecraft.util.FormattedCharSequence> tooltip,
+                                                   net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner positioner,
+                                                   boolean override) {
+        super.setTooltipForNextRenderPass(tooltip, canvas().tooltipPositioner(positioner, this, tooltipMouseX, tooltipMouseY, 1, override), override);
+    }
+
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         framePartial = partialTick;
         var controls = controls();
@@ -314,6 +321,8 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
         }
         var transform = canvas();
         int mx = (int) Math.floor(transform.localX(mouseX)), my = (int) Math.floor(transform.localY(mouseY));
+        tooltipMouseX = mx;
+        tooltipMouseY = my;
         transform.begin(g);
         try {
             var dicePoint = immersive() ? null : projection().project(new net.minecraft.world.phys.Vec3(0, top.skyeyefast.mchjong.world.TableGeometry.FELT_Y + .075, -.06), .01);
@@ -357,7 +366,7 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
                 var help = Component.translatable(TableHandling.context(state().model()).help());
                 MahjongUi.text(g, font, help, 8, uiHeight() - 11, uiWidth() - 16, MahjongUi.MUTED, false);
             }
-            if (hovered >= 0 && table().clientRoom().exitVote() == null) g.renderTooltip(font, tileLabel(hovered), mx, my);
+            if (hovered >= 0 && table().clientRoom().exitVote() == null) setTooltipForNextRenderPass(tileLabel(hovered));
             if (handDragTile >= 0 && handDragMoved) {
                 var deck = state().deck();
                 var dimensions = orderedModel().dimensions();
@@ -426,10 +435,30 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
     @Override public void resetView() { presentation.reset(); }
     @Override public void tick() { presentation.tick(); }
     private void cancelSelection() { selected = lastClicked = Tile.ABSENT; rebuild(); }
+    private boolean handleMouseShortcut(int button) {
+        if (getFocused() instanceof net.minecraft.client.gui.components.EditBox) return false;
+        if (table() != null && table().clientRoom() != null && table().clientRoom().exitVote() != null) return false;
+        if (TableKeyMappings.matchesMouse(TableKeyMappings.TOGGLE_VIEW, button)) {
+            toggleView();
+            return true;
+        }
+        var current = controls();
+        if (current != null && !pending && !current.paused() && TableKeyMappings.matchesMouse(TableKeyMappings.PASS, button)) {
+            int pass = actionTypes().indexOf("PASS");
+            if (pass >= 0) {
+                send(current, pass);
+                return true;
+            }
+        }
+        String automationKey = TableKeyMappings.automationMouseKey(button);
+        return automationKey != null && automation.trigger(automationKey);
+    }
+
     @Override public boolean mouseClicked(double x, double y, int button) {
-        if (!canvas().contains(x, y)) return false;
+        if (!canvas().contains(x, y)) return handleMouseShortcut(button);
         x = canvasX(x); y = canvasY(y);
         if (super.mouseClicked(x, y, button)) return true;
+        if (handleMouseShortcut(button)) return true;
         if (button == 1) {
             if (presentation.cameraEnabled()) presentation.startDrag();
             else cancelSelection();

@@ -669,7 +669,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
 
     public void dropEquipment() {
         if (!(level instanceof ServerLevel server)) return;
-        if (host != null) StatisticsServer.retainOnRemoval(server.getServer(), host.session());
+        if (host != null) top.skyeyefast.mchjong.replay.ReplayServer.retainOnRemoval(server.getServer(), host.session());
         for (var player : server.players())
             if (player.containerMenu instanceof top.skyeyefast.mchjong.item.PointStickMenu menu && menu.belongsTo(this)) player.closeContainer();
         var pot = equipment.abandonMatch();
@@ -915,6 +915,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         if (session.act(player.getUUID(), payload.tableId(), payload.incarnation(), payload.decision(), payload.actionIndex())) {
             invalidateViews();
             setChanged();
+            flushReplays();
         }
         sendView(player, false, false);
     }
@@ -929,6 +930,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         if (accepted) {
             invalidateViews();
             setChanged();
+            flushReplays();
         }
         sendView(player, false, false);
     }
@@ -943,6 +945,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         if (session.actRoom(player.getUUID(), payload.tableId(), payload.incarnation(), payload.decision(), payload.actionIndex())) {
             invalidateViews();
             setChanged();
+            flushReplays();
             if (leaving) refreshParticipants(false);
         }
         sendView(player, false, false);

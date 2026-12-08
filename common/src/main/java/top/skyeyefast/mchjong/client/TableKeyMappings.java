@@ -32,10 +32,21 @@ public final class TableKeyMappings {
         return !mapping.isUnbound() && mapping.matches(key, scanCode);
     }
 
+    static boolean matchesMouse(KeyMapping mapping, int button) {
+        return !mapping.isUnbound() && mapping.matchesMouse(button);
+    }
+
     static String automationKey(int key, int scanCode) {
         if (matches(AUTO_WIN, key, scanCode)) return "ui.mchjong.auto_win";
         if (matches(NO_CALLS, key, scanCode)) return "ui.mchjong.no_calls";
         if (matches(AUTO_DISCARD, key, scanCode)) return "ui.mchjong.auto_discard";
+        return null;
+    }
+
+    static String automationMouseKey(int button) {
+        if (matchesMouse(AUTO_WIN, button)) return "ui.mchjong.auto_win";
+        if (matchesMouse(NO_CALLS, button)) return "ui.mchjong.no_calls";
+        if (matchesMouse(AUTO_DISCARD, button)) return "ui.mchjong.auto_discard";
         return null;
     }
 

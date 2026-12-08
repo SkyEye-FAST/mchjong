@@ -100,7 +100,7 @@ public final class PersonalPresetsScreen extends Screen implements TableChildScr
             var block = RiichiStickPresets.block(id);
             if (block != null) {
                 graphics.renderItem(new ItemStack(block.asItem()), contentLeft + (previewWidth - 16) / 2, listTop() + 2 + i * 22);
-            } else if (RiichiStickPresets.COPPER_CHAIN.equals(id)) {
+            } else if (RiichiStickPresets.isCopperChain(id)) {
                 chain(graphics, contentLeft + 4, listTop() + 7 + i * 22, previewWidth - 8);
             } else graphics.blit(RiichiStickPresets.texture(id),
                 contentLeft + 4, listTop() + 7 + i * 22, previewWidth - 8, 7, 0, 0, 384, 32, 384, 32);
