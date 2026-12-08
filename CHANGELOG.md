@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-09
+
 ### Fixed
 
 - Scale the immersive table's center console text to fit within the inner panel without overlapping side seat labels, position widget and HUD tooltips in screen coordinates over scaled table canvases, and tile material surface textures directly to remove atlas seams on buttons.
@@ -698,7 +700,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Deterministic high-resolution tile artwork generation and resource-pack tile-back customization.
 - GitHub Release automation for tagged versions, publishing both Fabric and NeoForge artifacts.
 
-[Unreleased]: https://github.com/SkyEye-FAST/mchjong/compare/0.13.0...HEAD
+[Unreleased]: https://github.com/SkyEye-FAST/mchjong/compare/0.13.1...HEAD
+[0.13.1]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.13.1
 [0.13.0]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.13.0
 [0.12.1]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.12.1
 [0.12.0]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.12.0
