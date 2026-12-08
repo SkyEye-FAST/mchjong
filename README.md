@@ -7,9 +7,10 @@
 [![Available on Modrinth](https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@2/assets/cozy/available/modrinth_vector.svg)](https://modrinth.com/mod/mchjong)
 [![Available on CurseForge](https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@2/assets/cozy/available/curseforge_vector.svg)](https://www.curseforge.com/minecraft/mc-mods/mchjong)
 
-MChjong adds mahjong tables to Minecraft for matches with other players or computer
-opponents. Play at an ordinary mahjong table to handle the tiles yourself, or use
-an automatic mahjong table to shuffle, deal and draw for you.
+MChjong (pronounced `/ˌɛm siː ˈdʒɒŋ/` or "エムシージャン", from MC and mahjong) adds
+mahjong tables to Minecraft for matches with other players or computer opponents.
+Play at an ordinary mahjong table to handle the tiles yourself, or use an automatic
+mahjong table to shuffle, deal and draw for you.
 
 ## Installation
 
