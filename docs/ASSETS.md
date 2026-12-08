@@ -61,6 +61,8 @@ go in `config/mchjong/server-presets/<category>/`. Categories are `faces`, `back
 `sticks` and `voices`. The server distributes its presets to joining players and
 updates online players when the archives change. Local presets are not uploaded
 to other players. Server definitions take precedence over matching local IDs.
+Clients keep verified bundles in `cache/mchjong/server-presets/` and download a
+category only when its current bundle is missing from the cache.
 
 Each ZIP contains presets from a single category, without unrelated files.
 Inside the archive, each `<namespace>/<name>/` directory defines one persistent

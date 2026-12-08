@@ -9,7 +9,11 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.zip.ZipEntry;
@@ -33,10 +37,27 @@ public final class PresetArchives {
     public record Voice(String name, Map<String, byte[]> recordings) {}
     public record Collection(Map<TileFacePreset, Images> faces, Map<ResourceLocation, Back> backs,
                              Map<ResourceLocation, Stick> sticks, Map<ResourceLocation, Voice> voices) {}
-    public enum Kind { FACE, BACK, STICK, VOICE }
+    public enum Kind {
+        FACE("faces"), BACK("backs"), STICK("sticks"), VOICE("voices");
+
+        private final String directory;
+
+        Kind(String directory) { this.directory = directory; }
+        public String directory() { return directory; }
+        public int bit() { return 1 << ordinal(); }
+    }
     public static final int MAX_ARCHIVE_BYTES = 32 * 1024 * 1024;
     private static final int MAX_ENTRY_BYTES = 8 * 1024 * 1024;
+    private static final java.util.List<String> VOICE_KEYS = MahjongSounds.VOICES.stream().sorted().toList();
     private PresetArchives() {}
+
+    public static String sha256(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException failure) {
+            throw new AssertionError(failure);
+        }
+    }
 
     public static Collection read(InputStream input, Kind kind) throws IOException {
         Map<String, byte[]> files = new HashMap<>();
@@ -178,7 +199,7 @@ public final class PresetArchives {
             if (kind == Kind.VOICE) for (var entry : presets.voices().entrySet().stream()
                 .sorted(Map.Entry.comparingByKey(java.util.Comparator.comparing(ResourceLocation::toString))).toList()) {
                 put(zip, root(entry.getKey()) + "preset.toml", manifest(entry.getValue().name()));
-                for (String event : MahjongSounds.VOICES) {
+                for (String event : VOICE_KEYS) {
                     byte[] recording = entry.getValue().recordings().get(event);
                     if (recording != null) put(zip, root(entry.getKey()) + "voices/" + event + ".ogg", recording);
                 }
@@ -206,7 +227,9 @@ public final class PresetArchives {
         return writer.toString().getBytes(StandardCharsets.UTF_8);
     }
     private static void put(ZipOutputStream zip, String path, byte[] bytes) throws IOException {
-        zip.putNextEntry(new ZipEntry(path));
+        var entry = new ZipEntry(path);
+        entry.setTimeLocal(LocalDateTime.of(2000, 1, 1, 0, 0));
+        zip.putNextEntry(entry);
         zip.write(bytes);
         zip.closeEntry();
     }

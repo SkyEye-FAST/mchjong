@@ -9,9 +9,12 @@ final class ForgeNetworking {
     private ForgeNetworking() {}
 
     static void register() {
-        var channel = ChannelBuilder.named("mchjong:play").networkProtocolVersion(26)
+        var channel = ChannelBuilder.named("mchjong:play").networkProtocolVersion(27)
             .payloadChannel().protocol(NetworkProtocol.PLAY)
             .serverbound()
+            .addMain(PresetRequestPayload.TYPE, PresetRequestPayload.CODEC, (payload, context) -> {
+                if (context.getSender() != null) top.skyeyefast.mchjong.config.ServerPresets.request(context.getSender(), payload);
+            })
             .addMain(VoiceChoicePayload.TYPE, VoiceChoicePayload.CODEC, (payload, context) -> {
                 if (context.getSender() != null) payload.handle(context.getSender());
             })
@@ -83,6 +86,8 @@ final class ForgeNetworking {
                 if (payload.kind().statistics()) top.skyeyefast.mchjong.client.ClientStatistics.receive(payload);
                 else top.skyeyefast.mchjong.client.ClientReplays.receive(payload);
             })
+            .addMain(PresetManifestPayload.TYPE, PresetManifestPayload.CODEC,
+                (payload, context) -> top.skyeyefast.mchjong.client.TileFacePresets.receive(payload))
             .addMain(PresetBundlePayload.TYPE, PresetBundlePayload.CODEC,
                 (payload, context) -> top.skyeyefast.mchjong.client.TileFacePresets.receive(payload))
             .addMain(StickAppearancePayload.TYPE, StickAppearancePayload.CODEC,

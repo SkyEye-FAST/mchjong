@@ -113,6 +113,8 @@ public final class RiichiGame {
         return seat >= 0 && !players[seat].member.bot && recordsBotPosition() && !actions(seat).isEmpty() ? seat : -1;
     }
 
+    public boolean advicePositionReady() { return age > 0 && recordsBotPosition(); }
+
     private boolean recordsBotPosition() {
         return recorder != null && !manual && session.exitVote == null && !session.paused()
             && (phase == Phase.TURN || phase == Phase.REACTION);

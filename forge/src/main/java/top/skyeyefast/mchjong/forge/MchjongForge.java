@@ -38,16 +38,21 @@ public final class MchjongForge {
         var bus = context.getModEventBus();
         MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.AddReloadListenerEvent event) ->
             event.addListener(new top.skyeyefast.mchjong.config.YakuSets()));
-        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.TickEvent.ServerTickEvent.Post event) ->
-            top.skyeyefast.mchjong.config.ServerPresets.tick(event.getServer()));
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.TickEvent.ServerTickEvent.Post event) -> {
+            top.skyeyefast.mchjong.config.ServerPresets.tick(event.getServer());
+            top.skyeyefast.mchjong.world.BotServiceClient.tick();
+        });
         MinecraftForge.EVENT_BUS.addListener((ServerStartingEvent event) -> {
             top.skyeyefast.mchjong.world.WorldSettings.of(event.getServer());
             top.skyeyefast.mchjong.stats.StatisticsServer.start(event.getServer());
             top.skyeyefast.mchjong.config.ServerPresets.load(net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get());
             top.skyeyefast.mchjong.world.BotServiceClient.load(net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get());
         });
-        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStoppedEvent event) ->
-            top.skyeyefast.mchjong.stats.StatisticsServer.stop(event.getServer()));
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStoppedEvent event) -> {
+            top.skyeyefast.mchjong.config.ServerPresets.stop();
+            top.skyeyefast.mchjong.world.BotServiceClient.stop();
+            top.skyeyefast.mchjong.stats.StatisticsServer.stop(event.getServer());
+        });
         MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) -> {
             if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
                 VariantListPayload.send(player);

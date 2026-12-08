@@ -51,8 +51,10 @@ public final class MchjongNeoForge {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.AddReloadListenerEvent event) ->
             event.addListener(new top.skyeyefast.mchjong.config.YakuSets()));
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
-            (net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) ->
-                top.skyeyefast.mchjong.config.ServerPresets.tick(event.getServer()));
+            (net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) -> {
+                top.skyeyefast.mchjong.config.ServerPresets.tick(event.getServer());
+                top.skyeyefast.mchjong.world.BotServiceClient.tick();
+            });
         if (net.neoforged.fml.ModList.get().isLoaded("create"))
             top.skyeyefast.mchjong.compat.create.CreateCompat.register(bus);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
@@ -63,8 +65,11 @@ public final class MchjongNeoForge {
                 top.skyeyefast.mchjong.world.BotServiceClient.load(net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get());
             });
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
-            (net.neoforged.neoforge.event.server.ServerStoppedEvent event) ->
-                top.skyeyefast.mchjong.stats.StatisticsServer.stop(event.getServer()));
+            (net.neoforged.neoforge.event.server.ServerStoppedEvent event) -> {
+                top.skyeyefast.mchjong.config.ServerPresets.stop();
+                top.skyeyefast.mchjong.world.BotServiceClient.stop();
+                top.skyeyefast.mchjong.stats.StatisticsServer.stop(event.getServer());
+            });
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
             (net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) -> {
                 if (event.getEntity() instanceof ServerPlayer player) {
@@ -140,7 +145,7 @@ public final class MchjongNeoForge {
     }
 
     private void payloads(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("22");
+        var registrar = event.registrar("23");
         registrar.playToServer(BotAdviceRequest.TYPE, BotAdviceRequest.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) BotAdviceNetworking.receive(player, payload);
         });
@@ -216,6 +221,12 @@ public final class MchjongNeoForge {
                 if (payload.kind().statistics()) top.skyeyefast.mchjong.client.ClientStatistics.receive(payload);
                 else top.skyeyefast.mchjong.client.ClientReplays.receive(payload);
             });
+        registrar.playToServer(top.skyeyefast.mchjong.network.PresetRequestPayload.TYPE, top.skyeyefast.mchjong.network.PresetRequestPayload.CODEC,
+            (payload, context) -> {
+                if (context.player() instanceof ServerPlayer player) top.skyeyefast.mchjong.config.ServerPresets.request(player, payload);
+            });
+        registrar.playToClient(top.skyeyefast.mchjong.network.PresetManifestPayload.TYPE, top.skyeyefast.mchjong.network.PresetManifestPayload.CODEC,
+            (payload, context) -> top.skyeyefast.mchjong.client.TileFacePresets.receive(payload));
         registrar.playToClient(top.skyeyefast.mchjong.network.PresetBundlePayload.TYPE, top.skyeyefast.mchjong.network.PresetBundlePayload.CODEC,
             (payload, context) -> top.skyeyefast.mchjong.client.TileFacePresets.receive(payload));
         registrar.playToClient(top.skyeyefast.mchjong.network.StickAppearancePayload.TYPE, top.skyeyefast.mchjong.network.StickAppearancePayload.CODEC,

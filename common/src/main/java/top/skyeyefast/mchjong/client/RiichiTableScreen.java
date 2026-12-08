@@ -4,6 +4,8 @@ import top.skyeyefast.mchjong.text.CountedText;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -15,6 +17,7 @@ import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.network.PayloadPackets;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
+import top.skyeyefast.mchjong.engine.ExternalBot;
 import top.skyeyefast.mchjong.engine.RiichiAction;
 import top.skyeyefast.mchjong.engine.SettlementTiming;
 import top.skyeyefast.mchjong.engine.RiichiView;
@@ -22,6 +25,8 @@ import top.skyeyefast.mchjong.engine.RiichiRoomSettings;
 import top.skyeyefast.mchjong.engine.TableRoomView;
 import top.skyeyefast.mchjong.item.TileFacePreset;
 import top.skyeyefast.mchjong.engine.Tile;
+import top.skyeyefast.mchjong.network.BotAdviceReply;
+import top.skyeyefast.mchjong.network.BotAdviceRequest;
 import top.skyeyefast.mchjong.network.RiichiActionPayload;
 import top.skyeyefast.mchjong.network.RiichiControlPayload;
 import top.skyeyefast.mchjong.network.TableSessionControlPayload;
@@ -42,6 +47,14 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     private List<RiichiTableScene.Piece> settledScene = List.of();
     private List<RiichiAnimation.Frame> settledFrames = List.of();
     private final RiichiDecision decision = new RiichiDecision();
+    private AdviceDecision requestedAdvice;
+    private CompletableFuture<BotAdviceReply> pendingAdvice;
+    private int advisedAction = -1;
+    private boolean adviceFailed;
+    private MahjongButton adviceButton;
+    private AbstractWidget advisedButton;
+
+    private record AdviceDecision(UUID tableId, UUID incarnation, long decision) {}
     private boolean choosingRiichi;
     private int selectedTile = Tile.ABSENT;
     private int hoveredTile = Tile.ABSENT;
@@ -108,6 +121,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     @Override public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {}
     @Override public void removed() {
         lobby.dropdown().dismiss();
+        clearAdvice();
         presentation.clearInput();
         handDrag = null;
     }
@@ -243,11 +257,76 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         if (handDrag != null && (view == null || !handDrag.tableId().equals(view.tableId())
             || handDrag.decision() != view.decision()
             || !view.seats().get(view.viewerSeat()).hand().contains(handDragTile))) handDrag = null;
+        AdviceDecision currentAdvice = adviceDecision(view);
+        if (requestedAdvice != null && !requestedAdvice.equals(currentAdvice)) {
+            clearAdvice();
+            requestedAdvice = null;
+        } else if (requestedAdvice != null && adviceBot(view) == null) {
+            clearAdvice();
+        }
         if (decision.receive(view)) {
+            clearAdvice();
             selectedTile = lastClickedTile = hoveredTile = Tile.ABSENT;
             hints.clear();
             choosingRiichi = false;
         }
+    }
+
+    private AdviceDecision adviceDecision(RiichiView view) {
+        var room = room();
+        return view == null || room == null ? null : new AdviceDecision(view.tableId(), room.incarnation(), view.decision());
+    }
+
+    private ExternalBot adviceBot(RiichiView view) {
+        var service = botService();
+        if (service == null || !service.adviceEnabled() || !service.advicePositionReady()
+            || view == null || view.viewerSeat() < 0 || view.actions().isEmpty() || view.exitVote() != null
+            || view.seats().get(view.viewerSeat()).bot()) return null;
+        return view.externalBots().stream().filter(bot -> bot.supports(view.rules())).findFirst().orElse(null);
+    }
+
+    private boolean showingAdvice() { return pendingAdvice != null || advisedAction >= 0; }
+
+    private void clearAdvice() {
+        var pending = pendingAdvice;
+        pendingAdvice = null;
+        if (pending != null) pending.cancel(false);
+        advisedAction = -1;
+        advisedButton = null;
+        adviceFailed = false;
+    }
+
+    private void toggleAdvice() {
+        if (showingAdvice()) {
+            clearAdvice();
+            lastRevision = -1;
+            return;
+        }
+        var view = view();
+        var bot = adviceBot(view);
+        var key = adviceDecision(view);
+        if (bot == null || key == null || key.equals(requestedAdvice) || decision.pending() || dealing()) return;
+        requestedAdvice = key;
+        var future = ClientBotAdvice.request(new BotAdviceRequest(UUID.randomUUID(), pos,
+            key.tableId(), key.incarnation(), key.decision(), bot.id()));
+        pendingAdvice = future;
+        lastRevision = -1;
+        future.whenComplete((reply, failure) -> {
+            if (pendingAdvice != future) return;
+            pendingAdvice = null;
+            var current = view();
+            if (key.equals(adviceDecision(current)) && view.actions().equals(current.actions()) && adviceBot(current) != null) {
+                if (failure == null && reply.kind() == BotAdviceReply.Kind.ACTION
+                    && reply.actionIndex() >= 0 && reply.actionIndex() < current.actions().size()) advisedAction = reply.actionIndex();
+                else adviceFailed = true;
+            }
+            lastRevision = -1;
+        });
+    }
+
+    private RiichiAction advisedAction(RiichiView view) {
+        return advisedAction >= 0 && advisedAction < view.actions().size() && requestedAdvice.equals(adviceDecision(view))
+            ? view.actions().get(advisedAction) : null;
     }
 
     public static Component roundName(RiichiView view) {
@@ -267,6 +346,9 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         if (!pos.equals(table) || view == null || view.exitVote() != null || results != null) return 0;
         boolean highlights = TableSettings.get().highlightTiles;
         if (piece.area() == RiichiTableScene.Area.HAND && piece.seat() == view.viewerSeat()) {
+            var advice = advisedAction(view);
+            if (advice != null && (advice.type() == RiichiAction.Type.DISCARD || advice.type() == RiichiAction.Type.RIICHI)
+                && advice.tiles().contains(piece.tile())) return MahjongUi.ACCENT;
             if (piece.tile() >= 0 && (piece.tile() == selectedTile || highlights && piece.tile() == hoveredTile))
                 return MahjongUi.ACCENT;
             if (highlights && choosingRiichi && tileAction(view, piece.tile(), RiichiAction.Type.RIICHI) >= 0) return MahjongUi.POSITIVE;
@@ -313,10 +395,13 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
 
     private void rebuild() {
         boolean hintFocus = getFocused() == hints;
+        boolean adviceFocus = adviceButton != null && getFocused() == adviceButton;
         int automationFocus = automation.focusedIndex(getFocused());
         clearWidgets();
         callouts.clear();
         decisionButtons.clear();
+        adviceButton = null;
+        advisedButton = null;
         turnClock.visible = false;
         privateHandBounds = null;
         TableRoomView room = room();
@@ -395,7 +480,9 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             choices.add(i);
         }
         boolean riichi = view.actions().stream().anyMatch(action -> action.type() == RiichiAction.Type.RIICHI);
-        int count = choices.size() + (riichi ? 1 : 0);
+        boolean offerAdvice = adviceBot(view) != null;
+        Component adviceLabel = Component.translatable("ui.mchjong.bot_advice");
+        int count = choices.size() + (riichi ? 1 : 0) + (offerAdvice ? 1 : 0);
         boolean compactActions = immersive() && !TableResults.available(view);
         int columns, boxWidth, rows, startX, buttonHeight, buttonGap;
         if (compactActions) {
@@ -404,7 +491,13 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             columns = Math.max(1, count);
             rows = 1;
             buttonGap = Math.round(4 * unit);
-            boxWidth = Math.clamp((layoutWidth * 3 / 5 - (columns - 1) * buttonGap) / columns, Math.round(40 * unit), Math.round(76 * unit));
+            int minWidth = Math.round(40 * unit);
+            if (offerAdvice) {
+                int labelWidth = (int) Math.ceil(font.width(adviceLabel) * unit) + MahjongButton.CAPTION_PADDING;
+                int maxWidth = (layoutWidth - Math.round(16 * unit) - (columns - 1) * buttonGap) / columns;
+                minWidth = Math.max(minWidth, Math.min(Math.min(labelWidth, maxWidth), Math.round(76 * unit)));
+            }
+            boxWidth = Math.clamp((layoutWidth * 3 / 5 - (columns - 1) * buttonGap) / columns, minWidth, Math.round(76 * unit));
             buttonHeight = Math.round(18 * unit);
             int stripWidth = columns * boxWidth + (columns - 1) * buttonGap;
             startX = layoutWidth - stripWidth - Math.round(8 * unit);
@@ -424,9 +517,21 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             hand == null ? layoutHeight - 112 : hand.top() - 24, layoutHeight, true).table(pos);
         actionHeight = count == 0 ? 0 : rows * (buttonHeight + buttonGap) - buttonGap;
         int slot = 0;
+        if (offerAdvice) {
+            adviceButton = MahjongButton.create(adviceLabel, ignored -> toggleAdvice())
+                .bounds(startX, actionTop, boxWidth, buttonHeight).build();
+            adviceButton.selected(showingAdvice());
+            if (adviceFailed) adviceButton.setTooltip(Tooltip.create(Component.translatable("ui.mchjong.bot_advice_unavailable")));
+            addRenderableWidget(adviceButton);
+            decisionButtons.add(adviceButton);
+            slot++;
+        }
         if (riichi) {
             var button = MahjongButton.create(Component.translatable(choosingRiichi ? "ui.mchjong.cancel_riichi" : "action.mchjong.riichi"),
-                ignored -> toggleRiichi()).bounds(startX, actionTop, boxWidth, buttonHeight).build();
+                ignored -> toggleRiichi()).bounds(startX + slot % columns * (boxWidth + buttonGap),
+                    actionTop + slot / columns * (buttonHeight + buttonGap), boxWidth, buttonHeight).build();
+            var advice = advisedAction(view);
+            if (!choosingRiichi && advice != null && advice.type() == RiichiAction.Type.RIICHI) advisedButton = button;
             addRenderableWidget(button);
             decisionButtons.add(button);
             slot++;
@@ -440,6 +545,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
                 () -> send(snapshot, index));
             addRenderableWidget(button);
             callouts.add(button);
+            if (index == advisedAction) advisedButton = button;
             decisionButtons.add(button);
             slot++;
         }
@@ -484,6 +590,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         if (immersive()) for (var child : children())
             if (child instanceof MahjongButton button) button.textScale(TableCanvas.interfaceScale(true));
         if (hintFocus && hints.visible) setFocused(hints);
+        if (adviceFocus && adviceButton != null) setFocused(adviceButton);
     }
 
     private void prepareImmersiveMotion(RiichiView previous, RiichiView next, int handHeight, int oldSelected, int oldHovered) {
@@ -658,6 +765,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         if (dealing() || TableResults.available(snapshot) && settlement != null && Util.getMillis() - settlement.started() < 500
             || minecraft.getConnection() == null) return;
         if (!decision.submit(snapshot, index)) return;
+        clearAdvice();
         minecraft.getConnection().send(PayloadPackets.serverbound(new RiichiActionPayload(pos, snapshot.tableId(), snapshot.decision(), index)));
         callouts.forEach(button -> button.active = false);
         selectedTile = lastClickedTile = Tile.ABSENT;
@@ -844,6 +952,10 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         boolean inputEnabled = !decision.pending() && !dealing()
             && (settlement == null || Util.getMillis() - settlement.started() >= 500);
         callouts.forEach(button -> button.active = inputEnabled);
+        if (adviceButton != null) {
+            adviceButton.active = showingAdvice() || inputEnabled && requestedAdvice == null;
+            adviceButton.selected(showingAdvice());
+        }
         for (CalloutButton button : callouts) {
             boolean guide = settings.guideLines == TableSettings.GuideLines.ALWAYS
                 || settings.guideLines == TableSettings.GuideLines.HOVER && button.isHoveredOrFocused();
@@ -888,6 +1000,8 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         informationTooltip = information.tooltip(drawMouseX, drawMouseY);
         if (results != null) new ResultFrame(layoutWidth, layoutHeight, TableCanvas.interfaceScale(immersive())).paint(graphics, settlement.page());
         super.render(graphics, drawMouseX, drawMouseY, partialTick);
+        if (advisedButton != null) graphics.renderOutline(advisedButton.getX(), advisedButton.getY(),
+            advisedButton.getWidth(), advisedButton.getHeight(), MahjongUi.ACCENT);
         renderStatuses(graphics, view);
         if (informationTooltip != null && !overWidget(drawMouseX, drawMouseY)) {
             graphics.pose().pushPose();
@@ -1167,6 +1281,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
                 return true;
             }
             int tile = pick(mouseX, mouseY);
+            if (tile >= 0) clearAdvice();
             if (tile >= 0 && choosingRiichi) {
                 RiichiView snapshot = view();
                 int action = tileAction(snapshot, tile, RiichiAction.Type.RIICHI);
@@ -1300,7 +1415,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     @Override public boolean keyPressed(int key, int scanCode, int modifiers) {
         if (key == GLFW.GLFW_KEY_ESCAPE && lobby.dropdown().dismiss()) return true;
         if (key == GLFW.GLFW_KEY_ESCAPE && handlingDrag != null) { cancelHandling(); return true; }
-        if (key == GLFW.GLFW_KEY_ESCAPE && (handDrag != null || choosingRiichi || selectedTile >= 0)) {
+        if (key == GLFW.GLFW_KEY_ESCAPE && (handDrag != null || choosingRiichi || selectedTile >= 0 || showingAdvice())) {
             cancelSelection();
             return true;
         }
@@ -1320,6 +1435,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
 
     private void toggleRiichi() {
         if (decision.pending() || dealing()) return;
+        if (choosingRiichi) clearAdvice();
         choosingRiichi = !choosingRiichi;
         selectedTile = lastClickedTile = Tile.ABSENT;
         rebuild();
@@ -1335,6 +1451,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     }
 
     private void cancelSelection() {
+        clearAdvice();
         handDrag = null;
         handDragTile = Tile.ABSENT;
         handDragMoved = false;

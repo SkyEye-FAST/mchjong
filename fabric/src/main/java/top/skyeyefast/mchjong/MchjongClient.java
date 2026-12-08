@@ -78,6 +78,8 @@ public final class MchjongClient implements ClientModInitializer {
                 if (payload.kind().statistics()) top.skyeyefast.mchjong.client.ClientStatistics.receive(payload);
                 else top.skyeyefast.mchjong.client.ClientReplays.receive(payload);
             }));
+        ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.PresetManifestPayload.TYPE,
+            (payload, context) -> context.client().execute(() -> top.skyeyefast.mchjong.client.TileFacePresets.receive(payload)));
         ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.PresetBundlePayload.TYPE,
             (payload, context) -> context.client().execute(() -> top.skyeyefast.mchjong.client.TileFacePresets.receive(payload)));
         ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.StickAppearancePayload.TYPE,

@@ -203,14 +203,18 @@ in the Minecraft server directory:
 {"endpoint": "http://127.0.0.1:8791", "timeout_ms": 10000}
 ```
 
-Replace the endpoint with the service's address and restart the Minecraft server.
+Replace the endpoint with the service's address and run `/mchjong bot reload`
+or `/mchjong world reload` with operator permission.
 Discovered opponents appear in automatic-table rooms whose player count and
 rule preset they support. Keep the default scoring-award selection for these
 opponents. If the service fails, the room displays an error and the affected
-opponent waits rather than being replaced by a built-in opponent.
+opponent waits rather than being replaced by a built-in opponent. If discovery
+fails because the service is unavailable, the server retries automatically.
 
-Set `"advice": true` in the same file to let seated players request advice from
-compatible service bots through a client add-on. The option defaults to false.
+Set `"advice": true` in the same file to enable the Bot Advice control for seated
+players when a compatible service bot is available. During an eligible decision,
+select Bot Advice to highlight the recommended tile or action. The option defaults
+to false.
 
 ## Replays
 
