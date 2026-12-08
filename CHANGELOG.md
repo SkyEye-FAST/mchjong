@@ -7,6 +7,29 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- Add configurable key bindings (`V` to toggle view, `X` to pass, plus optional auto-win/no-calls/auto-discard bindings), dynamic shortcut tooltips, a Key Binds button in Personal Settings, and arrow-key/`Enter` hand tile selection at live mahjong tables.
+- Add client-side saved room rule templates for Riichi, Sichuan, Taiwan and Hong Kong mahjong room settings.
+- Add an exact-change quick-pay helper to point-stick and scoring-card drawers, and a quick-fill button to transfer matching mahjong tiles from player inventory into a mahjong box.
+- Add turn-clock countdown ticks, recorded voice callouts and client-side manual hand sorting with drag reordering to Chinese mahjong tables.
+- Add keyboard shortcuts and a tile-face preset selector to the replay viewer, variant and completion filters to the replay browser, and local browsing for exported native replay files.
+- Add a Bot Advice control that highlights a compatible external bot's recommended tile or action in Riichi mahjong.
+- Add `/mchjong bot reload` and reload the Bot Service configuration with `/mchjong world reload`.
+- Add the plum blossom, ancient coin, double lozenge, key fret and diamond tile backs, and the ivory, red lacquer, black lacquer, jade and copper chain riichi sticks to the built-in presets.
+- Add dropdown choices to `RoomLobby.Option` in the Variant API.
+- Enable Touhou Little Maid companions and the `debug companions` command in all six built-in variants.
+- Add `TableSession.canAddCompanion()`, `changeTableMode()` and `restoreManualTimeout()` to the Variant API, and implement manual timeout configuration in the base session.
+
+### Changed
+
+- Use each variant's matching regional tile-face preset by default when opening a replay.
+- Reload shared preset archives in the background and download only categories the client has not cached.
+- Retry Bot Service discovery after temporary failures, with delays capped at one minute.
+- Draw interface panels, buttons, receipts and seals with felt, wood, bone, jade, brass, lacquer and paper textures, and show the point changes of a hand as player plaques at their seats over the table, with arrows from each payer to the receiver.
+- Choose presets, hand visibility, panel text, statistics variants, leaderboard categories and other single values from dropdown lists instead of separate screens or rows of tabs, and keep panel contents clear of the frame.
+- Set hand visibility and open hands for Riichi mahjong rooms in the room settings instead of a separate hand display screen.
+
 ## [0.12.1] - 2026-12-05
 
 ### Added

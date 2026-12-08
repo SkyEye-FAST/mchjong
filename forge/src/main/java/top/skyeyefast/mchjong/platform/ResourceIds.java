@@ -6,6 +6,6 @@ import net.minecraft.resources.ResourceLocation;
 public final class ResourceIds {
     private ResourceIds() {}
 
-    public static ResourceLocation of(String value) { return ResourceLocation.parse(value); }
-    public static ResourceLocation of(String namespace, String path) { return ResourceLocation.fromNamespaceAndPath(namespace, path); }
+    public static ResourceLocation of(String value) { return new ResourceLocation(value); }
+    public static ResourceLocation of(String namespace, String path) { return new ResourceLocation(namespace, path); }
 }

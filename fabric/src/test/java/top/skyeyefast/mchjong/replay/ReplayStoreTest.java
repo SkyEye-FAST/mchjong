@@ -237,6 +237,9 @@ class ReplayStoreTest {
         assertTrue(store.list(owner, 0, "no such player", false).matches().isEmpty());
         assertThrows(IllegalArgumentException.class, () -> store.list(owner, 0, "x".repeat(81), false));
         assertThrows(IllegalArgumentException.class, () -> store.list(owner, 100_001, "", true));
+        assertEquals(2, store.list(owner, 1, "Owner", true, "riichi", ReplayMatch.CompletionFilter.ONGOING).matches().size());
+        assertTrue(store.list(owner, 0, "", false, "riichi", ReplayMatch.CompletionFilter.FINISHED).matches().isEmpty());
+        assertTrue(store.list(owner, 0, "", false, "sichuan", ReplayMatch.CompletionFilter.ALL).matches().isEmpty());
     }
 
     @Test void failedWritesAndOversizedOrCorruptReadsAreReported() throws Exception {
@@ -283,6 +286,9 @@ class ReplayStoreTest {
         store.save(match);
         var index = store.list(owner, 0, "Owner", false);
         assertEquals(List.of(match.header()), index.matches());
+        assertEquals(1, store.list(owner, 0, "Owner", false, "sichuan", ReplayMatch.CompletionFilter.FINISHED).matches().size());
+        assertTrue(store.list(owner, 0, "Owner", false, "sichuan", ReplayMatch.CompletionFilter.ONGOING).matches().isEmpty());
+        assertTrue(store.list(owner, 0, "Owner", false, "riichi", ReplayMatch.CompletionFilter.ALL).matches().isEmpty());
         assertEquals(MahjongVariant.SICHUAN, index.matches().getFirst().variant());
         assertEquals(game.scores().stream().map(Integer::doubleValue).toList(), index.matches().getFirst().finalScores());
         assertEquals(match, store.load(owner, match.id()));

@@ -53,7 +53,10 @@ public class Mchjong implements ModInitializer {
                 }
             });
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(
-            top.skyeyefast.mchjong.config.ServerPresets::tick);
+            server -> {
+                top.skyeyefast.mchjong.config.ServerPresets.tick(server);
+                top.skyeyefast.mchjong.world.BotServiceClient.tick();
+            });
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTING.register(server -> {
             top.skyeyefast.mchjong.world.WorldSettings.of(server);
             top.skyeyefast.mchjong.stats.StatisticsServer.start(server);
@@ -61,7 +64,11 @@ public class Mchjong implements ModInitializer {
             top.skyeyefast.mchjong.world.BotServiceClient.load(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
         });
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(
-            top.skyeyefast.mchjong.stats.StatisticsServer::stop);
+            server -> {
+                top.skyeyefast.mchjong.config.ServerPresets.stop();
+                top.skyeyefast.mchjong.world.BotServiceClient.stop();
+                top.skyeyefast.mchjong.stats.StatisticsServer.stop(server);
+            });
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             VariantListPayload.send(handler.player);
             top.skyeyefast.mchjong.config.ServerPresets.send(handler.player);
@@ -170,6 +177,11 @@ public class Mchjong implements ModInitializer {
             var payload = BotAdviceRequest.decode(buffer);
             server.execute(() -> BotAdviceNetworking.receive(player, payload));
         });
+        ServerPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.PresetRequestPayload.TYPE,
+            (server, player, handler, buffer, sender) -> {
+                var payload = top.skyeyefast.mchjong.network.PresetRequestPayload.decode(buffer);
+                server.execute(() -> top.skyeyefast.mchjong.config.ServerPresets.request(player, payload));
+            });
         LOGGER.info("Initializing {} for Fabric", MOD_ID);
     }
 }

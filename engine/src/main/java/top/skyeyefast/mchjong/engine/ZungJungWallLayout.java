@@ -37,8 +37,7 @@ public final class ZungJungWallLayout {
         return drawSlot(opening, SLOTS - 2 - 2 * (offset / 2) + offset % 2);
     }
 
-    public static int packetSize(int packet) { return packet < 12 ? 4 : packet == 12 ? 2 : 1; }
-    static int packetOffset(int packet) { return packet < 13 ? packet * 4 : 50 + packet - 13; }
+    public static int packetSize(int packet) { return ManualHandling.thirteenTilePacketSize(packet); }
 
     public static List<Take> initialDeal(ZungJungOpening opening) {
         var result = new ArrayList<Take>(DEALT_TILES);

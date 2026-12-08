@@ -111,7 +111,6 @@ test {
 sourceSets.main {
     java.srcDir '../common/src/main/java'
     resources.srcDir '../common/src/main/resources'
-    resources.srcDir rootProject.file('art/generated/assets')
     resources.srcDir rootProject.layout.buildDirectory.dir('generated/data')
     resources.srcDir rootProject.layout.buildDirectory.dir('generated/create-fabric')
 }
@@ -139,8 +138,7 @@ tasks.register('generatePonder', JavaExec) {
 processResources {
     with rootProject.tileFaceResources
     from tasks.named('generatePonder')
-    dependsOn ':art:generateData', ':art:generateCreateFabricData', 'generatePonder'
-    mustRunAfter ':art:generateAssets'
+    dependsOn ':datagen:generateData', ':datagen:generateCreateFabricData', 'generatePonder'
     def properties = [
         version: project.version,
         minecraft_version: minecraft_version,
@@ -170,8 +168,7 @@ tasks.withType(JavaCompile).configureEach {
 
 tasks.named('sourcesJar') {
     with rootProject.tileFaceResources
-    dependsOn ':art:generateData', ':art:generateCreateFabricData'
-    mustRunAfter ':art:generateAssets'
+    dependsOn ':datagen:generateData', ':datagen:generateCreateFabricData'
     from tasks.named('generatePonder')
 }
 jar { from(rootProject.file('LICENSE')) }

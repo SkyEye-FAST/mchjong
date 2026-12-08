@@ -110,7 +110,11 @@ final class ZungJungTableAdapter {
             TableAudio.tiles(effects, old.river().size(), next.river().size(), old.drawn(), next.drawn(),
                 old.hand().size(), next.hand().size(), old.melds(), next.melds());
         }
-        if (before.result() == null && after.result() != null) effects.add("score_reveal");
+        if (before.result() == null && after.result() != null) {
+            var win = after.result().win();
+            effects.add(win == null ? "draw_end" : win.fromSeat() < 0 ? "tsumo" : "ron");
+            effects.add("score_reveal");
+        }
         return List.copyOf(effects);
     }
 

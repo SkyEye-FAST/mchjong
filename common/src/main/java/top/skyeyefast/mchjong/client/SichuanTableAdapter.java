@@ -107,7 +107,8 @@ final class SichuanTableAdapter {
                                    List<Integer> scores, int viewer, int dealer, List<TableParticipant> participants) {
         var seats = IntStream.range(0, 4).mapToObj(i -> {
             var s = players.get(i); var p = participants.get(i);
-            return new Seat(scores.get(i), s.hand(), s.melds(), true, Component.literal(p.name()), p.id() != null, p.bot(), p.entityBot(),
+            var name = p.entityBot() ? RoomMembers.name(p.name()) : Component.literal(p.name());
+            return new Seat(scores.get(i), s.hand(), s.melds(), true, name, p.id() != null, p.bot(), p.entityBot(),
                 result.exhaustive() ? Component.translatable("sichuan.mchjong.draw." + result.drawStatus().get(i).name().toLowerCase(Locale.ROOT))
                     : status(s), MahjongVariant.SICHUAN);
         }).toList();
@@ -154,7 +155,10 @@ final class SichuanTableAdapter {
         }
         if (after.winners().size() > before.winners().size())
             effects.add(after.winners().get(before.winners().size()).selfDraw() ? "tsumo" : "ron");
-        if (before.result() == null && after.result() != null) effects.add("score_reveal");
+        if (before.result() == null && after.result() != null) {
+            if (after.result().exhaustive()) effects.add("draw_end");
+            effects.add("score_reveal");
+        }
         return List.copyOf(effects);
     }
 

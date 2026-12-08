@@ -566,7 +566,7 @@ class TaiwanGame private constructor(
             || stage == TaiwanGameState.Manual.Stage.PLAY && origin != TaiwanWinContext.DrawOrigin.ORDINARY
         val source = if (count == 0) -1 else if (replacement) wall.nextReplacementSlot() else wall.nextDrawSlot()
         val dice = if (rolled) opening.dice else listOf(0, 0, 0)
-        return ManualHandlingView(handling.builtWalls, source, count, dice[0], dice[1], dice[2], handling.diceHeld)
+        return handling.view(source, count, dice[0], dice[1], dice[2])
     }
 
     companion object {

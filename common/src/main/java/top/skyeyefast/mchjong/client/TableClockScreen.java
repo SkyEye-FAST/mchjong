@@ -13,6 +13,7 @@ import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 /** The host edits server-owned lobby settings, not a client-side timeout. */
 public final class TableClockScreen extends Screen implements TableChildScreen {
+    private static final int PANEL_HEIGHT = 180;
     private final Screen parent;
     private final BlockPos pos;
     private final TimeControl initial;
@@ -38,7 +39,8 @@ public final class TableClockScreen extends Screen implements TableChildScreen {
         String reserveValue = reserve == null ? Integer.toString(initial.reserveSeconds()) : reserve.getValue();
         String moveValue = move == null ? Integer.toString(initial.moveSeconds()) : move.getValue();
         int left = width / 2 - 100;
-        top = (height - 174) / 2;
+        top = (height - PANEL_HEIGHT) / 2;
+        int footer = top + PANEL_HEIGHT - MahjongUi.INSET - 20;
         reserve = field(left, top + 48, "ui.mchjong.reserve_time", reserveValue);
         move = field(left, top + 94, "ui.mchjong.move_time", moveValue);
         apply = addRenderableWidget(MahjongButton.create(Component.translatable("gui.done"), ignored -> {
@@ -51,9 +53,9 @@ public final class TableClockScreen extends Screen implements TableChildScreen {
                     room.incarnation(), room.decision(), room.variant(), control)));
                 onClose();
             }
-        }).bounds(left, top + 148, 96, 20).build().primary());
+        }).bounds(left, footer, 96, 20).build().primary());
         addRenderableWidget(MahjongButton.create(Component.translatable("gui.cancel"), ignored -> onClose())
-            .bounds(left + 104, top + 148, 96, 20).build());
+            .bounds(left + 104, footer, 96, 20).build());
     }
     private EditBox field(int x, int y, String key, String value) {
         var box = new MahjongEditBox(font, x, y, 200, 20, Component.translatable(key));
@@ -67,8 +69,8 @@ public final class TableClockScreen extends Screen implements TableChildScreen {
         catch (IllegalArgumentException failure) { return null; }
     }
     @Override public void render(GuiGraphics graphics, int x, int y, float partialTick) {
-        MahjongUi.panel(graphics, width / 2 - 110, top, 220, 174);
-        MahjongUi.text(graphics, font, title, width / 2 - 100, top + 12, 200, MahjongUi.TEXT, false);
+        MahjongUi.panel(graphics, width / 2 - 100 - MahjongUi.INSET, top, 200 + 2 * MahjongUi.INSET, PANEL_HEIGHT);
+        MahjongUi.text(graphics, font, title, width / 2 - 100, top + MahjongUi.INSET, 200, MahjongUi.TEXT, false);
         graphics.drawString(font, Component.translatable("ui.mchjong.reserve_time"), width / 2 - 100, top + 34, MahjongUi.MUTED);
         graphics.drawString(font, Component.translatable("ui.mchjong.move_time"), width / 2 - 100, top + 80, MahjongUi.MUTED);
         apply.active = control() != null;

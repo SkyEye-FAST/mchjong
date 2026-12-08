@@ -60,9 +60,13 @@ public interface ChineseClientDefinition extends ClientVariantDefinition {
     @Override default void renderWorld(MahjongTableBlockEntity table, PoseStack pose, MultiBufferSource buffers, int light) {
         var state = snapshot(table);
         if (state == null || state.model() == null || state.deck() == null) return;
+        var room = table.clientRoom();
+        var model = state.controls() != null && room != null
+            ? ChineseHandOrder.of(table).apply(state.model(), room.tableId(), room.incarnation(), state.controls().handNumber())
+            : state.model();
         var screen = worldTableScreen(Minecraft.getInstance().screen);
         var active = screen != null && screen.tablePos().equals(table.getBlockPos()) ? screen : null;
-        ChineseSceneRenderer.render(state.model(), state.deck(), table, pose, buffers, light,
+        ChineseSceneRenderer.render(model, state.deck(), table, pose, buffers, light,
             piece -> active == null ? 0 : active.highlight(piece),
             piece -> active != null && active.selected(piece),
             piece -> active == null ? Vec3.ZERO : active.handlingOffset(piece));

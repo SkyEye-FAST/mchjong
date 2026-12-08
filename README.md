@@ -52,7 +52,8 @@ back color and design in a single mahjong box. The table selects the tiles it
 needs and leaves spare tiles in storage; two incomplete boxes cannot supply one set.
 
 To make a new set, use a stonecutter to produce blank tiles. Open a held mahjong
-box, put exactly 136 or 144 matching blank tiles into its tile slots, and insert
+box, insert matching blank tiles manually or with Fill Tiles into the 45 tile slots
+(136 or 144 tiles for a complete set), and insert
 Mahjong Dye into the dye slot. Choose a face preset and select Apply. Printing
 produces ordinary fives; use Red Dora Dye on individual fives when your chosen
 Riichi mahjong preset requires red fives. Undo Dye reverses that conversion,
@@ -79,6 +80,8 @@ provide three-player presets. Sichuan mahjong offers MIL SBR 2025 and
 T/TFMJ 01-2024 presets, while Taiwanese mahjong offers Pocket and Southern presets.
 
 Edit match settings in the rule editor and select Apply Rules to save them.
+Riichi, Sichuan, Taiwanese and Hong Kong room rule editors also support saving and
+loading local room rule templates.
 Wait for confirmation before continuing; Cancel discards edits that have not
 been submitted. Invite other players or fill empty seats with computer opponents.
 Once the roster is complete, start seat assignment. Each human player must occupy
@@ -88,17 +91,20 @@ the assigned stool and select Ready.
 
 On ordinary mahjong tables, use the highlighted tiles and dice to shuffle the
 tiles, build the walls, deal the starting hands and draw tiles. Automatic mahjong
-tables perform these steps themselves. During play, click a tile in your hand to
-discard it and use the action buttons for calls and win declarations. At an
+tables perform these steps themselves. During play, click a tile in your hand (or
+select one with the left and right arrow keys and press Enter) to discard it, use
+the action buttons (or X to pass) for calls and win declarations, and turn off Auto
+Sort to drag hand tiles into a custom order. At an
 ordinary mahjong table, transfer physical point sticks or scoring cards through
 the side drawers after each hand, using the result screen's point changes as the
-payment reference. Each player who pays with scoring cards starts with 500 points
+payment reference (or the drawer's Pay Exact helper when exact denominations are
+available). Each player who pays with scoring cards starts with 500 points
 in cards and one reserve debt card. The drawer reference is 500 plus the game
 score. A debt card counts as -500 points outside the reserve slot. Players settle
 by hand; the server does not move or verify payments. When the match ends,
 drawers return to their starting contents.
 
-The view button switches between seated and immersive play. In seated view,
+The view button (default key `V`) switches between seated and immersive play; optional key bindings for Auto Win, No Calls and Auto Discard can also be configured in Minecraft's controls menu. In seated view,
 drag with the right mouse button to adjust the camera and scroll the mouse
 wheel to change its distance. Personal Settings lets you choose single- or
 double-click discards and adjust your display and audio preferences.
@@ -167,7 +173,7 @@ running server and reset on restart.
 | `clock <true\|false>` | Enable or suspend turn-clock countdowns. |
 | `unattended <true\|false>` | Continue loaded matches when no human is seated. Human seats need autoplay or another legal response to advance. |
 | `seat <player> <pos> [seat]` | Seat an online player, including a Carpet fake player, at a table in the same dimension. Use a world direction or a stool index. Omit the selector for the first free stool or the player's assigned stool. |
-| `companions <pos> <owner> [count]` | Create and seat up to three Touhou Little Maid companions owned by the seated player in a Riichi mahjong lobby. Omit the count to fill all free stools. |
+| `companions <pos> <owner> [count]` | Create and seat up to three Touhou Little Maid companions owned by the seated player in a mahjong lobby. Omit the count to fill all free stools. |
 | `start <pos> [variant] [preset]` | Start a match from the lobby without moving seated participants. The server assigns winds by stool index and fills the other seats with built-in computer players. |
 | `botmatch <pos> <variant> [preset]` | Replace the room at a loaded, equipped table and start four built-in computer players. These matches run without seated humans and use the table's normal dealing actions. |
 | `seed <long\|off>` | Set the shuffle seed for subsequent walls. Use the same seed, tile stock and hand number to repeat a shuffle. |
@@ -203,19 +209,26 @@ in the Minecraft server directory:
 {"endpoint": "http://127.0.0.1:8791", "timeout_ms": 10000}
 ```
 
-Replace the endpoint with the service's address and restart the Minecraft server.
+Replace the endpoint with the service's address and run `/mchjong bot reload`
+or `/mchjong world reload` with operator permission.
 Discovered opponents appear in automatic-table rooms whose player count and
 rule preset they support. Keep the default scoring-award selection for these
 opponents. If the service fails, the room displays an error and the affected
-opponent waits rather than being replaced by a built-in opponent.
+opponent waits rather than being replaced by a built-in opponent. If discovery
+fails because the service is unavailable, the server retries automatically.
 
-Set `"advice": true` in the same file to let seated players request advice from
-compatible service bots through a client add-on. The option defaults to false.
+Set `"advice": true` in the same file to enable the Bot Advice control for seated
+players when a compatible service bot is available. During an eligible decision,
+select Bot Advice to highlight the recommended tile or action. The option defaults
+to false.
 
 ## Replays
 
 Open Replays at the table or run `/mchjong replays` to browse matches in which
-you participated. Select a match, then use the hand selector, timeline and
+you participated, filter by variant or completion status, or switch to local mode
+to open native JSON exports saved under `<game directory>/replays/mchjong/`.
+Select a match, then use the hand selector, timeline, keyboard shortcuts
+(`Space`, arrow keys, `[` and `]`), tile-face preset selector and
 viewpoint control to review its completed hands. Spectators cannot retrieve
 another player's replay, and opening a replay does not pause a live match.
 
@@ -266,8 +279,9 @@ production, printing, dyeing and packing; Fabric installations use Create Fabric
 Ponder provides animated equipment and operation tutorials: hover over a
 supported item and hold the key shown in its tooltip.
 
-Touhou Little Maid adds maid participants; Fabric installations use Touhou
-Little Maid: Orihime. To recruit a maid, select her Mahjong task and sit at an
+Touhou Little Maid adds maid participants to all six built-in variants when the
+server allows companion players. Fabric installations use Touhou Little Maid:
+Orihime. To recruit a maid, select her Mahjong task and sit at an
 equipped table with an empty stool inside her work area during working hours.
 
 Patchouli adds the Mahjong Manual, which is given once when a player first joins

@@ -63,7 +63,8 @@ final class McrTableAdapter {
     }
 
     private static Seat seat(TableBoardState.Seat seat, TableParticipant p, Component status) {
-        return new Seat(seat.points(), seat.hand(), seat.melds(), true, Component.literal(p.name()), p.id() != null,
+        var name = p.entityBot() ? RoomMembers.name(p.name()) : Component.literal(p.name());
+        return new Seat(seat.points(), seat.hand(), seat.melds(), true, name, p.id() != null,
             p.bot(), p.entityBot(), status, seat.variant());
     }
     static TableResultState result(McrView game, List<TableParticipant> participants) { return result(game, participants, game.viewerSeat()); }
@@ -104,7 +105,11 @@ final class McrTableAdapter {
                 old.hand().size(), next.hand().size(), old.melds(), next.melds());
             if (next.flowers().size() > old.flowers().size()) effects.add("tile_call");
         }
-        if (before.result() == null && after.result() != null) effects.add("score_reveal");
+        if (before.result() == null && after.result() != null) {
+            if (after.result() instanceof McrSettlement.Win w) effects.add(w.fromSeat() < 0 ? "tsumo" : "ron");
+            else effects.add("draw_end");
+            effects.add("score_reveal");
+        }
         return List.copyOf(effects);
     }
 

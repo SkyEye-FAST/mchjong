@@ -82,12 +82,12 @@ public final class HongKongGame {
         @Override public int seats() { return 4; }
         @Override public int dealer() { return HongKongGame.this.dealer(); }
         @Override public int turn() { return turn; }
-        @Override public int packetSize(int packet) { return HongKongWallLayout.packetSize(packet); }
+        @Override public int packetSize(int packet) { return ManualHandling.thirteenTilePacketSize(packet); }
         @Override public void phase(ManualHandling.Stage stage) { changePhase(Phase.valueOf(stage.name())); }
         @Override public void shuffled() { wall = new HongKongWall(deal); }
         @Override public void opened() { /* The sealed dice become public when the deal starts. */ }
         @Override public void packet(int seat, int count) {
-            int offset = HongKongWallLayout.packetOffset(handling.packetsTaken());
+            int offset = ManualHandling.thirteenTilePacketOffset(handling.packetsTaken());
             dealPlan.subList(offset, offset + count).forEach(HongKongGame.this::take);
         }
         @Override public void dealt() { beginInitialFlowers(); }
@@ -313,15 +313,15 @@ public final class HongKongGame {
         int count = 0;
         int slot = -1;
         if (phase == Phase.DEAL) {
-            count = HongKongWallLayout.packetSize(handling.packetsTaken());
-            slot = dealPlan.get(HongKongWallLayout.packetOffset(handling.packetsTaken())).slot();
+            count = ManualHandling.thirteenTilePacketSize(handling.packetsTaken());
+            slot = dealPlan.get(ManualHandling.thirteenTilePacketOffset(handling.packetsTaken())).slot();
         } else if (phase == Phase.DRAW && remaining() > 0 && (!dealingFlowers || flowersToReplace > 0)) {
             count = 1;
             slot = wall.nextSlot(replacement);
         }
         var opening = opening();
-        return new ManualHandlingView(handling.builtWalls(), slot, count, opening == null ? 0 : opening.firstDie(),
-            opening == null ? 0 : opening.secondDie(), opening == null ? 0 : opening.thirdDie(), handling.diceHeld());
+        return handling.view(slot, count, opening == null ? 0 : opening.firstDie(),
+            opening == null ? 0 : opening.secondDie(), opening == null ? 0 : opening.thirdDie());
     }
 
     public List<HongKongAction> actions(int seat) { return responded(seat) ? List.of() : choices.get(seat); }

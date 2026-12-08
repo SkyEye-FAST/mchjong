@@ -12,6 +12,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import top.skyeyefast.mchjong.engine.BotPosition;
@@ -36,8 +38,15 @@ public final class BotServiceClient {
         .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES).create();
     private static final HttpClient HTTP = HttpClient.newHttpClient();
     private static volatile Settings settings;
-    private static volatile List<ExternalBot> bots = List.of();
-    private static volatile String discoveryError;
+    private static List<ExternalBot> bots = List.of();
+    private static String discoveryError;
+    private static Path configDirectory;
+    private static CompletableFuture<Settings> configuration;
+    private static CompletableFuture<HttpResponse<String>> discoveryRequest;
+    private static CompletableFuture<List<ExternalBot>> discovery;
+    private static long retryAt;
+    private static int retrySeconds = 10;
+    private Settings seatSettings;
     private final UUID sessionId = UUID.randomUUID();
     private final Pending[] pending = new Pending[4];
     private final long[] failedDecision = new long[4];
@@ -51,12 +60,38 @@ public final class BotServiceClient {
                           int handNumber, int seat, long decision, int actionIndex) {}
     private record Pending(BotPosition position, CompletableFuture<HttpResponse<String>> future) {}
 
-    public static void load(Path configDirectory) {
+    public static void load(Path directory) {
+        configDirectory = directory;
+        reload();
+    }
+
+    public static void reload() {
+        resetDiscovery();
+        if (configDirectory == null) return;
+        Path file = configDirectory.resolve("mchjong/bot-service.json");
+        configuration = CompletableFuture.supplyAsync(() -> readSettings(file));
+    }
+
+    public static void stop() {
+        configDirectory = null;
+        resetDiscovery();
+    }
+
+    private static void resetDiscovery() {
+        if (configuration != null) configuration.cancel(false);
+        if (discovery != null) discovery.cancel(false);
+        if (discoveryRequest != null) discoveryRequest.cancel(true);
+        configuration = null;
+        discovery = null;
+        discoveryRequest = null;
         settings = null;
         bots = List.of();
         discoveryError = null;
-        Path file = configDirectory.resolve("mchjong").resolve("bot-service.json");
-        if (!Files.exists(file)) return;
+        retryAt = 0;
+        retrySeconds = 10;
+    }
+
+    private static Settings readSettings(Path file) {
         try {
             Config config = JSON.fromJson(Files.readString(file), Config.class);
             if (config == null || config.endpoint() == null || config.endpoint().isBlank()
@@ -67,29 +102,56 @@ public final class BotServiceClient {
                 || endpoint.getHost() == null || endpoint.getUserInfo() != null || endpoint.getQuery() != null
                 || endpoint.getFragment() != null)
                 throw new IllegalArgumentException("invalid Bot Service endpoint");
-            settings = new Settings(endpoint, Duration.ofMillis(config.timeoutMs()), config.advice());
-            Settings configured = settings;
-            discoveryError = "discovering";
-            HttpRequest request = HttpRequest.newBuilder(URI.create(endpoint + "/v1/bots"))
-                .timeout(configured.timeout()).GET().build();
-            HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString()).whenComplete((response, failure) -> {
-                if (settings != configured) return;
-                try {
-                    if (failure != null || response.statusCode() != 200)
-                        throw new IllegalStateException("Bot Service discovery failed", failure);
-                    bots = parseBots(response.body());
-                    discoveryError = null;
-                } catch (RuntimeException error) {
-                    bots = List.of();
-                    discoveryError = error.getMessage() != null && error.getMessage().contains("protocol")
-                        ? "incompatible_protocol" : "unavailable";
-                    LOGGER.warn("Bot Service discovery failed", error);
-                }
-            });
-        } catch (IOException | RuntimeException error) {
-            discoveryError = "configuration";
-            LOGGER.warn("Invalid Bot Service configuration {}", file, error);
+            return new Settings(endpoint, Duration.ofMillis(config.timeoutMs()), config.advice());
+        } catch (NoSuchFileException missing) {
+            return null;
+        } catch (IOException failure) {
+            throw new CompletionException(failure);
         }
+    }
+
+    public static void tick() {
+        if (configuration != null && configuration.isDone()) {
+            try {
+                settings = configuration.join();
+                if (settings != null) discover(settings);
+            } catch (RuntimeException failure) {
+                discoveryError = "configuration";
+                LOGGER.warn("Invalid Bot Service configuration in {}", configDirectory, failure);
+            } finally {
+                configuration = null;
+            }
+        }
+        if (discovery != null && discovery.isDone()) {
+            try {
+                bots = discovery.join();
+                discoveryError = null;
+                retrySeconds = 10;
+            } catch (RuntimeException failure) {
+                Throwable cause = failure instanceof CompletionException ? failure.getCause() : failure;
+                discoveryError = cause instanceof IllegalStateException && cause.getMessage() != null && cause.getMessage().contains("protocol")
+                    ? "incompatible_protocol" : "unavailable";
+                retryAt = System.nanoTime() + TimeUnit.SECONDS.toNanos(retrySeconds);
+                retrySeconds = Math.min(60, retrySeconds * 2);
+                LOGGER.warn("Bot Service discovery failed", cause);
+            } finally {
+                discovery = null;
+                discoveryRequest = null;
+            }
+        }
+        if (settings != null && discovery == null && "unavailable".equals(discoveryError)
+            && System.nanoTime() - retryAt >= 0) discover(settings);
+    }
+
+    private static void discover(Settings configured) {
+        discoveryError = "discovering";
+        var request = HttpRequest.newBuilder(URI.create(configured.endpoint() + "/v1/bots"))
+            .timeout(configured.timeout()).GET().build();
+        discoveryRequest = HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString());
+        discovery = discoveryRequest.thenApplyAsync(response -> {
+            if (response.statusCode() != 200) throw new IllegalStateException("HTTP " + response.statusCode());
+            return parseBots(response.body());
+        });
     }
 
     public static List<ExternalBot> parseBots(String body) {
@@ -111,6 +173,7 @@ public final class BotServiceClient {
     }
 
     public static List<ExternalBot> availableBots() { return bots; }
+    private static boolean adviceEnabled() { return settings != null && settings.advice(); }
     public static String requestBody(BotPosition position) { return JSON.toJson(position); }
 
     public static int validatedIndex(BotPosition issued, String body) {
@@ -148,7 +211,15 @@ public final class BotServiceClient {
         HttpRequest request = HttpRequest.newBuilder(URI.create(configured.endpoint() + "/v1/decisions"))
             .timeout(configured.timeout()).header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(requestBody(position))).build();
-        return HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString());
+        var exchange = HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString());
+        var result = exchange.thenApply(response -> {
+            if (settings != configured) throw new IllegalStateException("Bot Service configuration changed");
+            return response;
+        });
+        result.whenComplete((response, failure) -> {
+            if (result.isCancelled()) exchange.cancel(true);
+        });
+        return result;
     }
 
     public static int decisionIndex(BotPosition position, HttpResponse<String> response) {
@@ -173,10 +244,20 @@ public final class BotServiceClient {
             seatErrors.add(id == null ? null : errors[seat] != null ? errors[seat]
                 : bots.stream().noneMatch(bot -> bot.id().equals(id) && bot.supports(game.rules())) ? "unavailable" : null);
         }
-        return new BotServiceState(discoveryError, seatErrors);
+        var hand = game.game();
+        return new BotServiceState(discoveryError, seatErrors, adviceEnabled(),
+            adviceEnabled() && !bots.isEmpty() && hand != null && hand.advicePositionReady());
     }
 
     void tick(RiichiSession session) {
+        if (seatSettings != settings) {
+            seatSettings = settings;
+            for (int seat = 0; seat < pending.length; seat++) {
+                if (pending[seat] != null) pending[seat].future().cancel(true);
+                pending[seat] = null;
+                errors[seat] = null;
+            }
+        }
         RiichiGame game = session.game();
         for (int seat = 0; seat < session.rules().players(); seat++) {
             String selected = session.externalBotId(seat);

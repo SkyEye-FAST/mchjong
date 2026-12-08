@@ -11,17 +11,22 @@ The interface takes its materials from the table itself. Depth comes from these
 materials and from tile thickness, not from staggered or slanted layouts:
 
 - **Panels.** A screen's content sits on felt inside a wooden frame
-  (`MahjongUi.panel`); size a framed panel so its text stays inside the felt.
-  Small overlays over the table, such as the dice or hint pop-ups, are
-  grooves. Fill the window with the panel and let rows and buttons
-  grow into the space, instead of leaving empty felt around small controls. Lay
-  out for the default GUI scale of a 1080p screen (480 x 270) as well as the
-  small viewport described below.
+  (`MahjongUi.panel`). Keep text and controls `MahjongUi.INSET` inside the
+  panel's outer edge on every side, so nothing touches the frame; where the
+  window allows, make room for this margin by widening the panel instead of
+  narrowing its content. Small overlays over the table, such as the dice or
+  hint pop-ups, are grooves. Fill the window with the panel and let rows and
+  buttons grow into the space, instead of leaving empty felt around small
+  controls. Lay out for the default GUI scale of a 1080p screen (480 x 270) as
+  well as the small viewport described below.
 - **Grooves.** A group of related content, such as a roster row, a list or a
   grid of values, sits in a groove cut into the felt (`groove`). The viewer's
   own row is a lacquer-red groove (`ownGroove`). A list that can grow takes the
   space available and scrolls; never size its background to the entries it has
   today.
+- **Plaques.** A player in the standings or the point changes stands on a black
+  lacquer plaque with a brass rim (`plaque`); the viewer's own plaque is
+  lacquer red.
 - **Tiles.** Buttons are tiles lying on the felt, with an ivory face over a
   visible body (`MahjongButton`, `MahjongUi.tile`). Only the one primary action
   of a screen is brass. Destructive actions, such as leaving or dissolving a
@@ -29,6 +34,12 @@ materials and from tile thickness, not from staggered or slanted layouts:
   result pages, the chosen one is turned face up and lifted and the others lie
   face down (`selected`); independent on and off switches are face up when on.
   Rows of a list that lead elsewhere are option rows, not tiles.
+- **Dropdowns.** Choose one value from a list with a dropdown: the button or
+  option row shows the current value and a triangle (`dropdown`), and its list
+  opens beside it with the current value checked (`MahjongDropdown`). Never open
+  a separate screen to pick one value, and use a dropdown instead of a row of
+  tiles when the choices may not fit in one row, such as variants or
+  leaderboard categories.
 - **Text.** Text stands on its own: never give a single word or number its own
   box, fill or chip. Large text is the vanilla font scaled by whole numbers with
   the vanilla drop shadow (`big`), never outlined. Distinguish statuses and
@@ -46,10 +57,13 @@ materials and from tile thickness, not from staggered or slanted layouts:
   widgets are rebuilt. Content must reach its final state immediately when
   animations are turned off in the personal settings.
 
-The felt and wood textures are hand-drawn images under the art module's source
-resources; the generator copies them without drawing them in code. Selected,
-focused and disabled controls must be distinguishable without relying on color
-alone.
+Surfaces are textures tiled at one texel per interface pixel: the felt, paper,
+and the bone, jade, brass, lacquer and stone of tiles and plaques. Frames,
+grooves, plaque rims and the seal are nine-slice sprites drawn over them. Change
+these textures with the texture script described in the
+[development guide](DEVELOPMENT.md#source-organization) instead of drawing
+patterns in code. Selected, focused and disabled controls must be
+distinguishable without relying on color alone.
 
 The shared widgets retain Minecraft's keyboard navigation, narration, text
 editing, drag handling and sounds. Preserve these behaviors when changing a

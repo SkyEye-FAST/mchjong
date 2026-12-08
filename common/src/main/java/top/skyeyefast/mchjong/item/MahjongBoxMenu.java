@@ -12,6 +12,7 @@ import net.minecraft.world.item.ItemStack;
 /** Server-owned carrier inventory with native slot synchronization and a dedicated client screen. */
 public final class MahjongBoxMenu extends AbstractContainerMenu {
     public static final int DYE_BACK_BUTTON = 0;
+    public static final int FILL_TILES_BUTTON = 1;
     private final Inventory inventory;
     private final DataSlot ownerSlot = DataSlot.standalone();
     private ItemStack box = ItemStack.EMPTY;
@@ -27,7 +28,7 @@ public final class MahjongBoxMenu extends AbstractContainerMenu {
         for (int index = 0; index < MahjongSupplies.BOX_SLOTS; index++) {
             int slot = index;
             int x = slot == MahjongSupplies.DYE_SLOT ? 196 : slot == MahjongSupplies.DICE_SLOT ? 176 : 14 + (slot % 9) * 18;
-            int y = slot < MahjongSupplies.TILE_SLOTS ? 16 + slot / 9 * 18 : slot == MahjongSupplies.DYE_SLOT ? 83 : 114;
+            int y = slot < MahjongSupplies.TILE_SLOTS ? 23 + slot / 9 * 18 : slot == MahjongSupplies.DYE_SLOT ? 90 : 121;
             addSlot(new Slot(contents, slot, x, y) {
                 @Override public boolean mayPlace(ItemStack stack) {
                     return stillValid(inventory.player) && MahjongSupplies.boxAccepts(slot, stack);
@@ -36,8 +37,8 @@ public final class MahjongBoxMenu extends AbstractContainerMenu {
             });
         }
         for (int row = 0; row < 3; row++) for (int col = 0; col < 9; col++)
-            playerSlot(col + row * 9 + 9, 14 + col * 18, 142 + row * 18);
-        for (int col = 0; col < 9; col++) playerSlot(col, 14 + col * 18, 198);
+            playerSlot(col + row * 9 + 9, 14 + col * 18, 149 + row * 18);
+        for (int col = 0; col < 9; col++) playerSlot(col, 14 + col * 18, 205);
     }
 
     public MahjongBoxMenu(int id, Inventory inventory, int ownerSlot) {
@@ -75,8 +76,51 @@ public final class MahjongBoxMenu extends AbstractContainerMenu {
                 && MahjongSupplies.back(stack) != color);
     }
 
+    public boolean canFillTiles() {
+        for (int index = MahjongSupplies.BOX_SLOTS; index < slots.size(); index++) {
+            Slot inv = slots.get(index);
+            if (inv.container == inventory && inv.getContainerSlot() == ownerSlot()) continue;
+            ItemStack stack = inv.getItem();
+            if (stack.isEmpty() || !MahjongSupplies.boxAccepts(0, stack)) continue;
+            for (int target = 0; target < MahjongSupplies.TILE_SLOTS; target++) {
+                ItemStack existing = contents.getItem(target);
+                if (existing.isEmpty() || ItemStack.isSameItemSameTags(existing, stack)
+                    && existing.getCount() < existing.getMaxStackSize()) return true;
+            }
+        }
+        return false;
+    }
+
     @Override public boolean clickMenuButton(Player player, int id) {
-        return !player.level().isClientSide && stillValid(player) && id == DYE_BACK_BUTTON && dyeBack();
+        if (player.level().isClientSide || !stillValid(player)) return false;
+        return switch (id) {
+            case DYE_BACK_BUTTON -> dyeBack();
+            case FILL_TILES_BUTTON -> fillTiles(player);
+            default -> false;
+        };
+    }
+
+    private boolean fillTiles(Player player) {
+        boolean moved = false;
+        for (int index = MahjongSupplies.BOX_SLOTS; index < slots.size(); index++) {
+            Slot inv = slots.get(index);
+            if (inv.container == inventory && inv.getContainerSlot() == ownerSlot()) continue;
+            if (!inv.mayPickup(player) || !inv.hasItem()) continue;
+            ItemStack source = inv.getItem();
+            if (!MahjongSupplies.boxAccepts(0, source)) continue;
+            int before = source.getCount();
+            moveItemStackTo(source, 0, MahjongSupplies.TILE_SLOTS, false);
+            if (source.getCount() < before) {
+                moved = true;
+                if (source.isEmpty()) inv.setByPlayer(ItemStack.EMPTY);
+                else inv.setChanged();
+            }
+        }
+        if (moved) {
+            save();
+            broadcastChanges();
+        }
+        return moved;
     }
 
     public boolean applyAppearance(Player player, TileFacePreset face, net.minecraft.resources.ResourceLocation back) {

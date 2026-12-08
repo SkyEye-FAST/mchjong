@@ -17,13 +17,20 @@ public final class TableOptionsScreen extends Screen implements TableChildScreen
     private long revision = -1;
     private top.skyeyefast.mchjong.world.WorldSettings.Policy policy;
     private SettingsLayout layout;
-    private record Entry(Component label, Component value, Boolean checked, boolean enabled, Runnable action) {
+    /** A row of the current scope: a link, a switch, or a value chosen from a dropdown list when {@code choose} is set. */
+    private record Entry(Component label, Component value, Boolean checked, boolean enabled, Component description, Runnable action,
+                         List<Component> choices, int selected, java.util.function.IntConsumer choose) {
+        Entry(Component label, Component value, Boolean checked, boolean enabled, Runnable action) {
+            this(label, value, checked, enabled, null, action, List.of(), -1, null);
+        }
         Entry(Component label, boolean enabled, Runnable action) { this(label, Component.literal("›"), null, enabled, action); }
         static Entry toggle(String key, boolean checked, boolean enabled, Runnable action) {
             return new Entry(Component.translatable(key), Component.translatable(checked ? "options.on" : "options.off"), checked, enabled, action);
         }
-        static Entry choice(String key, Component value, boolean enabled, Runnable action) {
-            return new Entry(Component.translatable(key + ".label"), value, null, enabled, action);
+        /** {@code selected} is -1 when the current value, set by command, is none of the choices. */
+        static Entry choice(String key, Component value, List<Component> choices, int selected, boolean enabled,
+                            java.util.function.IntConsumer choose) {
+            return new Entry(Component.translatable(key + ".label"), value, null, enabled, null, null, choices, selected, choose);
         }
         Component message() {
             return value.getString().equals("›") ? label : Component.translatable("settings.mchjong.toggle", label,
@@ -59,23 +66,23 @@ public final class TableOptionsScreen extends Screen implements TableChildScreen
                 () -> setWorld("invitationsEnabled", !world.invitationsEnabled())));
             entries.add(Entry.toggle("settings.mchjong.invitation_teleport", world.invitationTeleport(), edit,
                 () -> setWorld("invitationTeleport", !world.invitationTeleport())));
-            entries.add(Entry.choice("settings.mchjong.spectator_hand_visibility",
-                Component.translatable("settings.mchjong.spectator_hand_visibility."
-                    + world.spectatorHandVisibility().name().toLowerCase(java.util.Locale.ROOT)), edit, () -> {
-                        var modes = top.skyeyefast.mchjong.engine.SpectatorHandVisibility.values();
-                        int direction = Screen.hasShiftDown() ? -1 : 1;
-                        var next = modes[Math.floorMod(world.spectatorHandVisibility().ordinal() + direction, modes.length)];
-                        setWorldValue("spectatorHandVisibility", next.name().toLowerCase(java.util.Locale.ROOT));
-                    }));
+            var modes = top.skyeyefast.mchjong.engine.SpectatorHandVisibility.values();
+            List<Component> modeNames = java.util.Arrays.stream(modes).map(mode -> (Component) Component.translatable(
+                "settings.mchjong.spectator_hand_visibility." + mode.name().toLowerCase(java.util.Locale.ROOT))).toList();
+            entries.add(Entry.choice("settings.mchjong.spectator_hand_visibility", modeNames.get(world.spectatorHandVisibility().ordinal()),
+                modeNames, world.spectatorHandVisibility().ordinal(), edit,
+                index -> setWorldValue("spectatorHandVisibility", modes[index].name().toLowerCase(java.util.Locale.ROOT))));
             entries.add(Entry.toggle("settings.mchjong.allow_convenience_hints", world.allowConvenienceHints(), edit,
                 () -> setWorld("allowConvenienceHints", !world.allowConvenienceHints())));
             entries.add(Entry.toggle("settings.mchjong.allow_experience_rewards", world.allowExperienceRewards(), edit,
                 () -> setWorld("allowExperienceRewards", !world.allowExperienceRewards())));
             entries.add(Entry.toggle("settings.mchjong.deduct_negative_experience", world.deductNegativeExperience(), edit,
                 () -> setWorld("deductNegativeExperience", !world.deductNegativeExperience())));
-            entries.add(Entry.choice("settings.mchjong.max_experience_change", Component.literal(Integer.toString(world.maxExperienceChange())), edit,
-                () -> setWorldValue("maxExperienceChange", Integer.toString(nextExperienceLimit(
-                    world.maxExperienceChange(), Screen.hasShiftDown() ? -1 : 1)))));
+            int[] limits = {0, 500, 1_000, 2_500, 5_000, 10_000, 25_000, 50_000, 100_000};
+            entries.add(Entry.choice("settings.mchjong.max_experience_change", Component.literal(Integer.toString(world.maxExperienceChange())),
+                java.util.Arrays.stream(limits).mapToObj(limit -> (Component) Component.literal(Integer.toString(limit))).toList(),
+                java.util.stream.IntStream.range(0, limits.length).filter(i -> limits[i] == world.maxExperienceChange()).findFirst().orElse(-1),
+                edit, index -> setWorldValue("maxExperienceChange", Integer.toString(limits[index]))));
             entries.add(Entry.toggle("settings.mchjong.replays_enabled", world.replaysEnabled(), edit,
                 () -> setWorld("replaysEnabled", !world.replaysEnabled())));
             entries.add(Entry.toggle("settings.mchjong.allow_bots", world.allowBots(), edit,
@@ -84,20 +91,24 @@ public final class TableOptionsScreen extends Screen implements TableChildScreen
                 () -> setWorld("allowCompanionPlayers", !world.allowCompanionPlayers())));
             entries.add(Entry.toggle("settings.mchjong.allow_custom_rules", world.allowCustomRules(), edit,
                 () -> setWorld("allowCustomRules", !world.allowCustomRules())));
-            Component forced = world.forcedPreset() == null ? Component.translatable("settings.mchjong.none")
-                : Component.translatable(world.forcedPreset().translationKey());
-            entries.add(Entry.choice("settings.mchjong.forced_preset", forced, edit, () -> {
-                var next = nextPreset(world.forcedPreset(), Screen.hasShiftDown() ? -1 : 1);
-                setWorldValue("forcedPreset", next == null ? "none" : next.name().toLowerCase(java.util.Locale.ROOT));
-            }));
+            var presets = top.skyeyefast.mchjong.engine.RiichiPreset.values();
+            var presetNames = new ArrayList<Component>();
+            presetNames.add(Component.translatable("settings.mchjong.none"));
+            for (var preset : presets) presetNames.add(Component.translatable(preset.translationKey()));
+            int forced = world.forcedPreset() == null ? 0 : world.forcedPreset().ordinal() + 1;
+            entries.add(Entry.choice("settings.mchjong.forced_preset", presetNames.get(forced), presetNames, forced, edit,
+                index -> setWorldValue("forcedPreset", index == 0 ? "none" : presets[index - 1].name().toLowerCase(java.util.Locale.ROOT))));
         } else if (tab == 1) {
             for (var option : RoomLobby.options(this, pos, room))
-                entries.add(new Entry(option.label(), option.value(), option.checked(), option.enabled(), option.action()));
+                entries.add(new Entry(option.label(), option.value(), option.checked(), option.enabled(), option.description(),
+                    option.action(), option.choices(), option.selected(), option.choose()));
         } else {
             entries.add(new Entry(Component.translatable("settings.mchjong.title"), true,
                 () -> minecraft.setScreen(new TableSettingsScreen(this))));
             entries.add(new Entry(Component.translatable("settings.mchjong.personal_presets"), true,
                 () -> minecraft.setScreen(new PersonalPresetsScreen(this))));
+            entries.add(new Entry(Component.translatable("controls.keybinds"), true,
+                () -> minecraft.setScreen(new net.minecraft.client.gui.screens.controls.KeyBindsScreen(this, minecraft.options))));
         }
         layout = SettingsLayout.of(width, height, scopes.length * 24, entries.size() * 22);
         int span = layout.bodyWidth(), left = layout.bodyLeft();
@@ -112,8 +123,13 @@ public final class TableOptionsScreen extends Screen implements TableChildScreen
         page = net.minecraft.util.Mth.clamp(page, 0, pages - 1);
         for (int row = 0; row < rows && page * rows + row < entries.size(); row++) {
             var entry = entries.get(page * rows + row);
-            var button = MahjongButton.create(entry.message(), ignored -> entry.action().run())
+            var button = MahjongButton.create(entry.message(), pressed -> {
+                    if (entry.choose() == null) entry.action().run();
+                    else MahjongDropdown.open(this, (MahjongButton) pressed, entry.label(), entry.choices(), entry.selected(),
+                        entry.choose(), index -> null);
+                })
                 .bounds(left, layout.contentTop() + row * 22, span, 20).build().option(entry.label(), entry.value());
+            if (entry.choose() != null) button.dropdown();
             if (entry.checked() != null) button.checked(entry.checked());
             button.active = entry.enabled();
             Component help = tab == 0 && !canEditWorld() ? Component.translatable("settings.mchjong.world_locked")
@@ -121,7 +137,7 @@ public final class TableOptionsScreen extends Screen implements TableChildScreen
                     ? entry.message().copy().append("\n").append(Component.translatable("settings.mchjong.convenience_hints_help"))
                     : tab == 0 && entry.label().getString().equals(Component.translatable("settings.mchjong.spectator_hand_visibility.label").getString())
                         ? entry.message().copy().append("\n").append(Component.translatable("settings.mchjong.spectator_hand_visibility.help"))
-                        : null;
+                        : entry.description() == null ? null : entry.message().copy().append("\n").append(entry.description());
             if (help != null) button.setTooltip(Tooltip.create(help));
             addRenderableWidget(button);
         }
@@ -151,23 +167,6 @@ public final class TableOptionsScreen extends Screen implements TableChildScreen
 
     private void setWorldValue(String setting, String value) {
         if (canEditWorld()) minecraft.getConnection().sendCommand("mchjong world " + setting + " " + value);
-    }
-
-    private static int nextExperienceLimit(int current, int direction) {
-        int[] values = {0, 500, 1_000, 2_500, 5_000, 10_000, 25_000, 50_000, 100_000};
-        if (direction > 0) {
-            for (int value : values) if (value > current) return value;
-            return values[0];
-        }
-        for (int index = values.length - 1; index >= 0; index--) if (values[index] < current) return values[index];
-        return values[values.length - 1];
-    }
-
-    private static top.skyeyefast.mchjong.engine.RiichiPreset nextPreset(top.skyeyefast.mchjong.engine.RiichiPreset current, int direction) {
-        var values = top.skyeyefast.mchjong.engine.RiichiPreset.values();
-        int slot = current == null ? 0 : current.ordinal() + 1;
-        slot = Math.floorMod(slot + direction, values.length + 1);
-        return slot == 0 ? null : values[slot - 1];
     }
 
     @Override public void tick() {

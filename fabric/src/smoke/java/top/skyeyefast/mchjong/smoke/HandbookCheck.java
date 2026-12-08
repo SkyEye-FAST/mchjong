@@ -140,8 +140,8 @@ final class HandbookCheck {
         if (selection.equals(List.of("all")))
             return book.entries.values().stream().sorted(Comparator.comparing(BookEntry::getId)).toList();
         var ids = selection.stream().map(id -> id.contains(":") ? ResourceIds.of(id) : ResourceIds.of(BOOK.getNamespace(), id)).toList();
-        if (ids.size() == 1 && book.categories.containsKey(ids.getFirst()))
-            return book.entries.values().stream().filter(entry -> entry.getCategory().getId().equals(ids.getFirst()))
+        if (ids.size() == 1 && book.categories.containsKey(ids.get(0)))
+            return book.entries.values().stream().filter(entry -> entry.getCategory().getId().equals(ids.get(0)))
                 .sorted(Comparator.comparing(BookEntry::getId)).toList();
         return ids.stream().map(id -> {
             var entry = book.entries.get(id);
@@ -190,7 +190,7 @@ final class HandbookCheck {
             report.add("Result\tLocale\tEntry\tPage index (zero-based)\tText key\tOverflow lines");
             report.addAll(issues);
             Files.write(output.resolve("report.txt"), report);
-            LOG.info("Handbook check {} with {} issues. See {}/report.txt", report.getFirst(), issues.size(), output);
+            LOG.info("Handbook check {} with {} issues. See {}/report.txt", report.get(0), issues.size(), output);
         } catch (IOException failure) {
             LOG.error("Cannot write the handbook check report", failure);
         }

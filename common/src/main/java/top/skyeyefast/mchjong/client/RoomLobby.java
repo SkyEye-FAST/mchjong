@@ -4,7 +4,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.BooleanSupplier;
+import java.util.function.IntConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -35,7 +37,7 @@ public final class RoomLobby {
     private final Screen parent;
     private final BlockPos pos;
     private final Runnable rebuild;
-    private final RoomBotMenu botMenu;
+    private final MahjongDropdown dropdown;
     private final Map<Integer, MahjongButton> botButtons = new HashMap<>();
     private int tab;
     private int page;
@@ -46,14 +48,38 @@ public final class RoomLobby {
     private boolean pending;
     private Layout layout;
 
+    /**
+     * A room settings row. A non-null {@code choose} makes it a dropdown instead of running {@code action}.
+     *
+     * @param choices the dropdown labels in display order, or an empty list for a link or switch
+     * @param selected the index to check, or -1 to show no check mark
+     * @param choose receives the zero-based index when the player activates an enabled choice, including the current
+     *     choice if selected again; null for a link or switch
+     */
     @VariantApi
-    public record Option(Component label, Component value, Boolean checked, boolean enabled, Component description, Runnable action) {
+    public record Option(Component label, Component value, Boolean checked, boolean enabled, Component description, Runnable action,
+                         List<Component> choices, int selected, IntConsumer choose) {
+        public Option(Component label, Component value, Boolean checked, boolean enabled, Component description, Runnable action) {
+            this(label, value, checked, enabled, description, action, List.of(), -1, null);
+        }
+
+        /**
+         * Creates a dropdown row whose value is the label at {@code selected}, which must be a valid index into
+         * {@code choices}. The callback receives the index the player activates in the open dropdown.
+         */
+        public static Option choice(Component label, List<Component> choices, int selected, boolean enabled, Component description,
+                                    IntConsumer choose) {
+            var labels = List.copyOf(choices);
+            return new Option(label, labels.get(selected), null, enabled, description, null, labels, selected, Objects.requireNonNull(choose));
+        }
+
         Component message() {
             return value.getString().equals("›") ? label : Component.translatable("settings.mchjong.toggle", label,
                 checked == null ? value : Component.translatable(checked ? "options.on" : "options.off"));
         }
-        MahjongButton button(int x, int y, int width) {
-            var button = RoomLobbyControls.button(message(), x, y, width, action).option(label, value);
+        MahjongButton button(int x, int y, int width, MahjongButton.OnPress press) {
+            var button = MahjongButton.create(message(), press).bounds(x, y, width, 20).build().option(label, value);
+            if (choose != null) button.dropdown();
             if (checked != null) button.checked(checked);
             if (description != null) button.setTooltip(Tooltip.create(message().copy().append("\n").append(description)));
             button.active = enabled;
@@ -67,14 +93,14 @@ public final class RoomLobby {
      */
     private record Layout(int width, int height) {
         static final int GAP = 4, LINK = 22;
-        int left() { return 16; }
-        int right() { return width - 16; }
-        int top() { return 15; }
-        int bottom() { return height - 16; }
+        int left() { return MahjongUi.PANEL_CONTENT_MARGIN; }
+        int right() { return width - left(); }
+        int top() { return MahjongUi.PANEL_CONTENT_MARGIN; }
+        int bottom() { return height - top(); }
         int contentTop() { return top() + 31; }
         /** Top of the footer buttons. */
         int footer() { return bottom() - 24; }
-        int sidebarWidth() { return net.minecraft.util.Mth.clamp((width - 32) * 4 / 15, 96, 150); }
+        int sidebarWidth() { return net.minecraft.util.Mth.clamp((right() - left()) * 4 / 15, 96, 150); }
         /** The links sit at the bottom of the left column inside a groove; the rule list takes the space above them. */
         int linksTop() { return bottom() - 4 * LINK - 2; }
         int bodyLeft() { return left() + sidebarWidth() + 10; }
@@ -97,7 +123,7 @@ public final class RoomLobby {
         this.parent = parent;
         this.pos = pos;
         this.rebuild = rebuild;
-        botMenu = new RoomBotMenu(parent);
+        dropdown = new MahjongDropdown(parent, Component.translatable("room.mchjong.choose_bot"), () -> {});
         if (lastView != null && lastView.pos().equals(pos)) {
             tab = lastView.tab();
             variantScroll = lastView.variantScroll();
@@ -109,8 +135,8 @@ public final class RoomLobby {
     boolean receivedView() {
         pending = false;
         // Periodic snapshots can repeat the same room. Do not interrupt a choice unless its source changed.
-        if (botMenu.visible && current(builtRoom)) return false;
-        botMenu.dismiss();
+        if (dropdown.visible && current(builtRoom)) return false;
+        dropdown.dismiss();
         return true;
     }
 
@@ -119,10 +145,10 @@ public final class RoomLobby {
         return table != null && room.equals(table.clientRoom()) && builtBots.equals(RoomMembers.externalBots(table));
     }
 
-    RoomBotMenu botMenu() { return botMenu; }
+    MahjongDropdown dropdown() { return dropdown; }
 
     int clearBotControls() {
-        botMenu.dismiss();
+        dropdown.dismiss();
         int focusedSeat = -1;
         for (var entry : botButtons.entrySet()) {
             if (entry.getValue() == parent.getFocused()) {
@@ -136,10 +162,10 @@ public final class RoomLobby {
     }
 
     boolean mouseClicked(double x, double y, int button, BooleanSupplier lobbyClick) {
-        if (botMenu.mouseClicked(x, y, button)) return true;
+        if (dropdown.mouseClicked(x, y, button)) return true;
         boolean handled = lobbyClick.getAsBoolean();
         // Vanilla focuses the clicked anchor after its callback opens the menu.
-        if (botMenu.visible) parent.setFocused(botMenu);
+        if (dropdown.visible) parent.setFocused(dropdown);
         return handled;
     }
 
@@ -220,7 +246,16 @@ public final class RoomLobby {
             int pages = Math.max(1, (options.size() + rows - 1) / rows);
             page = net.minecraft.util.Mth.clamp(page, 0, pages - 1);
             for (int row = 0; row < rows && page * rows + row < options.size(); row++) {
-                var button = options.get(page * rows + row).button(body, layout.contentTop() + row * 22, span);
+                var option = options.get(page * rows + row);
+                var button = option.button(body, layout.contentTop() + row * 22, span, anchor -> {
+                    if (option.choose() == null) option.action().run();
+                    else if (!dropdown.dismiss() && !pending && current(room)) {
+                        dropdown.setMessage(option.label());
+                        dropdown.open((MahjongButton) anchor, option.choices(), option.selected(), index -> {
+                            if (current(room)) option.choose().accept(index);
+                        }, index -> null, layout.left(), layout.top(), layout.bottom());
+                    }
+                });
                 button.active &= !pending;
                 buttons.add(button);
             }
@@ -399,7 +434,7 @@ public final class RoomLobby {
     }
 
     private void send(TableRoomView room, int action) {
-        botMenu.dismiss();
+        dropdown.dismiss();
         if (pending || action < 0) return;
         pending = true;
         RoomLobbyControls.send(pos, room, action);
@@ -427,11 +462,12 @@ public final class RoomLobby {
     }
 
     private void chooseBot(TableRoomView room, List<BotChoice> choices, MahjongButton anchor) {
-        if (botMenu.dismiss() || pending || !current(room)) return;
-        botMenu.open(anchor, choices.stream().map(BotChoice::label).toList(), index -> {
+        if (dropdown.dismiss() || pending || !current(room)) return;
+        dropdown.setMessage(Component.translatable("room.mchjong.choose_bot"));
+        dropdown.open(anchor, choices.stream().map(BotChoice::label).toList(), -1, index -> {
             if (current(room)) send(room, choices.get(index).action());
-            else botMenu.dismiss();
-        }, layout.left(), layout.top(), layout.bottom());
+            else dropdown.dismiss();
+        }, index -> null, layout.left(), layout.top(), layout.bottom());
     }
 
     private Component botName(TableRoomView room, int seat) {
@@ -466,10 +502,10 @@ public final class RoomLobby {
     void render(GuiGraphics graphics, TableRoomView room, int width, int height, int mouseX, int mouseY, float partialTick,
                 Renderable widgets) {
         // The menu captures hover as well as clicks, and is drawn after the lobby's controls.
-        int lobbyX = botMenu.visible ? -1 : mouseX, lobbyY = botMenu.visible ? -1 : mouseY;
+        int lobbyX = dropdown.visible ? -1 : mouseX, lobbyY = dropdown.visible ? -1 : mouseY;
         paint(graphics, room, width, height, lobbyX, lobbyY);
         widgets.render(graphics, lobbyX, lobbyY, partialTick);
-        botMenu.render(graphics, mouseX, mouseY, partialTick);
+        dropdown.render(graphics, mouseX, mouseY, partialTick);
     }
 
     private void paint(GuiGraphics graphics, TableRoomView room, int width, int height, int mouseX, int mouseY) {
@@ -477,7 +513,7 @@ public final class RoomLobby {
         var font = Minecraft.getInstance().font;
         var l = layout;
         graphics.fill(0, 0, width, height, MahjongUi.BACKDROP);
-        MahjongUi.panel(graphics, 6, 6, width - 12, height - 12);
+        MahjongUi.backdrop(graphics, width, height, width);
         var title = Component.translatable("lobby.mchjong.stage." + room.seating().name().toLowerCase(java.util.Locale.ROOT));
         int titleSpan = l.right() - 3 * toolbarWidth - 20 - l.left();
         int titleWidth = MahjongUi.big(null, font, title, 0, 0, MahjongUi.TEXT, 2, -1);

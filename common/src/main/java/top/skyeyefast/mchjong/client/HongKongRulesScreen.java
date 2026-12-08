@@ -79,7 +79,7 @@ final class HongKongRulesScreen extends Screen implements TableChildScreen {
     }
 
     @Override protected void init() {
-        layout = SettingsLayout.of(width, height, 0, 40);
+        layout = SettingsLayout.of(width, height, 0, 64);
         int half = (layout.span() - 4) / 2;
         flowers = addRenderableWidget(MahjongButton.create(flowerLabel(), ignored -> {
             draft = !draft;
@@ -88,6 +88,16 @@ final class HongKongRulesScreen extends Screen implements TableChildScreen {
             flowers.selected(draft);
             updateControls(room());
         }).bounds(layout.left(), layout.contentTop(), layout.span(), 20).build().selected(draft));
+        addRenderableWidget(MahjongButton.create(Component.translatable("rules.mchjong.templates"), ignored ->
+            minecraft.setScreen(new RuleTemplatesScreen<>(this, definition.variant(),
+                top.skyeyefast.mchjong.engine.HongKongRules.class,
+                () -> new top.skyeyefast.mchjong.engine.HongKongRules(draft),
+                loaded -> {
+                    draft = loaded.flowers();
+                    rejected = false;
+                },
+                loaded -> editReason(room()))))
+            .bounds(layout.left(), layout.contentTop() + 24, layout.span(), 20).build());
         reload = addRenderableWidget(MahjongButton.create(Component.translatable("rules.mchjong.reload"), ignored -> {
             loadConfirmed();
             flowers.setMessage(flowerLabel());

@@ -38,9 +38,6 @@ public final class HongKongWallLayout {
         return drawSlot(size, opening, size - 2 - 2 * (offset / 2) + offset % 2);
     }
 
-    static int packetSize(int packet) { return packet < 12 ? 4 : packet == 12 ? 2 : 1; }
-    static int packetOffset(int packet) { return packet < 13 ? packet * 4 : 50 + packet - 13; }
-
     public static List<Take> initialDeal(int size, HongKongOpening opening) {
         var result = new ArrayList<Take>(DEALT_TILES);
         int dealer = opening.dealer();

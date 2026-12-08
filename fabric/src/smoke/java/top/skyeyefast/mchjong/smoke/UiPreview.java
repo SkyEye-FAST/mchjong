@@ -4,16 +4,22 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -21,28 +27,39 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import top.skyeyefast.mchjong.client.RiichiAudio;
+import top.skyeyefast.mchjong.client.RoomVariantList;
+import top.skyeyefast.mchjong.client.TableResults;
+import top.skyeyefast.mchjong.client.TableScreens;
+import top.skyeyefast.mchjong.engine.RiichiSession;
+import top.skyeyefast.mchjong.engine.RiichiView;
+import top.skyeyefast.mchjong.engine.TableRoomView;
+import top.skyeyefast.mchjong.engine.stats.MatchSummary;
 import top.skyeyefast.mchjong.item.MahjongComponents;
 import top.skyeyefast.mchjong.item.MahjongSupplies;
 import top.skyeyefast.mchjong.item.TileMaterial;
+import top.skyeyefast.mchjong.network.TableNetworking;
+import top.skyeyefast.mchjong.stats.StatisticsStore;
 import top.skyeyefast.mchjong.world.MahjongContent;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 import top.skyeyefast.mchjong.world.MahjongTableItem;
 import top.skyeyefast.mchjong.world.TableGeometry;
 
 /**
- * Captures a mahjong table screen in the seated and immersive views at several window sizes, so layout changes can be
- * compared without playing to the same state by hand. The table scene stops on the player's first turn in any variant;
- * the results scene plays a rigged Riichi mahjong self-drawn win and stops on its settlement; the replay scene ends
- * that match and opens its replay in the middle and at the end of the hand. Started by {@code runUiPreview}.
+ * Captures table views, settlement pages, replays and related screens at the requested window sizes.
+ * Started by {@code runUiPreview} in an isolated world.
  */
 public final class UiPreview implements ClientModInitializer {
     private static final Logger LOG = LoggerFactory.getLogger("mchjong-preview");
     private static final BlockPos CENTER = new BlockPos(0, 64, 0);
+    private static final String TABLE_POS = CENTER.getX() + " " + CENTER.getY() + " " + CENTER.getZ();
+    private static final Size NAVIGATION_SIZE = new Size(960, 540, 2);
 
     /** A window in pixels with the GUI scale that turns it into the GUI size being previewed. */
     private record Size(int width, int height, int guiScale) {
@@ -52,12 +69,24 @@ public final class UiPreview implements ClientModInitializer {
         }
     }
 
-    private enum Stage { TITLE, LANGUAGE, WORLD, SCREEN, RESULTS, MIDHAND, REPLAY, SETTLE, RESIZE, SEATED, MIDDLE, IMMERSIVE, DONE }
+    private record ScreenCapture(String name, String type, Runnable open, Runnable afterResize) {
+        ScreenCapture(String name, String type, Runnable open) { this(name, type, open, () -> {}); }
+        boolean matches(Screen screen) { return screen != null && screen.getClass().getSimpleName().equals(type); }
+    }
+
+    private enum Stage { TITLE, LANGUAGE, WORLD, SCREEN, SCREENS_SETUP, SCREENS_OPEN, SCREENS_READY, SCREENS_CAPTURE,
+        RESULTS, RESULT_READOUT, RESULT_PAGE, RESULT_SEATED, RESULT_IMMERSIVE,
+        MIDHAND, REPLAY, SETTLE, RESIZE, SEATED, MIDDLE, IMMERSIVE, DONE }
 
     private Path output;
     private String language, preset, variant, panel;
-    private boolean stay, results, replay, midhand;
+    private boolean stay, results, replay, midhand, screens;
     private CompletableFuture<top.skyeyefast.mchjong.engine.ReplayMatch> replayMatch;
+    private CompletableFuture<RiichiView> resultView;
+    private final List<TableResults.Page> resultPages = new ArrayList<>();
+    private List<ScreenCapture> screenCaptures;
+    private Screen openedScreen;
+    private int screenIndex, pageIndex, openedAt, captured;
     private int settleTicks;
     private final List<Size> sizes = new ArrayList<>();
     private Stage stage = Stage.TITLE;
@@ -75,6 +104,7 @@ public final class UiPreview implements ClientModInitializer {
         replay = scene.equals("replay");
         results = replay || scene.equals("results");
         midhand = scene.equals("midhand");
+        screens = scene.equals("screens");
         panel = System.getProperty("mchjong.preview.panel", "");
         if (results && !variant.equals("riichi")) throw new IllegalArgumentException("Rigged results need Riichi mahjong");
         // A settlement stays open only about ten seconds after its readout, so the results scene waits less.
@@ -124,7 +154,7 @@ public final class UiPreview implements ClientModInitializer {
                     stage = Stage.SCREEN;
                 }
                 case SCREEN -> {
-                    if (!tableScreen(client)) {
+                    if (screens ? !lobbyScreen(client) : !tableScreen(client)) {
                         // The first click can reach the client before the table does; click again until it opens.
                         if (ticks % 40 == 0) {
                             var server = client.getSingleplayerServer();
@@ -133,9 +163,62 @@ public final class UiPreview implements ClientModInitializer {
                         }
                         return;
                     }
+                    if (screens) {
+                        resize(client, NAVIGATION_SIZE);
+                        if (!variant.equals(room(client).variant().key())) selectLobbyVariant(client);
+                        wait = settleTicks;
+                        stage = Stage.SCREENS_SETUP;
+                        return;
+                    }
                     // The dealing animation and the computer players' first turns need time to settle.
                     wait = results ? 0 : settleTicks;
                     stage = results ? Stage.RESULTS : midhand ? Stage.MIDHAND : Stage.SETTLE;
+                }
+                case SCREENS_SETUP -> {
+                    if (!lobbyScreen(client) || !variant.equals(room(client).variant().key())) return;
+                    submit(client, UiPreview::seedProfile);
+                    screenCaptures = screens(client);
+                    stage = Stage.SCREENS_OPEN;
+                }
+                case SCREENS_OPEN -> {
+                    if (screenIndex == screenCaptures.size()) { finish(client); return; }
+                    resize(client, NAVIGATION_SIZE);
+                    screenCaptures.get(screenIndex).open().run();
+                    openedAt = ticks;
+                    stage = Stage.SCREENS_READY;
+                }
+                case SCREENS_READY -> {
+                    var target = screenCaptures.get(screenIndex);
+                    if (!target.matches(client.screen)) {
+                        if (ticks - openedAt > 200) throw new IllegalStateException("Expected " + target.type()
+                            + " for " + target.name() + ", found " + client.screen);
+                        return;
+                    }
+                    if (target.name() == null) {
+                        screenIndex++;
+                        stage = Stage.SCREENS_OPEN;
+                        return;
+                    }
+                    resize(client, sizes.get(size));
+                    target.afterResize().run();
+                    openedScreen = client.screen;
+                    wait = 12;
+                    stage = Stage.SCREENS_CAPTURE;
+                }
+                case SCREENS_CAPTURE -> {
+                    var target = screenCaptures.get(screenIndex);
+                    if (client.screen != openedScreen) throw new IllegalStateException(target.name() + " closed before capture");
+                    save(client, "screens-" + target.name() + "-" + variantPrefix() + guiSize(client) + ".png");
+                    if (++size < sizes.size()) {
+                        resize(client, sizes.get(size));
+                        target.afterResize().run();
+                        openedScreen = client.screen;
+                        wait = 12;
+                    } else {
+                        size = 0;
+                        screenIndex++;
+                        stage = Stage.SCREENS_OPEN;
+                    }
                 }
                 case MIDHAND -> {
                     // Autoplay has filled the rivers; stopping it leaves the table waiting for the player.
@@ -151,18 +234,53 @@ public final class UiPreview implements ClientModInitializer {
                     if (!present(client, "ui.mchjong.view_table")) return;
                     var server = client.getSingleplayerServer();
                     var id = client.player.getUUID();
-                    pending = server.submit(() -> command(server.getPlayerList().getPlayer(id), "mchjong debug autoplay false"));
                     if (replay) {
                         // Ending the match saves its replay; the newest one of the player is then opened.
                         replayMatch = server.submit(() -> {
+                            command(server.getPlayerList().getPlayer(id), "mchjong debug autoplay false");
                             endMatch(server.getPlayerList().getPlayer(id));
                             return null;
                         }).thenCompose(ignored -> server.submit(() -> newestReplay(server, id)));
                         stage = Stage.REPLAY;
                         return;
                     }
+                    pending = resultView = server.submit(() -> {
+                        var player = server.getPlayerList().getPlayer(id);
+                        command(player, "mchjong debug autoplay false");
+                        // Minecraft 1.20.1 lacks ServerTickRateManager; disabling autoplay holds the local room state.
+                        return ((RiichiSession) previewTable(player).participantRoom(player)).view(id);
+                    });
                     wait = settleTicks;
+                    stage = Stage.RESULT_READOUT;
+                }
+                case RESULT_READOUT -> {
+                    var readout = RiichiAudio.result(CENTER, resultView.join());
+                    if (readout == null || !readout.complete()) return;
+                    resultPages.add(TableResults.Page.HAND);
+                    resultPages.add(TableResults.Page.POINTS);
+                    if (present(client, resultKey(TableResults.Page.PAYMENTS))) resultPages.add(TableResults.Page.PAYMENTS);
                     stage = Stage.SETTLE;
+                }
+                case RESULT_PAGE -> {
+                    requirePress(client, resultKey(resultPages.get(pageIndex)));
+                    press(client, "ui.mchjong.view_seated");
+                    wait = 32;
+                    stage = Stage.RESULT_SEATED;
+                }
+                case RESULT_SEATED -> {
+                    captureResult(client, "seated");
+                    requirePress(client, "ui.mchjong.view_immersive");
+                    wait = 15;
+                    stage = Stage.RESULT_IMMERSIVE;
+                }
+                case RESULT_IMMERSIVE -> {
+                    captureResult(client, "immersive");
+                    if (++pageIndex < resultPages.size()) stage = Stage.RESULT_PAGE;
+                    else {
+                        pageIndex = 0;
+                        size++;
+                        stage = Stage.RESIZE;
+                    }
                 }
                 case REPLAY -> {
                     if (!replayMatch.isDone()) return;
@@ -176,7 +294,7 @@ public final class UiPreview implements ClientModInitializer {
                     if (size == sizes.size()) { finish(client); return; }
                     resize(client, sizes.get(size));
                     wait = 10;
-                    stage = Stage.SEATED;
+                    stage = results && !replay ? Stage.RESULT_PAGE : Stage.SEATED;
                 }
                 case SEATED -> {
                     if (replay) {
@@ -240,7 +358,175 @@ public final class UiPreview implements ClientModInitializer {
         }
     }
 
-    /** Places an automatic table with stools and a stocked case, seats the player east and starts against bots. */
+    private List<ScreenCapture> screens(Minecraft client) {
+        var captures = new ArrayList<ScreenCapture>();
+        captures.add(new ScreenCapture("lobby", client.screen.getClass().getSimpleName(), () -> {}));
+        if (variant.equals("riichi")) {
+            captures.add(new ScreenCapture("hand-visibility", "RiichiLobbyScreen", () ->
+                requirePress(client, "lobby.mchjong.match_settings"), () -> requirePress(client, "settings.mchjong.hand_visibility.label")));
+        }
+        captures.add(new ScreenCapture("help", "TableHelpScreen", () ->
+            requirePress(client, room(client).equipmentProblems().get(0).translationKey())));
+        captures.add(new ScreenCapture("table-options", "TableOptionsScreen", () -> {
+            client.screen.onClose();
+            requirePress(client, "settings.mchjong.scopes");
+        }));
+        captures.add(new ScreenCapture("rules", switch (variant) {
+            case "mcr" -> "McrRulesScreen";
+            case "sichuan" -> "SichuanRulesScreen";
+            case "taiwan" -> "TaiwanRulesScreen";
+            case "hong_kong" -> "HongKongRulesScreen";
+            case "zung_jung" -> "ZungJungRulesScreen";
+            default -> "RiichiRulesScreen";
+        }, () -> {
+            requirePress(client, "settings.mchjong.scope.room");
+            requirePress(client, "rules.mchjong.title");
+        }));
+        if (List.of("riichi", "sichuan", "taiwan").contains(variant)) {
+            captures.add(new ScreenCapture("rules-preset", "Overlay", () -> requirePress(client, "rules.mchjong.preset"),
+                () -> reopenDropdown(client, "rules.mchjong.preset")));
+        }
+        if (variant.equals("riichi") || variant.equals("taiwan")) {
+            captures.add(new ScreenCapture("rules-yaku", "YakuSelectionScreen", () -> {
+                closeDropdown(client);
+                requirePress(client, variant.equals("riichi") ? "rules.mchjong.group.scoring" : "taiwan.mchjong.payment_rules");
+                requirePress(client, "rules.mchjong.yaku_set.select");
+            }));
+        }
+        if (List.of("riichi", "mcr", "sichuan", "taiwan").contains(variant)) {
+            captures.add(new ScreenCapture("rules-help", "TableHelpScreen", () -> {
+                if (!variant.equals("mcr")) client.screen.onClose();
+                requirePress(client, "rules.mchjong.explanation");
+            }));
+        }
+        captures.add(new ScreenCapture("clock", "TableClockScreen", () -> {
+            if (client.screen.getClass().getSimpleName().equals("TableHelpScreen")) client.screen.onClose();
+            client.screen.onClose();
+            requirePress(client, "ui.mchjong.clock_settings");
+        }));
+        captures.add(new ScreenCapture("settings", "TableSettingsScreen", () -> {
+            client.screen.onClose();
+            requirePress(client, "settings.mchjong.scope.personal");
+            requirePress(client, "settings.mchjong.title");
+        }));
+        captures.add(new ScreenCapture("choice", "Overlay", () -> {
+            requirePress(client, "settings.mchjong.tab.2");
+            requirePress(client, "settings.mchjong.panel_text");
+        }, () -> reopenDropdown(client, "settings.mchjong.panel_text")));
+        captures.add(new ScreenCapture("presets", "PersonalPresetsScreen", () -> {
+            closeDropdown(client);
+            client.screen.onClose();
+            requirePress(client, "settings.mchjong.personal_presets");
+        }));
+        captures.add(new ScreenCapture("invitation", "TableInviteScreen", () -> {
+            client.screen.onClose();
+            client.screen.onClose();
+            requirePress(client, "ui.mchjong.invite");
+        }));
+        captures.add(new ScreenCapture("exit", "TableExitScreen", () -> {
+            client.screen.onClose();
+            requirePress(client, "room.mchjong.dissolve");
+        }));
+        captures.add(new ScreenCapture("replays", "ReplayBrowserScreen", () -> {
+            client.screen.onClose();
+            requirePress(client, "replay.mchjong.title");
+        }));
+        captures.add(new ScreenCapture("profile", "ProfileScreen", () -> {
+            client.screen.onClose();
+            requirePress(client, "profile.mchjong.title");
+        }));
+        captures.add(new ScreenCapture("leaderboard", "LeaderboardScreen", () -> requirePress(client, "leaderboard.mchjong.title")));
+        captures.add(new ScreenCapture(null, variant.equals("riichi") ? "RiichiTableScreen" : "ChineseTableScreen", () -> {
+            client.setScreen(null);
+            submit(client, player -> {
+                var table = previewTable(player);
+                table.useEquipment(player, new ItemStack(MahjongContent.CLOTH_ITEM));
+                startMatch(player);
+                return open(player);
+            });
+        }));
+        captures.add(new ScreenCapture("participants", "TableParticipantsScreen", () -> {
+            requirePress(client, "settings.mchjong.scopes");
+            requirePress(client, "settings.mchjong.scope.room");
+            requirePress(client, "room.mchjong.participants");
+        }));
+        captures.add(new ScreenCapture("leave", "TableLeaveScreen", () -> submit(client, player -> {
+            player.stopRiding();
+            return null;
+        })));
+        captures.add(new ScreenCapture("box", "MahjongBoxScreen", () -> {
+            client.screen.onClose();
+            submit(client, player -> {
+                var box = PointStickMenuSmoke.stockedBox(TileMaterial.BONE, DyeColor.GREEN);
+                var contents = MahjongSupplies.contents(box);
+                contents.set(MahjongSupplies.DYE_SLOT, new ItemStack(MahjongContent.MAHJONG_DYE, 16));
+                MahjongSupplies.setContents(box, contents);
+                player.setItemInHand(InteractionHand.MAIN_HAND, box);
+                box.getItem().use(player.serverLevel(), player, InteractionHand.MAIN_HAND);
+                return null;
+            });
+        }));
+        captures.add(new ScreenCapture("box-face", "MahjongBoxFaceScreen", () -> requirePress(client, "box.mchjong.preset_choice")));
+        captures.add(new ScreenCapture("box-back", "MahjongBoxBackScreen", () -> {
+            client.screen.onClose();
+            requirePress(client, "box.mchjong.back_choice");
+        }));
+        captures.add(new ScreenCapture("point-sticks", "PointStickScreen", () -> {
+            client.screen.onClose();
+            client.screen.onClose();
+            submit(client, UiPreview::openDrawer);
+        }));
+        return captures;
+    }
+
+    private void selectLobbyVariant(Minecraft client) {
+        String key = "variant.mchjong." + variant;
+        if (!present(client, key)) {
+            for (var child : client.screen.children()) {
+                if (child instanceof RoomVariantList variants) {
+                    for (int i = 0; i < variants.children().size() && !present(client, key); i++)
+                        variants.mouseScrolled(variants.getX() + 1, variants.getY() + 1, -1);
+                    break;
+                }
+            }
+        }
+        requirePress(client, key);
+    }
+
+    private void submit(Minecraft client, Function<ServerPlayer, Void> action) {
+        var server = client.getSingleplayerServer();
+        var id = client.player.getUUID();
+        pending = server.submit(() -> action.apply(server.getPlayerList().getPlayer(id)));
+    }
+
+    private static Void openDrawer(ServerPlayer player) {
+        var level = player.serverLevel();
+        var pos = CENTER.west(3);
+        level.setBlock(pos, MahjongContent.TABLE.defaultBlockState(), 3);
+        MahjongContent.TABLE.setPlacedBy(level, pos, MahjongContent.TABLE.defaultBlockState(), player, new ItemStack(MahjongContent.TABLE_ITEM));
+        var point = TableGeometry.world(pos, TableGeometry.drawerBounds(0).getCenter());
+        var block = BlockPos.containing(point);
+        level.getBlockState(block).use(level, player, InteractionHand.MAIN_HAND, new BlockHitResult(point, TableGeometry.SIDES[0], block, false));
+        return null;
+    }
+
+    private static Void seedProfile(ServerPlayer player) {
+        // The profile command requires a saved match summary, even in a fresh preview world.
+        var room = previewTable(player).participantRoom(player);
+        long now = System.currentTimeMillis();
+        var summary = new MatchSummary(UUID.randomUUID(), room.variant(), room.capacity(), now - 60_000, now,
+            false, room.seatOf(player.getUUID()), 0, 0, 25_000, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+            0, 0, 0, 0, 0, null, Map.of(), Map.of());
+        var path = player.server.getWorldPath(LevelResource.ROOT).resolve("data/mchjong/statistics");
+        try {
+            new StatisticsStore(path, TableNetworking.JSON).upsert(player.getUUID(), player.getGameProfile().getName(), summary);
+        } catch (java.io.IOException failure) {
+            throw new IllegalStateException("Cannot seed the preview profile", failure);
+        }
+        return null;
+    }
+
+    /** Places and seats the preview player at the automatic table. */
     private Void stageTable(ServerPlayer player) {
         if (player == null) throw new IllegalStateException("The preview player is missing");
         var level = player.serverLevel();
@@ -258,22 +544,31 @@ public final class UiPreview implements ClientModInitializer {
         var table = (MahjongTableBlockEntity) level.getBlockEntity(CENTER);
         table.equipment().boxes().setItem(0, variant.equals("riichi") ? PointStickMenuSmoke.stockedBox(TileMaterial.BONE, DyeColor.GREEN)
             : cardBox());
-        table.useEquipment(player, new ItemStack(MahjongContent.CLOTH_ITEM));
-        String pos = CENTER.getX() + " " + CENTER.getY() + " " + CENTER.getZ();
-        var commands = new ArrayList<>(List.of("mchjong debug clock false", "mchjong debug seed 7",
-            "mchjong debug seat @s " + pos + " 0"));
-        // Rigged walls need the Mahjong Soul four-player preset.
-        if (results) commands.addAll(List.of("mchjong debug autoplay true", "mchjong debug rig " + pos + " riichi_tsumo",
-            "mchjong debug start " + pos + " riichi mahjong_soul_4"));
-        else {
-            if (midhand) commands.add("mchjong debug autoplay true");
-            commands.add("mchjong debug start " + pos + " " + variant + (preset.isBlank() ? "" : " " + preset));
+        // The lobby explains the missing cloth. Install it when the screens scene is ready to start a match.
+        if (!screens) table.useEquipment(player, new ItemStack(MahjongContent.CLOTH_ITEM));
+        command(player, "mchjong debug clock false");
+        command(player, "mchjong debug seed 7");
+        command(player, "mchjong debug seat @s " + TABLE_POS + " 0");
+        if (screens) {
+            table.open(player);
+            return null;
         }
-        for (String command : commands) command(player, command);
-        var session = table.participantRoom(player);
+        startMatch(player);
+        return open(player);
+    }
+
+    private void startMatch(ServerPlayer player) {
+        // Rigged walls need the Mahjong Soul four-player preset.
+        if (results || midhand) command(player, "mchjong debug autoplay true");
+        if (results) {
+            command(player, "mchjong debug rig " + TABLE_POS + " riichi_tsumo");
+            command(player, "mchjong debug start " + TABLE_POS + " riichi mahjong_soul_4");
+        } else {
+            command(player, "mchjong debug start " + TABLE_POS + " " + variant + (preset.isBlank() ? "" : " " + preset));
+        }
+        var session = previewTable(player).participantRoom(player);
         if (session == null || session.lobby() || session.seatOf(player.getUUID()) < 0)
             throw new IllegalStateException("The preview player is not seated in the started match");
-        return open(player);
     }
 
     /** A complete case with flowers and one scoring-card kit per seat, as the Chinese variants require. */
@@ -292,9 +587,14 @@ public final class UiPreview implements ClientModInitializer {
 
     /** Clicks the table top as the seated player, which opens the table screen. */
     private static Void open(ServerPlayer player) {
-        var table = (MahjongTableBlockEntity) player.serverLevel().getBlockEntity(CENTER);
-        table.use(player, new BlockHitResult(Vec3.atCenterOf(CENTER).add(0, .5, 0), Direction.UP, CENTER, false));
+        var table = previewTable(player);
+        if (table.equipmentEditable()) table.open(player);
+        else table.use(player, new BlockHitResult(Vec3.atCenterOf(CENTER).add(0, .5, 0), Direction.UP, CENTER, false));
         return null;
+    }
+
+    private static MahjongTableBlockEntity previewTable(ServerPlayer player) {
+        return (MahjongTableBlockEntity) player.serverLevel().getBlockEntity(CENTER);
     }
 
     /** Ends the single-player match as its exit button does, which saves the replay. */
@@ -333,7 +633,31 @@ public final class UiPreview implements ClientModInitializer {
     private static boolean tableScreen(Minecraft client) {
         return client.screen instanceof top.skyeyefast.mchjong.client.ChineseTableScreen
             || client.screen instanceof top.skyeyefast.mchjong.client.RiichiTableScreen
+            || client.screen instanceof top.skyeyefast.mchjong.client.TableResultsScreen
             || client.screen instanceof top.skyeyefast.mchjong.client.ReplayScreen;
+    }
+
+    private static TableRoomView room(Minecraft client) {
+        return client.level.getBlockEntity(CENTER) instanceof MahjongTableBlockEntity table ? table.clientRoom() : null;
+    }
+
+    private static boolean lobbyScreen(Minecraft client) {
+        var room = room(client);
+        return room != null && room.lobby() && room.viewerSeat() >= 0 && TableScreens.isOpen(client.screen);
+    }
+
+    /** A dropdown opened over its screen closes when the window size changes; open it again from the same button. */
+    private static void reopenDropdown(Minecraft client, String key) {
+        if (!dropdownOpen(client)) requirePress(client, key);
+    }
+
+    /** Returns to the screen beneath a dropdown, unless a resize has already done so. */
+    private static void closeDropdown(Minecraft client) {
+        if (dropdownOpen(client)) client.screen.onClose();
+    }
+
+    private static boolean dropdownOpen(Minecraft client) {
+        return client.screen.getClass().getSimpleName().equals("Overlay");
     }
 
     private static void resize(Minecraft client, Size size) {
@@ -353,28 +677,60 @@ public final class UiPreview implements ClientModInitializer {
 
     private static boolean present(Minecraft client, String key) { return button(client, key) != null; }
 
+    private static void requirePress(Minecraft client, String key) {
+        var button = button(client, key);
+        if (button == null || !button.active) throw new IllegalStateException("Cannot press " + key + " on " + client.screen);
+        button.onPress();
+    }
+
     private static AbstractButton button(Minecraft client, String key) {
         if (client.screen == null) return null;
         for (var child : client.screen.children())
-            if (child instanceof AbstractButton button && button.visible
-                && button.getMessage().getContents() instanceof TranslatableContents contents && contents.getKey().equals(key))
+            if (child instanceof AbstractButton button && button.visible && hasKey(button.getMessage(), key))
                 return button;
         return null;
     }
 
+    private static boolean hasKey(Component label, String key) {
+        if (!(label.getContents() instanceof TranslatableContents contents)) return false;
+        if (contents.getKey().equals(key)) return true;
+        return contents.getKey().equals("settings.mchjong.toggle")
+            && contents.getArgs()[0] instanceof Component name && hasKey(name, key);
+    }
+
+    private static String resultKey(TableResults.Page page) { return "ui.mchjong.result_page." + page.ordinal(); }
+
+    private void captureResult(Minecraft client, String view) throws java.io.IOException {
+        var page = resultPages.get(pageIndex);
+        if (!present(client, resultKey(page))) throw new IllegalStateException("The settlement closed before the " + page + " capture");
+        capture(client, view + "-" + page.name().toLowerCase(Locale.ROOT));
+    }
+
+    private String variantPrefix() { return variant.equals("riichi") ? "" : variant + "-"; }
+
+    private static String guiSize(Minecraft client) {
+        var window = client.getWindow();
+        return window.getGuiScaledWidth() + "x" + window.getGuiScaledHeight();
+    }
+
     private void capture(Minecraft client, String view) throws java.io.IOException {
         if (!tableScreen(client)) throw new IllegalStateException("The table screen closed before the " + view + " capture");
+        save(client, (replay ? "replay-" : results ? "results-" : midhand ? "midhand-" : "")
+            + variantPrefix() + guiSize(client) + "-" + view + ".png");
+    }
+
+    private void save(Minecraft client, String name) throws java.io.IOException {
         var window = client.getWindow();
-        String name = (replay ? "replay-" : results ? "results-" : midhand ? "midhand-" : "") + (variant.equals("riichi") ? "" : variant + "-") + window.getGuiScaledWidth() + "x" + window.getGuiScaledHeight() + "-" + view + ".png";
         try (var image = Screenshot.takeScreenshot(client.getMainRenderTarget())) {
             image.writeToFile(output.resolve(name));
         }
+        captured++;
         LOG.info("Captured {} from a {}x{} window at GUI scale {}", name, window.getWidth(), window.getHeight(),
             (int) window.getGuiScale());
     }
 
     private void finish(Minecraft client) throws java.io.IOException {
-        Files.writeString(output.resolve("DONE.txt"), "Captured " + sizes.size() * 2 + (replay ? " replay" : results ? " result" : " table") + " screens.\n");
+        Files.writeString(output.resolve("DONE.txt"), "Captured " + captured + " screens.\n");
         stage = Stage.DONE;
         if (!stay) client.stop();
     }

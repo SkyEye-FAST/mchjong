@@ -27,8 +27,8 @@ public final class TableLeaveScreen extends Screen {
     @Override public void renderBackground(GuiGraphics graphics) {}
 
     @Override protected void init() {
-        int span = Math.min(320, width - 24), left = (width - span) / 2;
-        int y = Math.min(height - 36, height / 2 + 26);
+        int span = Math.min(320, width - 2 * MahjongUi.PANEL_CONTENT_MARGIN), left = (width - span) / 2;
+        int y = Math.min(height - MahjongUi.PANEL_CONTENT_MARGIN - 20, height / 2 + 26);
         var retain = addRenderableWidget(MahjongButton.create(Component.translatable("ui.mchjong.leave_match_keep"), ignored -> answer(true))
             .bounds(left, y, (span - 6) / 2, 20).build());
         addRenderableWidget(MahjongButton.create(Component.translatable("ui.mchjong.leave_match_end"), ignored -> answer(false))
@@ -37,7 +37,7 @@ public final class TableLeaveScreen extends Screen {
     }
 
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        int span = Math.min(320, width - 24), left = (width - span) / 2;
+        int span = Math.min(320, width - 2 * MahjongUi.PANEL_CONTENT_MARGIN), left = (width - span) / 2;
         MahjongUi.backdrop(graphics, width, height, 470);
         MahjongUi.text(graphics, font, title, left, height / 2 - 38, span, MahjongUi.TEXT, true);
         int y = height / 2 - 18;

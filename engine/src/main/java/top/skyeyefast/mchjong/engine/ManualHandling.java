@@ -35,6 +35,15 @@ public final class ManualHandling {
     public int packetsTaken() { return packets; }
     public boolean diceHeld() { return diceHeld; }
 
+    ManualHandlingView view(int slot, int count, int firstDie, int secondDie, int thirdDie) {
+        return new ManualHandlingView(builtWalls, slot, count, firstDie, secondDie, thirdDie, diceHeld);
+    }
+
+    // Three rounds of four tiles precede the dealer's pair and the other seats' single tiles.
+    static int thirteenTilePacketSize(int packet) { return packet < 12 ? 4 : packet == 12 ? 2 : 1; }
+
+    static int thirteenTilePacketOffset(int packet) { return packet < 13 ? packet * 4 : 50 + packet - 13; }
+
     record Saved(int builtWalls, int packets, boolean replacement, boolean kan, boolean diceHeld) {}
 
     Saved save() { return new Saved(builtWalls, packets, replacement, kan, diceHeld); }

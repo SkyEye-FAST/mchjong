@@ -16,10 +16,14 @@ import top.skyeyefast.mchjong.world.TableEquipment;
 /** A physical drawer, accessible to nearby players between games and participants during play. */
 public final class PointStickMenu extends AbstractContainerMenu {
     public static final int DRAWER_SLOTS = 4 * TableEquipment.STICK_SLOTS;
+    public static final int ROW_TOP = 26, ROW_HEIGHT = 24;
+    public static final int PAY_EXACT_BUTTON = 4;
+    private static final int SOLVER_NODE_LIMIT = 10_000;
     private final Inventory inventory;
     private final MahjongTableBlockEntity table;
     private final int side;
     private boolean active = true;
+    private final DataSlot ownerSide = DataSlot.standalone();
     private final DataSlot withdrawal = DataSlot.standalone();
     private final DataSlot recipientSide = DataSlot.standalone();
     private final DataSlot locked = DataSlot.standalone();
@@ -40,18 +44,20 @@ public final class PointStickMenu extends AbstractContainerMenu {
         this.inventory = inventory;
         this.table = table;
         this.side = side;
+        ownerSide.set(side);
         recipientSide.set(side);
         addDataSlot(withdrawal);
         addDataSlot(recipientSide);
         addDataSlot(locked);
         for (int i = 0; i < scores.length; i++) addDataSlot(scores[i] = DataSlot.standalone());
         addDataSlot(cards);
+        addDataSlot(ownerSide);
         for (int row = 0; row < 4; row++) {
             int owner = row;
             Container contents = table == null ? new SimpleContainer(TableEquipment.STICK_SLOTS) : table.equipment().drawer(row);
             for (int slot = 0; slot < TableEquipment.STICK_SLOTS; slot++) {
                 boolean reserve = slot == TableEquipment.BUST_SLOT;
-                addSlot(new Slot(contents, slot, 113 + slot * 18 + (reserve ? 4 : 0), 22 + row * 24) {
+                addSlot(new Slot(contents, slot, 113 + slot * 18 + (reserve ? 4 : 0), ROW_TOP + row * ROW_HEIGHT) {
                     @Override public int getMaxStackSize() { return reserve ? 1 : super.getMaxStackSize(); }
                     @Override public boolean mayPlace(ItemStack stack) {
                         return stillValid(inventory.player) && accepts(stack) && (!locked() || internalCursor)
@@ -62,8 +68,8 @@ public final class PointStickMenu extends AbstractContainerMenu {
             }
         }
         for (int row = 0; row < 3; row++) for (int col = 0; col < 9; col++)
-            playerSlot(col + row * 9 + 9, 113 + col * 18, 128 + row * 18);
-        for (int col = 0; col < 9; col++) playerSlot(col, 113 + col * 18, 186);
+            playerSlot(col + row * 9 + 9, 113 + col * 18, 132 + row * 18);
+        for (int col = 0; col < 9; col++) playerSlot(col, 113 + col * 18, 190);
     }
 
     private boolean locked() { return table == null ? locked.get() != 0 : !table.equipmentEditable(); }
@@ -89,7 +95,14 @@ public final class PointStickMenu extends AbstractContainerMenu {
         return total;
     }
 
+    public int ownerSide() { return table == null ? ownerSide.get() : side; }
     public int recipientSide() { return recipientSide.get(); }
+    public int payableAmount() {
+        int from = ownerSide(), to = recipientSide();
+        int[] plan = exactPayment(from, to);
+        if (plan == null) return 0;
+        return Math.min(score(to) - totalPoints(to), totalPoints(from) - score(from));
+    }
     public int score(int row) { return scores[row * 2].get() & 0xffff | scores[row * 2 + 1].get() << 16; }
     public boolean canWithdraw(int row) {
         return table == null ? (withdrawal.get() & 1 << row) != 0 : table.canWithdrawSticks(inventory.player, row);
@@ -98,6 +111,7 @@ public final class PointStickMenu extends AbstractContainerMenu {
     @Override public void broadcastChanges() {
         if (table != null) {
             int mask = 0;
+            ownerSide.set(side);
             locked.set(locked() ? 1 : 0);
             cards.set(cards() ? 1 : 0);
             for (int row = 0; row < 4; row++) {
@@ -150,8 +164,152 @@ public final class PointStickMenu extends AbstractContainerMenu {
     }
 
     @Override public boolean clickMenuButton(Player player, int id) {
-        if (!stillValid(player) || id < 0 || id >= 4 || table != null && !table.canReceiveSticks(id)) return false;
+        if (!stillValid(player)) return false;
+        if (id == PAY_EXACT_BUTTON) {
+            if (table == null || !getCarried().isEmpty()) return false;
+            int from = side, to = recipientSide();
+            if (from == to || !canWithdraw(from) || !table.canReceiveSticks(to)) return false;
+            int[] plan = exactPayment(from, to);
+            if (plan == null) return false;
+            for (int slotIndex = 0; slotIndex < TableEquipment.BUST_SLOT; slotIndex++) {
+                int take = plan[slotIndex];
+                if (take <= 0) continue;
+                Slot source = slots.get(from * TableEquipment.STICK_SLOTS + slotIndex);
+                ItemStack stack = source.getItem();
+                ItemStack moving = stack.split(take);
+                if (stack.isEmpty()) source.setByPlayer(ItemStack.EMPTY);
+                else source.setChanged();
+                moveToDrawer(moving, to);
+            }
+            broadcastChanges();
+            return true;
+        }
+        if (id < 0 || id >= 4 || table != null && !table.canReceiveSticks(id)) return false;
         recipientSide.set(id);
+        return true;
+    }
+
+    private void moveToDrawer(ItemStack stack, int toRow) {
+        int base = toRow * TableEquipment.STICK_SLOTS;
+        for (int pass = 0; pass < 2 && !stack.isEmpty(); pass++) {
+            for (int s = 0; s < TableEquipment.BUST_SLOT && !stack.isEmpty(); s++) {
+                Slot target = slots.get(base + s);
+                ItemStack existing = target.getItem();
+                if (pass == 0) {
+                    if (existing.isEmpty() || !ItemStack.isSameItemSameTags(existing, stack)) continue;
+                    int room = Math.min(target.getMaxStackSize(), existing.getMaxStackSize()) - existing.getCount();
+                    int moved = Math.min(room, stack.getCount());
+                    if (moved > 0) {
+                        existing.grow(moved);
+                        stack.shrink(moved);
+                        target.setChanged();
+                    }
+                } else if (existing.isEmpty() && target.mayPlace(stack)) {
+                    int moved = Math.min(target.getMaxStackSize(), stack.getCount());
+                    if (moved > 0) {
+                        target.setByPlayer(stack.split(moved));
+                    }
+                }
+            }
+        }
+    }
+
+    private int[] exactPayment(int fromRow, int toRow) {
+        if (fromRow == toRow || fromRow < 0 || fromRow >= 4 || toRow < 0 || toRow >= 4 || !canWithdraw(fromRow)) return null;
+        if (table != null && !table.canReceiveSticks(toRow)) return null;
+        int surplus = totalPoints(fromRow) - score(fromRow);
+        int deficit = score(toRow) - totalPoints(toRow);
+        int amount = Math.min(surplus, deficit);
+        if (amount <= 0) return null;
+
+        record Source(int slot, int denom, int count) {}
+        var sources = new java.util.ArrayList<Source>();
+        int base = fromRow * TableEquipment.STICK_SLOTS;
+        for (int s = 0; s < TableEquipment.BUST_SLOT; s++) {
+            ItemStack stack = slots.get(base + s).getItem();
+            if (stack.isEmpty() || !accepts(stack)) continue;
+            int denom = MahjongComponents.points(stack);
+            if (denom > 0 && stack.getCount() > 0) sources.add(new Source(s, denom, stack.getCount()));
+        }
+        if (sources.isEmpty()) return null;
+        sources.sort((a, b) -> Integer.compare(b.denom(), a.denom()));
+
+        int n = sources.size();
+        int[] suffixMax = new int[n + 1];
+        for (int i = n - 1; i >= 0; i--) {
+            long sum = (long) sources.get(i).denom() * sources.get(i).count() + suffixMax[i + 1];
+            suffixMax[i] = (int) Math.min(Integer.MAX_VALUE, sum);
+        }
+        if (suffixMax[0] < amount) return null;
+
+        int[] bestCounts = new int[TableEquipment.BUST_SLOT];
+        int[] bestTotal = {Integer.MAX_VALUE};
+        int[] working = new int[TableEquipment.BUST_SLOT];
+        int[] nodes = {0};
+
+        class Solver {
+            void dfs(int idx, int remaining, int usedSticks) {
+                if (nodes[0] >= SOLVER_NODE_LIMIT || usedSticks >= bestTotal[0]) return;
+                nodes[0]++;
+                if (remaining == 0) {
+                    if (canFitInDrawer(fromRow, working, toRow)) {
+                        bestTotal[0] = usedSticks;
+                        System.arraycopy(working, 0, bestCounts, 0, working.length);
+                    }
+                    return;
+                }
+                if (idx >= n || remaining > suffixMax[idx]) return;
+                var src = sources.get(idx);
+                int maxTake = Math.min(src.count(), remaining / src.denom());
+                if (usedSticks + (remaining + src.denom() - 1) / src.denom() >= bestTotal[0]) return;
+                for (int take = maxTake; take >= 0; take--) {
+                    working[src.slot()] = take;
+                    dfs(idx + 1, remaining - take * src.denom(), usedSticks + take);
+                    if (nodes[0] >= SOLVER_NODE_LIMIT) break;
+                }
+                working[src.slot()] = 0;
+            }
+        }
+        new Solver().dfs(0, amount, 0);
+        return bestTotal[0] == Integer.MAX_VALUE ? null : bestCounts;
+    }
+
+    private boolean canFitInDrawer(int fromRow, int[] counts, int toRow) {
+        ItemStack[] simStacks = new ItemStack[TableEquipment.BUST_SLOT];
+        int[] simMax = new int[TableEquipment.BUST_SLOT];
+        int toBase = toRow * TableEquipment.STICK_SLOTS;
+        for (int s = 0; s < TableEquipment.BUST_SLOT; s++) {
+            Slot slot = slots.get(toBase + s);
+            simStacks[s] = slot.getItem().copy();
+            simMax[s] = slot.getMaxStackSize();
+        }
+        int fromBase = fromRow * TableEquipment.STICK_SLOTS;
+        for (int s = 0; s < TableEquipment.BUST_SLOT; s++) {
+            int take = counts[s];
+            if (take <= 0) continue;
+            ItemStack src = slots.get(fromBase + s).getItem();
+            int remaining = take;
+            for (int t = 0; t < TableEquipment.BUST_SLOT && remaining > 0; t++) {
+                if (!simStacks[t].isEmpty() && ItemStack.isSameItemSameTags(simStacks[t], src)) {
+                    int cap = Math.min(simMax[t], simStacks[t].getMaxStackSize());
+                    int add = Math.min(remaining, cap - simStacks[t].getCount());
+                    if (add > 0) {
+                        simStacks[t].grow(add);
+                        remaining -= add;
+                    }
+                }
+            }
+            for (int t = 0; t < TableEquipment.BUST_SLOT && remaining > 0; t++) {
+                if (simStacks[t].isEmpty()) {
+                    int add = Math.min(remaining, Math.min(simMax[t], src.getMaxStackSize()));
+                    if (add > 0) {
+                        simStacks[t] = src.copyWithCount(add);
+                        remaining -= add;
+                    }
+                }
+            }
+            if (remaining > 0) return false;
+        }
         return true;
     }
 

@@ -95,7 +95,6 @@ dependencies {
 sourceSets.main {
     java.srcDir '../common/src/main/java'
     resources.srcDir '../common/src/main/resources'
-    resources.srcDir rootProject.file('art/generated/assets')
     resources.srcDir rootProject.layout.buildDirectory.dir('generated/data')
     resources.srcDir rootProject.layout.buildDirectory.dir('generated/create-forge')
 }
@@ -124,8 +123,7 @@ mixin {
 processResources {
     with rootProject.tileFaceResources
     from tasks.named('generatePonder')
-    dependsOn ':art:generateData', ':art:generateCreateForgeData', 'generatePonder'
-    mustRunAfter ':art:generateAssets'
+    dependsOn ':datagen:generateData', ':datagen:generateCreateForgeData', 'generatePonder'
     def properties = [version: project.version, minecraft_version: minecraft_version, forge_loader_min_version: forge_loader_min_version,
         jei_min_version: jei_min_version, emi_min_version: emi_min_version, rei_min_version: rei_min_version,
         patchouli_min_version: patchouli_min_version,

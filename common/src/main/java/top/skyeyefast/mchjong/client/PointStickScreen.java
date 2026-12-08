@@ -1,5 +1,8 @@
 package top.skyeyefast.mchjong.client;
 
+import static top.skyeyefast.mchjong.item.PointStickMenu.ROW_HEIGHT;
+import static top.skyeyefast.mchjong.item.PointStickMenu.ROW_TOP;
+
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -7,24 +10,41 @@ import net.minecraft.world.entity.player.Inventory;
 import top.skyeyefast.mchjong.item.PointStickMenu;
 
 public final class PointStickScreen extends AbstractContainerScreen<PointStickMenu> {
+    private static final int ROW_LABEL_WIDTH = 96;
     public net.minecraft.client.gui.navigation.ScreenRectangle browserBounds() {
         return new net.minecraft.client.gui.navigation.ScreenRectangle(leftPos, topPos, imageWidth, imageHeight);
     }
     private final net.minecraft.client.gui.screens.Screen parent;
     private final net.minecraft.core.BlockPos tablePos;
+    private MahjongButton payExact;
     public PointStickScreen(PointStickMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         var root = TableChildScreen.root(net.minecraft.client.Minecraft.getInstance().screen);
         tablePos = root instanceof TableScreen table ? table.tablePos()
             : root instanceof TableResultsScreen results ? results.tablePos() : null;
         parent = tablePos == null ? null : root;
-        imageWidth = 304;
-        imageHeight = 216;
+        imageWidth = 308;
+        imageHeight = 220;
     }
 
     @Override protected void init() {
         super.init();
-        topPos = Math.min(topPos, height - imageHeight - 24);
+        // Leave room for a recipe browser's bottom controls when the viewport can fit both.
+        if (height - imageHeight >= 24 + MahjongUi.PANEL_MARGIN) topPos = Math.min(topPos, height - imageHeight - 24);
+        payExact = addRenderableWidget(MahjongButton.create(Component.translatable("sticks.mchjong.pay_exact"), ignored ->
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, PointStickMenu.PAY_EXACT_BUTTON))
+            .bounds(leftPos + MahjongUi.INSET, topPos + 132, ROW_LABEL_WIDTH, 20).build().primary());
+        updatePayExact();
+    }
+
+    @Override protected void containerTick() {
+        super.containerTick();
+        updatePayExact();
+    }
+
+    private void updatePayExact() {
+        if (payExact == null) return;
+        payExact.active = menu.payableAmount() > 0 && menu.getCarried().isEmpty() && menu.recipientSide() < players();
     }
 
     @Override public void renderBackground(GuiGraphics graphics) {
@@ -38,27 +58,33 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
     }
 
     @Override protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-        MahjongUi.text(graphics, font, title, 10, 8, 266, MahjongUi.TEXT, true);
+        MahjongUi.text(graphics, font, title, MahjongUi.INSET, MahjongUi.INSET, imageWidth - 2 * MahjongUi.INSET, MahjongUi.TEXT, true);
         var room = tablePos != null && minecraft.level != null
             && minecraft.level.getBlockEntity(tablePos) instanceof top.skyeyefast.mchjong.world.MahjongTableBlockEntity table
             ? table.clientRoom() : null;
         for (int row = 0; row < 4; row++) {
-            int y = 22 + row * 24;
+            int y = ROW_TOP + row * ROW_HEIGHT;
             Component name = room != null && row < room.seats().size() ? RoomMembers.name(room, row)
                 : Component.translatable(menu.cards() ? "cards.mchjong.seat" : "sticks.mchjong.seat", row + 1);
-            MahjongUi.text(graphics, font, name, 10, y, 96, menu.canWithdraw(row) ? MahjongUi.POSITIVE : MahjongUi.TEXT, false);
+            MahjongUi.text(graphics, font, name, MahjongUi.INSET, y, ROW_LABEL_WIDTH,
+                menu.canWithdraw(row) ? MahjongUi.POSITIVE : MahjongUi.TEXT, false);
             int total = menu.totalPoints(row);
-            MahjongUi.text(graphics, font, Component.literal(total + " / " + menu.score(row)), 10, y + 10, 96,
+            MahjongUi.text(graphics, font, Component.literal(total + " / " + menu.score(row)), MahjongUi.INSET, y + 10, ROW_LABEL_WIDTH,
                 total == menu.score(row) ? MahjongUi.POSITIVE : MahjongUi.ACCENT, false);
         }
-        MahjongUi.text(graphics, font, playerInventoryTitle, 113, 116, 162, MahjongUi.MUTED, false);
+        MahjongUi.text(graphics, font, playerInventoryTitle, 113, 120, 162, MahjongUi.MUTED, false);
+        int payable = menu.payableAmount();
+        if (payable > 0) {
+            MahjongUi.text(graphics, font, Component.translatable("sticks.mchjong.pay_exact_amount", payable),
+                MahjongUi.INSET, 156, ROW_LABEL_WIDTH, MahjongUi.ACCENT, false);
+        }
     }
 
     /** The player row under the pointer, or -1; a row covers its name and its total. */
     private int row(double mouseX, double mouseY) {
-        double x = mouseX - leftPos, y = mouseY - topPos - 22;
-        if (x < 10 || x >= 106 || y < 0 || y >= 4 * 24 || y % 24 >= 20) return -1;
-        int row = (int) (y / 24);
+        double x = mouseX - leftPos, y = mouseY - topPos - ROW_TOP;
+        if (x < MahjongUi.INSET || x >= MahjongUi.INSET + ROW_LABEL_WIDTH || y < 0 || y >= 4 * ROW_HEIGHT || y % ROW_HEIGHT >= 20) return -1;
+        int row = (int) (y / ROW_HEIGHT);
         return row < players() ? row : -1;
     }
 
@@ -96,7 +122,7 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
 
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double vertical) {
         if (vertical == 0 || mouseX < leftPos || mouseX >= leftPos + imageWidth
-            || mouseY < topPos || mouseY >= topPos + 118) return super.mouseScrolled(mouseX, mouseY, vertical);
+            || mouseY < topPos || mouseY >= topPos + ROW_TOP + 4 * ROW_HEIGHT) return super.mouseScrolled(mouseX, mouseY, vertical);
         choose(Math.floorMod(menu.recipientSide() + (vertical > 0 ? -1 : 1), players()));
         return true;
     }

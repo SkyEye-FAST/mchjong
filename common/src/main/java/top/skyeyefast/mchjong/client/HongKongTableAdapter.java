@@ -126,7 +126,11 @@ final class HongKongTableAdapter {
                 old.hand().size(), next.hand().size(), old.melds(), next.melds());
             if (next.flowers().size() > old.flowers().size()) effects.add("tile_call");
         }
-        if (before.result() == null && after.result() != null) effects.add("score_reveal");
+        if (before.result() == null && after.result() != null) {
+            var win = after.result().win();
+            effects.add(win == null ? "draw_end" : win.fromSeat() < 0 ? "tsumo" : "ron");
+            effects.add("score_reveal");
+        }
         return List.copyOf(effects);
     }
 

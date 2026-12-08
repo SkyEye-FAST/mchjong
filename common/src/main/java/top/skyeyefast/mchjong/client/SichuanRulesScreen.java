@@ -82,7 +82,8 @@ public final class SichuanRulesScreen extends Screen implements TableChildScreen
     @Override protected void init() {
         clearWidgets(); editors.clear(); labels.clear();
         var options = Arrays.stream(SichuanRuleOption.values()).filter(option -> option.group() == group).toList();
-        layout = SettingsLayout.of(width, height, SichuanRuleOption.Group.values().length * 22, 24 + options.size() * 24 + 14);
+        int extras = group == SichuanRuleOption.Group.BASIC ? 3 : 0;
+        layout = SettingsLayout.of(width, height, SichuanRuleOption.Group.values().length * 22, 24 + (options.size() + extras) * 24 + 14);
         int span = layout.bodyWidth(), left = layout.bodyLeft();
         int contentLeft = left, contentWidth = span - 24;
         for (var category : SichuanRuleOption.Group.values()) {
@@ -90,24 +91,37 @@ public final class SichuanRulesScreen extends Screen implements TableChildScreen
             addRenderableWidget(MahjongButton.create(text, ignored -> { group = category; page = 0; init(); })
                 .bounds(layout.left(), layout.contentTop() + category.ordinal() * 22, layout.rail(), 20).build().navigation().selected(group == category));
         }
-        int extras = group == SichuanRuleOption.Group.BASIC ? 2 : 0;
         int rows = Math.max(1, (layout.paging() - layout.contentTop() - 14) / 24);
         pages = Math.max(1, (options.size() + extras + rows - 1) / rows); page = net.minecraft.util.Mth.clamp(page, 0, pages - 1);
         for (int offset = 0; offset < rows && page * rows + offset < options.size() + extras; offset++) {
             int index = page * rows + offset;
             int top = layout.contentTop() + offset * 24;
             if (index < extras) {
+                if (index == 2) {
+                    addRenderableWidget(MahjongButton.create(Component.translatable("rules.mchjong.templates"), ignored ->
+                        minecraft.setScreen(new RuleTemplatesScreen<>(this, MahjongVariant.SICHUAN, SichuanRules.class, () -> draft,
+                            loaded -> {
+                                draft = loaded;
+                                selectedPreset = SichuanPreset.match(draft);
+                                numbers.clear();
+                                rejected = false;
+                            },
+                            loaded -> editReason())))
+                        .bounds(left, top, span, 20).build());
+                    continue;
+                }
                 var matched = SichuanPreset.match(draft);
                 var label = Component.translatable("rules.mchjong.preset", Component.translatable(matched == null ? "sichuan.mchjong.rules.custom" : matched.translationKey()));
-                var button = addRenderableWidget(MahjongButton.create(index == 0 ? label : Component.translatable("rules.mchjong.restore_defaults"), ignored -> {
-                    if (index == 0) minecraft.setScreen(new TableChoiceScreen(this, Component.translatable("rules.mchjong.choose_preset"),
+                var button = addRenderableWidget(MahjongButton.create(index == 0 ? label : Component.translatable("rules.mchjong.restore_defaults"), pressed -> {
+                    if (index == 0) MahjongDropdown.open(this, (MahjongButton) pressed, Component.translatable("rules.mchjong.choose_preset"),
                         Arrays.stream(SichuanPreset.values()).map(value -> (Component) Component.translatable(value.translationKey())).toList(),
                         selectedPreset == null ? -1 : selectedPreset.ordinal(), value -> {
                             var next = SichuanPreset.values()[value];
                             if (next != selectedPreset) { selectedPreset = next; draft = next.config(); numbers.clear(); rejected = false; }
-                        }, value -> editReason()));
+                        }, value -> editReason());
                     else if (selectedPreset != null) { draft = selectedPreset.config(); numbers.clear(); rejected = false; init(); }
                 }).bounds(left, top, span, 20).build());
+                if (index == 0) button.dropdown();
                 if (index == 1) { if (selectedPreset != null) editors.add(button); else button.active = false; }
                 continue;
             }

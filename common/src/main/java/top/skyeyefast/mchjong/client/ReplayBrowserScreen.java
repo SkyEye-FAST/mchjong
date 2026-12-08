@@ -2,83 +2,227 @@ package top.skyeyefast.mchjong.client;
 
 import top.skyeyefast.mchjong.text.CountedText;
 
+import java.io.IOException;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
+import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
 
 public final class ReplayBrowserScreen extends Screen {
+    private static final int LOCAL_PAGE_SIZE = 12;
     private final Screen parent;
     private final ReplayMatch.Index index;
     private MahjongEditBox search;
     private MatchList matches;
     private int selected;
+    private boolean localMode;
+    private boolean localOldestFirst;
+    private int localPage;
+    private String localVariant;
+    private ReplayMatch.CompletionFilter localCompletion;
+    private ClientReplays.LocalCatalog localCatalog = new ClientReplays.LocalCatalog(List.of(), 0);
+    private List<ClientReplays.LocalMatch> localPageEntries = List.of();
+    private Component statusNote;
+
     public ReplayBrowserScreen(Screen parent, ReplayMatch.Index index) {
         super(Component.translatable("replay.mchjong.title"));
         this.parent = parent;
         this.index = java.util.Objects.requireNonNull(index);
+        this.localOldestFirst = index.oldestFirst();
+        this.localVariant = index.variant();
+        this.localCompletion = index.completion();
     }
     public Screen parent() { return parent; }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void renderBackground(GuiGraphics graphics) {}
+
+    private boolean oldestFirst() { return localMode ? localOldestFirst : index.oldestFirst(); }
+    private String variantFilter() { return localMode ? localVariant : index.variant(); }
+    private ReplayMatch.CompletionFilter completionFilter() { return localMode ? localCompletion : index.completion(); }
+    private int activePage() { return localMode ? localPage : index.page(); }
+    private boolean hasMore() {
+        return localMode ? (localPage + 1) * LOCAL_PAGE_SIZE < localCatalog.matches().size() : index.more();
+    }
+    private List<ReplayMatch.Header> visibleHeaders() {
+        return localMode ? localPageEntries.stream().map(ClientReplays.LocalMatch::header).toList() : index.matches();
+    }
+
+    private void reloadLocalCatalog() {
+        String query = search == null ? index.search() : search.getValue();
+        localCatalog = ClientReplays.listLocal(query, localOldestFirst, localVariant, localCompletion);
+        int maxPage = Math.max(0, (localCatalog.matches().size() - 1) / LOCAL_PAGE_SIZE);
+        localPage = net.minecraft.util.Mth.clamp(localPage, 0, maxPage);
+        int start = localPage * LOCAL_PAGE_SIZE;
+        localPageEntries = localCatalog.matches().subList(start, Math.min(localCatalog.matches().size(), start + LOCAL_PAGE_SIZE));
+    }
     @Override protected void init() {
-        int span = width - 32, left = 16;
+        int left = MahjongUi.PANEL_CONTENT_MARGIN, span = width - 2 * left;
+        int footer = height - MahjongUi.PANEL_CONTENT_MARGIN - 22, actions = footer - 26;
         String text = search == null ? index.search() : search.getValue();
-        search = addRenderableWidget(new MahjongEditBox(font, left, 42, span - 140, 20,
+        search = addRenderableWidget(new MahjongEditBox(font, left, 38, span - 140, 20,
             Component.translatable("replay.mchjong.search")));
         search.setMaxLength(80);
         search.setHint(Component.translatable("replay.mchjong.search_hint"));
         search.setValue(text);
-        addRenderableWidget(MahjongButton.create(Component.translatable("replay.mchjong.search"), ignored -> refresh(0, index.oldestFirst()))
-            .bounds(left + span - 136, 42, 58, 20).build());
-        addRenderableWidget(MahjongButton.create(Component.translatable(index.oldestFirst()
-                ? "replay.mchjong.oldest" : "replay.mchjong.newest"), ignored -> refresh(0, !index.oldestFirst()))
-            .bounds(left + span - 74, 42, 74, 20).build());
-        selected = net.minecraft.util.Mth.clamp(selected, 0, Math.max(0, index.matches().size() - 1));
-        matches = addRenderableWidget(new MatchList(left, 68, span, height - 136));
+        addRenderableWidget(MahjongButton.create(Component.translatable("replay.mchjong.search"), ignored -> refresh(0, oldestFirst()))
+            .bounds(left + span - 136, 38, 58, 20).build());
+        addRenderableWidget(MahjongButton.create(Component.translatable(oldestFirst()
+                ? "replay.mchjong.oldest" : "replay.mchjong.newest"), ignored -> refresh(0, !oldestFirst()))
+            .bounds(left + span - 74, 38, 74, 20).build());
+
+        int filterY = 62;
+        int gap = 4;
+        int sourceWidth = net.minecraft.util.Mth.clamp(span / 4, 72, 110);
+        int completionWidth = net.minecraft.util.Mth.clamp((span - sourceWidth - 2 * gap) * 2 / 5, 76, 120);
+        int variantWidth = span - sourceWidth - completionWidth - 2 * gap;
+        addRenderableWidget(MahjongButton.create(
+                Component.translatable(localMode ? "replay.mchjong.source.local" : "replay.mchjong.source.server"),
+                ignored -> toggleSource())
+            .bounds(left, filterY, sourceWidth, 20).build().selected(localMode));
+
+        var variants = MahjongVariant.values();
+        var variantLabels = new ArrayList<Component>();
+        variantLabels.add(Component.translatable("replay.mchjong.all_variants"));
+        for (var variant : variants) variantLabels.add(Component.translatable("variant.mchjong." + variant.key()));
+        int selectedVariant = 0;
+        for (int i = 0; i < variants.size(); i++) {
+            if (variants.get(i).key().equals(variantFilter())) { selectedVariant = i + 1; break; }
+        }
+        int finalSelectedVariant = selectedVariant;
+        var variantButton = addRenderableWidget(MahjongButton.create(variantLabels.get(selectedVariant), button ->
+                MahjongDropdown.open(this, (MahjongButton) button, Component.translatable("replay.mchjong.filter_variant"),
+                    variantLabels, finalSelectedVariant, choice -> {
+                        String next = choice == 0 ? "" : variants.get(choice - 1).key();
+                        applyFilters(next, completionFilter());
+                    }, null))
+            .bounds(left + sourceWidth + gap, filterY, variantWidth, 20)
+            .tooltip(Tooltip.create(Component.translatable("replay.mchjong.filter_variant"))).build().dropdown());
+        variantButton.active = true;
+
+        var completions = ReplayMatch.CompletionFilter.values();
+        var completionLabels = List.<Component>of(
+            Component.translatable("replay.mchjong.all_statuses"),
+            Component.translatable("replay.mchjong.finished"),
+            Component.translatable("replay.mchjong.ongoing"));
+        var completionButton = addRenderableWidget(MahjongButton.create(completionLabels.get(completionFilter().ordinal()), button ->
+                MahjongDropdown.open(this, (MahjongButton) button, Component.translatable("replay.mchjong.filter_status"),
+                    completionLabels, completionFilter().ordinal(), choice -> applyFilters(variantFilter(), completions[choice]), null))
+            .bounds(left + sourceWidth + gap + variantWidth + gap, filterY, completionWidth, 20)
+            .tooltip(Tooltip.create(Component.translatable("replay.mchjong.filter_status"))).build().dropdown());
+        completionButton.active = true;
+
+        if (localMode) reloadLocalCatalog();
+        var visible = visibleHeaders();
+        selected = net.minecraft.util.Mth.clamp(selected, 0, Math.max(0, visible.size() - 1));
+        int listTop = 86;
+        matches = addRenderableWidget(new MatchList(left, listTop, span, actions - 6 - listTop));
         matches.move(0);
         setInitialFocus(matches);
         var open = addRenderableWidget(MahjongButton.create(Component.translatable("replay.mchjong.open"), ignored -> matches.activate())
-            .bounds(left, height - 62, (span - 6) / 2, 22).build());
+            .bounds(left, actions, (span - 6) / 2, 22).build());
         var delete = addRenderableWidget(MahjongButton.create(Component.translatable("replay.mchjong.delete"), ignored -> confirmDelete())
-            .bounds(left + (span + 6) / 2, height - 62, (span - 6) / 2, 22).build().danger());
-        open.active = delete.active = !index.matches().isEmpty();
-        var previous = addRenderableWidget(MahjongButton.create(Component.literal("<"), ignored -> refresh(index.page() - 1, index.oldestFirst()))
-            .bounds(left, height - 36, 35, 22).build());
-        previous.active = index.page() > 0;
-        var next = addRenderableWidget(MahjongButton.create(Component.literal(">"), ignored -> refresh(index.page() + 1, index.oldestFirst()))
-            .bounds(left + span - 35, height - 36, 35, 22).build());
-        next.active = index.more();
+            .bounds(left + (span + 6) / 2, actions, (span - 6) / 2, 22).build().danger());
+        open.active = !visible.isEmpty();
+        delete.active = !localMode && !visible.isEmpty();
+        var previous = addRenderableWidget(MahjongButton.create(Component.literal("<"), ignored -> refresh(activePage() - 1, oldestFirst()))
+            .bounds(left, footer, 35, 22).build());
+        previous.active = activePage() > 0;
+        var next = addRenderableWidget(MahjongButton.create(Component.literal(">"), ignored -> refresh(activePage() + 1, oldestFirst()))
+            .bounds(left + span - 35, footer, 35, 22).build());
+        next.active = hasMore();
         addRenderableWidget(MahjongButton.create(Component.translatable("gui.done"), ignored -> onClose())
-            .bounds(width / 2 - 55, height - 36, 110, 22).build());
+            .bounds(width / 2 - 55, footer, 110, 22).build());
     }
     @Override public void render(GuiGraphics graphics, int x, int y, float partialTick) {
         graphics.fill(0, 0, width, height, MahjongUi.BACKDROP);
-        MahjongUi.panel(graphics, 6, 6, width - 12, height - 12);
-        int titleWidth = MahjongUi.big(graphics, font, title, 16, 16, MahjongUi.TEXT, 2, -1);
-        graphics.drawString(font, Component.translatable("replay.mchjong.archive_note", index.page() + 1), 16 + titleWidth + 10, 23, MahjongUi.MUTED, true);
+        MahjongUi.backdrop(graphics, width, height, width);
+        int inset = MahjongUi.PANEL_CONTENT_MARGIN;
+        int titleWidth = MahjongUi.big(graphics, font, title, inset, inset, MahjongUi.TEXT, 2, -1);
+        int noteX = inset + titleWidth + 10;
+        Component note = statusNote != null ? statusNote
+            : localMode && localCatalog.skipped() > 0
+                ? CountedText.of("replay.mchjong.local_skipped", 0, localCatalog.skipped())
+                : Component.translatable("replay.mchjong.archive_note", activePage() + 1);
+        MahjongUi.text(graphics, font, note, noteX, inset + 7, width - inset - noteX,
+            statusNote != null ? MahjongUi.NEGATIVE : MahjongUi.MUTED, false, true);
         super.render(graphics, x, y, partialTick);
     }
     @Override public void onClose() { minecraft.setScreen(minecraft.level == null ? null : parent); }
 
-    private void refresh(int page, boolean oldestFirst) { ClientReplays.list(page, search.getValue(), oldestFirst); }
-
-    private void confirmDelete() {
-        if (!index.matches().isEmpty()) minecraft.setScreen(new DeleteReplayScreen(this, index.matches().get(selected)));
+    private void toggleSource() {
+        statusNote = null;
+        localMode = !localMode;
+        if (localMode) {
+            localPage = 0;
+            localOldestFirst = index.oldestFirst();
+            localVariant = index.variant();
+            localCompletion = index.completion();
+        }
+        init(minecraft, width, height);
     }
 
-    void delete(java.util.UUID id) { ClientReplays.delete(id, index.search(), index.oldestFirst()); }
+    private void applyFilters(String variant, ReplayMatch.CompletionFilter completion) {
+        statusNote = null;
+        if (localMode) {
+            localVariant = variant;
+            localCompletion = completion;
+            localPage = 0;
+            init(minecraft, width, height);
+        } else {
+            ClientReplays.list(0, search.getValue(), index.oldestFirst(), variant, completion);
+        }
+    }
+
+    private void refresh(int page, boolean oldestFirst) {
+        statusNote = null;
+        if (localMode) {
+            localOldestFirst = oldestFirst;
+            localPage = Math.max(0, page);
+            init(minecraft, width, height);
+        } else {
+            ClientReplays.list(page, search.getValue(), oldestFirst, index.variant(), index.completion());
+        }
+    }
+
+    private void confirmDelete() {
+        if (!localMode && !index.matches().isEmpty()) minecraft.setScreen(new DeleteReplayScreen(this, index.matches().get(selected)));
+    }
+
+    void delete(java.util.UUID id) {
+        ClientReplays.delete(id, index.search(), index.oldestFirst(), index.variant(), index.completion());
+    }
+
+    private void openSelected() {
+        var visible = visibleHeaders();
+        if (visible.isEmpty()) return;
+        if (!localMode) {
+            ClientReplays.open(visible.get(selected).id());
+            return;
+        }
+        try {
+            var match = ClientReplays.loadLocal(localPageEntries.get(selected).file());
+            statusNote = null;
+            minecraft.setScreen(new ReplayScreen(this, match));
+        } catch (IOException | RuntimeException failure) {
+            org.slf4j.LoggerFactory.getLogger("mchjong").warn("Cannot open local replay", failure);
+            statusNote = Component.translatable("replay.mchjong.local_invalid");
+        }
+    }
 
     @Override public boolean keyPressed(int key, int scan, int modifiers) {
         if (search.isFocused() && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER)) {
-            refresh(0, index.oldestFirst());
+            refresh(0, oldestFirst());
             return true;
         }
         return super.keyPressed(key, scan, modifiers);
@@ -90,7 +234,7 @@ public final class ReplayBrowserScreen extends Screen {
         private long lastClick;
         MatchList(int x, int y, int width, int height) { super(x, y, width, height, title); }
         private Component label(int entry) {
-            var match = index.matches().get(entry);
+            var match = visibleHeaders().get(entry);
             return RoomMembers.names(match.names());
         }
         private Component standings(ReplayMatch.Header match) {
@@ -109,19 +253,22 @@ public final class ReplayBrowserScreen extends Screen {
             return text;
         }
         private void move(int delta) {
-            selected = net.minecraft.util.Mth.clamp(selected + delta, 0, Math.max(0, index.matches().size() - 1));
+            var visible = visibleHeaders();
+            selected = net.minecraft.util.Mth.clamp(selected + delta, 0, Math.max(0, visible.size() - 1));
             scroll = net.minecraft.util.Mth.clamp(scroll, Math.max(0, (selected + 1) * ROW - height), selected * ROW);
         }
-        private void activate() { if (!index.matches().isEmpty()) ClientReplays.open(index.matches().get(selected).id()); }
+        private void activate() { openSelected(); }
         @Override protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            var visible = visibleHeaders();
             MahjongUi.groove(graphics, getX(), getY(), width, height);
             graphics.enableScissor(getX(), getY(), getX() + width, getY() + height);
-            if (index.matches().isEmpty()) graphics.drawCenteredString(font, Component.translatable("replay.mchjong.empty"),
+            if (visible.isEmpty()) graphics.drawCenteredString(font,
+                Component.translatable(localMode ? "replay.mchjong.local_empty" : "replay.mchjong.empty"),
                 getX() + width / 2, getY() + 18, MahjongUi.MUTED);
-            for (int i = 0; i < index.matches().size(); i++) {
+            for (int i = 0; i < visible.size(); i++) {
                 int y = getY() + i * ROW - scroll;
                 if (y + ROW < getY() || y > getY() + height) continue;
-                var match = index.matches().get(i);
+                var match = visible.get(i);
                 // Rows are split by fine lines; the selected match is framed in brass.
                 if (i > 0) graphics.fill(getX() + 6, y, getX() + width - 6, y + 1, MahjongUi.INPUT);
                 if (i == selected) {
@@ -139,7 +286,7 @@ public final class ReplayBrowserScreen extends Screen {
                 MahjongUi.text(graphics, font, standings(match), getX() + 9, y + 46, width - 22, MahjongUi.MUTED, false);
             }
             graphics.disableScissor();
-            int content = index.matches().size() * ROW;
+            int content = visible.size() * ROW;
             if (content > height) {
                 int track = height - 8, thumb = Math.max(16, track * height / content);
                 int y = getY() + 4 + scroll * (track - thumb) / (content - height);
@@ -149,8 +296,9 @@ public final class ReplayBrowserScreen extends Screen {
         }
         @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
             if (!super.mouseClicked(mouseX, mouseY, button)) return false;
+            var visible = visibleHeaders();
             int entry = (int) (mouseY - getY() + scroll) / ROW;
-            if (entry >= 0 && entry < index.matches().size()) {
+            if (entry >= 0 && entry < visible.size()) {
                 long now = net.minecraft.Util.getMillis();
                 boolean open = entry == selected && now - lastClick < 250;
                 selected = entry;
@@ -161,7 +309,7 @@ public final class ReplayBrowserScreen extends Screen {
         }
         @Override public boolean mouseScrolled(double x, double y, double vertical) {
             if (!isMouseOver(x, y)) return false;
-            scroll = net.minecraft.util.Mth.clamp(scroll - (int) Math.round(vertical * ROW), 0, Math.max(0, index.matches().size() * ROW - height));
+            scroll = net.minecraft.util.Mth.clamp(scroll - (int) Math.round(vertical * ROW), 0, Math.max(0, visibleHeaders().size() * ROW - height));
             return true;
         }
         @Override public boolean keyPressed(int key, int scan, int modifiers) {
@@ -176,7 +324,10 @@ public final class ReplayBrowserScreen extends Screen {
             return true;
         }
         @Override protected void updateWidgetNarration(NarrationElementOutput output) {
-            output.add(NarratedElementType.TITLE, index.matches().isEmpty() ? Component.translatable("replay.mchjong.empty") : label(selected));
+            var visible = visibleHeaders();
+            output.add(NarratedElementType.TITLE, visible.isEmpty()
+                ? Component.translatable(localMode ? "replay.mchjong.local_empty" : "replay.mchjong.empty")
+                : label(selected));
         }
     }
 }

@@ -65,6 +65,18 @@ changes match the table. A variant that checks ready hands at an exhaustive draw
 also supplies each seat's waits, so the hand page shows them; other variants
 supply an empty list.
 
+For a variant that supports companion players, make `allowsCompanionPlayers()`
+respect the world policy and use `canAddCompanion(owner)` to check lobby and owner
+eligibility before looking for a physical seat. `joinEntityBot()` also validates
+the seat and companion identity.
+
+The base session accepts manual timeout changes from the host of a manual
+table in the lobby. Variants that offer this setting use `manualTimeout()` when
+deciding which physical operations count toward the turn clock. Use
+`changeTableMode()` when equipment changes the room mode and
+`restoreManualTimeout()` after restoring the room from a save. A variant may
+override `configureManualTimeout()` to decline the setting.
+
 The server decides what each player may see and do. Remove from a projected view
 anything its recipient may not know, such as other concealed hands and future wall
 tiles, and validate every client action against the current decision before
@@ -91,6 +103,52 @@ the same reason, do not call the registries from your own mod's initializer, and
 do not read them during initialization, for example through
 `MahjongVariant.values()`. MChjong's own variants come first, followed by other
 mods' variants in order of their fully qualified module class names.
+
+### Minimal skeleton
+
+Place your module classes outside `top.skyeyefast.mchjong`, declare the identity
+once on the shared engine definition, and wire common and client registries
+from separate `ServiceLoader` entry points:
+
+```java
+package com.example.river;
+
+import top.skyeyefast.mchjong.engine.MahjongVariant;
+import top.skyeyefast.mchjong.engine.VariantDefinitions;
+import top.skyeyefast.mchjong.network.TablePayloadVariants;
+import top.skyeyefast.mchjong.variant.VariantModule;
+
+public final class RiverVariantModule implements VariantModule {
+    public static final MahjongVariant VARIANT = MahjongVariant.declare("EXAMPLEMOD_RIVER");
+
+    @Override
+    public void register() {
+        VariantDefinitions.register(new RiverVariantDefinition());
+        TablePayloadVariants.register(VARIANT, new RiverTablePayloads());
+    }
+}
+```
+
+```java
+package com.example.river.client;
+
+import top.skyeyefast.mchjong.client.ClientVariantDefinitions;
+import top.skyeyefast.mchjong.client.ClientVariantModule;
+
+public final class RiverClientModule implements ClientVariantModule {
+    @Override
+    public void register() {
+        ClientVariantDefinitions.register(new RiverClientDefinition());
+    }
+}
+```
+
+Register `com.example.river.RiverVariantModule` in
+`META-INF/services/top.skyeyefast.mchjong.variant.VariantModule` and
+`com.example.river.client.RiverClientModule` in
+`META-INF/services/top.skyeyefast.mchjong.client.ClientVariantModule`, then
+implement `VariantDefinition`, `TablePayloadVariants.Variant` and
+`ClientVariantDefinition` (or `ChineseClientDefinition` for Chinese-style tables).
 
 ## Language strings
 

@@ -26,6 +26,10 @@
     },
     {
       "type": "patchouli:text",
+      "text": "manual.mchjong.entry.controls.shortcuts"
+    },
+    {
+      "type": "patchouli:text",
       "text": "manual.mchjong.entry.controls.points"
     }
   ]

@@ -5,18 +5,22 @@ import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import java.io.IOException;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.UuidArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.storage.LevelResource;
 import org.slf4j.LoggerFactory;
+import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.ReplayCodec;
+import top.skyeyefast.mchjong.engine.ReplayMatch;
 import top.skyeyefast.mchjong.engine.TableSession;
 import top.skyeyefast.mchjong.network.ChunkedPayload;
 import top.skyeyefast.mchjong.network.PayloadPackets;
@@ -46,25 +50,56 @@ public final class ReplayServer {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("mchjong")
-            .then(Commands.literal("replays").executes(context -> send(context.getSource().getPlayerOrException(), null, false, 0, "", false))
+            .then(Commands.literal("replays").executes(context -> send(context.getSource().getPlayerOrException(), null, false, 0, "", false, "all", "all"))
                 .then(Commands.argument("page", IntegerArgumentType.integer(1, 100_001)).executes(context ->
-                    send(context.getSource().getPlayerOrException(), null, false, IntegerArgumentType.getInteger(context, "page") - 1, "", false))
+                    send(context.getSource().getPlayerOrException(), null, false, IntegerArgumentType.getInteger(context, "page") - 1, "", false, "all", "all"))
                     .then(Commands.argument("oldest", BoolArgumentType.bool()).executes(context ->
                         send(context.getSource().getPlayerOrException(), null, false, IntegerArgumentType.getInteger(context, "page") - 1,
-                            "", BoolArgumentType.getBool(context, "oldest")))
+                            "", BoolArgumentType.getBool(context, "oldest"), "all", "all"))
                         .then(Commands.argument("search", StringArgumentType.string()).executes(context ->
                             send(context.getSource().getPlayerOrException(), null, false, IntegerArgumentType.getInteger(context, "page") - 1,
-                                StringArgumentType.getString(context, "search"), BoolArgumentType.getBool(context, "oldest")))))))
+                                StringArgumentType.getString(context, "search"), BoolArgumentType.getBool(context, "oldest"), "all", "all"))
+                            .then(Commands.argument("variant", StringArgumentType.word()).suggests((context, builder) ->
+                                    SharedSuggestionProvider.suggest(variantSuggestions(), builder))
+                                .executes(context -> send(context.getSource().getPlayerOrException(), null, false,
+                                    IntegerArgumentType.getInteger(context, "page") - 1,
+                                    StringArgumentType.getString(context, "search"),
+                                    BoolArgumentType.getBool(context, "oldest"),
+                                    StringArgumentType.getString(context, "variant"), "all"))
+                                .then(Commands.argument("completion", StringArgumentType.word()).suggests((context, builder) ->
+                                        SharedSuggestionProvider.suggest(java.util.List.of("all", "finished", "ongoing"), builder))
+                                    .executes(context -> send(context.getSource().getPlayerOrException(), null, false,
+                                        IntegerArgumentType.getInteger(context, "page") - 1,
+                                        StringArgumentType.getString(context, "search"),
+                                        BoolArgumentType.getBool(context, "oldest"),
+                                        StringArgumentType.getString(context, "variant"),
+                                        StringArgumentType.getString(context, "completion")))))))))
             .then(Commands.literal("replay").then(Commands.argument("match", UuidArgument.uuid()).executes(context ->
-                send(context.getSource().getPlayerOrException(), UuidArgument.getUuid(context, "match"), false, 0, "", false))
+                send(context.getSource().getPlayerOrException(), UuidArgument.getUuid(context, "match"), false, 0, "", false, "all", "all"))
                 .then(Commands.literal("delete").executes(context ->
-                    send(context.getSource().getPlayerOrException(), UuidArgument.getUuid(context, "match"), true, 0, "", false))
+                    send(context.getSource().getPlayerOrException(), UuidArgument.getUuid(context, "match"), true, 0, "", false, "all", "all"))
                     .then(Commands.argument("oldest", BoolArgumentType.bool()).executes(context ->
                         send(context.getSource().getPlayerOrException(), UuidArgument.getUuid(context, "match"), true, 0,
-                            "", BoolArgumentType.getBool(context, "oldest")))
+                            "", BoolArgumentType.getBool(context, "oldest"), "all", "all"))
                         .then(Commands.argument("search", StringArgumentType.string()).executes(context ->
                             send(context.getSource().getPlayerOrException(), UuidArgument.getUuid(context, "match"), true, 0,
-                                StringArgumentType.getString(context, "search"), BoolArgumentType.getBool(context, "oldest")))))))));
+                                StringArgumentType.getString(context, "search"), BoolArgumentType.getBool(context, "oldest"), "all", "all"))
+                            .then(Commands.argument("variant", StringArgumentType.word()).suggests((context, builder) ->
+                                    SharedSuggestionProvider.suggest(variantSuggestions(), builder))
+                                .executes(context -> send(context.getSource().getPlayerOrException(), UuidArgument.getUuid(context, "match"), true, 0,
+                                    StringArgumentType.getString(context, "search"), BoolArgumentType.getBool(context, "oldest"),
+                                    StringArgumentType.getString(context, "variant"), "all"))
+                                .then(Commands.argument("completion", StringArgumentType.word()).suggests((context, builder) ->
+                                        SharedSuggestionProvider.suggest(java.util.List.of("all", "finished", "ongoing"), builder))
+                                    .executes(context -> send(context.getSource().getPlayerOrException(), UuidArgument.getUuid(context, "match"), true, 0,
+                                        StringArgumentType.getString(context, "search"), BoolArgumentType.getBool(context, "oldest"),
+                                        StringArgumentType.getString(context, "variant"),
+                                        StringArgumentType.getString(context, "completion")))))))))));
+    }
+
+    private static java.util.List<String> variantSuggestions() {
+        return java.util.stream.Stream.concat(java.util.stream.Stream.of("all"),
+            MahjongVariant.values().stream().map(MahjongVariant::key)).toList();
     }
 
     /** Replays stay closed while the player is seated in a match in progress, including a paused one. */
@@ -76,7 +111,8 @@ public final class ReplayServer {
         return session != null && session.lifecycle() == TableSession.Lifecycle.PLAYING && session.seatOf(player.getUUID()) >= 0;
     }
 
-    private static int send(ServerPlayer player, UUID match, boolean remove, int page, String search, boolean oldestFirst) {
+    private static int send(ServerPlayer player, UUID match, boolean remove, int page, String search,
+                            boolean oldestFirst, String rawVariant, String rawCompletion) {
         if (!WorldSettings.of(player.server).policy().replaysEnabled()) {
             player.sendSystemMessage(Component.translatable("message.mchjong.replays_disabled"));
             return 0;
@@ -90,13 +126,23 @@ public final class ReplayServer {
             player.sendSystemMessage(Component.translatable("message.mchjong.replay_busy"));
             return 0;
         }
-        if (search.length() > 80) {
+        String variantFilter = rawVariant.equalsIgnoreCase("all") ? "" : rawVariant.toLowerCase(Locale.ROOT);
+        ReplayMatch.CompletionFilter completion;
+        try {
+            completion = ReplayMatch.CompletionFilter.valueOf(rawCompletion.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException invalid) {
+            player.sendSystemMessage(Component.translatable("message.mchjong.replay_unavailable"));
+            return 0;
+        }
+        if (search.length() > 80 || variantFilter.length() > 64
+            || !variantFilter.isEmpty() && MahjongVariant.values().stream().noneMatch(v -> v.key().equals(variantFilter))) {
             player.sendSystemMessage(Component.translatable("message.mchjong.replay_unavailable"));
             return 0;
         }
         MinecraftServer server = player.server;
         UUID playerId = player.getUUID();
-        if (!StatisticsServer.execute(server, () -> executeSend(server, state.store(), playerId, match, remove, page, search, oldestFirst))) {
+        if (!StatisticsServer.execute(server, () -> executeSend(server, state.store(), playerId, match, remove,
+            page, search, oldestFirst, variantFilter, completion))) {
             player.sendSystemMessage(Component.translatable("message.mchjong.replay_unavailable"));
             return 0;
         }
@@ -104,10 +150,11 @@ public final class ReplayServer {
     }
 
     private static void executeSend(MinecraftServer server, ReplayStore store, UUID playerId, UUID match,
-                                    boolean remove, int page, String search, boolean oldestFirst) {
+                                    boolean remove, int page, String search, boolean oldestFirst,
+                                    String variantFilter, ReplayMatch.CompletionFilter completion) {
         try {
             if (remove) store.delete(playerId, match);
-            Object value = match == null || remove ? store.list(playerId, page, search, oldestFirst)
+            Object value = match == null || remove ? store.list(playerId, page, search, oldestFirst, variantFilter, completion)
                 : store.load(playerId, match);
             var kind = match == null || remove ? ChunkedPayload.Kind.REPLAY_INDEX : ChunkedPayload.Kind.REPLAY_MATCH;
             var chunks = ChunkedPayload.split(kind, ReplayCodec.encode(value));
