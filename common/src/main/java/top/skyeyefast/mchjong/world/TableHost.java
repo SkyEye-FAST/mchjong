@@ -3,6 +3,7 @@ package top.skyeyefast.mchjong.world;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import top.skyeyefast.mchjong.engine.ExternalBot;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.RedFives;
 import top.skyeyefast.mchjong.engine.RiichiSession;
@@ -30,7 +31,11 @@ final class TableHost {
     String save() { return TableSessionCodec.save(session); }
     TableSession session() { return session; }
     RiichiSession riichi() { return session instanceof RiichiSession riichi ? riichi : null; }
-    BotServiceState botState(RiichiSession riichi) { return bots.state(riichi); }
+    List<ExternalBot> availableExternalBots() { return riichi() == null ? List.of() : BotServiceClient.availableBots(); }
+    BotServiceState botState() {
+        var riichi = riichi();
+        return riichi == null ? null : bots.state(riichi);
+    }
 
     record Prepared(boolean appearanceChanged, List<top.skyeyefast.mchjong.engine.PreparationProblem> problems,
                     TableEquipment.Stock stock) {}
@@ -38,7 +43,8 @@ final class TableHost {
     /** Returns equipment selection status, preparation problems and selected stock. */
     Prepared prepare(TableEquipment equipment, boolean automatic, WorldPolicy policy) {
         session.configureWorld(policy);
-        if (session instanceof RiichiSession riichi) {
+        var riichi = riichi();
+        if (riichi != null) {
             riichi.configureExternalBots(BotServiceClient.availableBots());
             if (riichi.lobby() && !equipment.canSupplyReds(riichi.rules().sanma(), riichi.rules().redFives()))
                 for (var reds : new RedFives[]{RedFives.THREE, RedFives.FOUR, RedFives.NONE})
@@ -61,7 +67,8 @@ final class TableHost {
 
     void tick() {
         session.tick();
-        if (session instanceof RiichiSession riichi) bots.tick(riichi);
+        var riichi = riichi();
+        if (riichi != null) bots.tick(riichi);
     }
 
     boolean selectVariant(UUID actor, UUID incarnation, long decision, MahjongVariant variant) {

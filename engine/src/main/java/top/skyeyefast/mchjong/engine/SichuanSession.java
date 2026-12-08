@@ -16,7 +16,6 @@ public final class SichuanSession extends TableSession {
     private ReplayMatch replay;
     private SichuanReplayRecorder recorder;
     private final List<ReplayMatch> archiveQueue = new ArrayList<>();
-    private boolean manualTimeout;
 
     public SichuanSession(UUID tableId, long seed) { this(tableId, seed, SichuanPreset.SBR_2025.config()); }
     public SichuanSession(UUID tableId, long seed, SichuanRules rules) {
@@ -27,6 +26,7 @@ public final class SichuanSession extends TableSession {
     public SichuanRules rules() { return rules; }
     public TimeControl timeControl() { return timeControl; }
     public SichuanRoomSettings roomSettings() { return new SichuanRoomSettings(rules, timeControl, worldPolicy.allowCustomRules()); }
+    @Override public boolean allowsCompanionPlayers() { return worldPolicy.allowCompanionPlayers(); }
     protected boolean allowsBots() { return worldPolicy.allowBots(); }
     protected void addBotChoices(List<RoomAction> actions, int target, Participant member) {
         if (!member.bot) actions.add(new RoomAction(RoomAction.Type.SET_BOT, List.of(target, 0)));
@@ -38,19 +38,7 @@ public final class SichuanSession extends TableSession {
     @Override public void configureWorld(WorldPolicy policy) {
         boolean botsChanged = worldPolicy.allowBots() != policy.allowBots();
         super.configureWorld(policy);
-        if (lobby() && !policy.allowBots()) {
-            boolean removed = false;
-            for (int seat = 0; seat < 4; seat++) if (participants[seat].bot) {
-                participants[seat] = new Participant();
-                removed = true;
-            }
-            if (removed) {
-                seating = new RoomSeating();
-                resetReadiness();
-                botsChanged = true;
-            }
-        }
-        if (botsChanged) changed(lobby());
+        if (removeDisallowedLobbyBots() || botsChanged) changed(lobby());
     }
     protected boolean canReturnToLobby(int seat) { return seat == host(); }
     public boolean equipped() { return Tile.validSichuanSet(stock); }
@@ -61,17 +49,11 @@ public final class SichuanSession extends TableSession {
         if (!lobby() || exitVote != null) return false;
         if (!tiles.isEmpty() && !Tile.validSichuanSet(tiles)) throw new IllegalArgumentException("Sichuan requires 108 suited tiles");
         if (this.manual == manual && stock.equals(tiles)) return false;
-        if (this.manual != manual) {
-            seating = new RoomSeating();
-            timeControl = manual ? TimeControl.MANUAL : TimeControl.DEFAULT;
-            manualTimeout = false;
-        }
-        this.manual = manual; stock = List.copyOf(tiles); resetReadiness(); changed(true); return true;
-    }
-    @Override public boolean manualTimeout() { return manualTimeout; }
-    @Override public boolean configureManualTimeout(UUID actor, long expectedDecision, boolean enabled) {
-        if (!manual || manualTimeout == enabled || !lobby() || exitVote != null || !isHost(actor) || expectedDecision != decision) return false;
-        manualTimeout = enabled; resetReadiness(); changed(true); return true;
+        timeControl = changeTableMode(manual, timeControl);
+        stock = List.copyOf(tiles);
+        resetReadiness();
+        changed(true);
+        return true;
     }
     public boolean configureClock(UUID actor, TimeControl control) {
         if (!lobby() || exitVote != null || !isHost(actor)) return false;
@@ -169,18 +151,14 @@ public final class SichuanSession extends TableSession {
     }
     private boolean clockActive(int seat) {
         var actions = game.actions(seat);
-        if (handling(seat)) return manualTimeout && humanClockActive(seat) && participants[seat].presence != PlayerPresence.DISCONNECTED;
+        if (handling(seat)) return manualTimeout() && humanClockActive(seat) && participants[seat].presence != PlayerPresence.DISCONNECTED;
         return humanClockActive(seat) && !actions.isEmpty()
             && !(actions.size() == 1 && actions.get(0).type() == SichuanAction.Type.DRAW);
     }
     public View view(UUID recipient) {
         if (game == null) return null;
         boolean blocked = paused() || exitVote != null;
-        var visibleClocks = new ArrayList<TimeControl.Clock>();
-        for (int seat = 0; seat < 4; seat++) {
-            var clock = clocks.get(seat);
-            visibleClocks.add(new TimeControl.Clock(clock.moveTicks(), clock.reserveTicks(), !blocked && clockActive(seat)));
-        }
+        var visibleClocks = visibleClocks(clocks, seat -> !blocked && clockActive(seat));
         return new View(tableId, incarnation, revision, blocked, visibleClocks,
             SichuanView.project(game, viewerSeat(recipient), !blocked));
     }
@@ -197,14 +175,14 @@ public final class SichuanSession extends TableSession {
     public void acknowledgeReplay(UUID id) { archiveQueue.removeIf(match -> match.id().equals(id)); }
     public State save() {
         return new State(State.FORMAT, saveRoom(), rules, stock, timeControl, clocks, age,
-            game == null ? null : game.save(), replay, recorder == null ? null : recorder.save(), archiveQueue, manualTimeout);
+            game == null ? null : game.save(), replay, recorder == null ? null : recorder.save(), archiveQueue, manualTimeout());
     }
     public static SichuanSession restore(State state) {
         ReplayCodec.validateHistory(state.room().tableId(), MahjongVariant.SICHUAN, state.replay(), state.archiveQueue());
         var session = new SichuanSession(state.room().tableId(), state.room().seed());
         session.restoreRoom(state.room()); session.rules = state.rules(); session.stock = state.stock(); session.timeControl = state.timeControl();
         session.clocks.addAll(state.clocks()); session.age = state.age();
-        session.manualTimeout = state.manualTimeout();
+        session.restoreManualTimeout(state.manualTimeout());
         session.game = state.game() == null ? null : SichuanGame.restore(state.game());
         session.replay = state.replay();
         session.recorder = state.recorder() == null ? null : new SichuanReplayRecorder(state.recorder());
@@ -235,8 +213,7 @@ public final class SichuanSession extends TableSession {
             if (replay != null && (game == null || replay.variant() != MahjongVariant.SICHUAN || !replay.tableId().equals(room.tableId())
                 || !replay.payload(SichuanReplay.class).rules().equals(rules) || replay.handCount() != game.completedHands().size()
                 || replay.complete() != (game.phase() == SichuanGame.Phase.MATCH_END)
-                || !replay.participants().equals(room.participants().stream()
-                    .map(player -> new ReplayMatch.Participant(player.id(), player.name(), player.bot())).toList()))
+                || !matchesReplayRoster(replay, room.participants()))
                 || recorder != null && (replay == null || game == null || game.result() != null || recorder.number() != game.handNumber())
                 || replay != null && (game.result() == null && !dealing(game)) != (recorder != null))
                 throw new IllegalArgumentException("Invalid Sichuan replay state");
@@ -251,7 +228,7 @@ public final class SichuanSession extends TableSession {
                 || game != null && (!Tile.validSichuanSet(stock) || !game.rules().equals(rules)
                     || (room.lifecycle() == Lifecycle.FINISHED) != (game.phase() == SichuanGame.Phase.MATCH_END))
                 || clocks.size() != (game == null ? 0 : 4) || age < 0 || age > 14_400 || game == null && age != 0
-                || room.participants().stream().anyMatch(player -> player.entityBot() || player.externalBotId() != null
+                || room.participants().stream().anyMatch(player -> player.externalBotId() != null
                     || player.bot() && (player.difficulty() != BotDifficulty.EASY || !player.ready()))
                 || game != null && room.participants().stream().anyMatch(player -> player.id() == null)
                 || clocks.stream().anyMatch(clock -> clock.active() || clock.moveTicks() < 0 || clock.moveTicks() > timeControl.moveSeconds() * 20

@@ -65,6 +65,18 @@ changes match the table. A variant that checks ready hands at an exhaustive draw
 also supplies each seat's waits, so the hand page shows them; other variants
 supply an empty list.
 
+For a variant that supports companion players, make `allowsCompanionPlayers()`
+respect the world policy and use `canAddCompanion(owner)` to check lobby and owner
+eligibility before looking for a physical seat. `joinEntityBot()` also validates
+the seat and companion identity.
+
+The base session accepts manual timeout changes from the host of a manual
+table in the lobby. Variants that offer this setting use `manualTimeout()` when
+deciding which physical operations count toward the turn clock. Use
+`changeTableMode()` when equipment changes the room mode and
+`restoreManualTimeout()` after restoring the room from a save. A variant may
+override `configureManualTimeout()` to decline the setting.
+
 The server decides what each player may see and do. Remove from a projected view
 anything its recipient may not know, such as other concealed hands and future wall
 tiles, and validate every client action against the current decision before

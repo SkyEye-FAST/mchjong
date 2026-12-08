@@ -598,7 +598,7 @@ public final class RiichiGame {
             }
             if (index >= 0) act(players[seat].member.id, token, index);
         }
-        if ((phase == Phase.TURN || phase == Phase.REACTION || session.manualTimeout && ManualHandling.active(phase))
+        if ((phase == Phase.TURN || phase == Phase.REACTION || session.manualTimeout() && ManualHandling.active(phase))
             && (age == 1 || age % 10 == 0)) session.revision++;
         if (session.decision == token && (session.debug.paceMillis == 0 && !session.debug.autoplay
             ? age % AUTO_ACTION_TICKS == 0 : session.pacedActionReady(age))) {
@@ -618,7 +618,7 @@ public final class RiichiGame {
     boolean clockActive(int seat) {
         return age >= 0 && session.humanClockActive(seat) && session.hasSeatedHuman()
             && players[seat].member.presence != PlayerPresence.DISCONNECTED
-            && (phase == Phase.TURN || phase == Phase.REACTION || session.manualTimeout && ManualHandling.active(phase))
+            && (phase == Phase.TURN || phase == Phase.REACTION || session.manualTimeout() && ManualHandling.active(phase))
             && !actions(seat).isEmpty();
     }
 

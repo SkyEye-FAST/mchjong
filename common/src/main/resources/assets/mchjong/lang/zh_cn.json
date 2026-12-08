@@ -1240,7 +1240,7 @@
   "message.mchjong.debug_botmatch_unavailable": "请确认麻将桌配有所选规则需要的用具，并且服务器允许使用该规则和电脑玩家。",
   "message.mchjong.debug_companion_missing": "服务器需要安装车万女仆模组才能生成女仆伙伴。",
   "message.mchjong.debug_companion_owner": "请先让主人在这张麻将桌入座，再生成女仆伙伴。",
-  "message.mchjong.debug_companion_room": "女仆伙伴只能加入允许伙伴参与对局的立直麻将房间。",
+  "message.mchjong.debug_companion_room": "服务器允许伙伴参与对局时，女仆伙伴可以加入尚未开始对局的麻将房间。",
   "message.mchjong.debug_companion_spawn": "无法生成指定数量的女仆伙伴并让她们入座。",
   "message.mchjong.debug_empty_stool": "空位",
   "message.mchjong.debug_no_free_stool": "此命令所需的空凳数量不足。",

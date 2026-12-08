@@ -18,7 +18,6 @@ public final class TaiwanSession extends TableSession {
     private ReplayMatch replay;
     private TaiwanReplayRecorder recorder;
     private final List<ReplayMatch> archiveQueue = new ArrayList<>();
-    private boolean manualTimeout;
 
     public TaiwanSession(UUID tableId, long seed, TaiwanRules rules) {
         super(tableId, MahjongVariant.TAIWAN, 4, seed);
@@ -28,6 +27,7 @@ public final class TaiwanSession extends TableSession {
     public TaiwanGame game() { return game; }
     public TaiwanRules rules() { return rules.restore(); }
     @Override protected long matchDecision() { return game == null ? decision : game.getDecision(); }
+    @Override public boolean allowsCompanionPlayers() { return worldPolicy.allowCompanionPlayers(); }
     @Override protected boolean allowsBots() { return worldPolicy.allowBots(); }
     @Override protected void addBotChoices(List<RoomAction> actions, int target, Participant member) {
         if (!member.bot) actions.add(new RoomAction(RoomAction.Type.SET_BOT,List.of(target,0)));
@@ -39,24 +39,13 @@ public final class TaiwanSession extends TableSession {
     @Override public void configureWorld(WorldPolicy policy) {
         boolean botsChanged = worldPolicy.allowBots() != policy.allowBots();
         super.configureWorld(policy);
-        if (lobby() && !policy.allowBots()) {
-            for (int seat = 0; seat < 4; seat++) if (participants[seat].bot) {
-                participants[seat] = new Participant(); botsChanged = true;
-            }
-            if (botsChanged) { seating = new RoomSeating(); resetReadiness(); }
-        }
-        if (botsChanged) changed(lobby());
+        if (removeDisallowedLobbyBots() || botsChanged) changed(lobby());
     }
     @Override protected boolean canReturnToLobby(int seat) { return seat == host(); }
     @Override public TimeControl timeControl() { return control; }
     @Override public boolean configureClock(UUID actor, TimeControl value) {
         if (!lobby() || exitVote != null || !isHost(actor)) return false;
         control = Objects.requireNonNull(value); resetReadiness(); changed(true); return true;
-    }
-    @Override public boolean manualTimeout() { return manualTimeout; }
-    @Override public boolean configureManualTimeout(UUID actor, long expectedDecision, boolean enabled) {
-        if (!manual || manualTimeout == enabled || !lobby() || exitVote != null || !isHost(actor) || expectedDecision != decision) return false;
-        manualTimeout = enabled; resetReadiness(); changed(true); return true;
     }
     public TaiwanRoomSettings roomSettings() { return new TaiwanRoomSettings(rules, control, worldPolicy.allowCustomRules()); }
     @Override public boolean configureRules(UUID actor, long token, TableRules value) {
@@ -82,12 +71,11 @@ public final class TaiwanSession extends TableSession {
         if (!tiles.isEmpty() && !(Tile.validStandard144Set(tiles) || tiles.size() == 136 && new java.util.HashSet<>(tiles).equals(new java.util.HashSet<>(Tile.set(false,RedFives.NONE)))))
             throw new IllegalArgumentException("Taiwan needs an undecorated 136/144 stock");
         if (this.manual == manual && stock.equals(tiles)) return false;
-        if (this.manual != manual) {
-            seating = new RoomSeating();
-            control = manual ? TimeControl.MANUAL : TimeControl.DEFAULT;
-            manualTimeout = false;
-        }
-        this.manual = manual; stock = tiles; resetReadiness(); changed(true); return true;
+        control = changeTableMode(manual, control);
+        stock = tiles;
+        resetReadiness();
+        changed(true);
+        return true;
     }
     /** Engine hosts may supply an already positioned roster without Minecraft dependencies. */
     public static TaiwanSession start(UUID table, List<TableParticipant> roster, long seed, List<Integer> stock, TaiwanRules rules) {
@@ -217,7 +205,7 @@ public final class TaiwanSession extends TableSession {
     }
     private boolean active(int seat) {
         return game != null && humanClockActive(seat) && (!manual || participants[seat].presence != PlayerPresence.DISCONNECTED)
-            && (!game.handlingPhase() || manualTimeout) && game.decisions().stream().anyMatch(d -> d.getSeat() == seat);
+            && (!game.handlingPhase() || manualTimeout()) && game.decisions().stream().anyMatch(d -> d.getSeat() == seat);
     }
     @Override public void tick() {
         if (!tickRoom()) return;
@@ -234,12 +222,12 @@ public final class TaiwanSession extends TableSession {
     }
 
     public State save() { return new State(State.FORMAT,saveRoom(),rules,stock,control,clocks,age,0L,completed,
-        game == null ? null : game.save(),replay,recorder == null ? null : recorder.save(),archiveQueue,manualTimeout); }
+        game == null ? null : game.save(),replay,recorder == null ? null : recorder.save(),archiveQueue,manualTimeout()); }
     public static TaiwanSession restore(State state) {
         ReplayCodec.validateHistory(state.room().tableId(), MahjongVariant.TAIWAN, state.replay(), state.archiveQueue());
         var session = new TaiwanSession(state.room().tableId(),state.room().seed(),state.rules().restore());
         session.restoreRoom(state.room()); session.stock = state.stock(); session.control = state.control();
-        session.manualTimeout = state.manualTimeout();
+        session.restoreManualTimeout(state.manualTimeout());
         session.clocks.addAll(state.clocks()); session.age = state.age();
         int rotations = 0; int dealer = 0; int continuation = 0;
         for (var saved : state.completed()) {
@@ -280,7 +268,7 @@ public final class TaiwanSession extends TableSession {
             throw new IllegalArgumentException("Invalid Taiwan dealer/round chain");
     }
     private static void validateRoster(List<TableParticipant> roster) {
-        if (roster.size() != 4 || roster.stream().anyMatch(p -> p.id() == null || p.entityBot() || p.externalBotId() != null || p.bot() && (!p.ready() || p.difficulty() != BotDifficulty.EASY))
+        if (roster.size() != 4 || roster.stream().anyMatch(p -> p.id() == null || p.externalBotId() != null || p.bot() && (!p.ready() || p.difficulty() != BotDifficulty.EASY))
             || roster.stream().map(TableParticipant::id).distinct().count() != 4)
             throw new IllegalArgumentException("Taiwan requires four distinct participants");
     }
@@ -296,7 +284,7 @@ public final class TaiwanSession extends TableSession {
             if (replay != null && (game == null || replay.variant() != MahjongVariant.TAIWAN || !replay.tableId().equals(room.tableId())
                 || !replay.payload(TaiwanReplay.class).rules().equals(rules) || replay.handCount() != completed.size()+(game.settlement() == null ? 0 : 1)
                 || replay.complete() != (room.lifecycle() == Lifecycle.FINISHED)
-                || !replay.participants().equals(room.participants().stream().map(p -> new ReplayMatch.Participant(p.id(),p.name(),p.bot())).toList()))
+                || !matchesReplayRoster(replay, room.participants()))
                 || replay != null && (game.settlement() == null) != (recorder != null)
                 || recorder != null && (replay == null || recorder.number() != completed.size()+1 || !recorder.rules().equals(rules)
                     || !recorder.opening().equals(game.opening()) || recorder.roundWind() != game.roundWind() || recorder.continuation() != game.continuation()
@@ -304,7 +292,7 @@ public final class TaiwanSession extends TableSession {
                 throw new IllegalArgumentException("Invalid Taiwan replay session state");
             if (format != FORMAT || room.variant() != MahjongVariant.TAIWAN || room.capacity() != 4 || manualTimeout && !room.manual()
                 || game != null && (game.manual() != null) != room.manual()
-                || room.participants().stream().anyMatch(p -> p.entityBot() || p.externalBotId() != null || p.bot() && (!p.ready() || p.difficulty() != BotDifficulty.EASY))
+                || room.participants().stream().anyMatch(p -> p.externalBotId() != null || p.bot() && (!p.ready() || p.difficulty() != BotDifficulty.EASY))
                 || (room.lifecycle() == Lifecycle.LOBBY) != (game == null) || age < 0 || age > 14_400
                 || clocks.size() != (game == null ? 0 : 4) || game == null && (!completed.isEmpty() || age != 0 || futureSeed != 0)
                 || game != null && !validStock(stock,rules)

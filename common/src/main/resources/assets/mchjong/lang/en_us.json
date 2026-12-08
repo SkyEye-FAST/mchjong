@@ -1240,7 +1240,7 @@
   "message.mchjong.debug_botmatch_unavailable": "Check that the table has the equipment for the selected rules and that the server allows those rules and computer players.",
   "message.mchjong.debug_companion_missing": "The server needs the Touhou Little Maid integration to spawn companions.",
   "message.mchjong.debug_companion_owner": "Seat the owner at this table before spawning companions.",
-  "message.mchjong.debug_companion_room": "Companions require a Riichi mahjong lobby and server permission for companion players.",
+  "message.mchjong.debug_companion_room": "Maid companions can join a mahjong lobby when the server allows companion players.",
   "message.mchjong.debug_companion_spawn": "Could not create and seat the requested maid companions.",
   "message.mchjong.debug_empty_stool": "empty",
   "message.mchjong.debug_no_free_stool": "There are too few free stools for this command.",

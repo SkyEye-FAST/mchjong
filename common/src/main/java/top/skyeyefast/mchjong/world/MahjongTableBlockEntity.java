@@ -235,12 +235,12 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         boolean auto = automatic();
         long eqVersion = equipment.version();
         boolean lobby = session.lobby();
-        var externalBots = BotServiceClient.availableBots();
+        var externalBots = host.availableExternalBots();
         if (preparedSession != session || preparedLobby != lobby
             || (lobby && preparedRevision != session.revision())
             || preparedEquipmentVersion != eqVersion || preparedAutomatic != auto
             || !policy.equals(preparedPolicy)
-            || (host.riichi() != null && !externalBots.equals(preparedBots))) {
+            || !externalBots.equals(preparedBots)) {
             var prepared = host.prepare(equipment, auto, policy);
             if (prepared.appearanceChanged()) appearanceChanged();
             cachedProblems = prepared.problems();
@@ -269,11 +269,6 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     int cachedRedOptions() {
         serverHost();
         return cachedRedOptions;
-    }
-
-    private RiichiGame serverGame() {
-        var current = serverRiichiSession();
-        return current == null ? null : current.game();
     }
 
     private RiichiSession serverRiichiSession() {
@@ -441,7 +436,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             table.setChanged();
             table.savedRevision = revision;
         }
-        var botState = host.riichi() == null ? null : host.botState(host.riichi());
+        var botState = host.botState();
         if (revision != table.sentRevision || !worldPolicy.equals(table.sentWorldPolicy)
             || !java.util.Objects.equals(botState, table.sentBotState) || table.ticks % 40 == 0) {
             table.publishNearbyViews(worldPolicy, botState);
@@ -450,7 +445,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
 
     private void publishNearbyViews() {
         var worldPolicy = WorldSettings.of(level.getServer()).policy();
-        var botState = host.riichi() == null ? null : host.botState(host.riichi());
+        var botState = host.botState();
         publishNearbyViews(worldPolicy, botState);
     }
 
@@ -521,7 +516,8 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     }
 
     public RiichiGame participantGame(ServerPlayer player) {
-        return player.serverLevel() == level && authorizedViewer(player) != null ? serverGame() : null;
+        var current = participantSession(player);
+        return current == null ? null : current.game();
     }
 
     public RiichiSession participantSession(ServerPlayer player) {
@@ -543,7 +539,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         TableViewSenders.send(this, session, player, open, controlReply);
     }
 
-    BotServiceState botState(RiichiSession session) { return host.botState(session); }
+    BotServiceState botState() { return host.botState(); }
 
     public void open(ServerPlayer player) {
         if (unreadableSave != null) {
@@ -771,10 +767,11 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
 
     java.util.List<Integer> debugCompanionStools(ServerPlayer owner) throws CommandSyntaxException {
         TableSession session = serverSession();
-        if (session == null || !session.lobby() || !session.allowsCompanionPlayers())
-            throw TableCommands.error("message.mchjong.debug_companion_room");
+        if (session == null) throw TableCommands.error("message.mchjong.debug_companion_room");
         if (owner.serverLevel() != level || !owner.isAlive() || owner.isSpectator() || seatedViewer(owner) == null)
             throw TableCommands.error("message.mchjong.debug_companion_owner");
+        if (!session.canAddCompanion(owner.getUUID()))
+            throw TableCommands.error("message.mchjong.debug_companion_room");
         return freeStools(session);
     }
 
@@ -824,7 +821,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         if (current.entityBot(companion.getUUID())) return current.seatOf(companion.getUUID());
         if (!(companion.getOwner() instanceof ServerPlayer owner) || owner.serverLevel() != level
             || !owner.isAlive() || owner.isSpectator() || owner.distanceToSqr(worldPosition.getCenter()) > 64
-            || !current.lobby()) return -1;
+            || !current.canAddCompanion(owner.getUUID())) return -1;
         for (int seat = 0; seat < current.capacity(); seat++) if (freeStool(current, seat)) return seat;
         return -1;
     }
@@ -975,7 +972,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         var rules = selection == null ? null : payload.rules(selection);
         if (rules != null && equipment.canSupplyReds(rules.sanma(), rules.redFives())
             && current.configureRules(player.getUUID(), payload.decision(), rules)) {
-            serverRiichiSession(); // Recheck both physical boxes against the accepted rules before publishing readiness.
+            serverHost(); // Recheck both physical boxes against the accepted rules before publishing readiness.
             setChanged();
             invalidateViews();
             refreshParticipants(false);

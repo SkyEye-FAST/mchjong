@@ -1240,7 +1240,7 @@
   "message.mchjong.debug_botmatch_unavailable": "請確認麻將桌配有所選規則需要的用具，且伺服器允許使用該規則和電腦玩家。",
   "message.mchjong.debug_companion_missing": "伺服器需要安裝車萬女僕模組才能生成女僕夥伴。",
   "message.mchjong.debug_companion_owner": "請先讓主人在這張麻將桌入座，再生成女僕夥伴。",
-  "message.mchjong.debug_companion_room": "女僕夥伴只能加入允許夥伴參與對局的立直麻將房間。",
+  "message.mchjong.debug_companion_room": "伺服器允許夥伴參與對局時，女僕夥伴可以加入尚未開始對局的麻將房間。",
   "message.mchjong.debug_companion_spawn": "無法生成指定數量的女僕夥伴並讓她們入座。",
   "message.mchjong.debug_empty_stool": "空位",
   "message.mchjong.debug_no_free_stool": "此指令所需的空凳數量不足。",

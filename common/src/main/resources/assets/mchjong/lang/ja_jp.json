@@ -1240,7 +1240,7 @@
   "message.mchjong.debug_botmatch_unavailable": "選んだルールに必要な用具がそろっているか、そのルールとコンピューター対戦がサーバーで許可されているかを確認してください。",
   "message.mchjong.debug_companion_missing": "メイドを呼び出すには、サーバーに東方リトルメイドModが必要です。",
   "message.mchjong.debug_companion_owner": "メイドを呼び出す前に、主人をこの卓に着席させてください。",
-  "message.mchjong.debug_companion_room": "メイドが参加できるのは、仲間モブの対局参加が許可されたリーチ麻雀の部屋だけです。",
+  "message.mchjong.debug_companion_room": "サーバーで仲間モブの対局参加が許可されている場合、対局開始前の麻雀部屋にメイドが参加できます。",
   "message.mchjong.debug_companion_spawn": "指定された人数のメイドを呼び出して着席させることができませんでした。",
   "message.mchjong.debug_empty_stool": "空席",
   "message.mchjong.debug_no_free_stool": "このコマンドに必要な空席が足りません。",

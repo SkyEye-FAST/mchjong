@@ -167,7 +167,7 @@ running server and reset on restart.
 | `clock <true\|false>` | Enable or suspend turn-clock countdowns. |
 | `unattended <true\|false>` | Continue loaded matches when no human is seated. Human seats need autoplay or another legal response to advance. |
 | `seat <player> <pos> [seat]` | Seat an online player, including a Carpet fake player, at a table in the same dimension. Use a world direction or a stool index. Omit the selector for the first free stool or the player's assigned stool. |
-| `companions <pos> <owner> [count]` | Create and seat up to three Touhou Little Maid companions owned by the seated player in a Riichi mahjong lobby. Omit the count to fill all free stools. |
+| `companions <pos> <owner> [count]` | Create and seat up to three Touhou Little Maid companions owned by the seated player in a mahjong lobby. Omit the count to fill all free stools. |
 | `start <pos> [variant] [preset]` | Start a match from the lobby without moving seated participants. The server assigns winds by stool index and fills the other seats with built-in computer players. |
 | `botmatch <pos> <variant> [preset]` | Replace the room at a loaded, equipped table and start four built-in computer players. These matches run without seated humans and use the table's normal dealing actions. |
 | `seed <long\|off>` | Set the shuffle seed for subsequent walls. Use the same seed, tile stock and hand number to repeat a shuffle. |
@@ -266,8 +266,9 @@ production, printing, dyeing and packing; Fabric installations use Create Fabric
 Ponder provides animated equipment and operation tutorials: hover over a
 supported item and hold the key shown in its tooltip.
 
-Touhou Little Maid adds maid participants; Fabric installations use Touhou
-Little Maid: Orihime. To recruit a maid, select her Mahjong task and sit at an
+Touhou Little Maid adds maid participants to all six built-in variants when the
+server allows companion players. Fabric installations use Touhou Little Maid:
+Orihime. To recruit a maid, select her Mahjong task and sit at an
 equipped table with an empty stool inside her work area during working hours.
 
 Patchouli adds the Mahjong Manual, which is given once when a player first joins

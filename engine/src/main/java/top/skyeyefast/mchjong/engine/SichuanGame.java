@@ -70,8 +70,6 @@ public final class SichuanGame {
     public boolean manual() { return manual; }
     public boolean physicalPhase() { return manual && (phase == Phase.SHUFFLE || phase == Phase.BUILD_WALL || phase == Phase.DEAL); }
 
-    private static int dealPacketSize(int packet) { return packet < 12 ? 4 : packet == 12 ? 2 : 1; }
-
     private static int dealPosition(int packet, int tile) {
         // The dealer takes the first and third stacks before the other single tiles.
         if (packet == 12 && tile == 1) return 52;
@@ -91,8 +89,7 @@ public final class SichuanGame {
             public int seats() { return 4; }
             public int dealer() { return SichuanGame.this.dealer(); }
             public int turn() { return turn; }
-            // After three rounds of four, the dealer jumps to two tiles and each other player takes one.
-            public int packetSize(int packet) { return dealPacketSize(packet); }
+            public int packetSize(int packet) { return ManualHandling.thirteenTilePacketSize(packet); }
             public void phase(ManualHandling.Stage stage) { phase = Phase.valueOf(stage.name()); changed(); }
             // The wall was shuffled and its dice were thrown privately when the hand started.
             public void shuffled() {}
@@ -125,8 +122,8 @@ public final class SichuanGame {
             : phase == Phase.TURN && actions(turn).stream().anyMatch(action -> action.type() == DRAW) ? 1 : 0;
         int source = count == 0 ? -1 : phase == Phase.DEAL && handling.packets == 12 ? wall.slotAt(48) : wall.slotAt(wall.cursor());
         boolean rolled = phase != Phase.SHUFFLE && phase != Phase.BUILD_WALL;
-        return new ManualHandlingView(handling.builtWalls, source, count,
-            rolled ? wall.save().die1() : 0, rolled ? wall.save().die2() : 0, 0, handling.diceHeld);
+        var opening = rolled ? wall.save() : null;
+        return handling.view(source, count, opening == null ? 0 : opening.die1(), opening == null ? 0 : opening.die2(), 0);
     }
 
     private SichuanGame(SichuanRules rules, List<Hand> completed, SichuanWall.State opening) {
@@ -169,7 +166,7 @@ public final class SichuanGame {
         // Before the complete deal, hands are still in packet order.
         for (int packet = 0; packet < handling.packets; packet++) {
             int seat = (current.dealer() + packet) % 4;
-            for (int i = 0; i < dealPacketSize(packet); i++)
+            for (int i = 0; i < ManualHandling.thirteenTilePacketSize(packet); i++)
                 slots.set(wall.slotAt(dealPosition(packet, i)), players[seat].hand.get(dealt[seat]++));
         }
         return new SichuanWall.State(slots, current.dealer(), current.die1(), current.die2(), 0, current.eastWestLongWall());

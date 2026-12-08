@@ -6,6 +6,42 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BotScenarioTest {
+    @Test void companionsCanOpenAHandAndLeaveAResumableMatchInEachVariant() {
+        var tableId = new UUID(0, 1);
+        var owner = new UUID(0, 2);
+        var companion = new UUID(0, 3);
+        var companionsOnly = new WorldPolicy(true, false, true, 5000, true, false, true, true, null);
+        var noCompanions = new WorldPolicy(true, false, true, 5000, true, true, false, true, null);
+        for (var variant : MahjongVariant.values()) {
+            String name = variant.name();
+            var lobby = VariantDefinitions.createDebugSession(tableId, 42, variant, null);
+            assertTrue(lobby.join(owner, "Owner", 1), name);
+            assertTrue(lobby.join(new UUID(0, 4), "Guest 1", 2), name);
+            assertTrue(lobby.join(new UUID(0, 5), "Guest 2", 3), name);
+            assertTrue(lobby.joinEntityBot(owner, companion, "Maid", 0), name);
+            lobby.configureWorld(noCompanions);
+            assertFalse(lobby.occupied(0), name);
+            assertFalse(lobby.joinEntityBot(owner, companion, "Maid", 0), name);
+            lobby.configureWorld(companionsOnly);
+            assertTrue(lobby.joinEntityBot(owner, companion, "Maid", 0), name);
+
+            var room = VariantDefinitions.createDebugSession(tableId, 42, variant, null);
+            room.configureWorld(companionsOnly);
+            room.configureEquipment(true, room.requiredTiles());
+            assertTrue(room.startSeatedMatch(lobby), name);
+            assertTrue(room.entityBot(companion), name);
+            long opening = room.matchDecision();
+            for (int tick = 0; tick < 40 && room.matchDecision() == opening; tick++) room.tick();
+            assertTrue(room.matchDecision() > opening, name + " companion did not shuffle");
+            assertTrue(TableSessionCodec.restore(TableSessionCodec.save(room)).entityBot(companion), name);
+
+            room.leaveEntityBot(companion);
+            var restored = TableSessionCodec.restore(TableSessionCodec.save(room));
+            assertEquals(-1, restored.seatOf(companion), name);
+            assertTrue(restored.trainingSeat(0), name);
+        }
+    }
+
     @Test void debugStartPreservesMountedSeatsAndRigsTheHostHand() {
         for (boolean manual : new boolean[]{false, true}) {
             var tableId = new UUID(0, 1);

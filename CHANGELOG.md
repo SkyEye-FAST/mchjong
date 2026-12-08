@@ -11,6 +11,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Add the plum blossom, ancient coin, double lozenge, key fret and diamond tile backs, and the ivory, red lacquer, black lacquer, jade and copper chain riichi sticks to the built-in presets.
 - Add dropdown choices to `RoomLobby.Option` in the Variant API.
+- Enable Touhou Little Maid companions and the `debug companions` command in all six built-in variants.
+- Add `TableSession.canAddCompanion()`, `changeTableMode()` and `restoreManualTimeout()` to the Variant API, and implement manual timeout configuration in the base session.
 
 ### Changed
 
