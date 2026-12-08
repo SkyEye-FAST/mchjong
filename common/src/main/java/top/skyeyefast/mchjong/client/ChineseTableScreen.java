@@ -180,10 +180,11 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
         var grid = TableActionLayout.of(choices.size(), uiWidth(), uiHeight(), hand == null ? -1 : hand.top(),
             immersive(), automation.available() && !immersive() ? automation.width(uiWidth()) + 8 : 0);
         actionTop = grid.top(); actionHeight = grid.spanHeight();
+        int passIndex = actionTypes().indexOf("PASS");
         for (int slot = 0; slot < choices.size(); slot++) {
             var action = choices.get(slot);
             var button = new ActionButton(grid.x(slot), grid.y(slot), grid.width(), grid.height(),
-                action, () -> send(controls, action.index()));
+                action, action.index() == passIndex, () -> send(controls, action.index()));
             button.active = !pending && !controls.paused(); addRenderableWidget(button);
             decisionControls.add(button);
         }
@@ -565,14 +566,21 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
     }
     private final class ActionButton extends MahjongButton {
         private final ChineseTableControls.Button action;
+        private final boolean passAction;
         /** The label with its tiles, offered while the caption or the tile icons are not fully shown. */
         private final net.minecraft.client.gui.components.Tooltip details;
-        ActionButton(int x, int y, int w, int h, ChineseTableControls.Button action, Runnable press) {
+        private final net.minecraft.client.gui.components.Tooltip shortcutTooltip;
+        ActionButton(int x, int y, int w, int h, ChineseTableControls.Button action, boolean passAction, Runnable press) {
             super(x, y, w, h, action.label(), ignored -> press.run());
             this.action = action;
+            this.passAction = passAction;
             if (action.primary()) primary();
-            var label = getMessage().copy(); for (int tile : action.tiles()) label.append("\n").append(tileLabel(tile));
+            var label = passAction ? TableKeyMappings.withShortcut(getMessage(), TableKeyMappings.PASS) : getMessage().copy();
+            for (int tile : action.tiles()) label = label.copy().append("\n").append(tileLabel(tile));
             details = net.minecraft.client.gui.components.Tooltip.create(label);
+            shortcutTooltip = passAction && TableKeyMappings.keyHint(TableKeyMappings.PASS) != null
+                ? net.minecraft.client.gui.components.Tooltip.create(TableKeyMappings.withShortcut(getMessage(), TableKeyMappings.PASS))
+                : null;
         }
         @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
             renderSurface(g);
@@ -585,7 +593,8 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             g.pose().translate(getX() + (width - icons * scale) / 2f, faceCenterY, 0);
             g.pose().scale(scale, scale, 1);
             MahjongUi.text(g, font, getMessage(), -textWidth / 2, -4, textWidth, style().caption(), true);
-            setTooltip(font.width(getMessage()) <= textWidth && (icons > 0 || action.tiles().isEmpty()) ? null : details);
+            setTooltip(font.width(getMessage()) <= textWidth && (icons > 0 || action.tiles().isEmpty())
+                ? (passAction ? shortcutTooltip : null) : details);
             var deck = state().deck();
             int iconWidth = 9;
             int iconHeight = Math.round(iconWidth * TileDimensions.LARGE.ratio());

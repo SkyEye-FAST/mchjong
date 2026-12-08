@@ -153,17 +153,19 @@ public final class ReplayScreen extends Screen {
         barX = (uiWidth - barWidth) / 2;
         barY = (int) (viewerHand.top() / ui) - barHeight - 4;
         int x = split ? barX + (barWidth - handSpan) / 2 : barX + 6, y = barY + (BAR - 20) / 2;
-        playbackControls.add(addRenderableWidget(MahjongButton.create(wallLabel, ignored -> toggleWall()).bounds(x, y, wallWidth, 20).build()));
+        var wallButton = addRenderableWidget(MahjongButton.create(wallLabel, ignored -> toggleWall()).bounds(x, y, wallWidth, 20).build());
+        wallButton.setTooltip(Tooltip.create(TableKeyMappings.withKeyText(wallLabel, "W")));
+        playbackControls.add(wallButton);
         x += wallWidth + GAP + 6;
-        var previousHand = addRenderableWidget(new ArrowButton(x, y, -1, 1, false, "replay.mchjong.previous_hand", () -> changeHand(-1)));
+        var previousHand = addRenderableWidget(new ArrowButton(x, y, -1, 1, false, "replay.mchjong.previous_hand", "[", () -> changeHand(-1)));
         previousHand.active = handIndex > 0;
         playbackControls.add(previousHand);
         x += ARROW + 2;
         roundButton = addRenderableWidget(MahjongButton.create(roundLabel(handIndex), ignored -> toggleRounds()).bounds(x, y, roundWidth, 20).build());
-        roundButton.setTooltip(Tooltip.create(Component.translatable("replay.mchjong.rounds")));
+        roundButton.setTooltip(Tooltip.create(TableKeyMappings.withKeyText(Component.translatable("replay.mchjong.rounds"), "R")));
         playbackControls.add(roundButton);
         x += roundWidth + 2;
-        var nextHand = addRenderableWidget(new ArrowButton(x, y, 1, 1, false, "replay.mchjong.next_hand", () -> changeHand(1)));
+        var nextHand = addRenderableWidget(new ArrowButton(x, y, 1, 1, false, "replay.mchjong.next_hand", "]", () -> changeHand(1)));
         nextHand.active = handIndex + 1 < match.handCount();
         playbackControls.add(nextHand);
         x += ARROW + GAP + 6;
@@ -172,27 +174,27 @@ public final class ReplayScreen extends Screen {
             y += BAR;
         }
         stepY = y + 6;
-        previousDecision = addRenderableWidget(new ArrowButton(x, y, -1, 2, false, "replay.mchjong.previous_decision", () -> jumpDecision(-1)));
+        previousDecision = addRenderableWidget(new ArrowButton(x, y, -1, 2, false, "replay.mchjong.previous_decision", ",", () -> jumpDecision(-1)));
         playbackControls.add(previousDecision);
         x += ARROW + 2;
         stepX = x;
         x += stepWidth + 2;
-        nextDecision = addRenderableWidget(new ArrowButton(x, y, 1, 2, false, "replay.mchjong.next_decision", () -> jumpDecision(1)));
+        nextDecision = addRenderableWidget(new ArrowButton(x, y, 1, 2, false, "replay.mchjong.next_decision", ".", () -> jumpDecision(1)));
         playbackControls.add(nextDecision);
         x += ARROW + GAP + 6;
         if (ends) {
-            playbackControls.add(addRenderableWidget(new ArrowButton(x, y, -1, 1, true, "replay.mchjong.first_step", () -> seek(0))));
+            playbackControls.add(addRenderableWidget(new ArrowButton(x, y, -1, 1, true, "replay.mchjong.first_step", null, () -> seek(0))));
             x += ARROW + 2;
         }
-        playbackControls.add(addRenderableWidget(new ArrowButton(x, y, -1, 1, false, "replay.mchjong.previous_step", () -> seek(cursor - 1))));
+        playbackControls.add(addRenderableWidget(new ArrowButton(x, y, -1, 1, false, "replay.mchjong.previous_step", "←", () -> seek(cursor - 1))));
         x += ARROW + 2;
         play = addRenderableWidget(MahjongButton.create(Component.empty(), ignored -> togglePlay()).bounds(x, y, playWidth, 20).build().primary());
         playbackControls.add(play);
         x += playWidth + 2;
-        playbackControls.add(addRenderableWidget(new ArrowButton(x, y, 1, 1, false, "replay.mchjong.next_step", () -> seek(cursor + 1))));
+        playbackControls.add(addRenderableWidget(new ArrowButton(x, y, 1, 1, false, "replay.mchjong.next_step", "→", () -> seek(cursor + 1))));
         x += ARROW + 2;
         if (ends) {
-            playbackControls.add(addRenderableWidget(new ArrowButton(x, y, 1, 1, true, "replay.mchjong.last_step", () -> seek(steps()))));
+            playbackControls.add(addRenderableWidget(new ArrowButton(x, y, 1, 1, true, "replay.mchjong.last_step", null, () -> seek(steps()))));
             x += ARROW + 2;
         }
         speedButton = MahjongButton.create(Component.empty(), ignored -> cycleSpeed()).bounds(x, y, speedWidth, 20).build();
@@ -214,9 +216,11 @@ public final class ReplayScreen extends Screen {
             }).bounds(frame.tabX(i, tabWidth), frame.tabTop(), tabWidth, frame.tabHeight()).build().selected(page == resultPage)));
         }
         var tableButton = frame.tableButton();
-        resultControls.add(addRenderableWidget(MahjongButton.create(Component.translatable("ui.mchjong.view_table"), ignored -> {
+        var viewTable = addRenderableWidget(MahjongButton.create(Component.translatable("ui.mchjong.view_table"), ignored -> {
             resultExpanded = false; rebuildWidgets();
-        }).bounds(tableButton.left(), tableButton.top(), tableButton.width(), tableButton.height()).build()));
+        }).bounds(tableButton.left(), tableButton.top(), tableButton.width(), tableButton.height()).build());
+        viewTable.setTooltip(Tooltip.create(TableKeyMappings.withKeyText(Component.translatable("ui.mchjong.view_table"), "H")));
+        resultControls.add(viewTable);
         var primary = frame.primary();
         boolean last = handIndex + 1 >= match.handCount();
         resultControls.add(addRenderableWidget(MahjongButton.create(Component.translatable(last ? "gui.back" : "replay.mchjong.next_hand"),
@@ -228,6 +232,7 @@ public final class ReplayScreen extends Screen {
         // Below export and back, so the opposite seat keeps the top middle.
         showResults = addRenderableWidget(MahjongButton.create(resultsLabel, ignored -> { resultExpanded = true; rebuildWidgets(); })
             .bounds(frame.right() - resultsWidth, frame.top() + topButtonHeight + 4, resultsWidth, 22).build());
+        showResults.setTooltip(Tooltip.create(TableKeyMappings.withKeyText(resultsLabel, "H")));
 
         wallPanel = addRenderableWidget(new ReplayWallPanel(font, match, playback, facePreset, 8, 36, uiWidth - 16, Math.max(96, barY - 40)));
         int listWidth = Math.min(200, uiWidth - 28);
@@ -278,7 +283,9 @@ public final class ReplayScreen extends Screen {
 
     private void refresh() {
         layoutFrame();
-        play.setMessage(Component.translatable(playing ? "replay.mchjong.pause" : "replay.mchjong.play"));
+        var playLabel = Component.translatable(playing ? "replay.mchjong.pause" : "replay.mchjong.play");
+        play.setMessage(playLabel);
+        play.setTooltip(Tooltip.create(TableKeyMappings.withKeyText(playLabel, "Space")));
         speedButton.setMessage(Component.literal(speedText() + "x"));
         speedButton.setTooltip(Tooltip.create(Component.translatable("replay.mchjong.speed", speedText())));
         roundButton.setMessage(roundLabel(handIndex));
@@ -525,7 +532,7 @@ public final class ReplayScreen extends Screen {
             Component name = RoomMembers.name(participant.name());
             boolean shortened = TableHud.immersiveSeat(graphics, font, box, name, label, hover && !own ? MahjongUi.ACCENT : MahjongUi.TEXT,
                 own, turn, opposite, (x, y, size) -> PlayerPortrait.drawReplay(graphics, participant.id(), participant.bot(), participant.name(), x, y, size));
-            if (hover && !own) setTooltipForNextRenderPass(Component.translatable("replay.mchjong.view", name));
+            if (hover && !own) setTooltipForNextRenderPass(TableKeyMappings.withKeyText(Component.translatable("replay.mchjong.view", name), "V"));
             else if (hover && shortened) setTooltipForNextRenderPass(name);
         }
     }
@@ -637,9 +644,10 @@ public final class ReplayScreen extends Screen {
         private final int direction, count;
         private final boolean bar;
 
-        ArrowButton(int x, int y, int direction, int count, boolean bar, String key, Runnable action) {
+        ArrowButton(int x, int y, int direction, int count, boolean bar, String key, String shortcut, Runnable action) {
             super(x, y, ARROW, 20, Component.translatable(key), ignored -> action.run());
             this.direction = direction; this.count = count; this.bar = bar;
+            setTooltip(Tooltip.create(TableKeyMappings.withKeyText(Component.translatable(key), shortcut)));
         }
 
         @Override protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {

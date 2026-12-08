@@ -169,6 +169,8 @@ final class TableAutomation {
                     graphics.pose().popPose();
                 }
             }.selected(enabled);
+            button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
+                TableKeyMappings.withShortcut(label, TableKeyMappings.automationMapping(key))));
             button.active = !pending;
             buttons.add(button);
         }

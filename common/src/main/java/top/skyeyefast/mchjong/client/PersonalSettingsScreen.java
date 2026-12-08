@@ -6,7 +6,7 @@ import net.minecraft.network.chat.Component;
 
 /** Client-local settings entry point for loader mod lists. */
 public final class PersonalSettingsScreen extends Screen implements TableChildScreen {
-    private static final int PANEL_HEIGHT = 136;
+    private static final int PANEL_HEIGHT = 162;
     private final Screen parent;
     private int left, top, span;
 
@@ -28,6 +28,9 @@ public final class PersonalSettingsScreen extends Screen implements TableChildSc
             minecraft.setScreen(new TableSettingsScreen(this))).bounds(left, top + 38, span, 20).build());
         addRenderableWidget(MahjongButton.create(Component.translatable("settings.mchjong.personal_presets"), ignored ->
             minecraft.setScreen(new PersonalPresetsScreen(this))).bounds(left, top + 64, span, 20).build());
+        addRenderableWidget(MahjongButton.create(Component.translatable("controls.keybinds"), ignored ->
+            minecraft.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this, minecraft.options)))
+            .bounds(left, top + 90, span, 20).build());
         addRenderableWidget(MahjongButton.create(Component.translatable("gui.done"), ignored -> onClose())
             .bounds(left, top + PANEL_HEIGHT - MahjongUi.INSET - 20, span, 20).build().primary());
     }

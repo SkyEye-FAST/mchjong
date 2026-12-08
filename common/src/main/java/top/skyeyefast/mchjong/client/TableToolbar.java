@@ -70,9 +70,15 @@ final class TableToolbar {
         float scale = TableCanvas.interfaceScale(immersive);
         Runnable[] actions = {() -> TableExitControls.request(parent, pos, room),
             () -> client.setScreen(new TableOptionsScreen(parent, pos)), switchView};
-        layout(width, immersive, framed, (index, caption, x, y, span, height) ->
-            buttons.add(MahjongButton.create(caption, ignored -> actions[index].run())
-                .bounds(x, y, span, height).build().textScale(scale)));
+        layout(width, immersive, framed, (index, caption, x, y, span, height) -> {
+            var button = MahjongButton.create(caption, ignored -> actions[index].run())
+                .bounds(x, y, span, height).build().textScale(scale);
+            if (index == 2 && TableKeyMappings.keyHint(TableKeyMappings.TOGGLE_VIEW) != null) {
+                button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
+                    TableKeyMappings.withShortcut(caption, TableKeyMappings.TOGGLE_VIEW)));
+            }
+            buttons.add(button);
+        });
         return buttons;
     }
 }

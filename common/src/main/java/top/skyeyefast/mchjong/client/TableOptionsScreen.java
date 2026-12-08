@@ -107,6 +107,8 @@ public final class TableOptionsScreen extends Screen implements TableChildScreen
                 () -> minecraft.setScreen(new TableSettingsScreen(this))));
             entries.add(new Entry(Component.translatable("settings.mchjong.personal_presets"), true,
                 () -> minecraft.setScreen(new PersonalPresetsScreen(this))));
+            entries.add(new Entry(Component.translatable("controls.keybinds"), true,
+                () -> minecraft.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this, minecraft.options))));
         }
         layout = SettingsLayout.of(width, height, scopes.length * 24, entries.size() * 22);
         int span = layout.bodyWidth(), left = layout.bodyLeft();

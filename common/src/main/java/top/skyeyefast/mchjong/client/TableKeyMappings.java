@@ -3,6 +3,7 @@ package top.skyeyefast.mchjong.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
 /** Client key bindings for live mahjong tables. */
@@ -36,6 +37,30 @@ public final class TableKeyMappings {
         if (matches(NO_CALLS, key, scanCode)) return "ui.mchjong.no_calls";
         if (matches(AUTO_DISCARD, key, scanCode)) return "ui.mchjong.auto_discard";
         return null;
+    }
+
+    static KeyMapping automationMapping(String key) {
+        return switch (key) {
+            case "ui.mchjong.auto_win" -> AUTO_WIN;
+            case "ui.mchjong.no_calls" -> NO_CALLS;
+            case "ui.mchjong.auto_discard" -> AUTO_DISCARD;
+            default -> null;
+        };
+    }
+
+    static Component keyHint(KeyMapping mapping) {
+        if (mapping == null || mapping.isUnbound()) return null;
+        return Component.translatable("ui.mchjong.shortcut", mapping.getTranslatedKeyMessage());
+    }
+
+    static Component withShortcut(Component label, KeyMapping mapping) {
+        Component hint = keyHint(mapping);
+        return hint == null ? label : label.copy().append("\n").append(hint);
+    }
+
+    static Component withKeyText(Component label, String keyText) {
+        if (keyText == null || keyText.isEmpty()) return label;
+        return label.copy().append("\n").append(Component.translatable("ui.mchjong.shortcut", Component.literal(keyText)));
     }
 
     static int cycleSelection(List<Integer> hand, int current, int step) {

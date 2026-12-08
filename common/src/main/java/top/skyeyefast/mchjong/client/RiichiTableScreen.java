@@ -454,6 +454,10 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             CalloutButton button = new CalloutButton(startX + slot % columns * (boxWidth + buttonGap),
                 actionTop + slot / columns * (buttonHeight + buttonGap), boxWidth, buttonHeight, label, action,
                 () -> send(snapshot, index));
+            if (action.type() == RiichiAction.Type.PASS && TableKeyMappings.keyHint(TableKeyMappings.PASS) != null) {
+                button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
+                    TableKeyMappings.withShortcut(label, TableKeyMappings.PASS)));
+            }
             addRenderableWidget(button);
             callouts.add(button);
             if (index == advisedAction) advisedButton = button;

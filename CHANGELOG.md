@@ -9,7 +9,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
-- Add configurable key bindings (`V` to toggle view, `X` to pass, plus optional auto-win/no-calls/auto-discard bindings) and arrow-key/`Enter` hand tile selection at live mahjong tables.
+- Add configurable key bindings (`V` to toggle view, `X` to pass, plus optional auto-win/no-calls/auto-discard bindings), dynamic shortcut tooltips, a Key Binds button in Personal Settings, and arrow-key/`Enter` hand tile selection at live mahjong tables.
 - Add client-side saved room rule templates for Riichi, Sichuan, Taiwan and Hong Kong mahjong room settings.
 - Add an exact-change quick-pay helper to point-stick and scoring-card drawers, and a quick-fill button to transfer matching mahjong tiles from player inventory into a mahjong box.
 - Add turn-clock countdown ticks, recorded voice callouts and client-side manual hand sorting with drag reordering to Chinese mahjong tables.
