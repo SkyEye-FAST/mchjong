@@ -104,16 +104,21 @@ class PresetArchivesTest {
         assertThrows(IOException.class, () -> PresetArchives.loadDirectory(directory, PresetArchives.Kind.STICK));
     }
 
-    @Test void stickArchivesRejectReservedIds() throws Exception {
+    @Test void stickArchivesRejectReservedIdsAndKeepPost0120CustomOverrides() throws Exception {
         byte[] image = PNG.clone();
         java.nio.ByteBuffer.wrap(image, 16, 4).putInt(384);
         java.nio.ByteBuffer.wrap(image, 20, 4).putInt(32);
-        var stick = new PresetArchives.Stick("Ivory", image, 11.2f, .96f, .4f);
-        for (var id : List.of(BuiltinPresets.DEFAULT, ResourceLocation.parse("mchjong:ivory"))) {
+        var stick = new PresetArchives.Stick("Custom Ivory", image, 11.2f, .96f, .4f);
+        for (var id : List.of(BuiltinPresets.DEFAULT, ResourceLocation.parse("mchjong:bamboo"))) {
             var presets = new PresetArchives.Collection(Map.of(), Map.of(), Map.of(id, stick), Map.of());
             byte[] archive = PresetArchives.bundle(presets, PresetArchives.Kind.STICK);
             assertThrows(IOException.class, () -> PresetArchives.read(new ByteArrayInputStream(archive), PresetArchives.Kind.STICK));
         }
+        var overrideId = ResourceLocation.parse("mchjong:ivory");
+        var custom = new PresetArchives.Collection(Map.of(), Map.of(), Map.of(overrideId, stick), Map.of());
+        byte[] archive = PresetArchives.bundle(custom, PresetArchives.Kind.STICK);
+        var restored = PresetArchives.read(new ByteArrayInputStream(archive), PresetArchives.Kind.STICK);
+        assertEquals("Custom Ivory", restored.sticks().get(overrideId).name());
     }
 
     @Test void voiceRecordingsStopAtEightSeconds() throws Exception {
@@ -135,6 +140,13 @@ class PresetArchivesTest {
         assertEquals(1 + top.skyeyefast.mchjong.engine.ScoreAnnouncements.SUBTITLES.size(),
             restored.voices().get(net.minecraft.resources.ResourceLocation.parse("smoke:first")).recordings().size());
         assertThrows(IOException.class, () -> PresetArchives.loadDirectory(directory, PresetArchives.Kind.STICK));
+    }
+
+    @Test void rejectsCombinedBundleExceedingEntryLimit() throws Exception {
+        write(directory.resolve("first.zip"), java.util.stream.IntStream.range(0, 45).mapToObj(i -> "smoke:face_a_" + i).toList(), false);
+        write(directory.resolve("second.zip"), java.util.stream.IntStream.range(0, 45).mapToObj(i -> "smoke:face_b_" + i).toList(), false);
+        var presets = PresetArchives.loadDirectory(directory, PresetArchives.Kind.FACE);
+        assertThrows(IOException.class, () -> PresetArchives.bundle(presets, PresetArchives.Kind.FACE));
     }
 
     private static byte[] ogg(long samples) {
