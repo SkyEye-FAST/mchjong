@@ -105,7 +105,11 @@ final class McrTableAdapter {
                 old.hand().size(), next.hand().size(), old.melds(), next.melds());
             if (next.flowers().size() > old.flowers().size()) effects.add("tile_call");
         }
-        if (before.result() == null && after.result() != null) effects.add("score_reveal");
+        if (before.result() == null && after.result() != null) {
+            if (after.result() instanceof McrSettlement.Win w) effects.add(w.fromSeat() < 0 ? "tsumo" : "ron");
+            else effects.add("draw_end");
+            effects.add("score_reveal");
+        }
         return List.copyOf(effects);
     }
 

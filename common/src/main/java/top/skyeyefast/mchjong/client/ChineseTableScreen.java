@@ -21,6 +21,10 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
     private final BlockPos pos;
     private long shownRevision = -1, decision = -1, lastClickAt;
     private int selected = Tile.ABSENT, hovered = Tile.ABSENT, lastClicked = Tile.ABSENT;
+    private int handDragTile = Tile.ABSENT;
+    private long handDragDecision = -1;
+    private double handDragStartX, handDragStartY, handDragX, handDragY;
+    private boolean handDragMoved;
     private boolean pending;
     private final TableViewController presentation = new TableViewController();
     private float framePartial;
@@ -43,7 +47,9 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
     private List<TableAutomation.Toggle> automationOptions() {
         var current = controls();
         if (current == null || current.ended()) return List.of();
-        return TableAutomation.common(pos, table().clientRoom(), current.decision());
+        var options = new ArrayList<>(TableAutomation.common(pos, table().clientRoom(), current.decision()));
+        options.add(new TableAutomation.Toggle("ui.mchjong.auto_sort", handOrder().autoSort(), true, this::toggleAutoSort));
+        return List.copyOf(options);
     }
     public void receivedControlReply() { automation.receivedControlReply(); }
 
@@ -67,7 +73,7 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
     @Override public boolean immersive() { return presentation.immersive(); }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void renderBackground(GuiGraphics g, int x, int y, float partialTick) {}
-    @Override public void removed() { presentation.clearInput(); }
+    @Override public void removed() { cancelHandDrag(); presentation.clearInput(); }
     private TableCanvas canvas() { return presentation.canvas(width, height); }
     private int uiWidth() { return canvas().width(); }
     private int uiHeight() { return canvas().height(); }
@@ -79,6 +85,48 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             && minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table ? table : null;
     }
     private ChineseClientDefinition.Snapshot state() { return definition.snapshot(table()); }
+    private ChineseHandOrder handOrder() { return ChineseHandOrder.of(table()); }
+    private ChineseTableModel orderedModel() {
+        var snapshot = state();
+        var current = controls();
+        var room = table() == null ? null : table().clientRoom();
+        if (snapshot == null || snapshot.model() == null) return null;
+        return current == null || room == null ? snapshot.model()
+            : handOrder().apply(snapshot.model(), room.tableId(), room.incarnation(), current.handNumber());
+    }
+    private void toggleAutoSort() {
+        var snapshot = state();
+        var current = controls();
+        var room = table() == null ? null : table().clientRoom();
+        if (snapshot == null || snapshot.model() == null || current == null || room == null) return;
+        handOrder().toggleAutoSort(snapshot.model(), room.tableId(), room.incarnation(), current.handNumber());
+        var model = orderedModel();
+        var animation = TableAnimation.of(table());
+        animation.reorder(model == null ? null : model.board(), model == null ? List.of() : animation.world(model), Util.getMillis());
+        cancelHandDrag();
+        rebuild();
+    }
+    private void cancelHandDrag() { handDragTile = Tile.ABSENT; handDragDecision = -1; handDragMoved = false; }
+    private boolean canHandDrag(int tile) {
+        var current = controls();
+        var model = orderedModel();
+        if (tile < 0 || current == null || model == null || model.board() == null || current.ended()) return false;
+        int viewer = model.board().viewerSeat();
+        return viewer >= 0 && model.board().seats().get(viewer).hand().contains(tile);
+    }
+    private double handTileCenterX(int tile) {
+        if (hand != null) return hand.centerX(tile);
+        var model = orderedModel();
+        if (model == null) return -1;
+        var animation = TableAnimation.of(table());
+        long now = Util.getMillis();
+        for (var piece : animation.scene(model)) if (ownHand(piece) && piece.tile() == tile) {
+            var pose = animation.worldPose(piece, now);
+            var point = projection().project(new net.minecraft.world.phys.Vec3(pose.position().x, pose.position().y + .035, pose.position().z), .01);
+            return point == null ? -1 : point.x();
+        }
+        return -1;
+    }
     private ChineseTableControls controls() {
         var state = state();
         return state == null ? null : state.controls();
@@ -95,20 +143,21 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
         var controls = controls();
         if (controls == null || table().clientRoom() == null) return;
         var room = table().clientRoom();
-        var tableBoard = state().model().board();
+        var tableBoard = orderedModel().board();
         int viewerSeat = tableBoard.viewerSeat();
         if (shownRevision != controls.revision()) pending = false;
         shownRevision = controls.revision();
         if (decision != controls.decision()) {
-            handlingDrag.clear();
+            handlingDrag.clear(); cancelHandDrag();
             decision = controls.decision(); selected = hovered = lastClicked = Tile.ABSENT;
         }
+        if (handDragTile >= 0 && !canHandDrag(handDragTile)) cancelHandDrag();
         hand = null;
         board = immersive() ? new TableBoard(tableBoard, 20, 1260, 68, 620, 800, true).table(pos) : null;
         if (immersive()) {
             var player = tableBoard.seats().get(viewerSeat);
             var tiles = new ArrayList<>(player.hand());
-            if (player.drawn() >= 0 && tiles.remove(Integer.valueOf(player.drawn()))) tiles.add(player.drawn());
+            if (handOrder().autoSort() && player.drawn() >= 0 && tiles.remove(Integer.valueOf(player.drawn()))) tiles.add(player.drawn());
             hand = new TableHand(tiles, player.drawn(), player.melds(), player.norths(), viewerSeat,
                 TableCanvas.WIDTH, TableHand.LIVE_IMMERSIVE_BOTTOM, TableHand.IMMERSIVE_TILE_WIDTH, true,
                 definition.variant(), player.exposed(), automation.immersiveHandClearance(uiWidth()));
@@ -238,7 +287,7 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
         var pointer = projection().pointer(x, y);
         double closest = Double.POSITIVE_INFINITY; int tile = Tile.ABSENT;
         var animation = TableAnimation.of(table());
-        for (var piece : animation.scene(state().model())) if (ownHand(piece)) {
+        for (var piece : animation.scene(orderedModel())) if (ownHand(piece)) {
             double distance = TilePicking.distanceSquared(piece, animation, Util.getMillis(), pointer.origin(), pointer.ray(), selected(piece));
             if (distance < closest) { closest = distance; tile = piece.tile(); }
         }
@@ -278,13 +327,15 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
                 board.render(g, state().model().board(), deck.preset(), animation.riverSuppressed(now), deck.material(), deck.back(), deck.backPreset(),
                     state().cloth(), animation, now, tile -> TileMesh.artwork(deck.tile(tile)), hand != null);
             }
-            hovered = transform.contains(mouseX, mouseY) ? pick(mx, my) : Tile.ABSENT;
+            hovered = handDragTile >= 0 && handDragMoved ? Tile.ABSENT
+                : transform.contains(mouseX, mouseY) ? pick(mx, my) : Tile.ABSENT;
             float s = contentScale();
             informationBounds.clear();
             if (hand != null) {
                 var deck = state().deck();
                 int focus = hovered;
-                hand.render(g, selected, focus, tile -> tile == selected ? MahjongUi.ACCENT : 0, TableAnimation.of(table()).handSuppressed(Util.getMillis()),
+                int suppressed = handDragTile >= 0 && handDragMoved ? handDragTile : TableAnimation.of(table()).handSuppressed(Util.getMillis());
+                hand.render(g, selected, focus, tile -> tile == selected ? MahjongUi.ACCENT : 0, suppressed,
                     deck.preset(), deck.material(), deck.back(), deck.backPreset(), TableAnimation.of(table()), board.drawSource(), Util.getMillis(), tile -> TileMesh.artwork(deck.tile(tile)));
             }
             if (board != null) {
@@ -306,6 +357,15 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
                 MahjongUi.text(g, font, help, 8, uiHeight() - 11, uiWidth() - 16, MahjongUi.MUTED, false);
             }
             if (hovered >= 0 && table().clientRoom().exitVote() == null) g.renderTooltip(font, tileLabel(hovered), mx, my);
+            if (handDragTile >= 0 && handDragMoved) {
+                var deck = state().deck();
+                var dimensions = orderedModel().dimensions();
+                int tileWidth = hand != null ? hand.tileWidth() : Math.max(20, Math.round(28 * s));
+                int tileHeight = Math.round(tileWidth * dimensions.ratio());
+                TileGui.tileArtwork(g, handDragTile, (int) handDragX - tileWidth / 2, (int) handDragY - tileHeight / 2,
+                    tileWidth, false, false, false, false, Math.max(2, Math.round(tileWidth / 12f)),
+                    deck.preset(), deck.material(), deck.back(), deck.backPreset(), tile -> TileMesh.artwork(deck.tile(tile)), dimensions);
+            }
             dice.renderTooltip(g, mx, my);
             g.pose().popPose();
         } finally { transform.end(g); }
@@ -325,7 +385,7 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
         long now = Util.getMillis();
         double left = Double.POSITIVE_INFINITY, right = Double.NEGATIVE_INFINITY;
         double top = Double.POSITIVE_INFINITY, bottom = Double.NEGATIVE_INFINITY;
-        for (var piece : animation.scene(state().model())) if (ownHand(piece)) {
+        for (var piece : animation.scene(orderedModel())) if (ownHand(piece)) {
             var pose = animation.worldPose(piece, now);
             var transform = new org.joml.Matrix4f().translation((float) pose.position().x,
                 (float) pose.position().y, (float) pose.position().z)
@@ -361,7 +421,7 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
         return new net.minecraft.client.gui.navigation.ScreenRectangle(x, y,
             (int) Math.min(width, Math.ceil(bounds.right())) - x, (int) Math.min(height, Math.ceil(bounds.bottom())) - y);
     }
-    private void toggleView() { handlingDrag.clear(); presentation.toggle(); rebuild(); }
+    private void toggleView() { handlingDrag.clear(); cancelHandDrag(); presentation.toggle(); rebuild(); }
     @Override public void resetView() { presentation.reset(); }
     @Override public void tick() { presentation.tick(); }
     private void cancelSelection() { selected = lastClicked = Tile.ABSENT; rebuild(); }
@@ -376,7 +436,17 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
         }
         if (button == 0) {
             if (beginHandling(x, y)) return true;
-            int tile = pick(x, y); if (tile >= 0) { choose(tile); return true; }
+            int tile = pick(x, y);
+            if (tile >= 0) {
+                if (canHandDrag(tile)) {
+                    handDragTile = tile;
+                    handDragDecision = controls().decision();
+                    handDragStartX = handDragX = x;
+                    handDragStartY = handDragY = y;
+                    handDragMoved = false;
+                } else choose(tile);
+                return true;
+            }
             if (!overInformation(x, y) && controls() != null && table() != null
                 && table().clientRoom() != null && table().clientRoom().exitVote() == null) {
                 presentation.holdPoints(pos);
@@ -393,11 +463,52 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             if (controls() != null && controls().decision() == handlingDecision && action >= 0) send(controls(), action);
             return true;
         }
+        if (button == 0 && handDragTile >= 0) {
+            double localX = canvasX(x), localY = canvasY(y);
+            int tile = handDragTile;
+            long snapshotDecision = handDragDecision;
+            boolean moved = handDragMoved || Math.hypot(localX - handDragStartX, localY - handDragStartY) > 4;
+            double startY = handDragStartY;
+            cancelHandDrag();
+            var current = controls();
+            if (!moved) {
+                choose(tile);
+                return true;
+            }
+            if (current != null && current.decision() == snapshotDecision && table().clientRoom().exitVote() == null) {
+                if (localY <= startY - (immersive() ? 96 : 48)) {
+                    int action = current.tileAction(tile);
+                    if (action >= 0 && !current.paused() && !pending) discard(tile, action);
+                    return true;
+                }
+                if (!handOrder().autoSort()) {
+                    int target = pick(localX, localY);
+                    if (target >= 0 && target != tile) {
+                        double centerX = handTileCenterX(target);
+                        boolean after = centerX >= 0 && localX > centerX;
+                        if (handOrder().move(tile, target, after)) {
+                            var model = orderedModel();
+                            var animation = TableAnimation.of(table());
+                            animation.reorder(model.board(), animation.world(model), Util.getMillis());
+                            rebuild();
+                        }
+                    }
+                }
+            }
+            return true;
+        }
         if (presentation.releaseDrag(button, this::cancelSelection)) return true;
         return super.mouseReleased(canvasX(x), canvasY(y), button);
     }
     @Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
         if (button == 0 && handlingDrag.active()) { handlingDrag.move(tablePoint(canvasX(x), canvasY(y))); return true; }
+        if (button == 0 && handDragTile >= 0) {
+            double localX = canvasX(x), localY = canvasY(y);
+            handDragX = localX;
+            handDragY = localY;
+            handDragMoved |= Math.hypot(localX - handDragStartX, localY - handDragStartY) > 4;
+            return true;
+        }
         if (presentation.drag(button, dx, dy, hasShiftDown())) return true;
         double scale = canvas().scale();
         return super.mouseDragged(canvasX(x), canvasY(y), button, dx / scale, dy / scale);
@@ -411,6 +522,7 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
 
     @Override public boolean keyPressed(int key, int scanCode, int modifiers) {
         if (key == GLFW.GLFW_KEY_ESCAPE && handlingDrag.active()) { handlingDrag.clear(); return true; }
+        if (key == GLFW.GLFW_KEY_ESCAPE && handDragTile >= 0) { cancelHandDrag(); return true; }
         if (key == GLFW.GLFW_KEY_ESCAPE && selected >= 0) { cancelSelection(); return true; }
         return super.keyPressed(key, scanCode, modifiers);
     }

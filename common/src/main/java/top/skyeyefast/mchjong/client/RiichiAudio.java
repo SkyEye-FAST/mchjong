@@ -1,15 +1,12 @@
 package top.skyeyefast.mchjong.client;
 
-import java.util.ArrayList;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.phys.Vec3;
 import top.skyeyefast.mchjong.engine.RiichiView;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 import top.skyeyefast.mchjong.world.SeatEntity;
@@ -19,14 +16,6 @@ public final class RiichiAudio {
     private static final Map<MahjongTableBlockEntity, RiichiView> VIEWS = new WeakHashMap<>();
     private static final Map<MahjongTableBlockEntity, UUID> LOBBIES = new WeakHashMap<>();
     private static final Map<MahjongTableBlockEntity, Settlement> RESULTS = new WeakHashMap<>();
-    private static final ArrayList<Speech> SPEECH = new ArrayList<>();
-    private record Speech(BlockPos table, long tick, String voice, ResourceLocation preset, boolean remote) {}
-    private static ClientLevel level;
-    private static long ticks;
-    private static UUID clockTable;
-    private static long clockDecision = -1;
-    private static int lastSecond = -1;
-    private static BlockPos seatedTable;
 
     private static final class Settlement {
         private final ResultReadout readout;
@@ -44,18 +33,10 @@ public final class RiichiAudio {
     private RiichiAudio() {}
 
     private static void world() {
-        var current = Minecraft.getInstance().level;
-        if (current == level) return;
+        if (!TableAudio.syncWorld()) return;
         VIEWS.clear();
         LOBBIES.clear();
-        SPEECH.clear();
-        VoicePresets.stop();
         RESULTS.clear();
-        seatedTable = null;
-        clockTable = null;
-        clockDecision = -1;
-        lastSecond = -1;
-        level = current;
     }
 
     public static void accept(MahjongTableBlockEntity table, RiichiView view) {
@@ -86,42 +67,26 @@ public final class RiichiAudio {
             finishResult(pos, settlement.readout);
             RESULTS.remove(table);
         }
-        var player = Minecraft.getInstance().player;
-        boolean hearVoices = player != null
-            && (!(player.getVehicle() instanceof SeatEntity seat) || pos.equals(seat.tablePos()))
-            && player.distanceToSqr(Vec3.atCenterOf(pos)) <= 256;
+        boolean hearVoices = TableAudio.canHearVoices(pos);
         for (var cue : fromLobby && before == null ? RiichiAudioEvents.opening(view) : RiichiAudioEvents.between(before, view)) {
             if (cue.sound() != null && (!cue.sound().equals("table_mechanical") || table.automatic()))
                 TableAudio.effect(cue.sound(), cue.sound().equals("ui_accent") ? null : pos, cue.delay());
             if (hearVoices && cue.voice() != null)
-                SPEECH.add(speech(pos, view, cue.seat(), cue.voice(), ticks + cue.delay()));
+                TableAudio.enqueue(speech(pos, view, cue.seat(), cue.voice(), TableAudio.ticks() + cue.delay()));
         }
     }
 
     public static void tick() {
         world();
-        ticks++;
+        TableAudio.tickQueue(left -> {
+            var previous = settlementAt(left);
+            if (previous != null) finishResult(left, previous.readout);
+            else TableAudio.clearSpeech(left);
+        });
         var client = Minecraft.getInstance();
         BlockPos pos = client.player != null && client.player.getVehicle() instanceof SeatEntity seat ? seat.tablePos() : null;
-        if (seatedTable != null && !seatedTable.equals(pos)) {
-            var previous = settlementAt(seatedTable);
-            if (previous != null) finishResult(seatedTable, previous.readout);
-            else VoicePresets.stop(seatedTable);
-        }
-        if (pos != null) SPEECH.removeIf(speech -> !pos.equals(speech.table()));
-        seatedTable = pos;
-        VoicePresets.playing();
-        if (TableSettings.get().voiceSource == TableSettings.VoiceSource.OFF || TableSettings.get().voiceVolume <= 0)
-            VoicePresets.stop();
+        if (pos == null || client.level == null) return;
         boolean speaking = VoicePresets.playing();
-        if (!speaking && !SPEECH.isEmpty() && SPEECH.getFirst().tick() <= ticks) {
-            speak(SPEECH.removeFirst());
-            speaking = VoicePresets.playing();
-        }
-        if (pos == null) {
-            clockTable = null;
-            return;
-        }
         if (client.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table && RiichiClientDefinition.view(table) != null) {
             var view = RiichiClientDefinition.view(table);
             var settlement = RESULTS.get(table);
@@ -133,9 +98,9 @@ public final class RiichiAudio {
                     if (!VoicePresets.playing()) {
                         settlement.finalVoicePlayed = true;
                         TableAudio.effect("match_end", null, 0);
-                        speak(pos, "match_end");
+                        TableAudio.speak(pos, "match_end");
                     }
-                } else if (!finalStage && SPEECH.isEmpty()) {
+                } else if (!finalStage && !TableAudio.hasQueuedSpeech()) {
                     var event = result.tick(Util.getMillis(), speaking);
                     if (event != null) {
                         switch (event.stage()) {
@@ -144,51 +109,27 @@ public final class RiichiAudio {
                             default -> { }
                         }
                         if (event.voice() != null)
-                            speak(speech(pos, view, view.wins().get(event.winner()).seat(), event.voice(), ticks));
+                            TableAudio.speak(speech(pos, view, view.wins().get(event.winner()).seat(), event.voice(), TableAudio.ticks()));
                     }
                 }
             }
             int own = view.viewerSeat();
             if (own < 0 || own >= view.clocks().size()) return;
-            var clock = view.clocks().get(own).after(table.clientViewAgeMillis());
-            int seconds = (clock.moveTicks() + clock.reserveTicks() + 19) / 20;
-            if (!view.tableId().equals(clockTable) || view.decision() != clockDecision) {
-                clockTable = view.tableId(); clockDecision = view.decision(); lastSecond = -1;
-            }
-            if (clock.active() && seconds > 0 && seconds <= 5 && seconds != lastSecond) {
-                lastSecond = seconds;
-                if (TableSettings.get().countdownSounds) TableAudio.effect("countdown", null, 0);
-            }
+            TableAudio.tickCountdown(view.tableId(), view.decision(), view.clocks().get(own).after(table.clientViewAgeMillis()));
         }
     }
 
-    private static void speak(BlockPos table, String event) {
-        speak(new Speech(table, ticks, event, TableSettings.get().voicePreset, false));
-    }
-
-    private static Speech speech(BlockPos table, RiichiView view, int seat, String event, long tick) {
+    private static TableAudio.Speech speech(BlockPos table, RiichiView view, int seat, String event, long tick) {
         boolean remote = seat >= 0 && seat != view.viewerSeat();
         var preset = remote ? VoicePresets.forPlayer(view.seats().get(seat).name()) : TableSettings.get().voicePreset;
-        return new Speech(table, tick, event, preset, remote);
+        return new TableAudio.Speech(table, tick, event, preset, remote);
     }
 
-    private static void speak(Speech speech) {
-        var settings = TableSettings.get();
-        switch (settings.voiceSource) {
-            case OFF -> { }
-            case SELECTED -> {
-                if (settings.voiceVolume > 0) VoicePresets.play(speech.voice(), (float) settings.voiceVolume, speech.preset(), speech.remote(), speech.table());
-            }
-        }
-    }
-
-    public static void settingsChanged() {
-        SPEECH.clear();
-        VoicePresets.stop();
-    }
+    public static void settingsChanged() { TableAudio.settingsChanged(); }
 
     private static Settlement settlementAt(BlockPos pos) {
-        return level != null && level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table ? RESULTS.get(table) : null;
+        var current = Minecraft.getInstance().level;
+        return current != null && current.getBlockEntity(pos) instanceof MahjongTableBlockEntity table ? RESULTS.get(table) : null;
     }
 
     public static ResultReadout result(BlockPos pos, RiichiView view) {
@@ -196,10 +137,7 @@ public final class RiichiAudio {
         return settlement != null && settlement.readout.matches(view) ? settlement.readout : null;
     }
 
-    private static void clearSpeech(BlockPos table) {
-        SPEECH.removeIf(speech -> table.equals(speech.table()));
-        VoicePresets.stop(table);
-    }
+    private static void clearSpeech(BlockPos table) { TableAudio.clearSpeech(table); }
 
     static void finishResult(ResultReadout readout) {
         if (readout == null) return;
@@ -219,12 +157,11 @@ public final class RiichiAudio {
 
     public static void preview() {
         TableAudio.effect("ron", null, 0);
-        speak(null, "ron");
+        TableAudio.speak(null, "ron");
     }
 
     public static void close() {
-        VoicePresets.stop();
-        VIEWS.clear(); LOBBIES.clear(); SPEECH.clear(); RESULTS.clear();
-        seatedTable = null; level = null;
+        TableAudio.close();
+        VIEWS.clear(); LOBBIES.clear(); RESULTS.clear();
     }
 }

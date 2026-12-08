@@ -18,7 +18,9 @@ import top.skyeyefast.mchjong.network.PayloadPackets;
 final class TableAutomation {
     private final Screen parent;
     private final Supplier<List<Toggle>> options;
-    record Toggle(String key, boolean enabled, Runnable send) {}
+    record Toggle(String key, boolean enabled, boolean local, Runnable send) {
+        Toggle(String key, boolean enabled, Runnable send) { this(key, enabled, false, send); }
+    }
     private final Runnable rebuild;
     private boolean expanded;
     private boolean pending;
@@ -126,7 +128,7 @@ final class TableAutomation {
             var button = new MahjongButton(origin,
                 top + index * buttonHeight, width, buttonHeight, label, ignored -> {
                 if (pending || !available()) return;
-                pending = true;
+                if (!choice.local()) pending = true;
                 choice.send().run();
                 rebuild.run();
             }) {

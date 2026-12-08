@@ -121,7 +121,7 @@ final class TaiwanTableAdapter {
         }
         var result = after.game().result();
         if (before.game().result() == null && result != null) {
-            if (result.winner() != null) effects.add(result.supplier() == null ? "tsumo" : "ron");
+            effects.add(result.winner() != null ? result.supplier() == null ? "tsumo" : "ron" : "draw_end");
             effects.add("score_reveal");
         }
         return List.copyOf(effects);

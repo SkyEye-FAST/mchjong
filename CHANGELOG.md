@@ -9,6 +9,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- Add turn-clock countdown ticks, recorded voice callouts and client-side manual hand sorting with drag reordering to Chinese mahjong tables.
 - Add keyboard shortcuts and a tile-face preset selector to the replay viewer, variant and completion filters to the replay browser, and local browsing for exported native replay files.
 - Add a Bot Advice control that highlights a compatible external bot's recommended tile or action in Riichi mahjong.
 - Add `/mchjong bot reload` and reload the Bot Service configuration with `/mchjong world reload`.

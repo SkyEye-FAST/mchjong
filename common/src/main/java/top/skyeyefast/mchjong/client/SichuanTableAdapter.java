@@ -155,7 +155,10 @@ final class SichuanTableAdapter {
         }
         if (after.winners().size() > before.winners().size())
             effects.add(after.winners().get(before.winners().size()).selfDraw() ? "tsumo" : "ron");
-        if (before.result() == null && after.result() != null) effects.add("score_reveal");
+        if (before.result() == null && after.result() != null) {
+            if (after.result().exhaustive()) effects.add("draw_end");
+            effects.add("score_reveal");
+        }
         return List.copyOf(effects);
     }
 
