@@ -23,6 +23,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed
 
+- Replace the synthesized table sound effects with processed CC0 sampled recordings, multiple variations for physical table actions, subtle per-hit pitch variation, and rising countdown ticks.
 - Use each variant's matching regional tile-face preset by default when opening a replay.
 - Reload shared preset archives in the background and download only categories the client has not cached.
 - Retry Bot Service discovery after temporary failures, with delays capped at one minute.
