@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-08
+
 ### Added
 
 - Add configurable key bindings (`V` to toggle view, `X` to pass, plus optional auto-win/no-calls/auto-discard bindings), dynamic shortcut tooltips, a Key Binds button in Personal Settings, and arrow-key/`Enter` hand tile selection at live mahjong tables.
@@ -691,7 +693,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Deterministic high-resolution tile artwork generation and resource-pack tile-back customization.
 - GitHub Release automation for tagged versions, publishing both Fabric and NeoForge artifacts.
 
-[Unreleased]: https://github.com/SkyEye-FAST/mchjong/compare/0.12.1...HEAD
+[Unreleased]: https://github.com/SkyEye-FAST/mchjong/compare/0.13.0...HEAD
+[0.13.0]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.13.0
 [0.12.1]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.12.1
 [0.12.0]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.12.0
 [0.11.0]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.11.0
