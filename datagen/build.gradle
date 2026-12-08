@@ -1,0 +1,48 @@
+plugins { id 'java' }
+
+dependencies {
+    implementation "com.google.code.gson:gson:${gson_version}"
+    testImplementation platform("org.junit:junit-bom:${junit_version}")
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation project(':engine')
+}
+java.toolchain.languageVersion = JavaLanguageVersion.of(java_version.toInteger())
+
+def presetDirectory = rootProject.file('presets/tile_faces')
+def presetSources = rootProject.fileTree(presetDirectory) {
+    include '*/tiles/*.png', '*/theme_metadata.json'
+}
+
+def renderedData = layout.buildDirectory.dir('renderedData')
+tasks.register('renderData', JavaExec) {
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'top.skyeyefast.mchjong.datagen.GenerateData'
+    doFirst {
+        def directory = renderedData.get().asFile
+        if (directory.exists() && !directory.deleteDir()) throw new GradleException("Could not clean ${directory}")
+        args directory.absolutePath
+    }
+    inputs.files sourceSets.main.allSource
+    outputs.dir renderedData
+}
+tasks.register('generateData', Sync) {
+    dependsOn 'renderData'
+    from renderedData
+    into rootProject.layout.buildDirectory.dir('generated/data')
+}
+
+
+test {
+    useJUnitPlatform()
+    systemProperty 'mchjong.languages', rootProject.file('common/src/main/resources/assets/mchjong/lang').absolutePath
+    inputs.dir rootProject.file('common/src/main/resources/assets/mchjong/lang')
+    inputs.file rootProject.file('common/src/main/resources/assets/mchjong/sounds.json')
+    inputs.files rootProject.fileTree('common/src/main/resources/assets/mchjong/sounds') { include '**/*.ogg' }
+    inputs.files presetSources
+    doFirst {
+        systemProperty 'mchjong.artwork', presetDirectory.absolutePath
+    }
+    systemProperty 'java.awt.headless', 'true'
+}

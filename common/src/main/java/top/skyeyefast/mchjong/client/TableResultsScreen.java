@@ -21,7 +21,7 @@ import top.skyeyefast.mchjong.network.PayloadPackets;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 /** Settlement stays on the same table canvas, with shared receipt, points and standings tabs. */
-abstract class TableResultsScreen extends Screen {
+public abstract class TableResultsScreen extends Screen {
     record Presentation(long revision, long decision, int hand, TableBoardState board, TableResultState result, TableRoomView room,
                         TileFacePreset preset, TileMaterial material, DyeColor back, Identifier backPreset,
                         DyeColor cloth, java.util.function.IntUnaryOperator artwork, boolean finished) {}
@@ -29,11 +29,13 @@ abstract class TableResultsScreen extends Screen {
     private final TableViewController camera = new TableViewController();
     protected boolean pending;
     private long revision = -1;
+    private long revealUntil;
     private boolean expanded = true;
-    private SettlementPresentation settlement;
+    protected SettlementPresentation settlement;
     private int hand;
     private TableResults results;
     private int winner;
+    protected float framePartial;
     private final List<ScreenRectangle> informationBounds = new ArrayList<>();
     TableResultsScreen(BlockPos pos, boolean immersive, Component title) {
         super(title); this.pos = pos.immutable(); camera.immersive(immersive);
@@ -46,6 +48,30 @@ abstract class TableResultsScreen extends Screen {
     }
     protected abstract Presentation snapshot();
     protected abstract boolean resultCleared();
+    protected ResultReadout createReadout(Presentation p, long now) { return new ResultReadout(p.result(), now); }
+    protected void tickReadout(Presentation p, long now) { settlement.readout().tick(now, false); }
+    protected long initialRevealUntil(Presentation p, long now) { return 0; }
+    protected boolean useReturnToLobby(Presentation p) { return p.room().settlement() != null && p.room().settlement().standings(); }
+    protected boolean canSkipSettlement(Presentation p) { return true; }
+    protected void sendAcknowledge(Presentation p, boolean presented) {
+        if (p.room().viewerSeat() < 0 || minecraft.getConnection() == null) return;
+        if (!presented) pending = true;
+        minecraft.getConnection().send(PayloadPackets.serverbound(new NextHandPayload(pos,
+            p.room().tableId(), p.room().incarnation(), p.decision(), presented)));
+    }
+    protected void renderCollapsedHud(GuiGraphicsExtractor g, Presentation p, TableBoard board, int mx, int my,
+                                      int layoutWidth, int layoutHeight, float scale, List<ScreenRectangle> bounds) {
+        TableHud.render(font, g, p.board(), p.room(), p.result().seats().stream().map(TableResultState.Seat::status).toList(),
+            layoutWidth, layoutHeight, immersive(), TableHud.exclusions(this, null, null, board),
+            p.preset(), p.material(), p.back(), p.backPreset(), mx, my, p.artwork(),
+            TablePointDisplay.active(pos), bounds);
+    }
+    protected void renderOverlay(GuiGraphicsExtractor g, Presentation p, int mx, int my, int layoutWidth, int layoutHeight, float scale) {}
+    protected final boolean overWidget(double x, double y) {
+        return children().stream().filter(net.minecraft.client.gui.components.AbstractWidget.class::isInstance)
+            .map(net.minecraft.client.gui.components.AbstractWidget.class::cast)
+            .anyMatch(widget -> widget.visible && x >= widget.getX() && x < widget.getRight() && y >= widget.getY() && y < widget.getBottom());
+    }
     Screen afterDrawer() {
         if (!resultCleared()) return this;
         return ClientVariantDefinitions.get(table().clientState().variant()).tableScreen(pos, immersive());
@@ -58,15 +84,15 @@ abstract class TableResultsScreen extends Screen {
         camera.tick();
         var p = snapshot();
         if (p == null || settlement == null || p.room().exitVote() != null) return;
-        settlement.readout().tick(Util.getMillis(), false);
-        if (settlement.tick(p.room().settlement(), false, () -> send(p, true))) rebuild();
-    }
-
-    private void send(Presentation p, boolean presented) {
-        if (p.room().viewerSeat() < 0 || minecraft.getConnection() == null) return;
-        if (!presented) pending = true;
-        minecraft.getConnection().send(PayloadPackets.serverbound(new NextHandPayload(pos,
-            p.room().tableId(), p.room().incarnation(), p.decision(), presented)));
+        long now = Util.getMillis();
+        tickReadout(p, now);
+        boolean revealed = revealUntil != 0 && now >= revealUntil;
+        if (revealed) {
+            revealUntil = 0;
+            expanded = true;
+            settlement.showDraw(now);
+        }
+        if (settlement.tick(p.room().settlement(), revealUntil != 0, () -> sendAcknowledge(p, true)) || revealed) rebuild();
     }
     private TableCanvas canvas() { return camera.canvas(width, height); }
     @Override protected void init() { rebuild(); }
@@ -77,18 +103,23 @@ abstract class TableResultsScreen extends Screen {
         var p = snapshot(); if (p == null) return;
         if (revision != p.revision()) pending = false;
         revision = p.revision();
+        long now = Util.getMillis();
         if (settlement == null || hand != p.hand()) {
-            long now = Util.getMillis();
-            var readout = new ResultReadout(p.result(), now);
+            var readout = createReadout(p, now);
             if (!TableSettings.get().animations || p.room().settlement() != null && p.room().settlement().standings())
                 readout.finish(now);
             settlement = new SettlementPresentation(readout, p.result().wins().isEmpty(), now);
             hand = p.hand();
-            expanded = true;
+            revealUntil = initialRevealUntil(p, now);
+            expanded = revealUntil == 0;
             winner = 0;
+        } else if (revealUntil != 0 && now >= revealUntil && p.room().exitVote() == null) {
+            revealUntil = 0;
+            expanded = true;
+            settlement.showDraw(now);
         }
         var timing = p.room().settlement();
-        settlement.tick(timing, false, () -> send(p, true));
+        settlement.tick(timing, revealUntil != 0, () -> sendAcknowledge(p, true));
         boolean standings = timing != null && timing.standings();
         int w = canvas().width(), h = canvas().height();
         float s = TableCanvas.interfaceScale(immersive());
@@ -103,7 +134,7 @@ abstract class TableResultsScreen extends Screen {
         if (p.room().manual() && p.room().viewerSeat() >= 0) {
             // The bottom-right corner stays clear of the status panel, results tabs and confirmation button.
             var drawer = TableToolbar.drawer(pos, p.room().viewerSeat(), 0, h - Math.round(48 * s), s, () -> {});
-            drawer.setX(w - Math.round(10 * s) - drawer.getWidth());
+            drawer.setX((framed ? frame.right() : w - Math.round(10 * s)) - drawer.getWidth());
             if (framed) {
                 // An expanded settlement fills that corner, so the drawer joins its foot between the two buttons.
                 int from = frame.tableButton().right(), to = frame.primary().left();
@@ -115,7 +146,12 @@ abstract class TableResultsScreen extends Screen {
             var tableButton = expanded ? frame.tableButton() : new net.minecraft.client.gui.navigation.ScreenRectangle(Math.round(10 * s), h - Math.round(48 * s), Math.round(100 * s), Math.round(20 * s));
             addRenderableWidget(new MahjongButton(tableButton.left(), tableButton.top(), tableButton.width(), tableButton.height(),
                 Component.translatable(expanded ? "ui.mchjong.view_table" : "ui.mchjong.view_results"), ignored -> {
-                    expanded = !expanded; rebuild(); }).textScale(s));
+                    if (revealUntil != 0) {
+                        revealUntil = 0;
+                        settlement.showDraw(Util.getMillis());
+                    }
+                    expanded = !expanded; rebuild();
+                }).textScale(s));
             if (expanded) {
                 var pages = new java.util.ArrayList<TableResults.Page>();
                 pages.add(TableResults.Page.HAND); pages.add(TableResults.Page.POINTS);
@@ -123,9 +159,9 @@ abstract class TableResultsScreen extends Screen {
                 if (!p.result().payments().isEmpty()) pages.add(TableResults.Page.PAYMENTS);
                 int tabWidth = frame.tabWidth(font, pages, s);
                 for (int i = 0; i < pages.size(); i++) { var tab = pages.get(i);
-                    addRenderableWidget(new MahjongButton(frame.tabX(i, tabWidth), frame.top(), tabWidth, frame.tabHeight(),
+                    addRenderableWidget(new MahjongButton(frame.tabX(i, tabWidth), frame.tabTop(), tabWidth, frame.tabHeight(),
                         ResultFrame.tabLabel(tab), ignored -> {
-                            settlement.select(tab, () -> send(p, true)); rebuild(); }).selected(tab == settlement.page()).textScale(s));
+                            settlement.select(tab, () -> sendAcknowledge(p, true)); rebuild(); }).selected(tab == settlement.page()).textScale(s));
                 }
                 var body = frame.body();
                 results = addRenderableWidget(new TableResults(font, p.result(), p.preset(), p.material(), p.back(), p.backPreset(),
@@ -137,7 +173,7 @@ abstract class TableResultsScreen extends Screen {
         if (results != null) camera.releasePointHold();
         var primary = framed ? frame.primary()
             : new net.minecraft.client.gui.navigation.ScreenRectangle((w - Math.min(Math.round(260 * s), w - Math.round(24 * s))) / 2, h - Math.round(26 * s), Math.min(Math.round(260 * s), w - Math.round(24 * s)), Math.round(20 * s));
-        if (standings) {
+        if (useReturnToLobby(p)) {
             int action = p.room().actions().indexOf(new RoomAction(RoomAction.Type.RETURN_TO_LOBBY));
             if (action >= 0) addRenderableWidget(new MahjongButton(primary.left(), primary.top(), primary.width(), primary.height(),
                 Component.translatable("action.mchjong.return_to_lobby"), ignored -> {
@@ -147,18 +183,24 @@ abstract class TableResultsScreen extends Screen {
             var button = new MahjongButton(primary.left(), primary.top(), primary.width(), primary.height(),
                 SettlementPresentation.action(timing, p.finished(), skipped), ignored -> {
                     if (pending) return;
-                    settlement.skip(() -> send(p, true), () -> send(p, false));
+                    if (revealUntil != 0) {
+                        revealUntil = 0;
+                        expanded = true;
+                        settlement.showDraw(Util.getMillis());
+                    }
+                    settlement.skip(() -> sendAcknowledge(p, true), () -> sendAcknowledge(p, false));
                     rebuild();
                 }).primary().textScale(s);
             if (timing.stage() != SettlementTiming.Stage.PRESENTATION)
                 button.setTooltip(Tooltip.create(Component.translatable("action.mchjong.skip_settlement")));
-            button.active = !pending && !skipped;
+            button.active = !pending && !skipped && canSkipSettlement(p);
             addRenderableWidget(button);
         }
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+        framePartial = partial;
         var p = snapshot(); if (p == null) return;
-        if (revision != p.revision()) rebuild();
+        if (revision != p.revision() || revealUntil != 0 && Util.getMillis() >= revealUntil && p.room().exitVote() == null) rebuild();
         var c = canvas(); int mx = (int) c.localX(mouseX), my = (int) c.localY(mouseY);
         float s = TableCanvas.interfaceScale(immersive());
         c.begin(g);
@@ -170,16 +212,12 @@ abstract class TableResultsScreen extends Screen {
                 board = new TableBoard(p.board(), 20, c.width() - 20, 68, c.height() - 112, c.height(), true).table(pos);
                 board.render(g, p.board(), p.preset(), -2, p.material(), p.back(), p.backPreset(), p.cloth(), null, 0, p.artwork(), false);
             }
-            if (results == null) {
-                TableHud.render(font, g, p.board(), p.room(), p.result().seats().stream().map(TableResultState.Seat::status).toList(),
-                    c.width(), c.height(), immersive(), TableHud.exclusions(this, null, null, board),
-                    p.preset(), p.material(), p.back(), p.backPreset(), mx, my, p.artwork(),
-                    TablePointDisplay.active(pos), informationBounds);
-            }
-            if (results != null) new ResultFrame(c.width(), c.height(), s).paint(g);
+            if (results == null) renderCollapsedHud(g, p, board, mx, my, c.width(), c.height(), s, informationBounds);
+            if (results != null) new ResultFrame(c.width(), c.height(), s).paint(g, settlement.page());
             g.nextStratum();
             TableExitControls.renderVote(g, font, p.room(), c.width(), c.height(), s);
             super.extractRenderState(g, mx, my, partial);
+            if (results == null) renderOverlay(g, p, mx, my, c.width(), c.height(), s);
         } finally { c.end(g); }
     }
     private boolean overInformation(double x, double y) {

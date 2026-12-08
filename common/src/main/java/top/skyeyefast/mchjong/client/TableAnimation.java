@@ -134,6 +134,22 @@ final class TableAnimation implements TableDeal {
         this.table = table; this.incarnation = incarnation; this.revision = revision;
         this.handNumber = handNumber; previous = next;
     }
+    void reorder(TableBoardState next, List<WorldTile> pieces, long now) {
+        if (next == null || table == null || incarnation == null) return;
+        var targets = new HashMap<Key, WorldTile>(); pieces.forEach(tile -> targets.put(key(tile), tile));
+        var motions = new HashMap<Key, Motion>();
+        for (var tile : pieces) {
+            var source = world.get(key(tile));
+            if (source != null && source.equals(tile) && worldMotions.containsKey(key(tile))) {
+                motions.put(key(tile), worldMotions.get(key(tile)));
+                continue;
+            }
+            Pose from = source == null ? pose(tile) : worldPose(source, now);
+            motions.put(key(tile), new Motion(from, pose(tile), now, 160, 0));
+        }
+        world = Map.copyOf(targets); worldMotions = Map.copyOf(motions);
+        previous = next;
+    }
     @Override public boolean dealing(long now) { return TableSettings.get().animations && previous != null && now < dealStarted + RiichiAnimation.DEAL_MILLIS; }
     @Override public double dealProgress(int seat, int index, long now) {
         if (!dealing(now)) return 1;

@@ -1,6 +1,7 @@
 package top.skyeyefast.mchjong.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.ByteArrayInputStream;
@@ -8,8 +9,11 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -40,6 +44,23 @@ class PresetArchivesTest {
     @Test void rejectsIncompletePreset() throws Exception {
         write(directory.resolve("incomplete.zip"), List.of("smoke:ink"), true);
         assertThrows(IOException.class, () -> PresetArchives.loadDirectory(directory, PresetArchives.Kind.FACE));
+    }
+
+    @Test void bundleHashDependsOnPresetContent() throws Exception {
+        Path file = directory.resolve("faces.zip");
+        var kind = PresetArchives.Kind.FACE;
+        write(file, List.of("smoke:ink", "smoke:paper"), false);
+        byte[] original = PresetArchives.bundle(PresetArchives.loadDirectory(directory, kind), kind);
+        try (var zip = new ZipInputStream(new ByteArrayInputStream(original))) {
+            for (ZipEntry entry; (entry = zip.getNextEntry()) != null;)
+                assertEquals(LocalDateTime.of(2000, 1, 1, 0, 0), entry.getTimeLocal());
+        }
+        String hash = PresetArchives.sha256(original);
+        assertEquals(64, hash.length());
+        write(file, List.of("smoke:paper", "smoke:ink"), false);
+        assertEquals(hash, PresetArchives.sha256(PresetArchives.bundle(PresetArchives.loadDirectory(directory, kind), kind)));
+        write(file, List.of("smoke:wood", "smoke:ink"), false);
+        assertNotEquals(hash, PresetArchives.sha256(PresetArchives.bundle(PresetArchives.loadDirectory(directory, kind), kind)));
     }
 
     @Test void backArchivesUseTheirOwnCategoryAndRejectMixedFiles() throws Exception {
@@ -81,6 +102,18 @@ class PresetArchivesTest {
             put(zip, "smoke/short/stick.png", image);
         }
         assertThrows(IOException.class, () -> PresetArchives.loadDirectory(directory, PresetArchives.Kind.STICK));
+    }
+
+    @Test void stickArchivesRejectReservedIds() throws Exception {
+        byte[] image = PNG.clone();
+        java.nio.ByteBuffer.wrap(image, 16, 4).putInt(384);
+        java.nio.ByteBuffer.wrap(image, 20, 4).putInt(32);
+        var stick = new PresetArchives.Stick("Ivory", image, 11.2f, .96f, .4f);
+        for (var id : List.of(BuiltinPresets.DEFAULT, Identifier.parse("mchjong:ivory"))) {
+            var presets = new PresetArchives.Collection(Map.of(), Map.of(), Map.of(id, stick), Map.of());
+            byte[] archive = PresetArchives.bundle(presets, PresetArchives.Kind.STICK);
+            assertThrows(IOException.class, () -> PresetArchives.read(new ByteArrayInputStream(archive), PresetArchives.Kind.STICK));
+        }
     }
 
     @Test void voiceRecordingsStopAtEightSeconds() throws Exception {

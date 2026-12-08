@@ -18,6 +18,6 @@ final class RiichiTableViewSender {
         player.connection.send(PayloadPackets.clientbound(new RiichiViewPayload(table.getBlockPos(),
             snapshot == null ? "" : TableNetworking.JSON.toJson(snapshot), open, controlReply,
             session.leaveDecision(player.getUUID()), table.cachedRedOptions(), table.projectedRoom(viewer),
-            session.roomSettings(), table.botState(session), policy, session.variant())));
+            session.roomSettings(), table.botState(), policy, session.variant())));
     }
 }

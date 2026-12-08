@@ -27,12 +27,9 @@ Other replacement paths under `assets/mchjong/` include:
 | Default riichi-stick model and texture | `models/item/riichi_stick.json`, `textures/item/riichi_stick.png` |
 | Effect recordings and voice events | `sounds/table/`, `sounds.json` |
 
-For replacement images and models, browse the
-[generated resources](../art/generated/assets/assets/mchjong). Sound definitions
-and other source resources are under
-[common resources](../common/src/main/resources/assets/mchjong). Your resource pack
-uses the same `assets/mchjong/` paths, regardless of where the files are maintained
-in this repository.
+For replacement images, models and sounds, browse the
+[common resources](../common/src/main/resources/assets/mchjong). Your resource
+pack uses the same `assets/mchjong/` paths.
 
 ### Patchouli handbook
 
@@ -64,11 +61,14 @@ go in `config/mchjong/server-presets/<category>/`. Categories are `faces`, `back
 `sticks` and `voices`. The server distributes its presets to joining players and
 updates online players when the archives change. Local presets are not uploaded
 to other players. Server definitions take precedence over matching local IDs.
+Clients keep verified bundles in `cache/mchjong/server-presets/` and download a
+category only when its current bundle is missing from the cache.
 
 Each ZIP contains presets from a single category, without unrelated files.
 Inside the archive, each `<namespace>/<name>/` directory defines one persistent
-preset ID. For example, a tile-back preset with the ID `my_pack:ink` contains
-these two files:
+preset ID. A tile-back or riichi-stick preset cannot use the ID of a built-in
+preset. For example, a tile-back preset with the ID `my_pack:ink` contains these
+two files:
 
 ```text
 my_pack/ink/preset.toml
@@ -128,7 +128,8 @@ riichi-stick preset in Personal Presets. The dimensions control its model, while
 ### Voice recordings
 
 Action-recording names include `riichi`, `double_riichi`, `chi`, `pon`, `kan`, `nuki`,
-`ron`, `tsumo`, `draw_end` and `match_end`. Settlement recordings use names such
+`ron`, `tsumo`, `draw_end` and `match_end`. Call, win, draw and match-end
+callouts play in both Riichi mahjong and the five Chinese mahjong variants. Settlement recordings use names such
 as `yaku.riichi` and `score.mangan`. Counted bonus recordings use `yaku.dora`,
 `yaku.dora_2` through `yaku.dora_12`, and `yaku.dora_many` for thirteen or more dora tiles.
 Append `.ogg` to each recording name: for example, use `voices/ron.ogg` for the

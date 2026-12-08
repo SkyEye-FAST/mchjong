@@ -14,15 +14,6 @@ public final class McrSession extends TableSession {
     private TimeControl timeControl = TimeControl.DEFAULT;
     private List<TimeControl.Clock> clocks = new ArrayList<>();
     private int age;
-    private boolean manualTimeout;
-    @Override public boolean manualTimeout() { return manualTimeout; }
-    @Override public boolean configureManualTimeout(UUID actor, long expectedDecision, boolean enabled) {
-        if (!manual || manualTimeout == enabled || !lobby() || exitVote != null || !isHost(actor) || expectedDecision != decision) return false;
-        manualTimeout = enabled;
-        resetReadiness();
-        changed(true);
-        return true;
-    }
     private ReplayMatch replay;
     private McrReplayRecorder recorder;
     private final List<ReplayMatch> archiveQueue = new ArrayList<>();
@@ -56,7 +47,7 @@ public final class McrSession extends TableSession {
         session.timeControl = state.timeControl();
         session.clocks = new ArrayList<>(state.clocks());
         session.age = state.age();
-        session.manualTimeout = state.manualTimeout();
+        session.restoreManualTimeout(state.manualTimeout());
         session.replay = state.replay();
         session.recorder = state.recorder() == null ? null : new McrReplayRecorder(state.recorder());
         session.archiveQueue.addAll(state.archiveQueue());
@@ -113,12 +104,7 @@ public final class McrSession extends TableSession {
         if (!tiles.isEmpty() && !Tile.validStandard144Set(tiles))
             throw new IllegalArgumentException("An MCR table requires all 144 physical tiles");
         if (this.manual == manual && stock.equals(tiles)) return false;
-        if (this.manual != manual) {
-            seating = new RoomSeating();
-            timeControl = manual ? TimeControl.MANUAL : TimeControl.DEFAULT;
-            manualTimeout = false;
-        }
-        this.manual = manual;
+        timeControl = changeTableMode(manual, timeControl);
         stock = List.copyOf(tiles);
         resetReadiness();
         changed(true);
@@ -189,7 +175,7 @@ public final class McrSession extends TableSession {
 
     private boolean clockActive(int seat) {
         return humanClockActive(seat) && (!manual || participants[seat].presence != PlayerPresence.DISCONNECTED)
-            && (game.phase() == McrGame.Phase.TURN || game.phase() == McrGame.Phase.REACTION || manualTimeout && game.physicalPhase())
+            && (game.phase() == McrGame.Phase.TURN || game.phase() == McrGame.Phase.REACTION || manualTimeout() && game.physicalPhase())
             && !game.actions(seat).isEmpty();
     }
 
@@ -213,6 +199,7 @@ public final class McrSession extends TableSession {
         changed(false);
     }
 
+    @Override public boolean allowsCompanionPlayers() { return worldPolicy.allowCompanionPlayers(); }
     @Override protected boolean allowsBots() { return worldPolicy.allowBots(); }
 
     @Override protected void addBotChoices(List<RoomAction> actions, int target, Participant member) {
@@ -227,36 +214,20 @@ public final class McrSession extends TableSession {
     @Override public void configureWorld(WorldPolicy policy) {
         boolean botsChanged = worldPolicy.allowBots() != policy.allowBots();
         super.configureWorld(policy);
-        if (lobby() && !policy.allowBots()) {
-            boolean removed = false;
-            for (int seat = 0; seat < 4; seat++) if (participants[seat].bot) {
-                participants[seat] = new Participant();
-                removed = true;
-            }
-            if (removed) {
-                seating = new RoomSeating();
-                resetReadiness();
-                botsChanged = true;
-            }
-        }
-        if (botsChanged) changed(lobby());
+        if (removeDisallowedLobbyBots() || botsChanged) changed(lobby());
     }
     @Override protected boolean canReturnToLobby(int seat) { return seat == host(); }
 
     /** An absent participant gets the same concealed-data protection as an unprivileged spectator. */
     public View view(UUID recipient) {
         if (game == null) return null;
-        var visibleClocks = new ArrayList<TimeControl.Clock>(4);
-        for (int seat = 0; seat < 4; seat++) {
-            var clock = clocks.get(seat);
-            visibleClocks.add(new TimeControl.Clock(clock.moveTicks(), clock.reserveTicks(), clockActive(seat)));
-        }
+        var visibleClocks = visibleClocks(clocks, seat -> clockActive(seat));
         return new View(tableId, incarnation, revision, participants(), seated(), paused() || exitVote != null, visibleClocks,
             McrView.project(game, viewerSeat(recipient), !paused() && exitVote == null));
     }
 
     public State save() {
-        return new State(State.FORMAT, saveRoom(), stock, timeControl, clocks, age, game == null ? null : game.save(), manualTimeout,
+        return new State(State.FORMAT, saveRoom(), stock, timeControl, clocks, age, game == null ? null : game.save(), manualTimeout(),
             replay, recorder == null ? null : recorder.save(), archiveQueue);
     }
 
@@ -322,7 +293,7 @@ public final class McrSession extends TableSession {
         var copy = List.copyOf(participants);
         var identities = new HashSet<UUID>();
         if (copy.size() != 4
-            || copy.stream().anyMatch(player -> player.id() == null || player.entityBot() || player.externalBotId() != null
+            || copy.stream().anyMatch(player -> player.id() == null || player.externalBotId() != null
                 || player.bot() && player.difficulty() != BotDifficulty.EASY || !identities.add(player.id())))
             throw new IllegalArgumentException("An MCR session requires four distinct participants in seat order");
         return copy;

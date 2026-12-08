@@ -8,7 +8,6 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonPrimitive;
-import com.google.gson.Strictness;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import java.io.IOException;
@@ -49,7 +48,7 @@ public final class StrictJson {
         if (json == null || json.isEmpty() || json.length() > limit)
             throw new IllegalArgumentException("Invalid document size");
         try (var reader = new JsonReader(new StringReader(json))) {
-            reader.setStrictness(Strictness.LEGACY_STRICT);
+            reader.setLenient(false);
             if (reader.peek() != JsonToken.BEGIN_OBJECT) throw new JsonParseException("Expected JSON object");
             JsonObject root = readObject(reader, 0);
             if (reader.peek() != JsonToken.END_DOCUMENT) throw new JsonParseException("Expected one JSON object");

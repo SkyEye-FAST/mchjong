@@ -38,8 +38,8 @@ public final class MahjongEditBox extends EditBox {
 
     @Override public void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         int x = getX(), y = getY(), w = width;
-        g.fill(x, y, x + w, y + height, MahjongUi.INPUT);
-        g.outline(x, y, w, height, isFocused() ? MahjongUi.ACCENT : MahjongUi.EDGE);
+        MahjongUi.groove(g, x, y, w, height);
+        if (isFocused()) g.outline(x, y, w, height, MahjongUi.ACCENT);
         // Native bordered fields use this same four-pixel text inset. Temporarily suppress
         // only its stock frame while rendering, then restore the native interaction bounds.
         setBordered(false);

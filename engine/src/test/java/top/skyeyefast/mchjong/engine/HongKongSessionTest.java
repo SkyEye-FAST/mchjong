@@ -32,7 +32,6 @@ class HongKongSessionTest {
         assertEquals(PaymentMedium.SCORING_CARDS, session.paymentMedium());
         assertEquals(3, session.diceCount());
         assertEquals(HongKongRules.DEFAULT, session.rules());
-        assertFalse(session.allowsCompanionPlayers());
         assertTrue(session.configureEquipment(false, session.requiredTiles()));
         if (!flowers) {
             assertTrue(session.join(HOST, "Host", 0));

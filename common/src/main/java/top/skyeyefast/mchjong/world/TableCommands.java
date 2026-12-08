@@ -16,6 +16,12 @@ import top.skyeyefast.mchjong.engine.TimeControl;
 public final class TableCommands {
     private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("mchjong");
     private TableCommands() {}
+    private static int reloadBotService(CommandSourceStack source) {
+        BotServiceClient.reload();
+        source.sendSuccess(() -> Component.translatable("message.mchjong.bot_service_reloading"), true);
+        return 1;
+    }
+
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         top.skyeyefast.mchjong.replay.ReplayServer.register(dispatcher);
         top.skyeyefast.mchjong.stats.StatisticsServer.register(dispatcher);
@@ -24,6 +30,7 @@ public final class TableCommands {
             .then(Commands.literal("reload").executes(context -> {
                 try { WorldSettings.of(context.getSource().getServer()).reload(); }
                 catch (java.io.IOException failure) { throw error("message.mchjong.world_settings_failed"); }
+                reloadBotService(context.getSource());
                 return showWorld(context.getSource());
             }));
         for (String setting : new String[]{"invitationTeleport", "invitationsEnabled",
@@ -78,6 +85,8 @@ public final class TableCommands {
                 })));
         dispatcher.register(Commands.literal("mchjong")
             .then(world)
+            .then(Commands.literal("bot").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .then(Commands.literal("reload").executes(context -> reloadBotService(context.getSource()))))
             .then(TableDebugCommands.commands())
             .then(Commands.literal("table").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("close").then(Commands.argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())

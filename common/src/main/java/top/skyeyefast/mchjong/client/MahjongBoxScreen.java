@@ -15,6 +15,7 @@ import top.skyeyefast.mchjong.world.MahjongContent;
 /** Dedicated compartments and server-authorized face printing over native inventory synchronization. */
 public final class MahjongBoxScreen extends AbstractContainerScreen<MahjongBoxMenu> {
     private boolean openingPreset;
+    private MahjongButton fillTiles;
     private MahjongButton dyeBack;
     private MahjongButton presetChoice;
     private MahjongButton backChoice;
@@ -25,25 +26,29 @@ public final class MahjongBoxScreen extends AbstractContainerScreen<MahjongBoxMe
         return new net.minecraft.client.gui.navigation.ScreenRectangle(leftPos, topPos, imageWidth, imageHeight);
     }
     public MahjongBoxScreen(MahjongBoxMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title, 304, 216);
+        super(menu, inventory, title, 304, 234);
     }
 
     @Override protected void init() {
         super.init();
-        topPos = Math.min(topPos, height - imageHeight - 24);
+        // Leave room for a recipe browser's bottom controls when the viewport can fit both.
+        if (height - imageHeight >= 24 + MahjongUi.PANEL_MARGIN) topPos = Math.min(topPos, height - imageHeight - 24);
+        fillTiles = addRenderableWidget(MahjongButton.create(Component.translatable("box.mchjong.fill_tiles"), ignored ->
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, MahjongBoxMenu.FILL_TILES_BUTTON))
+            .bounds(leftPos + 196, topPos + 56, 94, 18).build());
         presetChoice = addRenderableWidget(MahjongButton.create(Component.empty(), ignored ->
             openPreset(new MahjongBoxFaceScreen(this)))
-            .bounds(leftPos + 196, topPos + 126, 94, 20).build());
+            .bounds(leftPos + 196, topPos + 133, 94, 20).build());
         dyeBack = addRenderableWidget(MahjongButton.create(Component.translatable("box.mchjong.dye_back"), ignored ->
             minecraft.gameMode.handleInventoryButtonClick(menu.containerId, MahjongBoxMenu.DYE_BACK_BUTTON))
-            .bounds(leftPos + 196, topPos + 136, 94, 20).build().primary());
+            .bounds(leftPos + 196, topPos + 143, 94, 20).build().primary());
         backChoice = addRenderableWidget(MahjongButton.create(Component.empty(), ignored ->
             openPreset(new MahjongBoxBackScreen(this)))
-            .bounds(leftPos + 196, topPos + 160, 94, 20).build());
+            .bounds(leftPos + 196, topPos + 167, 94, 20).build());
         apply = addRenderableWidget(MahjongButton.create(Component.translatable("box.mchjong.apply"), ignored ->
             minecraft.getConnection().send(top.skyeyefast.mchjong.network.PayloadPackets.serverbound(
                 new top.skyeyefast.mchjong.network.BoxPrintPayload(menu.containerId, facePreset(), backPreset()))))
-            .bounds(leftPos + 196, topPos + 190, 94, 20).build().primary());
+            .bounds(leftPos + 196, topPos + 197, 94, 20).build().primary());
         updateActions();
     }
 
@@ -63,6 +68,7 @@ public final class MahjongBoxScreen extends AbstractContainerScreen<MahjongBoxMe
     }
 
     private void updateActions() {
+        fillTiles.active = menu.canFillTiles();
         presetChoice.setMessage(Component.translatable("box.mchjong.preset_choice", TileFacePresets.label(facePreset())));
         presetChoice.setTooltip(TileFacePresets.source(facePreset()).tooltip(TileFacePresets.label(facePreset()), facePreset().id()));
         var reagent = menu.getSlot(MahjongSupplies.DYE_SLOT).getItem();
@@ -106,37 +112,37 @@ public final class MahjongBoxScreen extends AbstractContainerScreen<MahjongBoxMe
 
     private void extractPanel(GuiGraphicsExtractor graphics, float partialTick, int mouseX, int mouseY) {
         MahjongUi.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
-        graphics.fill(leftPos + 189, topPos + 16, leftPos + 190, topPos + 104, MahjongUi.EDGE);
-        graphics.fill(leftPos + 189, topPos + 134, leftPos + 190, topPos + imageHeight - 8, MahjongUi.EDGE);
-        graphics.fill(leftPos + 196, topPos + 112, leftPos + 290, topPos + 113, MahjongUi.EDGE);
+        graphics.fill(leftPos + 189, topPos + 23, leftPos + 190, topPos + 111, MahjongUi.EDGE);
+        graphics.fill(leftPos + 189, topPos + 141, leftPos + 190, topPos + imageHeight - MahjongUi.INSET, MahjongUi.EDGE);
+        graphics.fill(leftPos + 196, topPos + 119, leftPos + 290, topPos + 120, MahjongUi.EDGE);
         for (Slot slot : menu.slots) MahjongUi.slot(graphics, leftPos + slot.x, topPos + slot.y, carrier(slot));
     }
 
     @Override protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        MahjongUi.text(graphics, font, title, 14, 5, 276, MahjongUi.TEXT, false);
-        MahjongUi.text(graphics, font, Component.translatable("box.mchjong.supply_storage"), 14, 104, 136, MahjongUi.MUTED, false);
-        MahjongUi.text(graphics, font, Component.translatable("item.mchjong.dice"), 154, 104, 40, MahjongUi.MUTED, true);
-        MahjongUi.text(graphics, font, playerInventoryTitle, 14, 132, 160, MahjongUi.MUTED, false);
+        MahjongUi.text(graphics, font, title, 14, MahjongUi.INSET, 276, MahjongUi.TEXT, false);
+        MahjongUi.text(graphics, font, Component.translatable("box.mchjong.supply_storage"), 14, 111, 136, MahjongUi.MUTED, false);
+        MahjongUi.text(graphics, font, Component.translatable("item.mchjong.dice"), 154, 111, 40, MahjongUi.MUTED, true);
+        MahjongUi.text(graphics, font, playerInventoryTitle, 14, 139, 160, MahjongUi.MUTED, false);
         var items = menu.items();
         int tiles = MahjongSupplies.tileCount(items);
         int supplies = items.stream().filter(stack -> stack.is(MahjongContent.POINT_STICK) || stack.is(MahjongContent.SCORING_CARD)).mapToInt(stack -> stack.getCount()).sum();
         var deck = MahjongSupplies.deck(items);
         boolean ready = deck != null;
-        MahjongUi.text(graphics, font, CountedText.of("box.mchjong.tiles", 0, tiles), 196, 18, 94, MahjongUi.TEXT, false);
-        MahjongUi.text(graphics, font, CountedText.of("box.mchjong.supplies", 0, supplies), 196, 34, 94, MahjongUi.MUTED, false);
+        MahjongUi.text(graphics, font, CountedText.of("box.mchjong.tiles", 0, tiles), 196, 22, 94, MahjongUi.TEXT, false);
+        MahjongUi.text(graphics, font, CountedText.of("box.mchjong.supplies", 0, supplies), 196, 33, 94, MahjongUi.MUTED, false);
         MahjongUi.text(graphics, font, ready ? Component.translatable(deck.sanma() ? "box.mchjong.sanma_set" : "box.mchjong.set", Component.translatable(deck.redFives().translationKey()))
-            : Component.translatable("box.mchjong.incomplete"), 196, 50, 94,
+            : Component.translatable("box.mchjong.incomplete"), 196, 44, 94,
             ready ? MahjongUi.POSITIVE : MahjongUi.ACCENT, false);
-        MahjongUi.text(graphics, font, Component.translatable("box.mchjong.dye_storage"), 196, 70, 94, MahjongUi.TEXT, false);
+        MahjongUi.text(graphics, font, Component.translatable("box.mchjong.dye_storage"), 196, 77, 94, MahjongUi.TEXT, false);
         var reagent = items.get(MahjongSupplies.DYE_SLOT);
         if (!reagent.isEmpty()) MahjongUi.text(graphics, font, Component.translatable(reagent.is(MahjongContent.CREATIVE_MAHJONG_DYE)
-            ? "box.mchjong.unlimited" : "box.mchjong.dye_cost"), 218, 87, 72, MahjongUi.MUTED, false);
+            ? "box.mchjong.unlimited" : "box.mchjong.dye_cost"), 218, 94, 72, MahjongUi.MUTED, false);
         if (presetChoice.visible) {
-            MahjongUi.text(graphics, font, Component.translatable("box.mchjong.preset"), 196, 115, 94, MahjongUi.TEXT, false);
-            MahjongUi.text(graphics, font, Component.translatable("box.mchjong.back_title"), 196, 149, 94, MahjongUi.TEXT, false);
+            MahjongUi.text(graphics, font, Component.translatable("box.mchjong.preset"), 196, 122, 94, MahjongUi.TEXT, false);
+            MahjongUi.text(graphics, font, Component.translatable("box.mchjong.back_title"), 196, 156, 94, MahjongUi.TEXT, false);
         } else if (dyeBack.visible) {
-            MahjongUi.text(graphics, font, reagent.getHoverName(), 196, 122, 94, MahjongUi.TEXT, false);
-        } else paragraph(graphics, Component.translatable("box.mchjong.insert_dye"), 124, MahjongUi.MUTED);
+            MahjongUi.text(graphics, font, reagent.getHoverName(), 196, 129, 94, MahjongUi.TEXT, false);
+        } else paragraph(graphics, Component.translatable("box.mchjong.insert_dye"), 131, MahjongUi.MUTED);
     }
 
     private int paragraph(GuiGraphicsExtractor graphics, Component text, int y, int color) {

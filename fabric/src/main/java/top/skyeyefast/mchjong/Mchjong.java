@@ -53,7 +53,10 @@ public class Mchjong implements ModInitializer {
         net.fabricmc.fabric.api.resource.v1.ResourceLoader.get(net.minecraft.server.packs.PackType.SERVER_DATA)
             .registerReloadListener(MahjongContent.id("yaku_sets"), new top.skyeyefast.mchjong.config.YakuSets());
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(
-            top.skyeyefast.mchjong.config.ServerPresets::tick);
+            server -> {
+                top.skyeyefast.mchjong.config.ServerPresets.tick(server);
+                top.skyeyefast.mchjong.world.BotServiceClient.tick();
+            });
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTING.register(server -> {
             top.skyeyefast.mchjong.world.WorldSettings.of(server);
             top.skyeyefast.mchjong.stats.StatisticsServer.start(server);
@@ -61,7 +64,11 @@ public class Mchjong implements ModInitializer {
             top.skyeyefast.mchjong.world.BotServiceClient.load(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
         });
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(
-            top.skyeyefast.mchjong.stats.StatisticsServer::stop);
+            server -> {
+                top.skyeyefast.mchjong.config.ServerPresets.stop();
+                top.skyeyefast.mchjong.world.BotServiceClient.stop();
+                top.skyeyefast.mchjong.stats.StatisticsServer.stop(server);
+            });
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             VariantListPayload.send(handler.player);
             top.skyeyefast.mchjong.config.ServerPresets.send(handler.player);
@@ -142,6 +149,10 @@ public class Mchjong implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(VariantListPayload.TYPE, VariantListPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(top.skyeyefast.mchjong.network.ChunkedPayload.TYPE, top.skyeyefast.mchjong.network.ChunkedPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(top.skyeyefast.mchjong.network.PresetBundlePayload.TYPE, top.skyeyefast.mchjong.network.PresetBundlePayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(top.skyeyefast.mchjong.network.PresetManifestPayload.TYPE, top.skyeyefast.mchjong.network.PresetManifestPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(top.skyeyefast.mchjong.network.PresetRequestPayload.TYPE, top.skyeyefast.mchjong.network.PresetRequestPayload.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.PresetRequestPayload.TYPE,
+            (payload, context) -> context.server().execute(() -> top.skyeyefast.mchjong.config.ServerPresets.request(context.player(), payload)));
         PayloadTypeRegistry.clientboundPlay().register(top.skyeyefast.mchjong.network.StickAppearancePayload.TYPE, top.skyeyefast.mchjong.network.StickAppearancePayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(RiichiActionPayload.TYPE,
             (payload, context) -> context.server().execute(() -> TableNetworking.receive(context.player(), payload)));

@@ -75,7 +75,7 @@ public final class TaiwanRulesScreen extends Screen implements TableChildScreen 
     }
     @Override protected void init() {
         clearWidgets(); editors.clear(); labels.clear(); preset = reset = null;
-        int count = category == 0 ? 3 : 5;
+        int count = category == 0 ? 4 : 5;
         layout = SettingsLayout.of(width, height, 44, count * 24 + 14);
         int left = layout.bodyLeft(), span = layout.bodyWidth();
         for (int i = 0; i < 2; i++) {
@@ -111,28 +111,41 @@ public final class TaiwanRulesScreen extends Screen implements TableChildScreen 
         if (row == 0) {
             Component name = current == null ? Component.translatable("rules.mchjong.custom") : presetName(current);
             if (current != null && !draft.equals(TaiwanGameState.Rules.of(current.rules()))) name = Component.translatable("rules.mchjong.custom_preset", name);
-            preset = addRenderableWidget(MahjongButton.create(Component.translatable("rules.mchjong.preset", name), ignored ->
-                minecraft.setScreen(new TableChoiceScreen(this, Component.translatable("rules.mchjong.choose_preset"),
+            preset = addRenderableWidget(MahjongButton.create(Component.translatable("rules.mchjong.preset", name), pressed ->
+                MahjongDropdown.open(this, (MahjongButton) pressed, Component.translatable("rules.mchjong.choose_preset"),
                     Arrays.stream(TaiwanPreset.values()).map(TaiwanRulesScreen::presetName).toList(), current == null ? -1 : current.ordinal(), index -> {
                         var next = TaiwanPreset.values()[index];
                         if (next != currentPreset()) { draft = TaiwanGameState.Rules.of(next.rules()); Arrays.fill(paymentText, null); rejected = false; }
-                    }, index -> editReason(false))))
-                .bounds(left, y, span, 20).build());
+                    }, index -> editReason(false)))
+                .bounds(left, y, span, 20).build().dropdown());
         } else if (row == 1) {
             var name = Component.translatable("taiwan.mchjong.reserve." + draft.reserve().name().toLowerCase(java.util.Locale.ROOT));
-            editors.add(addRenderableWidget(MahjongButton.create(name, ignored -> {
+            editors.add(addRenderableWidget(MahjongButton.create(name, pressed -> {
                 var reserves = TaiwanRules.Reserve.values();
-                minecraft.setScreen(new TableChoiceScreen(this, Component.translatable("taiwan.mchjong.reserve.title"),
+                MahjongDropdown.open(this, (MahjongButton) pressed, Component.translatable("taiwan.mchjong.reserve.title"),
                     Arrays.stream(reserves).map(r -> (Component) Component.translatable("taiwan.mchjong.reserve." + r.name().toLowerCase(java.util.Locale.ROOT))).toList(),
-                    draft.reserve().ordinal(), index -> { replace(draft.payment(), reserves[index]); rejected = false; }, index -> editReason(true)));
-            }).bounds(left, y, span - 24, 20).build()));
+                    draft.reserve().ordinal(), index -> { replace(draft.payment(), reserves[index]); rejected = false; }, index -> editReason(true));
+            }).bounds(left, y, span - 24, 20).build().dropdown()));
             addRenderableWidget(RuleHelp.setting(this, name, RuleHelp.pageDescription("manual.mchjong.entry.taiwan_tiles.reserve"), "manual.mchjong.entry.taiwan_tiles.reserve", left + span - 20, y));
-        } else {
+        } else if (row == 2) {
             reset = addRenderableWidget(MahjongButton.create(Component.translatable("rules.mchjong.restore_defaults"), ignored -> {
                 if (current != null) { draft = TaiwanGameState.Rules.of(current.rules()); Arrays.fill(paymentText, null); rejected = false; init(); }
             }).bounds(left, y, span - 24, 20).build());
             addRenderableWidget(RuleHelp.setting(this, Component.translatable("rules.mchjong.choose_preset"), RuleHelp.pageDescription("manual.mchjong.entry.taiwan_payments.presets"),
                 "manual.mchjong.entry.taiwan_payments.presets", left + span - 20, y));
+        } else {
+            addRenderableWidget(MahjongButton.create(Component.translatable("rules.mchjong.templates"), ignored ->
+                minecraft.setScreen(new RuleTemplatesScreen<>(this, MahjongVariant.TAIWAN, TaiwanGameState.Rules.class, () -> draft,
+                    loaded -> {
+                        draft = loaded;
+                        Arrays.fill(paymentText, null);
+                        rejected = false;
+                    },
+                    loaded -> {
+                        boolean custom = Arrays.stream(TaiwanPreset.values()).noneMatch(p -> loaded.equals(TaiwanGameState.Rules.of(p.rules())));
+                        return editReason(custom);
+                    })))
+                .bounds(left, y, span, 20).build());
         }
     }
     private long paymentValue(int index) {

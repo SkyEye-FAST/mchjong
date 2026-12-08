@@ -59,7 +59,10 @@ public interface ChineseClientDefinition extends ClientVariantDefinition {
     @Override default MahjongTableRenderer.WorldRender extractWorldRender(MahjongTableBlockEntity table) {
         var state = snapshot(table);
         if (state == null || state.model() == null || state.deck() == null) return null;
-        var model = state.model();
+        var room = table.clientRoom();
+        var model = state.controls() != null && room != null
+            ? ChineseHandOrder.of(table).apply(state.model(), room.tableId(), room.incarnation(), state.controls().handNumber())
+            : state.model();
         var animation = TableAnimation.of(table);
         var pieces = animation.scene(model);
         var pos = table.getBlockPos();

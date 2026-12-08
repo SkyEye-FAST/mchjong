@@ -40,6 +40,7 @@ public abstract class TableSession {
     long decision = 1;
     protected long seed;
     protected boolean manual;
+    private boolean manualTimeout;
     boolean convenienceHints;
     List<MatchAutomation> automation = new ArrayList<>(java.util.Collections.nCopies(4, MatchAutomation.DEFAULT));
     protected ExitVote exitVote;
@@ -291,8 +292,30 @@ public abstract class TableSession {
     public abstract TimeControl timeControl();
     public abstract boolean configureClock(UUID actor, TimeControl control);
     public boolean configureRules(UUID actor, long expectedDecision, TableRules rules) { return false; }
-    public boolean manualTimeout() { return false; }
-    public boolean configureManualTimeout(UUID actor, long expectedDecision, boolean enabled) { return false; }
+    public boolean manualTimeout() { return manualTimeout; }
+    public boolean configureManualTimeout(UUID actor, long expectedDecision, boolean enabled) {
+        if (!manual || manualTimeout == enabled || !lobby() || exitVote != null
+            || !isHost(actor) || expectedDecision != decision) return false;
+        manualTimeout = enabled;
+        resetReadiness();
+        changed(true);
+        return true;
+    }
+
+    /** Restores the variant codec's manual timeout setting after the room mode has been restored. */
+    protected final void restoreManualTimeout(boolean enabled) {
+        if (enabled && !manual) throw new IllegalArgumentException("Manual timeout requires a manual table");
+        manualTimeout = enabled;
+    }
+
+    /** Updates the room mode and resets seating, manual timeout and the clock preset if the mode changes. */
+    protected final TimeControl changeTableMode(boolean manual, TimeControl clock) {
+        if (this.manual == manual) return clock;
+        this.manual = manual;
+        manualTimeout = false;
+        resetSeating();
+        return manual ? TimeControl.MANUAL : TimeControl.DEFAULT;
+    }
 
     public int viewerSeat(UUID recipient) {
         int seat = seatOf(recipient);
@@ -460,6 +483,23 @@ public abstract class TableSession {
     protected void rosterChanged() {}
     protected boolean canStartMatch() { return true; }
     public boolean allowsCompanionPlayers() { return false; }
+
+    boolean removeDisallowedLobbyBots() {
+        if (!lobby()) return false;
+        boolean removed = false;
+        for (int seat = 0; seat < capacity; seat++) {
+            var member = participants[seat];
+            if (member.bot && !(member.entityBot ? allowsCompanionPlayers() : allowsBots())) {
+                participants[seat] = new Participant();
+                removed = true;
+            }
+        }
+        if (removed) {
+            resetSeating();
+            resetReadiness();
+        }
+        return removed;
+    }
     protected final boolean isBot(int seat) { return participants[seat].bot; }
     protected final PlayerPresence presence(int seat) { return participants[seat].presence; }
     protected final MatchAutomation automation(int seat) { return automation.get(seat); }
@@ -474,11 +514,10 @@ public abstract class TableSession {
     public String externalBotId(int seat) { return trainingSeat(seat) ? participants[seat].externalBotId : null; }
 
     public boolean joinEntityBot(UUID owner, UUID id, String name, int seat) {
-        if (!allowsCompanionPlayers()
-            || owner == null || id == null || owner.equals(id) || name == null || ReplayMatch.isBlankName(name)
+        if (!canAddCompanion(owner)
+            || id == null || owner.equals(id) || name == null || ReplayMatch.isBlankName(name)
             || name.chars().anyMatch(Character::isISOControl) || seat < 0 || seat >= capacity || seatOf(id) >= 0
-            || hostId != null && seatOf(owner) < 0 || seatOf(owner) >= 0 && participants[seatOf(owner)].bot
-            || !lobby() || exitVote != null || occupied(seat)) return false;
+            || occupied(seat)) return false;
         setBot(seat, BotDifficulty.EASY);
         var bot = participants[seat];
         bot.id = id;
@@ -489,6 +528,27 @@ public abstract class TableSession {
         bot.presenceKnown = true;
         resetReadiness();
         changed(true);
+        return true;
+    }
+
+    /** Checks room and owner eligibility before the host looks for an empty physical seat. */
+    public boolean canAddCompanion(UUID owner) {
+        int seat = seatOf(owner);
+        return owner != null && lobby() && exitVote == null && allowsCompanionPlayers()
+            && (seat < 0 ? hostId == null : !participants[seat].bot);
+    }
+
+    static boolean matchesReplayRoster(ReplayMatch replay, List<TableParticipant> roster) {
+        var recorded = replay.participants();
+        if (recorded.size() != roster.size()) return false;
+        for (int seat = 0; seat < roster.size(); seat++) {
+            var player = roster.get(seat);
+            var original = recorded.get(seat);
+            if (player.bot() != original.bot()) return false;
+            // A departing companion leaves a built-in bot in the same seat.
+            if ((!player.bot() || player.entityBot())
+                && (!original.id().equals(player.id()) || !original.name().equals(player.name()))) return false;
+        }
         return true;
     }
 
@@ -736,6 +796,15 @@ public abstract class TableSession {
         // Away and disconnected humans keep their clocks, so their turns still time out while someone is seated.
         return debug.clock && !paused() && exitVote == null && occupied(seat)
             && !participants[seat].bot && !debug.autoplay;
+    }
+
+    List<TimeControl.Clock> visibleClocks(List<TimeControl.Clock> clocks, IntPredicate active) {
+        var visible = new ArrayList<TimeControl.Clock>(capacity);
+        for (int seat = 0; seat < capacity; seat++) {
+            var clock = clocks.get(seat);
+            visible.add(new TimeControl.Clock(clock.moveTicks(), clock.reserveTicks(), active.test(seat)));
+        }
+        return visible;
     }
 
     /** Charges all responders before any action can close their shared decision window. */

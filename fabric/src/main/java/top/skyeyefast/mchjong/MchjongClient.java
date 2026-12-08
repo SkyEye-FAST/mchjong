@@ -35,6 +35,9 @@ public final class MchjongClient implements ClientModInitializer {
                         top.skyeyefast.mchjong.client.TileFacePresets.reload(resources);
                         top.skyeyefast.mchjong.client.RuleHelp.reload(resources);
                     });
+        net.minecraft.client.KeyMapping.Category.register(top.skyeyefast.mchjong.client.TableKeyMappings.CATEGORY.id());
+        for (var mapping : top.skyeyefast.mchjong.client.TableKeyMappings.all())
+            net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(mapping);
         net.minecraft.client.gui.screens.MenuScreens.register(MahjongContent.BOX_MENU, top.skyeyefast.mchjong.client.MahjongBoxScreen::new);
         net.minecraft.client.gui.screens.MenuScreens.register(MahjongContent.TABLE_MENU, top.skyeyefast.mchjong.client.MahjongTableScreen::new);
         net.minecraft.client.gui.screens.MenuScreens.register(MahjongContent.STICK_MENU, top.skyeyefast.mchjong.client.PointStickScreen::new);
@@ -69,6 +72,8 @@ public final class MchjongClient implements ClientModInitializer {
                 if (payload.kind().statistics()) top.skyeyefast.mchjong.client.ClientStatistics.receive(payload);
                 else top.skyeyefast.mchjong.client.ClientReplays.receive(payload);
             }));
+        ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.PresetManifestPayload.TYPE,
+            (payload, context) -> context.client().execute(() -> top.skyeyefast.mchjong.client.TileFacePresets.receive(payload)));
         ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.PresetBundlePayload.TYPE,
             (payload, context) -> context.client().execute(() -> top.skyeyefast.mchjong.client.TileFacePresets.receive(payload)));
         ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.StickAppearancePayload.TYPE,

@@ -36,9 +36,9 @@ final class TableToolbar {
         var client = Minecraft.getInstance();
         float scale = TableCanvas.interfaceScale(immersive);
         // Over an expanded settlement the menu joins the page tabs' row inside the frame's border.
-        int margin = Math.round((framed ? 10 : immersive ? 4 : 8) * scale);
-        int top = framed ? Math.round(8 * scale) : margin;
-        int right = width - margin;
+        int margin = Math.round((immersive ? 4 : 8) * scale);
+        int top = framed ? ResultFrame.contentStart(scale) : margin;
+        int right = framed ? ResultFrame.contentEnd(width, scale) : width - margin;
         if (client == null) return right;
         int gap = Math.round(4 * scale), height = Math.round(20 * scale);
         String[] keys = {"ui.mchjong.exit", "settings.mchjong.scopes", immersive ? "ui.mchjong.view_seated" : "ui.mchjong.view_immersive"};
@@ -70,9 +70,15 @@ final class TableToolbar {
         float scale = TableCanvas.interfaceScale(immersive);
         Runnable[] actions = {() -> TableExitControls.request(parent, pos, room),
             () -> client.setScreen(new TableOptionsScreen(parent, pos)), switchView};
-        layout(width, immersive, framed, (index, caption, x, y, span, height) ->
-            buttons.add(MahjongButton.create(caption, ignored -> actions[index].run())
-                .bounds(x, y, span, height).build().textScale(scale)));
+        layout(width, immersive, framed, (index, caption, x, y, span, height) -> {
+            var button = MahjongButton.create(caption, ignored -> actions[index].run())
+                .bounds(x, y, span, height).build().textScale(scale);
+            if (index == 2 && TableKeyMappings.keyHint(TableKeyMappings.TOGGLE_VIEW) != null) {
+                button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
+                    TableKeyMappings.withShortcut(caption, TableKeyMappings.TOGGLE_VIEW)));
+            }
+            buttons.add(button);
+        });
         return buttons;
     }
 }

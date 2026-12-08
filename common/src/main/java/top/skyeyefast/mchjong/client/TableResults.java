@@ -177,8 +177,8 @@ public final class TableResults extends AbstractWidget {
     }
 
     /**
-     * One winning hand: the winner and how the hand was won with the indicators at their right, the tiles touching in
-     * a groove at most {@code maxTile} wide, then the scoring rows {@code rowHeight} apart on an ivory receipt at the
+     * One winning hand: the winner and how the hand was won with the indicators at their right, the tiles touching on
+     * the felt at most {@code maxTile} wide, then the scoring rows {@code rowHeight} apart on a paper receipt at the
      * left and the points and grade seal at the right. Measures only when {@code graphics} is null and returns the height.
      */
     private int winningHand(GuiGraphicsExtractor graphics, int span, int maxTile, int rowHeight) {
@@ -223,8 +223,8 @@ public final class TableResults extends AbstractWidget {
             int depth = Math.max(2, tileWidth / 8);
             // An added kan stacks a tile above the row; leave room above the hand only for that.
             int raise = raise(player, win.seat(), tileWidth);
-            int grooveHeight = raise + tileHeight + depth + 12;
-            if (graphics != null) MahjongUi.groove(graphics, 0, y, span, grooveHeight);
+            // The tiles stand on the felt itself, as they do on the table.
+            int handHeight = raise + tileHeight + depth + 12;
             int tileY = y + 6 + raise, separation = separation(tileWidth), x = 8;
             for (int i = 0; i < hand.size(); i++) {
                 boolean last = i == hand.size() - 1;
@@ -238,7 +238,7 @@ public final class TableResults extends AbstractWidget {
                 if (graphics != null) TileGui.meldArtwork(graphics, player.layout(meld, win.seat()), x, tileY, tileWidth, depth, preset, material, dye, backPreset, artwork);
                 x += TileGui.meldWidth(player.layout(meld, win.seat()), tileWidth);
             }
-            y += grooveHeight + 8;
+            y += handHeight + 8;
         }
 
         // The receipt: one ivory slip as the background of all scoring rows, reserved in full from the first frame.
@@ -290,7 +290,7 @@ public final class TableResults extends AbstractWidget {
         int pointsX = receiptWidth + 16, rightWidth = span - pointsX;
         long gain = win.points() != null ? win.points()
             : win.seat() < view.deltas().size() ? view.deltas().get(win.seat()).longValue() : 0;
-        int pointsScale = points(null, gain, 0, 0, 4) <= rightWidth ? 4 : points(null, gain, 0, 0, 3) <= rightWidth ? 3 : 2;
+        int pointsScale = points(null, gain, 0, 0, 3) <= rightWidth ? 3 : 2;
         int pointsWidth = points(null, gain, 0, 0, pointsScale);
         var notes = win.notes();
         int notesHeight = notes.isEmpty() ? 0 : 2 + 11 * notes.size();
@@ -461,9 +461,9 @@ public final class TableResults extends AbstractWidget {
     }
 
     /**
-     * Final standings, one groove per player in order of rank, first place taller with a brass frame and the viewer's
-     * row red. The rank, portrait and name stand at the left; the points are large at the right, with Riichi's final
-     * result beside them in the gain or loss color.
+     * Final standings, one plaque per player in order of rank, first place taller and the viewer's plaque red. The rank,
+     * portrait and name stand at the left; the points are large at the right, with Riichi's final result beside them
+     * in the gain or loss color.
      */
     private void standings(GuiGraphicsExtractor graphics, int x, int y, int span, int available) {
         var order = IntStream.range(0, view.seats().size()).boxed().toList();
@@ -487,10 +487,7 @@ public final class TableResults extends AbstractWidget {
             float offset = UiMotion.slideOffset(enter, 48);
             graphics.pose().pushMatrix();
             graphics.pose().translate(offset, 0);
-            boolean viewer = seat == view.viewerSeat();
-            if (viewer) MahjongUi.ownGroove(graphics, bx, by, span, height, alpha);
-            else MahjongUi.groove(graphics, bx, by, span, height, alpha);
-            if (rank == 1) graphics.outline(bx - 1, by - 1, span + 2, height + 2, MahjongUi.fade(MahjongUi.BRASS, alpha));
+            MahjongUi.plaque(graphics, bx, by, span - 2, height - 2, seat == view.viewerSeat(), alpha);
             int scale = height >= 44 ? 4 : height >= 30 ? 3 : 2;
             MahjongUi.big(graphics, font, Component.literal(Integer.toString(rank)), bx + 20, by + (height - 8 * scale) / 2,
                 MahjongUi.fade(MahjongUi.rankColor(rank), alpha), scale, 0);
@@ -520,12 +517,16 @@ public final class TableResults extends AbstractWidget {
         graphics.disableScissor();
     }
 
+    /**
+     * Each seat's plaque at its side of the table as the viewer sees it, with a curved arrow from every payer to its
+     * receiver. The plaques enter one after another, the arrows sweep in after them, and then the points count.
+     */
     private void pointChanges(GuiGraphicsExtractor graphics, int top, int width, int height) {
         int count = view.seats().size();
-        // The boxes grow with the body but always leave room between the rows for the arrows and their amounts.
-        // A side box may reach under the top and bottom boxes as long as its arrow lanes stay clear of them.
-        int cardHeight = Math.clamp((height - 44) / 3, 46, 80);
-        int cardWidth = Math.min(Math.clamp(width * 36 / 100, 140, 210), width * 2 / 5 - 8);
+        // The plaques grow with the body but always leave room between the rows for the arrows.
+        // A side plaque may reach under the top and bottom plaques as long as its arrow lanes stay clear of them.
+        int cardHeight = Math.clamp((height - 44) / 3, 46, 64);
+        int cardWidth = Math.min(Math.clamp(width * 34 / 100, 150, 200), width * 2 / 5 - 8);
         int middleX = width / 2, middleY = top + height / 2;
         var boxes = new ScreenRectangle[] {
             new ScreenRectangle(middleX - cardWidth / 2, top + height - cardHeight, cardWidth, cardHeight),
@@ -541,10 +542,10 @@ public final class TableResults extends AbstractWidget {
         }
         var arrows = new ArrayList<PaymentArrow>();
         for (int from = 0; from < 4; from++) for (int to = 0; to < 4; to++) {
-            if (amounts[from][to] > 0) arrows.add(paymentArrow(boxes, from, to, middleX, middleY, amounts[from][to]));
+            if (amounts[from][to] > 0) arrows.add(paymentArrow(boxes, from, to, middleX, middleY, amounts[to][from] > 0));
         }
         long arrowsAt = UiMotion.stagger(started, count - 1, UiMotion.STAGGER) + UiMotion.SLIDE;
-        long countAt = arrows.isEmpty() ? arrowsAt : UiMotion.stagger(arrowsAt, arrows.size() - 1, 24) + UiMotion.SLIDE;
+        long countAt = arrows.isEmpty() ? arrowsAt : UiMotion.stagger(arrowsAt, arrows.size() - 1, UiMotion.STAGGER) + UiMotion.SLIDE;
         float tally = UiMotion.easeOut(UiMotion.progress(countAt, 750));
         MahjongUi.scissor(graphics, 0, top, width, top + height);
         for (int seat = 0; seat < count; seat++) {
@@ -553,83 +554,77 @@ public final class TableResults extends AbstractWidget {
             pointBox(graphics, boxes[side], seat, side, enter, tally);
         }
         for (int i = 0; i < arrows.size(); i++) {
-            float alpha = UiMotion.alpha(UiMotion.progress(UiMotion.stagger(arrowsAt, i, 24), UiMotion.SLIDE));
-            if (alpha > 0.03f) drawArrow(graphics, arrows.get(i), alpha);
+            float sweep = UiMotion.easeOut(UiMotion.progress(UiMotion.stagger(arrowsAt, i, UiMotion.STAGGER), UiMotion.SLIDE));
+            if (sweep > 0.02f) drawArrow(graphics, arrows.get(i), sweep);
         }
         graphics.disableScissor();
     }
 
+    /**
+     * A player's plaque: the portrait filling its height, the name and seat wind along the top, the rank large at the
+     * left and the points large at the right under their change. The rank turns to the new one when the count ends.
+     */
     private void pointBox(GuiGraphicsExtractor graphics, ScreenRectangle box,
                           int seat, int side, float enter, float tally) {
         float alpha = UiMotion.alpha(enter);
         if (alpha <= 0.03f) return;
-        int x = box.left(), y = box.top(), height = box.height(), pad = 5, right = box.right() - pad;
+        int x = box.left(), y = box.top(), height = box.height(), pad = 6, right = box.right() - pad, bottom = y + height - pad;
         float offset = UiMotion.slideOffset(enter, 8);
         graphics.pose().pushMatrix();
         graphics.pose().translate(side == 1 ? offset : side == 3 ? -offset : 0,
             side == 0 ? offset : side == 2 ? -offset : 0);
-        if (seat == view.viewerSeat()) MahjongUi.ownGroove(graphics, x, y, box.width(), height, alpha);
-        else MahjongUi.groove(graphics, x, y, box.width(), height, alpha);
+        MahjongUi.plaque(graphics, x, y, box.width(), height, seat == view.viewerSeat(), alpha);
         var player = view.seats().get(seat);
-        // The portrait fills the box's height, like the seat cards at the table.
         int textX = x + pad + (player.occupied() ? PlayerPortrait.draw(graphics, participantId.apply(seat), player.entityBot(), player.bot(),
             player.name().getString(), x + pad, y + pad, height - 2 * pad, alpha) : 0);
-        int span = right - textX;
 
         Component wind = ChineseTableControls.seatWind(seat, view.dealer(), null);
         int windWidth = font.width(wind);
-        line(graphics, player.name(), textX, y + pad, span - windWidth - 4, MahjongUi.fade(TEXT, alpha));
+        line(graphics, player.name(), textX, y + pad, right - textX - windWidth - 4, MahjongUi.fade(TEXT, alpha));
         MahjongUi.big(graphics, font, wind, right, y + pad, MahjongUi.fade(MUTED, alpha), 1, 1);
 
+        int rank = tally < 1 ? view.rank(seat, true) : view.rank(seat, false);
+        int rankScale = height - 2 * pad - 10 >= 24 ? 3 : 2;
+        int rankWidth = MahjongUi.big(graphics, font, Component.literal(Integer.toString(rank)), textX, bottom - 8 * rankScale + 1,
+            MahjongUi.fade(MahjongUi.rankColor(rank), alpha), rankScale, -1);
+
         long delta = view.delta(seat), before = view.points(seat, true);
-        int bottomY = y + height - pad - 8;
         int scoreWidth = Math.max(font.width(Long.toString(before)), font.width(Long.toString(player.points())));
-        int room = bottomY - (y + pad + 8) - 2;
+        int span = right - textX - rankWidth - 8, room = bottom - (y + pad + 10) - 10;
         int scale = 3;
         while (scale > 1 && (8 * scale > room || scoreWidth * scale > span)) scale--;
+        int pointsY = bottom - 8 * scale + 1;
         Component points = Component.literal(Long.toString(before + Math.round(delta * (double) tally)));
-        MahjongUi.big(graphics, font, points, textX, y + pad + 9 + (room - 8 * scale) / 2, MahjongUi.fade(TEXT, alpha), scale, -1);
-
+        MahjongUi.big(graphics, font, points, right, pointsY, MahjongUi.fade(TEXT, alpha), scale, 1);
         Component change = Component.literal(delta > 0 ? "+" + delta : Long.toString(delta));
-        MahjongUi.big(graphics, font, change, textX, bottomY, MahjongUi.fade(
-            delta < 0 ? MahjongUi.NEGATIVE : delta > 0 ? MahjongUi.POSITIVE : MUTED, alpha), 1, -1);
-        // An unchanged rank stays muted, so only a rise or a fall in the standings catches the eye.
-        int rank = view.rank(seat, false), previous = view.rank(seat, true);
-        int rankColor = rank < previous ? MahjongUi.POSITIVE : rank > previous ? MahjongUi.NEGATIVE : MUTED;
-        MahjongUi.big(graphics, font, Component.translatable("ui.mchjong.rank", rank), right, bottomY,
-            MahjongUi.fade(rankColor, alpha), 1, 1);
+        MahjongUi.big(graphics, font, change, right, pointsY - 10, MahjongUi.fade(
+            delta < 0 ? MahjongUi.NEGATIVE : delta > 0 ? MahjongUi.POSITIVE : MUTED, alpha), 1, 1);
         graphics.pose().popMatrix();
     }
 
     private record Point(int x, int y) {}
-    /** A payment path; the amount stands at {@code label}, aligned by {@code align} as in {@link MahjongUi#big}. */
-    private record PaymentArrow(Point start, Point bend, Point tip, Point label, int align, long amount) {}
+    /** A payment path from {@code start} to {@code tip}, curving toward {@code control}, or straight without one. */
+    private record PaymentArrow(Point start, Point control, Point tip) {}
 
-    private PaymentArrow paymentArrow(ScreenRectangle[] boxes, int from, int to, int x, int y, long amount) {
-        int labelWidth = font.width(Long.toString(amount));
+    /** {@code returned} is set when the receiver also pays the payer, so the two arrows take separate lanes. */
+    private PaymentArrow paymentArrow(ScreenRectangle[] boxes, int from, int to, int x, int y, boolean returned) {
         if ((from & 1) == (to & 1)) {
             if ((from & 1) == 0) {
-                // Top and bottom: one lane each way beside the center, the amount on the lane's outer side and in the
-                // half of the gap away from the left and right lanes.
+                // Top and bottom: straight through the middle, or one lane each way beside it.
                 boolean down = from == 2;
-                int lane = x + (down ? -10 : 10);
-                var top = new Point(lane, boxes[2].bottom() + 2);
-                var bottom = new Point(lane, boxes[0].top() - 2);
-                int labelY = down ? (boxes[2].bottom() + y - 6) / 2 : (y + 6 + boxes[0].top()) / 2;
-                return new PaymentArrow(down ? top : bottom, null, down ? bottom : top,
-                    new Point(down ? lane - 6 : lane + 6, labelY - 4), down ? 1 : -1, amount);
+                int lane = x + (returned ? down ? -10 : 10 : 0);
+                var top = new Point(lane, boxes[2].bottom() + 3);
+                var bottom = new Point(lane, boxes[0].top() - 3);
+                return new PaymentArrow(down ? top : bottom, null, down ? bottom : top);
             }
-            // Left and right: one lane each way beside the middle, the amount above or below its lane and halfway
-            // between the side box and the center lanes.
             boolean right = from == 3;
-            int lane = y + (right ? -6 : 6);
-            var left = new Point(boxes[3].right() + 2, lane);
-            var east = new Point(boxes[1].left() - 2, lane);
-            int labelX = right ? (boxes[3].right() + x - 12) / 2 : (x + 12 + boxes[1].left()) / 2;
-            return new PaymentArrow(right ? left : east, null, right ? east : left,
-                new Point(labelX, right ? lane - 12 : lane + 4), 0, amount);
+            int lane = y + (returned ? right ? -8 : 8 : 0);
+            var west = new Point(boxes[3].right() + 3, lane);
+            var east = new Point(boxes[1].left() - 3, lane);
+            return new PaymentArrow(right ? west : east, null, right ? east : west);
         }
-        // Adjacent seats use the empty corner between their boxes, with a lane for each direction.
+        // Adjacent seats sweep through the empty corner between their plaques: out of the side plaque's top or bottom
+        // and into the other plaque's side, or the reverse, with a lane for each direction.
         boolean fromSide = (from & 1) == 1;
         int side = fromSide ? from : to, end = fromSide ? to : from;
         var sideBox = boxes[side];
@@ -637,42 +632,86 @@ public final class TableResults extends AbstractWidget {
         boolean left = side == 3, top = end == 2;
         int laneX = left ? sideBox.left() + sideBox.width() * (fromSide ? 1 : 2) / 3
             : sideBox.right() - sideBox.width() * (fromSide ? 1 : 2) / 3;
-        int inset = endBox.height() * (fromSide ? 27 : 73) / 100;
+        int inset = endBox.height() * (fromSide ? 30 : 70) / 100;
         int laneY = top ? endBox.top() + inset : endBox.bottom() - inset;
-        int endX = left ? endBox.left() - 2 : endBox.right() + 2;
-        var sidePoint = new Point(laneX, top ? sideBox.top() - 2 : sideBox.bottom() + 2);
+        int endX = left ? endBox.left() - 3 : endBox.right() + 3;
+        var sidePoint = new Point(laneX, top ? sideBox.top() - 3 : sideBox.bottom() + 3);
         var endPoint = new Point(endX, laneY);
-        int labelX = Math.clamp((laneX + endX) / 2, Math.min(laneX, endX) + labelWidth / 2 + 2,
-            Math.max(laneX, endX) - labelWidth / 2 - 2);
-        return new PaymentArrow(fromSide ? sidePoint : endPoint, new Point(laneX, laneY),
-            fromSide ? endPoint : sidePoint, new Point(labelX, top ? laneY - 12 : laneY + 4), 0, amount);
+        return new PaymentArrow(fromSide ? sidePoint : endPoint, new Point(laneX, laneY), fromSide ? endPoint : sidePoint);
     }
 
-    /** Two pixels wide with a solid head, so the payment reads at the default interface size. */
-    private void drawArrow(GuiGraphicsExtractor graphics, PaymentArrow arrow, float alpha) {
-        int color = MahjongUi.fade(GOLD, alpha);
-        Point last = arrow.bend() == null ? arrow.start() : arrow.bend();
-        if (arrow.bend() != null) arrowLine(graphics, arrow.start(), last, color);
-        Point tip = arrow.tip();
-        arrowLine(graphics, last, tip, color);
-        int dx = Integer.compare(tip.x(), last.x()), dy = Integer.compare(tip.y(), last.y());
-        for (int step = 1; step <= 4; step++) {
-            if (dy != 0) {
-                int row = tip.y() - dy * (step - 1);
-                graphics.fill(tip.x() - step, row, tip.x() + step, row + 1, color);
-            } else {
-                int column = tip.x() - dx * (step - 1);
-                graphics.fill(column, tip.y() - step, column + 1, tip.y() + step, color);
-            }
+    /**
+     * An ivory stroke that widens from a faint tail toward a solid head, with a drop shadow, drawn to {@code sweep} of
+     * its length so it sweeps in from the payer. Pixels are collected first so each is drawn once, which keeps the
+     * fading tail and the shadow even, then drawn as horizontal runs of equal shade.
+     */
+    private static void drawArrow(GuiGraphicsExtractor graphics, PaymentArrow arrow, float sweep) {
+        var a = arrow.start(); var b = arrow.tip();
+        var c = arrow.control() == null ? new Point((a.x() + b.x()) / 2, (a.y() + b.y()) / 2) : arrow.control();
+        int steps = 4 * (Math.abs(b.x() - a.x()) + Math.abs(b.y() - a.y()) + 8);
+        double[] xs = new double[steps + 1], ys = new double[steps + 1], length = new double[steps + 1];
+        for (int i = 0; i <= steps; i++) {
+            double t = i / (double) steps, u = 1 - t;
+            xs[i] = u * u * a.x() + 2 * u * t * c.x() + t * t * b.x();
+            ys[i] = u * u * a.y() + 2 * u * t * c.y() + t * t * b.y();
+            if (i > 0) length[i] = length[i - 1] + Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]);
         }
-        var label = arrow.label();
-        MahjongUi.big(graphics, font, Component.literal(Long.toString(arrow.amount())), label.x(), label.y(),
-            MahjongUi.fade(TEXT, alpha), 1, arrow.align());
+        double total = length[steps], reach = total * sweep, head = 9, half = 6.5;
+        // Each pixel keeps the brightest of four shades, from the faint tail to the solid head.
+        var pixels = new java.util.HashMap<Long, Integer>();
+        int front = 0;
+        for (int i = 0; i <= steps && length[i] <= reach; i++) {
+            front = i;
+            if (length[i] > reach - head) continue;
+            double along = length[i] / total;
+            int stroke = along < .2 ? 1 : along < .45 ? 2 : along < .7 ? 3 : 4, shade = Math.min(3, (int) (along * 4));
+            int left = (int) Math.floor(xs[i] - (stroke - 1) / 2.0), top = (int) Math.floor(ys[i] - (stroke - 1) / 2.0);
+            for (int dx = 0; dx < stroke; dx++) for (int dy = 0; dy < stroke; dy++)
+                pixels.merge(pixel(left + dx, top + dy), shade, Math::max);
+        }
+        // The head points along the path where the sweep has reached.
+        int back = Math.max(0, front - 4);
+        double dirX = xs[front] - xs[back], dirY = ys[front] - ys[back], norm = Math.hypot(dirX, dirY);
+        if (norm > 0) {
+            dirX /= norm; dirY /= norm;
+            double tipX = xs[front] + .5, tipY = ys[front] + .5, baseX = tipX - dirX * head, baseY = tipY - dirY * head;
+            double[] px = {tipX, baseX - dirY * half, baseX + dirY * half}, py = {tipY, baseY + dirX * half, baseY - dirX * half};
+            int minX = (int) Math.floor(Math.min(px[0], Math.min(px[1], px[2]))), maxX = (int) Math.ceil(Math.max(px[0], Math.max(px[1], px[2])));
+            int minY = (int) Math.floor(Math.min(py[0], Math.min(py[1], py[2]))), maxY = (int) Math.ceil(Math.max(py[0], Math.max(py[1], py[2])));
+            for (int x = minX; x <= maxX; x++) for (int y = minY; y <= maxY; y++)
+                if (inside(x + .5, y + .5, px, py)) pixels.put(pixel(x, y), 3);
+        }
+        var shadow = new java.util.HashMap<Long, Integer>();
+        for (long key : pixels.keySet()) {
+            long below = pixel((int) (key >> 32) + 1, (int) key + 1);
+            if (!pixels.containsKey(below)) shadow.put(below, 0);
+        }
+        runs(graphics, shadow, shade -> 0x8c000000);
+        runs(graphics, pixels, shade -> MahjongUi.fade(TEXT, .4f + .2f * shade));
     }
 
-    private static void arrowLine(GuiGraphicsExtractor graphics, Point from, Point to, int color) {
-        if (from.x() == to.x()) graphics.fill(from.x() - 1, Math.min(from.y(), to.y()), from.x() + 1, Math.max(from.y(), to.y()) + 1, color);
-        else graphics.fill(Math.min(from.x(), to.x()), from.y() - 1, Math.max(from.x(), to.x()) + 1, from.y() + 1, color);
+    /** Fills each row's runs of consecutive pixels that share a shade with that shade's color. */
+    private static void runs(GuiGraphicsExtractor graphics, java.util.Map<Long, Integer> pixels, java.util.function.IntUnaryOperator color) {
+        var keys = pixels.keySet().stream().sorted(Comparator.comparingInt((Long key) -> (int) (long) key)
+            .thenComparingInt(key -> (int) (key >> 32))).toList();
+        for (int i = 0; i < keys.size(); ) {
+            long first = keys.get(i);
+            int x = (int) (first >> 32), y = (int) first, shade = pixels.get(first), end = x + 1;
+            int j = i + 1;
+            while (j < keys.size() && (int) (long) keys.get(j) == y && (int) (keys.get(j) >> 32) == end
+                && pixels.get(keys.get(j)) == shade) { end++; j++; }
+            graphics.fill(x, y, end, y + 1, color.applyAsInt(shade));
+            i = j;
+        }
+    }
+
+    private static long pixel(int x, int y) { return (long) x << 32 | y & 0xffffffffL; }
+
+    private static boolean inside(double x, double y, double[] px, double[] py) {
+        double d0 = (px[1] - px[0]) * (y - py[0]) - (py[1] - py[0]) * (x - px[0]);
+        double d1 = (px[2] - px[1]) * (y - py[1]) - (py[2] - py[1]) * (x - px[1]);
+        double d2 = (px[0] - px[2]) * (y - py[2]) - (py[0] - py[2]) * (x - px[2]);
+        return (d0 >= 0 && d1 >= 0 && d2 >= 0) || (d0 <= 0 && d1 <= 0 && d2 <= 0);
     }
 
     private void name(GuiGraphicsExtractor graphics, int seat, Component name, int x, int y, int span, int color) {

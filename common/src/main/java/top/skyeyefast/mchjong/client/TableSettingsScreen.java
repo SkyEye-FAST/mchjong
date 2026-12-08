@@ -128,8 +128,9 @@ public final class TableSettingsScreen extends Screen implements TableChildScree
         var values = value.getDeclaringClass().getEnumConstants();
         var captions = java.util.Arrays.stream(values).map(option -> (Component) Component.translatable(key + "." + option.name().toLowerCase(Locale.ROOT))).toList();
         var button = MahjongButton.create(Component.translatable("settings.mchjong.toggle", label, current),
-            ignored -> minecraft.setScreen(new TableChoiceScreen(this, label, captions, value.ordinal(), index -> choose.accept(values[index]))))
-            .bounds(layout.bodyLeft(), 0, layout.bodyWidth(), 20).build().option(label, current);
+            pressed -> MahjongDropdown.open(this, (MahjongButton) pressed, label, captions, value.ordinal(),
+                index -> choose.accept(values[index]), index -> null))
+            .bounds(layout.bodyLeft(), 0, layout.bodyWidth(), 20).build().option(label, current).dropdown();
         options.add(button);
         return button;
     }
@@ -158,7 +159,7 @@ public final class TableSettingsScreen extends Screen implements TableChildScree
         try {
             settings.save(TableSettings.configPath());
             var root = TableChildScreen.root(parent);
-            boolean table = root instanceof TableScreen || root instanceof TableScreens.Lobby;
+            boolean table = root instanceof TableScreen || root instanceof TableScreens.Lobby || root instanceof TableResultsScreen;
             minecraft.setScreen(minecraft.level == null && table ? null : parent);
         } catch (IOException failure) {
             org.slf4j.LoggerFactory.getLogger("mchjong").error("Cannot save table settings", failure);

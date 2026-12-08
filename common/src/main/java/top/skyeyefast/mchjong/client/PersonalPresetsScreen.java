@@ -6,8 +6,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import top.skyeyefast.mchjong.config.BuiltinPresets;
 
 /** A player's local cosmetic choices. */
 public final class PersonalPresetsScreen extends Screen implements TableChildScreen {
@@ -99,14 +97,11 @@ public final class PersonalPresetsScreen extends Screen implements TableChildScr
         if (tab == 0) for (int i = 0; i < rows && page * rows + i < choices.size(); i++) {
             graphics.fill(contentLeft, listTop() + i * 22, contentLeft + previewWidth, listTop() + 20 + i * 22, MahjongUi.INPUT);
             var id = choices.get(page * rows + i);
-            if (BuiltinPresets.STICKS.contains(id)) {
-                var item = switch (id.getPath()) {
-                    case "bamboo" -> Items.BAMBOO;
-                    case "lightning_rod" -> Items.LIGHTNING_ROD;
-                    case "end_rod" -> Items.END_ROD;
-                    default -> throw new IllegalStateException(id.toString());
-                };
-                graphics.item(new ItemStack(item), contentLeft + (previewWidth - 16) / 2, listTop() + 2 + i * 22);
+            var block = RiichiStickPresets.block(id);
+            if (block != null) {
+                graphics.item(new ItemStack(block.asItem()), contentLeft + (previewWidth - 16) / 2, listTop() + 2 + i * 22);
+            } else if (RiichiStickPresets.COPPER_CHAIN.equals(id)) {
+                chain(graphics, contentLeft + 4, listTop() + 7 + i * 22, previewWidth - 8);
             } else graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, RiichiStickPresets.texture(id),
                 contentLeft + 4, listTop() + 7 + i * 22, 0, 0, previewWidth - 8, 7, 384, 32, 384, 32);
         }
@@ -115,6 +110,20 @@ public final class PersonalPresetsScreen extends Screen implements TableChildScr
         if (saveFailed) MahjongUi.text(graphics, font, Component.translatable("settings.mchjong.save_failed"),
             contentLeft, layout.paging() - 10, contentSpan, MahjongUi.NEGATIVE, false);
         super.extractRenderState(graphics, x, y, partialTick);
+    }
+    /** The copper chain lying along a row, drawn from its model texture's three-texel strip of links at twice the size. */
+    private static void chain(GuiGraphicsExtractor graphics, int x, int y, int width) {
+        int links = width / 32;
+        var pose = graphics.pose();
+        pose.pushMatrix();
+        // Turning a quarter left lays the strip's length along the row; its width then spans y to y + 6.
+        pose.translate(x + (width - links * 32) / 2, y + 6);
+        pose.rotate((float) Math.toRadians(-90));
+        pose.scale(2, 2);
+        for (int link = 0; link < links; link++)
+            graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, RiichiStickModel.COPPER_CHAIN_TEXTURE,
+                0, link * 16, 0, 0, 3, 16, 16, 16, 16, 16);
+        pose.popMatrix();
     }
     private java.util.List<Identifier> choices() {
         return (tab == 0 ? RiichiStickPresets.choices() : VoicePresets.choices()).stream()

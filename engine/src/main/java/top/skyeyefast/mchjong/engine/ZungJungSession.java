@@ -17,7 +17,6 @@ public final class ZungJungSession extends TableSession {
     private TimeControl timeControl = TimeControl.DEFAULT;
     private final List<TimeControl.Clock> clocks = new ArrayList<>();
     private int age;
-    private boolean manualTimeout;
     private ReplayMatch replay;
     private final List<ReplayMatch> archiveQueue = new ArrayList<>();
 
@@ -44,16 +43,7 @@ public final class ZungJungSession extends TableSession {
     @Override public List<Integer> requiredTiles() { return ZungJungWall.STOCK; }
     @Override public int paymentBalance(int seat) { return startingPaymentBalance() + (game == null ? 0 : game.points(seat)); }
     @Override public TimeControl timeControl() { return timeControl; }
-    @Override public boolean manualTimeout() { return manualTimeout; }
 
-    @Override public boolean configureManualTimeout(UUID actor, long expectedDecision, boolean enabled) {
-        if (!manual || manualTimeout == enabled || !lobby() || exitVote != null || !isHost(actor) || expectedDecision != decision)
-            return false;
-        manualTimeout = enabled;
-        resetReadiness();
-        changed(true);
-        return true;
-    }
 
     @Override public boolean configureClock(UUID actor, TimeControl control) {
         if (!lobby() || exitVote != null || !isHost(actor)) return false;
@@ -69,12 +59,7 @@ public final class ZungJungSession extends TableSession {
         if (!tiles.isEmpty() && !ZungJungWall.validStock(tiles))
             throw new IllegalArgumentException("A Zung Jung table requires all 136 physical tiles");
         if (this.manual == manual && stock.equals(tiles)) return false;
-        if (this.manual != manual) {
-            seating = new RoomSeating();
-            timeControl = manual ? TimeControl.MANUAL : TimeControl.DEFAULT;
-            manualTimeout = false;
-        }
-        this.manual = manual;
+        timeControl = changeTableMode(manual, timeControl);
         stock = List.copyOf(tiles);
         resetReadiness();
         changed(true);
@@ -168,7 +153,7 @@ public final class ZungJungSession extends TableSession {
     private boolean clockActive(int seat) {
         return humanClockActive(seat) && (!manual || participants[seat].presence != PlayerPresence.DISCONNECTED)
             && (game.phase() == ZungJungGame.Phase.TURN || game.phase() == ZungJungGame.Phase.REACTION
-                || manualTimeout && game.physicalPhase())
+                || manualTimeout() && game.physicalPhase())
             && !game.actions(seat).isEmpty();
     }
 
@@ -189,6 +174,7 @@ public final class ZungJungSession extends TableSession {
         resetDecision(true);
     }
 
+    @Override public boolean allowsCompanionPlayers() { return worldPolicy.allowCompanionPlayers(); }
     @Override protected boolean allowsBots() { return worldPolicy.allowBots(); }
 
     @Override protected void addBotChoices(List<RoomAction> actions, int target, Participant member) {
@@ -203,19 +189,7 @@ public final class ZungJungSession extends TableSession {
     @Override public void configureWorld(WorldPolicy policy) {
         boolean botsChanged = worldPolicy.allowBots() != policy.allowBots();
         super.configureWorld(policy);
-        if (lobby() && !policy.allowBots()) {
-            boolean removed = false;
-            for (int seat = 0; seat < 4; seat++) if (participants[seat].bot) {
-                participants[seat] = new Participant();
-                removed = true;
-            }
-            if (removed) {
-                seating = new RoomSeating();
-                resetReadiness();
-                botsChanged = true;
-            }
-        }
-        if (botsChanged) changed(lobby());
+        if (removeDisallowedLobbyBots() || botsChanged) changed(lobby());
     }
 
     @Override protected boolean canReturnToLobby(int seat) { return seat == host(); }
@@ -225,18 +199,14 @@ public final class ZungJungSession extends TableSession {
     /** An absent player receives a spectator projection. */
     public View view(UUID recipient) {
         if (game == null) return null;
-        var visibleClocks = new ArrayList<TimeControl.Clock>(4);
-        for (int seat = 0; seat < 4; seat++) {
-            var clock = clocks.get(seat);
-            visibleClocks.add(new TimeControl.Clock(clock.moveTicks(), clock.reserveTicks(), clockActive(seat)));
-        }
+        var visibleClocks = visibleClocks(clocks, seat -> clockActive(seat));
         boolean blocked = paused() || exitVote != null;
         return new View(tableId, incarnation, revision, participants(), seated(), blocked, visibleClocks,
             ZungJungView.project(game, viewerSeat(recipient), !blocked, false));
     }
 
     public State save() {
-        return new State(State.FORMAT, saveRoom(), stock, timeControl, clocks, age, manualTimeout,
+        return new State(State.FORMAT, saveRoom(), stock, timeControl, clocks, age, manualTimeout(),
             game == null ? null : game.save(), replay, archiveQueue);
     }
 
@@ -248,7 +218,7 @@ public final class ZungJungSession extends TableSession {
         session.timeControl = state.timeControl();
         session.clocks.addAll(state.clocks());
         session.age = state.age();
-        session.manualTimeout = state.manualTimeout();
+        session.restoreManualTimeout(state.manualTimeout());
         session.replay = state.replay();
         session.archiveQueue.addAll(state.archiveQueue());
         if (state.game() != null) {
@@ -268,7 +238,7 @@ public final class ZungJungSession extends TableSession {
         var startingPoints = earlier == 0 ? List.of(0, 0, 0, 0) : hands.get(earlier - 1).finalPoints();
         if (replay.complete() != complete
             || (lifecycle == Lifecycle.FINISHED) != complete
-            || !replay.participants().equals(recordedRoster(roster(participants())))
+            || !matchesReplayRoster(replay, roster(participants()))
             || !hands.isEmpty() && hands.get(0).manual() != manual
             || !game.save().deal().startingPoints().equals(startingPoints)
             || ended && !hands.get(earlier).equals(game.recordHand()))
@@ -320,8 +290,7 @@ public final class ZungJungSession extends TableSession {
     private static List<TableParticipant> roster(List<TableParticipant> participants) {
         var copy = List.copyOf(participants);
         var identities = new HashSet<UUID>();
-        if (copy.size() != 4 || copy.stream().anyMatch(player -> player.id() == null || player.entityBot()
-            || player.externalBotId() != null || player.bot() && player.difficulty() != BotDifficulty.EASY
+        if (copy.size() != 4 || copy.stream().anyMatch(player -> player.id() == null || player.externalBotId() != null || player.bot() && player.difficulty() != BotDifficulty.EASY
             || !identities.add(player.id())))
             throw new IllegalArgumentException("A Zung Jung match requires four distinct participants in seat order");
         return copy;

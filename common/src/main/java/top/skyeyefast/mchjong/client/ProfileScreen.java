@@ -12,8 +12,8 @@ import top.skyeyefast.mchjong.engine.stats.ProfileView;
 import top.skyeyefast.mchjong.text.CountedText;
 
 /**
- * A player's public statistics. The server sends every variant, player count and window at once, so tabs switch
- * locally. The body scrolls when the window is too short for a section.
+ * A player's public statistics. The server sends every variant, player count and window at once, so the dropdowns
+ * and section tabs switch locally. The body scrolls when the window is too short for a section.
  */
 public final class ProfileScreen extends Screen {
     private record Cell(Component label, String value, int color) {}
@@ -58,24 +58,28 @@ public final class ProfileScreen extends Screen {
     }
 
     @Override protected void init() {
-        span = Math.min(580, width - 24);
+        span = Math.min(580, width - 2 * MahjongUi.PANEL_CONTENT_MARGIN);
         panelHeight = Math.min(height - 16, 360);
         left = (width - span) / 2;
         top = (height - panelHeight) / 2;
-        int y = top + HEADER + 6, x = left;
-        for (var candidate : groups) {
-            var label = StatisticsLabels.variantName(candidate.variant(), candidate.players());
-            int w = Math.min(span / Math.max(1, groups.size()) - 4, font.width(label) + 24);
-            var button = MahjongButton.create(label, ignored -> select(() -> group = candidate)).bounds(x, y, w, 18).build()
-                .navigation().selected(candidate.equals(group));
-            addRenderableWidget(button);
-            x += w + 4;
-        }
-        if (statistics() != null || !groups.isEmpty()) {
-            var windowLabel = Component.translatable(window == PlayerStatistics.Window.ALL ? "profile.mchjong.window.all" : "profile.mchjong.window.recent");
-            int w = font.width(windowLabel) + 20;
-            addRenderableWidget(MahjongButton.create(windowLabel, ignored -> select(() -> window = window == PlayerStatistics.Window.ALL
-                ? PlayerStatistics.Window.RECENT : PlayerStatistics.Window.ALL)).bounds(left + span - w, top + 9, w, 20).build());
+        int y = top + MahjongUi.INSET + HEADER;
+        if (!groups.isEmpty()) {
+            int variantWidth = (span - 4) / 2;
+            var variant = StatisticsLabels.variantName(group.variant(), group.players());
+            var variants = groups.stream().map(candidate -> StatisticsLabels.variantName(candidate.variant(), candidate.players())).toList();
+            addRenderableWidget(MahjongButton.create(variant, anchor ->
+                MahjongDropdown.open(this, (MahjongButton) anchor, variant, variants, groups.indexOf(group),
+                    index -> select(() -> group = groups.get(index)), index -> null))
+                .bounds(left, y, variantWidth, 18).build().dropdown());
+            var windows = List.of(PlayerStatistics.Window.ALL, PlayerStatistics.Window.RECENT);
+            List<Component> labels = List.of(Component.translatable("profile.mchjong.window.all"),
+                Component.translatable("profile.mchjong.window.recent"));
+            int selectedWindow = windows.indexOf(window);
+            var windowLabel = labels.get(selectedWindow);
+            addRenderableWidget(MahjongButton.create(windowLabel, anchor ->
+                MahjongDropdown.open(this, (MahjongButton) anchor, windowLabel, labels, selectedWindow,
+                    index -> select(() -> window = windows.get(index)), index -> null))
+                .bounds(left + variantWidth + 4, y, span - variantWidth - 4, 18).build().dropdown());
             String[] sections = {"profile.mchjong.section.results", "profile.mchjong.section.play", null};
             int sectionWidth = (span - 8) / 3;
             for (int i = 0; i < sections.length; i++) {
@@ -86,8 +90,8 @@ public final class ProfileScreen extends Screen {
             }
         }
         bodyTop = y + 46;
-        bodyBottom = top + panelHeight - 30;
-        int footerY = top + panelHeight - 24;
+        int footerY = top + panelHeight - MahjongUi.INSET - 20;
+        bodyBottom = footerY - 6;
         int boardWidth = Math.min(160, span / 2 - 4);
         addRenderableWidget(MahjongButton.create(Component.translatable("leaderboard.mchjong.title"),
                 ignored -> ClientStatistics.leaderboard(group.variant(), group.players()))
@@ -106,10 +110,11 @@ public final class ProfileScreen extends Screen {
 
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         g.fill(0, 0, width, height, MahjongUi.BACKDROP);
-        MahjongUi.panel(g, left - 6, top, span + 12, panelHeight);
+        MahjongUi.panel(g, left - MahjongUi.INSET, top, span + 2 * MahjongUi.INSET, panelHeight);
         header(g);
         var statistics = statistics();
-        MahjongUi.scissor(g, left - 4, bodyTop, left + span, bodyBottom);
+        int bodyWidth = span - 6;
+        MahjongUi.scissor(g, left, bodyTop, left + bodyWidth, bodyBottom);
         g.pose().pushMatrix();
         g.pose().translate(0, -Math.round(scroll));
         int y = bodyTop + 2;
@@ -117,27 +122,27 @@ public final class ProfileScreen extends Screen {
             MahjongUi.text(g, font, Component.translatable("profile.mchjong.no_data"), left, y + 8, span, MahjongUi.MUTED, true);
             contentHeight = 24;
         } else contentHeight = switch (section) {
-            case 0 -> results(g, statistics, left, y, span) - y;
-            case 1 -> play(g, statistics, left, y, span) - y;
-            default -> patterns(g, statistics, left, y, span) - y;
+            case 0 -> results(g, statistics, left, y, bodyWidth) - y;
+            case 1 -> play(g, statistics, left, y, bodyWidth) - y;
+            default -> patterns(g, statistics, left, y, bodyWidth) - y;
         };
         g.pose().popMatrix();
         g.disableScissor();
         if (contentHeight > bodyBottom - bodyTop) {
             int track = bodyBottom - bodyTop, thumb = Math.max(12, track * track / contentHeight);
             int thumbY = bodyTop + (int) Math.round((track - thumb) * scroll / Math.max(1, contentHeight - track));
-            g.fill(left + span + 1, bodyTop, left + span + 3, bodyBottom, MahjongUi.INPUT);
-            g.fill(left + span + 1, thumbY, left + span + 3, thumbY + thumb, MahjongUi.ACCENT);
+            MahjongUi.scrollThumb(g, left + span - 2, bodyTop, track, thumbY, thumb);
         }
         super.extractRenderState(g, mouseX, mouseY, partialTick);
     }
 
     private void header(GuiGraphicsExtractor g) {
-        PlayerPortrait.draw(g, view.uuid(), false, false, view.name(), left + 1, top + 8, 26);
+        int y = top + MahjongUi.INSET;
+        PlayerPortrait.draw(g, view.uuid(), false, false, view.name(), left + 1, y, 26);
         int x = left + 36;
-        MahjongUi.big(g, font, Component.literal(view.name()), x, top + 7, MahjongUi.TEXT, 2, -1);
-        MahjongUi.text(g, font, CountedText.of("profile.mchjong.matches", 0, view.totalMatches()), x, top + 26,
-            span / 2, MahjongUi.MUTED, false, true);
+        MahjongUi.big(g, font, Component.literal(view.name()), x, y, MahjongUi.TEXT, 2, -1);
+        MahjongUi.text(g, font, CountedText.of("profile.mchjong.matches", 0, view.totalMatches()), x, y + 19,
+            span - (x - left), MahjongUi.MUTED, false, true);
     }
 
     private float enter(int index) {

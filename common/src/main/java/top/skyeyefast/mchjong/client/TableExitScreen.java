@@ -26,8 +26,8 @@ final class TableExitScreen extends Screen implements TableChildScreen {
     @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {}
 
     @Override protected void init() {
-        int span = Math.min(320, width - 24), left = (width - span) / 2;
-        int y = Math.min(height - 36, height / 2 + 26);
+        int span = Math.min(320, width - 2 * MahjongUi.PANEL_CONTENT_MARGIN), left = (width - span) / 2;
+        int y = Math.min(height - MahjongUi.PANEL_CONTENT_MARGIN - 20, height / 2 + 26);
         var cancel = addRenderableWidget(MahjongButton.create(Component.translatable("gui.cancel"), ignored -> onClose())
             .bounds(left, y, (span - 6) / 2, 20).build());
         addRenderableWidget(MahjongButton.create(title, ignored -> confirm())
@@ -36,7 +36,7 @@ final class TableExitScreen extends Screen implements TableChildScreen {
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        int span = Math.min(320, width - 24), left = (width - span) / 2;
+        int span = Math.min(320, width - 2 * MahjongUi.PANEL_CONTENT_MARGIN), left = (width - span) / 2;
         MahjongUi.backdrop(graphics, width, height, 470);
         MahjongUi.text(graphics, font, title, left, height / 2 - 38, span, MahjongUi.TEXT, true);
         int y = height / 2 - 18;

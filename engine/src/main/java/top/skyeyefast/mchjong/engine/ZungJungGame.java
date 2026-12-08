@@ -60,7 +60,7 @@ public final class ZungJungGame {
         @Override public void opened() { /* The sealed dice become public when the deal starts. */ }
         @Override public void packet(int seat, int count) {
             var plan = ZungJungWallLayout.initialDeal(deal.opening());
-            int offset = ZungJungWallLayout.packetOffset(handling.packets);
+            int offset = ManualHandling.thirteenTilePacketOffset(handling.packets);
             for (int index = offset; index < offset + count; index++) take(plan.get(index));
         }
         @Override public void dealt() {
@@ -201,14 +201,14 @@ public final class ZungJungGame {
         int slot = -1;
         if (phase == Phase.DEAL) {
             count = ZungJungWallLayout.packetSize(handling.packets);
-            slot = ZungJungWallLayout.initialDeal(deal.opening()).get(ZungJungWallLayout.packetOffset(handling.packets)).slot();
+            slot = ZungJungWallLayout.initialDeal(deal.opening()).get(ManualHandling.thirteenTilePacketOffset(handling.packets)).slot();
         } else if (phase == Phase.DRAW) {
             count = 1;
             slot = wall.nextSlot(handling.replacement);
         }
         var opening = opening();
-        return new ManualHandlingView(handling.builtWalls, slot, count,
-            opening == null ? 0 : opening.firstDie(), opening == null ? 0 : opening.secondDie(), 0, handling.diceHeld);
+        return handling.view(slot, count, opening == null ? 0 : opening.firstDie(),
+            opening == null ? 0 : opening.secondDie(), 0);
     }
 
     public List<ZungJungAction> actions(int seat) { return responded(seat) ? List.of() : choices.get(seat); }

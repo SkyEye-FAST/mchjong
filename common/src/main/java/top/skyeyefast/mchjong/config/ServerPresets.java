@@ -2,93 +2,163 @@ package top.skyeyefast.mchjong.config;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import top.skyeyefast.mchjong.config.PresetArchives.Kind;
 import top.skyeyefast.mchjong.network.PayloadPackets;
 import top.skyeyefast.mchjong.network.PresetBundlePayload;
+import top.skyeyefast.mchjong.network.PresetManifestPayload;
+import top.skyeyefast.mchjong.network.PresetRequestPayload;
+import top.skyeyefast.mchjong.network.RequestLimiter;
 
 /** One server-wide collection loaded from ZIPs in the mod config directory. */
 public final class ServerPresets {
-    private static byte[] faces = new byte[0], backs = new byte[0], sticks = new byte[0], voices = new byte[0];
-    private static Map<Identifier, PresetArchives.Stick> sharedSticks = Map.of();
+    private static final Snapshot EMPTY = new Snapshot(List.of(),
+        new PresetManifestPayload(UUID.randomUUID(), List.of("", "", "", "")), Map.of(), Set.of());
+    private static Snapshot snapshot = EMPTY;
     private static final Map<String, Identifier> appearances = new HashMap<>();
     private static final Map<String, Identifier> voiceChoices = new HashMap<>();
-    private static java.util.Set<Identifier> sharedVoices = java.util.Set.of();
-    private static Path directory;
-    private static PresetDirectory monitor;
+    private static final Set<UUID> served = new HashSet<>();
+    private static final Map<UUID, Integer> delayedRequests = new HashMap<>();
+    private static final RequestLimiter REQUESTS = new RequestLimiter();
+    private static ExecutorService worker;
+    private static Loader loader;
+    private static Future<Snapshot> pending;
     private static int ticks;
-    private static final Identifier DEFAULT_PRESET = Identifier.fromNamespaceAndPath("mchjong", "default");
+    private static final Identifier DEFAULT_PRESET = BuiltinPresets.DEFAULT;
+
+    private record Snapshot(List<byte[]> bundles, PresetManifestPayload manifest,
+                            Map<Identifier, PresetArchives.Stick> sharedSticks, Set<Identifier> sharedVoices) {}
     private ServerPresets() {}
 
     public static void load(Path configDirectory) {
-        directory = configDirectory;
+        stopWorker();
+        loader = new Loader(configDirectory.resolve("mchjong/server-presets"));
+        worker = Executors.newSingleThreadExecutor(task -> {
+            var thread = new Thread(task, "MChjong server presets");
+            thread.setDaemon(true);
+            return thread;
+        });
+        pending = worker.submit(loader::poll);
+    }
+
+    public static void stop() {
+        stopWorker();
+        snapshot = EMPTY;
         appearances.clear();
         voiceChoices.clear();
-        faces = new byte[0];
-        backs = new byte[0];
-        sticks = new byte[0];
-        voices = new byte[0];
-        sharedSticks = Map.of();
-        sharedVoices = java.util.Set.of();
-        monitor = null;
+        served.clear();
+        delayedRequests.clear();
+    }
+
+    private static void stopWorker() {
+        if (pending != null) pending.cancel(true);
+        if (worker != null) worker.shutdownNow();
+        worker = null;
+        loader = null;
+        pending = null;
         ticks = 0;
-        try {
-            monitor = new PresetDirectory(configDirectory.resolve("mchjong/server-presets"));
-            reload(configDirectory);
-        } catch (IOException | RuntimeException failure) {
-            com.mojang.logging.LogUtils.getLogger().error("Cannot load server presets", failure);
+    }
+
+    public static void tick(MinecraftServer server) {
+        if (worker == null) return;
+        if (pending != null && pending.isDone()) {
+            try {
+                var loaded = pending.get();
+                if (loaded != null && !loaded.manifest().hashes().equals(snapshot.manifest().hashes())) {
+                    snapshot = loaded;
+                    served.clear();
+                    delayedRequests.clear();
+                    appearances.replaceAll((name, id) -> publicStick(id));
+                    voiceChoices.replaceAll((name, id) -> publicVoice(id));
+                    for (var player : server.getPlayerList().getPlayers()) send(player);
+                }
+            } catch (ExecutionException failure) {
+                com.mojang.logging.LogUtils.getLogger().error("Cannot load server presets", failure.getCause());
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            } finally {
+                pending = null;
+            }
+        }
+        delayedRequests.entrySet().removeIf(entry -> {
+            var player = server.getPlayerList().getPlayer(entry.getKey());
+            if (player == null || !player.connection.isAcceptingMessages()) return true;
+            if (!REQUESTS.allow(entry.getKey())) return false;
+            sendBundles(player, entry.getValue());
+            return true;
+        });
+        if (++ticks % 20 == 0 && pending == null) pending = worker.submit(loader::poll);
+    }
+
+    private static final class Loader {
+        private final Path root;
+        private PresetDirectory monitor;
+
+        private Loader(Path root) { this.root = root; }
+
+        private Snapshot poll() throws IOException, InterruptedException {
+            if (monitor == null) monitor = new PresetDirectory(root);
+            else if (!monitor.changed()) return null;
+            var bundles = new ArrayList<byte[]>();
+            var hashes = new ArrayList<String>();
+            Map<Identifier, PresetArchives.Stick> sticks = Map.of();
+            Set<Identifier> voices = Set.of();
+            for (Kind kind : Kind.values()) {
+                if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+                var presets = PresetArchives.loadDirectory(root.resolve(kind.directory()), kind);
+                boolean empty = switch (kind) {
+                    case FACE -> presets.faces().isEmpty();
+                    case BACK -> presets.backs().isEmpty();
+                    case STICK -> presets.sticks().isEmpty();
+                    case VOICE -> presets.voices().isEmpty();
+                };
+                if (kind == Kind.STICK) sticks = presets.sticks();
+                if (kind == Kind.VOICE) voices = Set.copyOf(presets.voices().keySet());
+                byte[] bundle = empty ? new byte[0] : PresetArchives.bundle(presets, kind);
+                bundles.add(bundle);
+                hashes.add(empty ? "" : PresetArchives.sha256(bundle));
+            }
+            return new Snapshot(List.copyOf(bundles), new PresetManifestPayload(UUID.randomUUID(), hashes), sticks, voices);
         }
     }
 
-    public static void tick(net.minecraft.server.MinecraftServer server) {
-        if (++ticks % 20 != 0 || monitor == null) return;
-        try {
-            if (!monitor.changed()) return;
-            reload(directory);
-            appearances.replaceAll((name, id) -> sharedSticks.containsKey(id) || BuiltinPresets.STICKS.contains(id) ? id : DEFAULT_PRESET);
-            voiceChoices.replaceAll((name, id) -> sharedVoices.contains(id) ? id : DEFAULT_PRESET);
-            for (var player : server.getPlayerList().getPlayers()) send(player);
-        } catch (IOException | RuntimeException failure) {
-            com.mojang.logging.LogUtils.getLogger().error("Cannot reload server presets", failure);
+    public static void request(ServerPlayer player, PresetRequestPayload request) {
+        if (!request.valid() || !snapshot.manifest().snapshot().equals(request.snapshot())) return;
+        UUID id = player.getUUID();
+        if (player.level().getServer().getPlayerList().getPlayer(id) != player) return;
+        int kinds = 0;
+        for (Kind kind : Kind.values()) {
+            if ((request.kinds() & kind.bit()) != 0 && !snapshot.manifest().hash(kind).isEmpty()) kinds |= kind.bit();
         }
+        // One transfer request per player for each advertised snapshot.
+        if (kinds == 0 || !served.add(id)) return;
+        if (REQUESTS.allow(id)) sendBundles(player, kinds);
+        else delayedRequests.put(id, kinds);
     }
 
-    private static void reload(Path configDirectory) {
-        Path faceDirectory = configDirectory.resolve("mchjong/server-presets/faces");
-        Path backDirectory = configDirectory.resolve("mchjong/server-presets/backs");
-        Path stickDirectory = configDirectory.resolve("mchjong/server-presets/sticks");
-        Path voiceDirectory = configDirectory.resolve("mchjong/server-presets/voices");
-        try {
-            var facePresets = PresetArchives.loadDirectory(faceDirectory, PresetArchives.Kind.FACE);
-            var backPresets = PresetArchives.loadDirectory(backDirectory, PresetArchives.Kind.BACK);
-            var stickPresets = PresetArchives.loadDirectory(stickDirectory, PresetArchives.Kind.STICK);
-            var voicePresets = PresetArchives.loadDirectory(voiceDirectory, PresetArchives.Kind.VOICE);
-            byte[] newFaces = PresetArchives.bundle(facePresets, PresetArchives.Kind.FACE);
-            byte[] newBacks = PresetArchives.bundle(backPresets, PresetArchives.Kind.BACK);
-            byte[] newSticks = PresetArchives.bundle(stickPresets, PresetArchives.Kind.STICK);
-            byte[] newVoices = PresetArchives.bundle(voicePresets, PresetArchives.Kind.VOICE);
-            sharedSticks = stickPresets.sticks();
-            sharedVoices = java.util.Set.copyOf(voicePresets.voices().keySet());
-            faces = newFaces; backs = newBacks; sticks = newSticks; voices = newVoices;
-            com.mojang.logging.LogUtils.getLogger().info("Loaded {} face, {} back, {} stick and {} voice presets from {}",
-                facePresets.faces().size(), backPresets.backs().size(), stickPresets.sticks().size(),
-                voicePresets.voices().size(), configDirectory.resolve("mchjong"));
-        } catch (IOException failure) {
-            throw new IllegalStateException("Cannot load server presets from " + configDirectory, failure);
+    private static void sendBundles(ServerPlayer player, int kinds) {
+        for (Kind kind : Kind.values()) {
+            if ((kinds & kind.bit()) == 0) continue;
+            for (var part : PresetBundlePayload.split(snapshot.bundles().get(kind.ordinal()), kind))
+                player.connection.send(PayloadPackets.clientbound(part));
         }
     }
 
     public static void send(ServerPlayer player) {
-        for (var part : PresetBundlePayload.split(faces, PresetArchives.Kind.FACE))
-            player.connection.send(PayloadPackets.clientbound(part));
-        for (var part : PresetBundlePayload.split(backs, PresetArchives.Kind.BACK))
-            player.connection.send(PayloadPackets.clientbound(part));
-        for (var part : PresetBundlePayload.split(sticks, PresetArchives.Kind.STICK))
-            player.connection.send(PayloadPackets.clientbound(part));
-        for (var part : PresetBundlePayload.split(voices, PresetArchives.Kind.VOICE))
-            player.connection.send(PayloadPackets.clientbound(part));
+        player.connection.send(PayloadPackets.clientbound(snapshot.manifest()));
         for (var appearance : appearances.entrySet())
             player.connection.send(PayloadPackets.clientbound(new top.skyeyefast.mchjong.network.StickAppearancePayload(
                 appearance.getKey(), appearance.getValue())));
@@ -97,9 +167,16 @@ public final class ServerPresets {
                 choice.getKey(), choice.getValue())));
     }
 
+    private static Identifier publicStick(Identifier id) {
+        return snapshot.sharedSticks().containsKey(id) || BuiltinPresets.STICKS.contains(id) ? id : DEFAULT_PRESET;
+    }
+
+    private static Identifier publicVoice(Identifier id) {
+        return snapshot.sharedVoices().contains(id) ? id : DEFAULT_PRESET;
+    }
+
     public static void chooseStick(ServerPlayer player, Identifier requested) {
-        Identifier publicId = sharedSticks.containsKey(requested) || BuiltinPresets.STICKS.contains(requested)
-            ? requested : DEFAULT_PRESET;
+        Identifier publicId = publicStick(requested);
         String name = player.getGameProfile().name();
         if (publicId.equals(appearances.put(name, publicId))) return;
         var payload = new top.skyeyefast.mchjong.network.StickAppearancePayload(name, publicId);
@@ -108,7 +185,7 @@ public final class ServerPresets {
     }
 
     public static void chooseVoice(ServerPlayer player, Identifier requested) {
-        Identifier publicId = sharedVoices.contains(requested) ? requested : DEFAULT_PRESET;
+        Identifier publicId = publicVoice(requested);
         String name = player.getGameProfile().name();
         if (publicId.equals(voiceChoices.put(name, publicId))) return;
         var payload = new top.skyeyefast.mchjong.network.VoiceAppearancePayload(name, publicId);
@@ -117,6 +194,8 @@ public final class ServerPresets {
     }
 
     public static void leave(ServerPlayer player) {
+        served.remove(player.getUUID());
+        delayedRequests.remove(player.getUUID());
         String name = player.getGameProfile().name();
         appearances.remove(name);
         voiceChoices.remove(name);

@@ -12,7 +12,7 @@ public final class MahjongTableScreen extends AbstractContainerScreen<MahjongTab
         return new net.minecraft.client.gui.navigation.ScreenRectangle(leftPos, topPos, imageWidth, imageHeight);
     }
     public MahjongTableScreen(MahjongTableMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title, 230, 192);
+        super(menu, inventory, title, 230, 193);
     }
 
     @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
@@ -26,7 +26,7 @@ public final class MahjongTableScreen extends AbstractContainerScreen<MahjongTab
     }
 
     @Override protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        MahjongUi.text(graphics, font, title, 12, 9, 206, MahjongUi.TEXT, true);
+        MahjongUi.text(graphics, font, title, MahjongUi.INSET, MahjongUi.INSET, 206, MahjongUi.TEXT, true);
         int active = menu.activeBox();
         for (int slot = 0; slot < 2; slot++) {
             MahjongUi.text(graphics, font, Component.translatable("storage.mchjong.box", slot + 1),

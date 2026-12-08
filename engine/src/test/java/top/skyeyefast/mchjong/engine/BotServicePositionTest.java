@@ -12,9 +12,11 @@ class BotServicePositionTest {
         assertTrue(room.join(host, "Host", 0));
         GameLifecycleTest.startPositioned(room);
         RiichiGame game = room.game();
+        assertFalse(game.advicePositionReady());
         assertNull(game.advicePosition(host));
         for (int tick = 0; tick <= RiichiGame.DEAL_TICKS; tick++) game.tick();
 
+        assertTrue(game.advicePositionReady());
         BotPosition first = game.advicePosition(host);
         assertNotNull(first);
         assertEquals(13, first.opening().hand().size());
@@ -51,6 +53,7 @@ class BotServicePositionTest {
         assertTrue(otherDraws.stream().allMatch(event -> event.tile() == null));
         assertEquals(game.actions(0), later.legalActions());
         game.recorder = null;
+        assertFalse(game.advicePositionReady());
         assertNull(game.advicePosition(host));
     }
 

@@ -10,6 +10,7 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
 import top.skyeyefast.mchjong.item.TileFacePreset;
+import top.skyeyefast.mchjong.item.TileMaterial;
 
 /** Initial physical wall with consumption state projected from a replay frame. */
 final class ReplayWallPanel extends AbstractWidget {
@@ -33,48 +34,52 @@ final class ReplayWallPanel extends AbstractWidget {
     @Override public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         if (frame == null) return;
         MahjongUi.panel(graphics, getX(), getY(), width, height);
-        MahjongUi.text(graphics, font, getMessage(), getX() + 9, getY() + 7, width - 18, MahjongUi.ACCENT, false);
-        MahjongUi.text(graphics, font, Component.translatable("replay.mchjong.wall_help"), getX() + 9, getY() + 19,
-            width - 18, MahjongUi.MUTED, false);
+        int left = getX() + MahjongUi.INSET, top = getY() + MahjongUi.INSET;
+        int span = width - 2 * MahjongUi.INSET;
+        MahjongUi.text(graphics, font, getMessage(), left, top, span, MahjongUi.ACCENT, false);
+        MahjongUi.text(graphics, font, Component.translatable("replay.mchjong.wall_help"), left, top + 12, span, MahjongUi.MUTED, false);
 
         var wall = playback.wall();
         int players = match.participants().size();
-        int stacksPerSide = (wall.size() + players * 2 - 1) / (players * 2);
         int columns = width >= 250 ? 2 : 1;
         int rows = (players + columns - 1) / columns;
-        int bodyTop = getY() + 34;
-        int cardWidth = Math.max(1, (width - 18 - (columns - 1) * 8) / columns);
-        int cardHeight = Math.max(1, (height - 40 - (rows - 1) * 5) / rows);
+        int bodyTop = top + 27;
+        int cardWidth = Math.max(1, (span - (columns - 1) * 8) / columns);
+        int cardHeight = Math.max(1, (getBottom() - MahjongUi.INSET - bodyTop - (rows - 1) * 5) / rows);
         Set<Integer> used = usedTiles();
         int replacementCount = frame.replacements();
         int deadStart = playback.deadStart();
         int liveEnd = Math.max(0, deadStart - replacementCount);
         int nextLive = nextLive(used, liveEnd);
         int revealed = Math.min(5, frame.dora().size());
+        var dimensions = TileDimensions.of(match.variant());
+        int tilesTop = 15, layerGap = 2;
+        int tileHeightLimit = (cardHeight - tilesTop - layerGap - 2) / 2;
 
         for (int side = 0; side < players; side++) {
             int column = side % columns, row = side / columns;
-            int x = getX() + 9 + column * (cardWidth + 8);
+            int x = left + column * (cardWidth + 8);
             int y = bodyTop + row * (cardHeight + 5);
             graphics.fill(x, y, x + cardWidth, y + cardHeight, MahjongUi.SURFACE);
             MahjongUi.text(graphics, font, RoomMembers.name(match.participants().get(side).name()), x + 4, y + 4,
                 cardWidth - 8, MahjongUi.TEXT, false);
             var slots = playback.wallSlots().get(side);
-            stacksPerSide = slots.size() / 2;
-            int tileWidth = Math.clamp((cardWidth - 8) / stacksPerSide - 1, 4, 12);
-            int tileHeight = Math.round(tileWidth * TileDimensions.of(match.variant()).ratio());
+            int stacksPerSide = slots.size() / 2;
+            int tileWidth = Math.clamp(Math.min((cardWidth - 8) / stacksPerSide - 1,
+                (int) (tileHeightLimit / dimensions.ratio())), 1, 12);
+            int tileHeight = Math.round(tileWidth * dimensions.ratio());
             int rowSpan = stacksPerSide * (tileWidth + 1) - 1;
             int startX = x + (cardWidth - rowSpan) / 2;
-            int startY = y + Math.max(15, (cardHeight - tileHeight * 2 - 2) / 2 + 4);
+            int startY = y + tilesTop + (cardHeight - tilesTop - tileHeight * 2 - layerGap) / 2;
             for (int stack = 0; stack < stacksPerSide; stack++) for (int layer = 0; layer < 2; layer++) {
                 int slot = slots.get(layer * stacksPerSide + stack);
                 if (slot < 0) continue;
-                int tx = startX + stack * (tileWidth + 1), ty = startY + layer * (tileHeight + 2);
+                int tx = startX + stack * (tileWidth + 1), ty = startY + layer * (tileHeight + layerGap);
                 boolean dead = slot >= deadStart;
                 if (dead) graphics.fill(tx - 1, ty - 1, tx + tileWidth + 1, ty + tileHeight + 1, MahjongUi.INPUT);
                 TileGui.tileArtwork(graphics, wall.get(slot), tx, ty, tileWidth, false, false, false, false, 0,
-                    preset, top.skyeyefast.mchjong.item.TileMaterial.BONE, null, TileBackPresets.DEFAULT, tile ->
-                        ClientVariantDefinitions.get(match.variant()).replayArtwork(tile), TileDimensions.of(match.variant()));
+                    preset, TileMaterial.BONE, null, TileBackPresets.DEFAULT, tile ->
+                        ClientVariantDefinitions.get(match.variant()).replayArtwork(tile), dimensions);
                 if (used.contains(wall.get(slot))) graphics.fill(tx, ty, tx + tileWidth, ty + tileHeight, 0x990b1418);
                 int dora = playback.doraSlots().indexOf(slot), ura = playback.uraSlots().indexOf(slot);
                 if (dora >= 0 && dora < revealed) graphics.outline(tx, ty, tileWidth, tileHeight, MahjongUi.ACCENT);

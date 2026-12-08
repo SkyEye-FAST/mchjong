@@ -86,7 +86,8 @@ final class TaiwanTableAdapter {
     static TableResultState result(TableBoardState board, TaiwanView.Result result, List<TableParticipant> participants, YakuSelection yakuSelection) {
         var seats = IntStream.range(0, 4).mapToObj(i -> {
             var s = board.seats().get(i); var p = participants.get(i);
-            return new Seat(s.points(), s.hand(), s.melds(), i == board.viewerSeat(), Component.literal(p.name()), true, p.bot(), p.entityBot(),
+            var name = p.entityBot() ? RoomMembers.name(p.name()) : Component.literal(p.name());
+            return new Seat(s.points(), s.hand(), s.melds(), i == board.viewerSeat(), name, true, p.bot(), p.entityBot(),
                 Component.translatable("taiwan.mchjong.flowers", s.norths().size()), MahjongVariant.TAIWAN);
         }).toList();
         var wins = new ArrayList<Win>();
@@ -120,7 +121,7 @@ final class TaiwanTableAdapter {
         }
         var result = after.game().result();
         if (before.game().result() == null && result != null) {
-            if (result.winner() != null) effects.add(result.supplier() == null ? "tsumo" : "ron");
+            effects.add(result.winner() != null ? result.supplier() == null ? "tsumo" : "ron" : "draw_end");
             effects.add("score_reveal");
         }
         return List.copyOf(effects);

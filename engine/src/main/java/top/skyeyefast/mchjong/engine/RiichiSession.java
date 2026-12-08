@@ -13,7 +13,6 @@ public final class RiichiSession extends TableSession {
     RiichiRules rules;
     List<Integer> suppliedTiles;
     TimeControl timeControl = TimeControl.DEFAULT;
-    boolean manualTimeout;
     PlayerHandVisibility playerHandVisibility = PlayerHandVisibility.SELF;
     boolean openHands;
     private transient List<ExternalBot> externalBots = List.of();
@@ -67,7 +66,6 @@ public final class RiichiSession extends TableSession {
     public RiichiGame game() { return game; }
     public RiichiRules rules() { return rules; }
     public TimeControl timeControl() { return timeControl; }
-    public boolean manualTimeout() { return manualTimeout; }
     public PlayerHandVisibility playerHandVisibility() { return playerHandVisibility; }
     public boolean openHands() { return openHands; }
     @Override protected boolean allowsConvenienceHints() { return worldPolicy.allowConvenienceHints(); }
@@ -81,7 +79,7 @@ public final class RiichiSession extends TableSession {
     public List<ExternalBot> externalBots() { return externalBots == null ? List.of() : externalBots; }
 
     public RiichiRoomSettings roomSettings() {
-        return new RiichiRoomSettings(rules, timeControl, manualTimeout, playerHandVisibility, openHands,
+        return new RiichiRoomSettings(rules, timeControl, manualTimeout(), playerHandVisibility, openHands,
             externalBots());
     }
 
@@ -143,12 +141,7 @@ public final class RiichiSession extends TableSession {
         if (!tiles.isEmpty() && (!Tile.validSet(tiles) || tiles.size() != (rules.sanma() ? 108 : 136)))
             throw new IllegalArgumentException("Equipment must contain one complete physical tile set");
         if (this.manual == manual && suppliedTiles.equals(tiles)) return true;
-        if (this.manual != manual) {
-            seating = new RoomSeating();
-            timeControl = manual ? TimeControl.MANUAL : TimeControl.DEFAULT;
-            manualTimeout = false;
-        }
-        this.manual = manual;
+        timeControl = changeTableMode(manual, timeControl);
         suppliedTiles = List.copyOf(tiles);
         resetReadiness();
         changed(true);
@@ -189,21 +182,7 @@ public final class RiichiSession extends TableSession {
             changed = true;
         }
         if (lobby()) {
-            boolean rosterChanged = false;
-            for (int seat = 0; seat < rules.players(); seat++) {
-                Participant member = participants[seat];
-                if (member.bot && (!member.entityBot && !policy.allowBots()
-                    || member.entityBot && !policy.allowCompanionPlayers())) {
-                    participants[seat] = new Participant();
-                    rosterChanged = true;
-                }
-            }
-            if (rosterChanged) {
-                seating = new RoomSeating();
-                resetReadiness();
-                changed = true;
-                decisionChanged = true;
-            }
+            decisionChanged |= removeDisallowedLobbyBots();
             RiichiRules constrained = rules;
             if (policy.forcedPreset() != null && rules.preset() != policy.forcedPreset()
                 && (policy.forcedPreset().players() == rules.players()
@@ -248,15 +227,6 @@ public final class RiichiSession extends TableSession {
         return true;
     }
 
-    public boolean configureManualTimeout(UUID actor, long expectedDecision, boolean enabled) {
-        if (!manual || manualTimeout == enabled || !lobby() || exitVote != null
-            || !isHost(actor) || expectedDecision != decision) return false;
-        manualTimeout = enabled;
-        resetReadiness();
-        changed(true);
-        return true;
-    }
-
     public List<ReplayMatch> pendingReplays() { return List.copyOf(archiveQueue); }
     public void acknowledgeReplay(UUID id) { archiveQueue.removeIf(match -> match.id().equals(id)); }
     @Override public Map<UUID, Integer> pendingExperience() { return Map.copyOf(pendingExperience); }
@@ -278,7 +248,7 @@ public final class RiichiSession extends TableSession {
     }
 
     public State save() {
-        return new State(State.FORMAT, saveRoom(), rules, suppliedTiles, timeControl, manualTimeout,
+        return new State(State.FORMAT, saveRoom(), rules, suppliedTiles, timeControl, manualTimeout(),
             playerHandVisibility, openHands, archiveQueue, pendingExperience,
             game == null ? null : game.save());
     }
@@ -292,7 +262,7 @@ public final class RiichiSession extends TableSession {
         session.rules = state.rules();
         session.suppliedTiles = state.suppliedTiles();
         session.timeControl = state.timeControl();
-        session.manualTimeout = state.manualTimeout();
+        session.restoreManualTimeout(state.manualTimeout());
         session.playerHandVisibility = state.playerHandVisibility();
         session.openHands = state.openHands();
         session.archiveQueue.addAll(state.archiveQueue());

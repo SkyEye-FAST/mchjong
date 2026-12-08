@@ -18,7 +18,9 @@ import top.skyeyefast.mchjong.network.PayloadPackets;
 final class TableAutomation {
     private final Screen parent;
     private final Supplier<List<Toggle>> options;
-    record Toggle(String key, boolean enabled, Runnable send) {}
+    record Toggle(String key, boolean enabled, boolean local, Runnable send) {
+        Toggle(String key, boolean enabled, Runnable send) { this(key, enabled, false, send); }
+    }
     private final Runnable rebuild;
     private boolean expanded;
     private boolean pending;
@@ -84,6 +86,18 @@ final class TableAutomation {
         rebuild.run();
     }
 
+    boolean trigger(String key) {
+        if (key == null || pending || !available()) return false;
+        for (var choice : options.get()) {
+            if (!choice.key().equals(key)) continue;
+            if (!choice.local()) pending = true;
+            choice.send().run();
+            rebuild.run();
+            return true;
+        }
+        return false;
+    }
+
     /**
      * The toggles sit as one column of touching tiles in a grooved group; the strip at the group's foot expands or
      * collapses the captions. Seated, the group has the width reported by {@link #width} and ends at {@code bottom}.
@@ -126,7 +140,7 @@ final class TableAutomation {
             var button = new MahjongButton(origin,
                 top + index * buttonHeight, width, buttonHeight, label, ignored -> {
                 if (pending || !available()) return;
-                pending = true;
+                if (!choice.local()) pending = true;
                 choice.send().run();
                 rebuild.run();
             }) {
@@ -155,6 +169,8 @@ final class TableAutomation {
                     graphics.pose().popMatrix();
                 }
             }.selected(enabled);
+            button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(
+                TableKeyMappings.withShortcut(label, TableKeyMappings.automationMapping(key))));
             button.active = !pending;
             buttons.add(button);
         }

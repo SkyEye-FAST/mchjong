@@ -29,8 +29,8 @@ public final class PresetDirectory {
 
     private Map<Path, Stamp> snapshot() throws IOException {
         var result = new HashMap<Path, Stamp>();
-        for (String kind : new String[] {"faces", "backs", "sticks", "voices"}) {
-            Path directory = root.resolve(kind);
+        for (var kind : PresetArchives.Kind.values()) {
+            Path directory = root.resolve(kind.directory());
             if (!Files.exists(directory)) continue;
             try (var files = Files.list(directory)) {
                 for (Path file : files.filter(path -> path.getFileName().toString().endsWith(".zip")).toList()) {

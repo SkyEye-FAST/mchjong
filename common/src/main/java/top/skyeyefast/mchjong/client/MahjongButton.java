@@ -81,6 +81,8 @@ public class MahjongButton extends Button {
     public MahjongButton dropdown() { dropdown = true; return this; }
     /** Turns the dropdown triangle upward while its menu is open. */
     void dropdownOpen(boolean value) { dropdownOpen = value; }
+    /** Whether this is a row of a list with a label and a value rather than a tile. */
+    boolean optionRow() { return optionLabel != null; }
     public MahjongButton shortCaption(Component value) { shortCaption = value; return this; }
     public MahjongButton option(Component label, Component value) { optionLabel = label; optionValue = value; return this; }
     public MahjongButton checked(boolean value) { checked = value; return this; }
@@ -107,15 +109,20 @@ public class MahjongButton extends Button {
         var font = Minecraft.getInstance().font;
         if (optionLabel != null) {
             int color = active ? MahjongUi.TEXT : MahjongUi.DISABLED;
+            int mark = dropdown ? 14 : 0;
             int valueWidth = checked != null ? 12 : Math.min(width / 2, font.width(optionValue));
-            captionFits(font.width(optionLabel) <= width - valueWidth - 24
+            captionFits(font.width(optionLabel) <= width - valueWidth - 24 - mark
                 && (checked != null || font.width(optionValue) <= valueWidth));
-            MahjongUi.text(g, font, optionLabel, getX() + 8, getY() + (height - 8) / 2, width - valueWidth - 24, color, false, true);
+            MahjongUi.text(g, font, optionLabel, getX() + 8, getY() + (height - 8) / 2, width - valueWidth - 24 - mark, color, false, true);
             if (checked != null) {
                 int cx = getX() + width - 18, cy = getY() + (height - 10) / 2;
                 checkbox(g, cx, cy, checked, active);
-            } else MahjongUi.text(g, font, optionValue, getX() + width - valueWidth - 8, getY() + (height - 8) / 2,
-                valueWidth, active ? (isHovered() || isFocused() ? MahjongUi.TEXT : MahjongUi.MUTED) : MahjongUi.DISABLED, false, true);
+            } else {
+                int valueColor = active ? (isHovered() || isFocused() || dropdownOpen ? MahjongUi.TEXT : MahjongUi.MUTED) : MahjongUi.DISABLED;
+                MahjongUi.text(g, font, optionValue, getX() + width - valueWidth - 8 - mark, getY() + (height - 8) / 2,
+                    valueWidth, valueColor, false, true);
+                if (dropdown) MahjongUi.dropdown(g, getX() + width - 17, getY() + (height - 5) / 2, valueColor, dropdownOpen);
+            }
             return;
         }
         var style = style();
@@ -137,13 +144,13 @@ public class MahjongButton extends Button {
         g.pose().popMatrix();
     }
 
-    /** A ten-pixel box: a groove when off, an ivory square with an ink check when on. */
+    /** A ten-pixel box: a groove when off, a bone square with an ink check when on. */
     private static void checkbox(GuiGraphicsExtractor g, int x, int y, boolean on, boolean active) {
         if (!on) {
             MahjongUi.groove(g, x, y, 10, 10);
             return;
         }
-        MahjongUi.box(g, x, y, 10, 10, active ? MahjongUi.IVORY : MahjongUi.GREY, MahjongUi.TILE_EDGE);
+        MahjongUi.face(g, x, y, 10, 10, active ? MahjongUi.Style.TILE : MahjongUi.Style.DISABLED);
         MahjongUi.icon(g, "check", x + 1, y + 2, 7, 6, active ? MahjongUi.INK : MahjongUi.DISABLED);
     }
 
