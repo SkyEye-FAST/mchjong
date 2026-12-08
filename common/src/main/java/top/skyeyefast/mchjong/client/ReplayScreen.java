@@ -11,6 +11,8 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
+import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
 import top.skyeyefast.mchjong.engine.Tile;
 import top.skyeyefast.mchjong.item.TileFacePreset;
@@ -22,8 +24,10 @@ import top.skyeyefast.mchjong.item.TileFacePreset;
  */
 public final class ReplayScreen extends Screen {
     private static final double[] SPEEDS = {0.5, 1.0, 2.0, 4.0};
-    private static final TileFacePreset PRESET = TileFacePreset.KANSAI;
     private static final int BAR = 26, ARROW = 16, GAP = 6;
+    private TileFacePreset facePreset;
+    private MahjongDropdown dropdown;
+    private MahjongButton faceButton;
     /** The interface over the canvas, in units of {@link TableCanvas#interfaceScale} canvas pixels. */
     private float ui = 2;
     private int uiWidth = TableCanvas.WIDTH / 2, uiHeight = TableCanvas.HEIGHT / 2;
@@ -62,7 +66,18 @@ public final class ReplayScreen extends Screen {
         super(Component.translatable("replay.mchjong.title"));
         this.parent = parent;
         this.match = match;
+        this.facePreset = defaultPreset(match.variant());
         playback = ReplayPresentation.of(match, 0);
+    }
+
+    private static TileFacePreset defaultPreset(MahjongVariant variant) {
+        String key = variant.key();
+        return switch (key) {
+            case "mcr", "hong_kong", "zung_jung" -> TileFacePreset.HONG_KONG;
+            case "sichuan" -> TileFacePreset.SICHUAN;
+            case "taiwan" -> TileFacePreset.TAIWAN;
+            default -> TileFacePreset.KANSAI;
+        };
     }
 
     public ReplayMatch match() { return match; }
@@ -90,7 +105,7 @@ public final class ReplayScreen extends Screen {
         cursor = Math.clamp(cursor, 0, steps());
         layoutHand();
 
-        // Top right: export and back.
+        // Top right: face preset, export and back.
         var exportLabel = Component.translatable(top.skyeyefast.mchjong.engine.TenhouReplay.supports(match) ? "replay.mchjong.export" : "replay.mchjong.export_native");
         int backWidth = Math.max(56, font.width(Component.translatable("gui.back")) + 20);
         int exportWidth = font.width(exportLabel) + 20;
@@ -98,9 +113,18 @@ public final class ReplayScreen extends Screen {
         var frame = new ResultFrame(uiWidth, uiHeight, 1, backX);
         addRenderableWidget(MahjongButton.create(Component.translatable("gui.back"), ignored -> onClose())
             .bounds(backX, frame.top(), backWidth, topButtonHeight).build());
-        topButtonsLeft = backX - 4 - exportWidth;
+        int exportX = backX - 4 - exportWidth;
         playbackControls.add(addRenderableWidget(MahjongButton.create(exportLabel, ignored -> export())
-            .bounds(topButtonsLeft, frame.top(), exportWidth, topButtonHeight).build()));
+            .bounds(exportX, frame.top(), exportWidth, topButtonHeight).build()));
+        var faceLabel = TileFacePresets.label(facePreset);
+        int faceWidth = Math.clamp(font.width(faceLabel) + 26, 62, 110);
+        topButtonsLeft = exportX - 4 - faceWidth;
+        dropdown = new MahjongDropdown(this, Component.translatable("replay.mchjong.face_preset"),
+            () -> { if (faceButton != null) setFocused(faceButton); });
+        faceButton = addRenderableWidget(MahjongButton.create(faceLabel, ignored -> openFacePresets())
+            .bounds(topButtonsLeft, frame.top(), faceWidth, topButtonHeight)
+            .tooltip(Tooltip.create(Component.translatable("replay.mchjong.face_preset"))).build().dropdown());
+        playbackControls.add(faceButton);
 
         // The control bar: wall | hand | decisions | steps and speed, laid out to fit the uiWidth.
         var wallLabel = Component.translatable("replay.mchjong.wall");
@@ -176,7 +200,7 @@ public final class ReplayScreen extends Screen {
 
         // The settlement takes the same frame as at the table, with the next hand as its primary action.
         var body = frame.body();
-        result = addRenderableWidget(new TableResults(font, playback.result(), PRESET, top.skyeyefast.mchjong.item.TileMaterial.BONE,
+        result = addRenderableWidget(new TableResults(font, playback.result(), facePreset, top.skyeyefast.mchjong.item.TileMaterial.BONE,
             null, TileBackPresets.DEFAULT, body.left(), body.top(), body.width(), body.height(), 0, resultPage, 0, 1)
             .artwork(this::artwork).participantIds(seat -> match.participants().get(seat).id()));
         var pages = new java.util.ArrayList<TableResults.Page>();
@@ -205,11 +229,12 @@ public final class ReplayScreen extends Screen {
         showResults = addRenderableWidget(MahjongButton.create(resultsLabel, ignored -> { resultExpanded = true; rebuildWidgets(); })
             .bounds(frame.right() - resultsWidth, frame.top() + topButtonHeight + 4, resultsWidth, 22).build());
 
-        wallPanel = addRenderableWidget(new ReplayWallPanel(font, match, playback, PRESET, 8, 36, uiWidth - 16, Math.max(96, barY - 40)));
+        wallPanel = addRenderableWidget(new ReplayWallPanel(font, match, playback, facePreset, 8, 36, uiWidth - 16, Math.max(96, barY - 40)));
         int listWidth = Math.min(200, uiWidth - 28);
         int listHeight = Math.min(190, Math.max(70, barY - 40));
         rounds = addRenderableWidget(new RoundList(Math.clamp(roundButton.getX() + roundWidth / 2 - listWidth / 2, 8, uiWidth - 8 - listWidth),
             barY - 4 - listHeight, listWidth, listHeight));
+        addWidget(dropdown);
         refresh();
     }
 
@@ -260,6 +285,7 @@ public final class ReplayScreen extends Screen {
         rounds.visible = rounds.active = roundsOpen;
         boolean shown = resultShown();
         for (var control : playbackControls) control.visible = !shown;
+        if (shown && dropdown != null) dropdown.dismiss();
         showResults.visible = !wallOpen && !roundsOpen && frame().settled() && !resultExpanded;
         previousDecision.active = !wallOpen && hasDecision(-1);
         nextDecision.active = !wallOpen && hasDecision(1);
@@ -316,6 +342,24 @@ public final class ReplayScreen extends Screen {
         roundsOpen = false;
         wallOpen = false;
         rebuildWidgets();
+    }
+
+    private void openFacePresets() {
+        if (dropdown == null || faceButton == null) return;
+        if (dropdown.visible) {
+            dropdown.dismiss();
+            return;
+        }
+        var choices = TileFacePresets.choices();
+        var labels = choices.stream().map(TileFacePresets::label).toList();
+        dropdown.open(faceButton, labels, choices.indexOf(facePreset), choice -> {
+            facePreset = choices.get(choice);
+            rebuildWidgets();
+        }, null, 8, 4, uiHeight - 8);
+    }
+
+    @Override public void removed() {
+        if (dropdown != null) dropdown.dismiss();
     }
 
     private void toggleRounds() {
@@ -392,12 +436,12 @@ public final class ReplayScreen extends Screen {
                     graphics.pose().pushPose();
                     graphics.pose().translate(TableCanvas.WIDTH * (1 - scale) / 2, boardTop, 0);
                     graphics.pose().scale(scale, scale, 1);
-                    board.render(graphics, state, PRESET, Tile.ABSENT, top.skyeyefast.mchjong.item.TileMaterial.BONE,
+                    board.render(graphics, state, facePreset, Tile.ABSENT, top.skyeyefast.mchjong.item.TileMaterial.BONE,
                         null, TileBackPresets.DEFAULT, null, null, 0, this::artwork, true);
                     graphics.pose().popPose();
                     renderPlayerPlates(graphics, state, tableX, tableY);
                 }
-                viewerHand.render(graphics, Tile.ABSENT, Tile.ABSENT, ignored -> 0, Tile.ABSENT, PRESET, top.skyeyefast.mchjong.item.TileMaterial.BONE,
+                viewerHand.render(graphics, Tile.ABSENT, Tile.ABSENT, ignored -> 0, Tile.ABSENT, facePreset, top.skyeyefast.mchjong.item.TileMaterial.BONE,
                     null, TileBackPresets.DEFAULT, null, null, 0, this::artwork);
             }
             graphics.pose().pushPose();
@@ -409,14 +453,17 @@ public final class ReplayScreen extends Screen {
                     graphics.pose().pushPose();
                     graphics.pose().translate(4, 4, 0);
                     RiichiHud.cornerHeader(font, graphics, frame().dora(), state.honba(), state.riichiSticks(),
-                        hasDora(), hasDeposits(), PRESET, top.skyeyefast.mchjong.item.TileMaterial.BONE, null, TileBackPresets.DEFAULT);
+                        hasDora(), hasDeposits(), facePreset, top.skyeyefast.mchjong.item.TileMaterial.BONE, null, TileBackPresets.DEFAULT);
                     graphics.pose().popPose();
                 }
                 MahjongUi.groove(graphics, barX, barY, barWidth, barHeight);
                 var step = Component.translatable("replay.mchjong.step", cursor, steps());
                 graphics.drawString(font, step, stepX + (stepWidth - font.width(step)) / 2, stepY, MahjongUi.TEXT, true);
             }
-            super.render(graphics, interfaceX, interfaceY, partialTick);
+            int widgetMouseX = dropdown != null && dropdown.visible ? -1 : interfaceX;
+            int widgetMouseY = dropdown != null && dropdown.visible ? -1 : interfaceY;
+            super.render(graphics, widgetMouseX, widgetMouseY, partialTick);
+            if (dropdown != null) dropdown.render(graphics, interfaceX, interfaceY, partialTick);
             graphics.pose().popPose();
         } finally {
             canvas.end(graphics);
@@ -492,6 +539,11 @@ public final class ReplayScreen extends Screen {
         var canvas = canvas();
         if (!canvas.contains(mouseX, mouseY)) return false;
         double tableX = canvas.localX(mouseX), tableY = canvas.localY(mouseY);
+        if (dropdown != null && dropdown.visible) {
+            if (dropdown.mouseClicked(tableX / ui, tableY / ui, button)) return true;
+            dropdown.dismiss();
+            if (faceButton != null && faceButton.isMouseOver(tableX / ui, tableY / ui)) return true;
+        }
         if (super.mouseClicked(tableX / ui, tableY / ui, button)) return true;
         if (button == 0 && !resultShown() && !wallOpen) {
             for (int seat = 0; seat < match.participants().size(); seat++) {
@@ -518,12 +570,61 @@ public final class ReplayScreen extends Screen {
 
     @Override public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
         var canvas = canvas();
-        return super.mouseScrolled(canvas.localX(mouseX) / ui, canvas.localY(mouseY) / ui, horizontal, vertical);
+        double lx = canvas.localX(mouseX) / ui, ly = canvas.localY(mouseY) / ui;
+        if (dropdown != null && dropdown.mouseScrolled(lx, ly, horizontal, vertical)) return true;
+        return super.mouseScrolled(lx, ly, horizontal, vertical);
     }
 
     @Override public void mouseMoved(double mouseX, double mouseY) {
         var canvas = canvas();
         super.mouseMoved(canvas.localX(mouseX) / ui, canvas.localY(mouseY) / ui);
+    }
+
+    @Override public boolean keyPressed(int key, int scanCode, int modifiers) {
+        if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (dropdown != null && dropdown.dismiss()) return true;
+            if (wallOpen) { toggleWall(); return true; }
+            if (roundsOpen) { toggleRounds(); return true; }
+            return super.keyPressed(key, scanCode, modifiers);
+        }
+        if (dropdown != null && dropdown.visible) return dropdown.keyPressed(key, scanCode, modifiers);
+        switch (key) {
+            case GLFW.GLFW_KEY_SPACE -> { if (!wallOpen && !roundsOpen) { togglePlay(); return true; } }
+            case GLFW.GLFW_KEY_LEFT -> {
+                if (!wallOpen && !roundsOpen) {
+                    if (hasShiftDown()) jumpDecision(-1); else seek(cursor - 1);
+                    return true;
+                }
+            }
+            case GLFW.GLFW_KEY_RIGHT -> {
+                if (!wallOpen && !roundsOpen) {
+                    if (hasShiftDown()) jumpDecision(1); else seek(cursor + 1);
+                    return true;
+                }
+            }
+            case GLFW.GLFW_KEY_COMMA -> { if (!wallOpen && !roundsOpen) { jumpDecision(-1); return true; } }
+            case GLFW.GLFW_KEY_PERIOD -> { if (!wallOpen && !roundsOpen) { jumpDecision(1); return true; } }
+            case GLFW.GLFW_KEY_LEFT_BRACKET, GLFW.GLFW_KEY_PAGE_UP -> { if (handIndex > 0) { changeHand(-1); return true; } }
+            case GLFW.GLFW_KEY_RIGHT_BRACKET, GLFW.GLFW_KEY_PAGE_DOWN -> { if (handIndex + 1 < match.handCount()) { changeHand(1); return true; } }
+            case GLFW.GLFW_KEY_W -> { toggleWall(); return true; }
+            case GLFW.GLFW_KEY_R -> { toggleRounds(); return true; }
+            case GLFW.GLFW_KEY_H -> {
+                if (frame().settled() && !wallOpen && !roundsOpen) {
+                    resultExpanded = !resultExpanded;
+                    rebuildWidgets();
+                    return true;
+                }
+            }
+            case GLFW.GLFW_KEY_V -> {
+                if (!resultShown() && !wallOpen && !roundsOpen) {
+                    viewer = (viewer + 1) % match.participants().size();
+                    refresh();
+                    return true;
+                }
+            }
+            default -> {}
+        }
+        return super.keyPressed(key, scanCode, modifiers);
     }
 
     @Override public void onClose() { minecraft.setScreen(minecraft.level == null ? null : parent); }

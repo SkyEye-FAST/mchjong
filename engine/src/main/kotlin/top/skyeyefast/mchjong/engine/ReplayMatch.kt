@@ -57,9 +57,26 @@ data class ReplayMatch(
         } else finalRanks == ReplayPayload.ranksOf(exactScores)
     }
 
+    enum class CompletionFilter { ALL, FINISHED, ONGOING }
+
     @JvmRecord
-    data class Index(val page: Int, val search: String, val oldestFirst: Boolean, val matches: List<Header>, val more: Boolean) {
-        init { require(page in 0..100_000 && search.length <= 80 && matches.size <= 12) { "Invalid replay page" } }
+    data class Index(
+        val page: Int,
+        val search: String,
+        val oldestFirst: Boolean,
+        val matches: List<Header>,
+        val more: Boolean,
+        val variant: String = "",
+        val completion: CompletionFilter = CompletionFilter.ALL,
+    ) {
+        constructor(page: Int, search: String, oldestFirst: Boolean, matches: List<Header>, more: Boolean) :
+            this(page, search, oldestFirst, matches, more, "", CompletionFilter.ALL)
+
+        init {
+            require(page in 0..100_000 && search.length <= 80 && variant.length <= 64 && matches.size <= 12) {
+                "Invalid replay page"
+            }
+        }
     }
 
     init {

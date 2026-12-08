@@ -9,6 +9,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- Add keyboard shortcuts and a tile-face preset selector to the replay viewer, variant and completion filters to the replay browser, and local browsing for exported native replay files.
 - Add a Bot Advice control that highlights a compatible external bot's recommended tile or action in Riichi mahjong.
 - Add `/mchjong bot reload` and reload the Bot Service configuration with `/mchjong world reload`.
 - Add the plum blossom, ancient coin, double lozenge, key fret and diamond tile backs, and the ivory, red lacquer, black lacquer, jade and copper chain riichi sticks to the built-in presets.
@@ -18,6 +19,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed
 
+- Use each variant's matching regional tile-face preset by default when opening a replay.
 - Reload shared preset archives in the background and download only categories the client has not cached.
 - Retry Bot Service discovery after temporary failures, with delays capped at one minute.
 - Draw interface panels, buttons, receipts and seals with felt, wood, bone, jade, brass, lacquer and paper textures, and show the point changes of a hand as player plaques at their seats over the table, with arrows from each payer to the receiver.

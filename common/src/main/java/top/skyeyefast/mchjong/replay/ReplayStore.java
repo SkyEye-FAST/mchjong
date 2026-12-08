@@ -102,16 +102,28 @@ public final class ReplayStore {
     }
 
     public ReplayMatch.Index list(UUID player, int page, String search, boolean oldestFirst) throws IOException {
-        if (page < 0 || page > 100_000 || search == null || search.length() > 80)
+        return list(player, page, search, oldestFirst, "", ReplayMatch.CompletionFilter.ALL);
+    }
+
+    public ReplayMatch.Index list(UUID player, int page, String search, boolean oldestFirst,
+                                  String variant, ReplayMatch.CompletionFilter completion) throws IOException {
+        if (page < 0 || page > 100_000 || search == null || search.length() > 80
+            || variant == null || variant.length() > 64 || completion == null)
             throw new IllegalArgumentException("Invalid replay query");
         String query = search.strip().toLowerCase(Locale.ROOT);
+        String variantFilter = variant.strip().toLowerCase(Locale.ROOT);
         Path directory = index(player);
-        if (!Files.isDirectory(directory)) return new ReplayMatch.Index(page, search, oldestFirst, List.of(), false);
+        if (!Files.isDirectory(directory))
+            return new ReplayMatch.Index(page, search, oldestFirst, List.of(), false, variantFilter, completion);
         var matches = new ArrayList<ReplayMatch.Header>();
         for (var header : readPlayerHeaders(player, directory)) {
-            if (!Files.exists(deleted(player, header.id())) && (query.isEmpty()
-                    || header.id().toString().contains(query)
-                    || header.names().stream().anyMatch(name -> name.toLowerCase(Locale.ROOT).contains(query))))
+            if (Files.exists(deleted(player, header.id()))) continue;
+            if (!variantFilter.isEmpty() && !header.variant().key().equals(variantFilter)) continue;
+            if (completion == ReplayMatch.CompletionFilter.FINISHED && !header.complete()) continue;
+            if (completion == ReplayMatch.CompletionFilter.ONGOING && header.complete()) continue;
+            if (query.isEmpty()
+                || header.id().toString().contains(query)
+                || header.names().stream().anyMatch(name -> name.toLowerCase(Locale.ROOT).contains(query)))
                 matches.add(header);
         }
         Comparator<ReplayMatch.Header> order = Comparator.comparingLong(ReplayMatch.Header::updatedAt);
@@ -119,7 +131,7 @@ public final class ReplayStore {
         matches.sort(order.thenComparing(ReplayMatch.Header::id));
         long start = (long) page * PAGE_SIZE;
         var entries = matches.stream().skip(start).limit(PAGE_SIZE).toList();
-        return new ReplayMatch.Index(page, search, oldestFirst, entries, start + PAGE_SIZE < matches.size());
+        return new ReplayMatch.Index(page, search, oldestFirst, entries, start + PAGE_SIZE < matches.size(), variantFilter, completion);
     }
 
     public void pruneOrphanedDeleted() {
