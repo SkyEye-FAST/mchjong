@@ -63,11 +63,12 @@ public final class MahjongUi {
     static final int TILE_EDGE = 0xff2f261c;
     static final int GREY_HI = 0xffaaaaa0, GREY_LO = 0xff828278;
 
-    private static final ResourceLocation FELT = sprite("felt"), WOOD_FRAME = sprite("frame"), GROOVE = sprite("groove"),
-        PLAQUE = sprite("plaque"), PAPER = sprite("paper"), SEAL_SPRITE = sprite("seal"),
-        BONE = sprite("material/bone"), JADE = sprite("material/jade"), BRASS_PLATE = sprite("material/brass"),
-        LACQUER_PLATE = sprite("material/lacquer"), BLACK_LACQUER = sprite("material/lacquer_black"),
-        STONE = sprite("material/stone");
+    private static final int SURFACE_TILE = 64;
+    private static final ResourceLocation FELT = surface("felt"), WOOD_FRAME = sprite("frame"), GROOVE = sprite("groove"),
+        PLAQUE = sprite("plaque"), PAPER = surface("paper"), SEAL_SPRITE = sprite("seal"),
+        BONE = surface("material/bone"), JADE = surface("material/jade"), BRASS_PLATE = surface("material/brass"),
+        LACQUER_PLATE = surface("material/lacquer"), BLACK_LACQUER = surface("material/lacquer_black"),
+        STONE = surface("material/stone");
     /** Width of a panel's wooden frame, inside which the felt begins. */
     static final int FRAME_WIDTH = 4;
     /** From a panel's outer edge to its content: the frame and the clear felt that keeps controls off the frame. */
@@ -78,6 +79,7 @@ public final class MahjongUi {
     private static final int GROOVE_TINT = 0xffbcbcbc, OWN_TINT = 0xff8a7c7c;
 
     private static ResourceLocation sprite(String name) { return ResourceLocation.fromNamespaceAndPath("mchjong", name); }
+    private static ResourceLocation surface(String name) { return ResourceLocation.fromNamespaceAndPath("mchjong", "textures/gui/sprites/" + name + ".png"); }
 
     /** How a tile-shaped control is drawn: the material of its face and body, each with a tint, and its edge lines. */
     public enum Style {
@@ -147,6 +149,20 @@ public final class MahjongUi {
         com.mojang.blaze3d.systems.RenderSystem.disableBlend();
     }
 
+    /**
+     * Draws a seamless 64x64 surface texture directly with hardware repeat instead of GUI atlas tiling, avoiding
+     * neighbor-sprite bleed across tile boundaries under fractional canvas scaling.
+     */
+    private static void surface(GuiGraphics g, ResourceLocation texture, int x, int y, int width, int height, int tint) {
+        if (width <= 0 || height <= 0) return;
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+        g.setColor(((tint >> 16) & 255) / 255f, ((tint >> 8) & 255) / 255f, (tint & 255) / 255f, (tint >>> 24) / 255f);
+        g.blit(texture, x, y, 0, 0, width, height, SURFACE_TILE, SURFACE_TILE);
+        g.setColor(1, 1, 1, 1);
+        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+    }
+
     /** Felt in a mitred wooden frame with a drop shadow; the frame's rails cast a shadow onto the felt's top and left. */
     public static void panel(GuiGraphics g, int x, int y, int width, int height) {
         g.fill(x + 3, y + 3, x + width + 3, y + height + 3, SHADOW);
@@ -156,7 +172,7 @@ public final class MahjongUi {
 
     /** Bare felt, for areas that are already framed. */
     public static void felt(GuiGraphics g, int x, int y, int width, int height) {
-        sprite(g, FELT, x, y, width, height, -1);
+        surface(g, FELT, x, y, width, height, -1);
     }
 
     /** A full-screen panel inset from the window edges, for screens without their own layout box. */
@@ -171,7 +187,7 @@ public final class MahjongUi {
     }
 
     public static void groove(GuiGraphics g, int x, int y, int width, int height, float alpha) {
-        sprite(g, FELT, x, y, width, height, fade(GROOVE_TINT, alpha));
+        surface(g, FELT, x, y, width, height, fade(GROOVE_TINT, alpha));
         sprite(g, GROOVE, x, y, width, height, fade(-1, alpha));
     }
 
@@ -181,7 +197,7 @@ public final class MahjongUi {
     }
 
     public static void ownGroove(GuiGraphics g, int x, int y, int width, int height, float alpha) {
-        sprite(g, LACQUER_PLATE, x, y, width, height, fade(OWN_TINT, alpha));
+        surface(g, LACQUER_PLATE, x, y, width, height, fade(OWN_TINT, alpha));
         sprite(g, GROOVE, x, y, width, height, fade(-1, alpha));
     }
 
@@ -193,7 +209,7 @@ public final class MahjongUi {
     public static void plaque(GuiGraphics g, int x, int y, int width, int height, boolean own, float alpha) {
         if (width <= 0 || height <= 0) return;
         g.fill(x + 2, y + 2, x + width + 2, y + height + 2, fade(SHADOW, alpha));
-        sprite(g, own ? LACQUER_PLATE : BLACK_LACQUER, x, y, width, height, fade(own ? OWN_TINT : -1, alpha));
+        surface(g, own ? LACQUER_PLATE : BLACK_LACQUER, x, y, width, height, fade(own ? OWN_TINT : -1, alpha));
         sprite(g, PLAQUE, x, y, width, height, fade(-1, alpha));
     }
 
@@ -201,7 +217,7 @@ public final class MahjongUi {
     public static void receipt(GuiGraphics g, int x, int y, int width, int height) {
         if (width <= 0 || height <= 0) return;
         g.fill(x + 2, y + 2, x + width + 2, y + height + 2, SHADOW);
-        sprite(g, PAPER, x, y, width, height, -1);
+        surface(g, PAPER, x, y, width, height, -1);
         g.renderOutline(x, y, width, height, 0xffb4a684);
         g.fill(x + 1, y + 1, x + width - 1, y + 2, IVORY_HI);
     }
@@ -210,7 +226,7 @@ public final class MahjongUi {
     static void face(GuiGraphics g, int x, int y, int width, int height, Style style) {
         if (width <= 2 || height <= 2) return;
         g.fill(x, y, x + width, y + height, TILE_EDGE);
-        sprite(g, style.face, x + 1, y + 1, width - 2, height - 2, style.faceTint);
+        surface(g, style.face, x + 1, y + 1, width - 2, height - 2, style.faceTint);
     }
 
     /** Dotted leader between a receipt row's name and its value. */
@@ -234,8 +250,8 @@ public final class MahjongUi {
         g.fill(x + depth, y + depth, x + width + depth, y + height + depth, fade(SHADOW, alpha));
         g.fill(x, y, x + width, y + height, fade(TILE_EDGE, alpha));
         int faceBottom = y + height - 1 - edge;
-        sprite(g, style.body, x + 1, faceBottom, width - 2, y + height - 1 - faceBottom, fade(style.bodyTint, alpha));
-        sprite(g, style.face, x + 1, y + 1, width - 2, faceBottom - y - 1, fade(style.faceTint, alpha));
+        surface(g, style.body, x + 1, faceBottom, width - 2, y + height - 1 - faceBottom, fade(style.bodyTint, alpha));
+        surface(g, style.face, x + 1, y + 1, width - 2, faceBottom - y - 1, fade(style.faceTint, alpha));
         g.fill(x + 1, y + 1, x + width - 1, y + 2, fade(style.highlight, alpha));
         g.fill(x + 1, faceBottom - 1, x + width - 1, faceBottom, fade(style.shade, alpha));
         if (hover) g.fill(x + 1, y + 1, x + width - 1, faceBottom, fade(0x26ffffff, alpha));

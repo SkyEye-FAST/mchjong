@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- Scale the immersive table's center console text to fit within the inner panel without overlapping side seat labels, position widget and HUD tooltips in screen coordinates over scaled table canvases, and tile material surface textures directly to remove atlas seams on buttons.
+
 ## [0.13.0] - 2026-12-08
 
 ### Added
