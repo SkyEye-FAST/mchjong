@@ -1,7 +1,14 @@
 package top.skyeyefast.mchjong.client;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.tooltip.BelowOrAboveWidgetTooltipPositioner;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
+import net.minecraft.client.gui.screens.inventory.tooltip.MenuTooltipPositioner;
 
 /** The single immersive layout and its reversible, uniformly letterboxed screen transform. */
 public record TableCanvas(int screenWidth, int screenHeight, boolean immersive) {
@@ -29,6 +36,84 @@ public record TableCanvas(int screenWidth, int screenHeight, boolean immersive) 
     }
 
     void end(GuiGraphicsExtractor graphics) { if (immersive) graphics.pose().popMatrix(); }
+
+    int screenX(double localX, double extraScale) {
+        return immersive ? (int) Math.round(x() + localX * scale() * extraScale) : (int) Math.round(localX);
+    }
+
+    int screenY(double localY, double extraScale) {
+        return immersive ? (int) Math.round(y() + localY * scale() * extraScale) : (int) Math.round(localY);
+    }
+
+    /** Maps a rectangle in scaled canvas space to real GUI screen coordinates for deferred tooltips. */
+    ScreenRectangle screenRectangle(ScreenRectangle local, double extraScale) {
+        if (!immersive) return local;
+        double factor = scale() * extraScale;
+        int left = (int) Math.round(x() + local.left() * factor);
+        int top = (int) Math.round(y() + local.top() * factor);
+        int right = (int) Math.round(x() + local.right() * factor);
+        int bottom = (int) Math.round(y() + local.bottom() * factor);
+        return new ScreenRectangle(left, top, Math.max(0, right - left), Math.max(0, bottom - top));
+    }
+
+    /** Rebuilds widget-anchored tooltip positioners with screen-space bounds so tooltips stay beside their controls. */
+    void fixWidgetTooltip(GuiGraphicsExtractor graphics, Screen screen, int rawMouseX, int rawMouseY,
+                          double localMouseX, double localMouseY, double extraScale) {
+        if (!immersive) return;
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        var hovered = hoveredWidget(screen, localMouseX, localMouseY, true);
+        if (hovered != null) {
+            Tooltip tip = activeTooltip(hovered);
+            if (tip != null) graphics.setTooltipForNextFrame(mc.font, tip.toCharSequence(mc), tip.component(),
+                new MenuTooltipPositioner(screenRectangle(hovered.getRectangle(), extraScale)),
+                rawMouseX, rawMouseY, true, tip.style());
+            return;
+        }
+        if (mc.getLastInputType().isKeyboard()) {
+            var focused = focusedWidget(screen);
+            Tooltip tip = activeTooltip(focused);
+            if (tip != null) graphics.setTooltipForNextFrame(mc.font, tip.toCharSequence(mc), tip.component(),
+                new BelowOrAboveWidgetTooltipPositioner(screenRectangle(focused.getRectangle(), extraScale)),
+                rawMouseX, rawMouseY, true, tip.style());
+        }
+    }
+
+    private static Tooltip activeTooltip(AbstractWidget widget) {
+        if (widget instanceof MahjongButton button) return button.activeTooltip();
+        if (widget instanceof TableTurnClock clock) return clock.activeTooltip();
+        return null;
+    }
+
+    private static AbstractWidget focusedWidget(ContainerEventHandler container) {
+        var child = container.getFocused();
+        while (child instanceof ContainerEventHandler nested && nested.getFocused() != null) child = nested.getFocused();
+        return child instanceof AbstractWidget widget ? widget : null;
+    }
+
+    private static AbstractWidget hoveredWidget(ContainerEventHandler container, double mouseX, double mouseY, boolean preferFocused) {
+        if (preferFocused) {
+            var focused = focusedWidget(container);
+            if (focused != null && isUnderPointer(focused, mouseX, mouseY)) return focused;
+        }
+        return findHoveredWidget(container, mouseX, mouseY);
+    }
+
+    private static AbstractWidget findHoveredWidget(ContainerEventHandler container, double mouseX, double mouseY) {
+        for (var child : container.children()) {
+            if (child instanceof AbstractWidget widget && isUnderPointer(widget, mouseX, mouseY)) return widget;
+            if (child instanceof ContainerEventHandler nested) {
+                var found = findHoveredWidget(nested, mouseX, mouseY);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isUnderPointer(AbstractWidget widget, double mouseX, double mouseY) {
+        return widget.visible && widget.isHovered()
+            && mouseX >= widget.getX() && mouseX < widget.getRight()
+            && mouseY >= widget.getY() && mouseY < widget.getBottom();
+    }
 
     /**
      * Canvas pixels per interface unit. Immersive, one unit is exactly one GUI pixel, as in the seated view, so

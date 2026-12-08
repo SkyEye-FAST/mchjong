@@ -763,6 +763,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             presentation.releasePointHold();
             renderExitVote(graphics, view);
             super.extractRenderState(graphics, drawMouseX, drawMouseY, partialTick);
+        transform.fixWidgetTooltip(graphics, this, mouseX, mouseY, drawMouseX, drawMouseY, 1);
             return;
         }
         var dicePoint = !immersive() ? project(new Vec3(0, TableGeometry.FELT_Y + .075, -.06)) : null;
@@ -821,6 +822,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         }
         informationTooltip = information.tooltip(drawMouseX, drawMouseY);
         super.extractRenderState(graphics, drawMouseX, drawMouseY, partialTick);
+        transform.fixWidgetTooltip(graphics, this, mouseX, mouseY, drawMouseX, drawMouseY, 1);
         if (advisedButton != null) graphics.outline(advisedButton.getX(), advisedButton.getY(),
             advisedButton.getWidth(), advisedButton.getHeight(), MahjongUi.ACCENT);
         renderStatuses(graphics, view);
@@ -1052,11 +1054,16 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     @Override public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
         double mouseX = event.x(), mouseY = event.y(); int button = event.button();
         if (immersive()) {
-            if (!insideImmersiveCanvas(mouseX, mouseY)) return false;
+            if (!insideImmersiveCanvas(mouseX, mouseY)) return handleMouseShortcut(event);
             mouseX = canvasX(mouseX);
             mouseY = canvasY(mouseY);
         }
-        if (overWidget(mouseX, mouseY)) { super.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(mouseX, mouseY, event.buttonInfo()), doubleClick); return true; }
+        if (overWidget(mouseX, mouseY)) {
+            if (super.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(mouseX, mouseY, event.buttonInfo()), doubleClick)) return true;
+            handleMouseShortcut(event);
+            return true;
+        }
+        if (handleMouseShortcut(event)) return true;
         if (overInformation(mouseX, mouseY)) return true;
         if (button == 1) { presentation.startDrag(); return true; }
         if (super.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(mouseX, mouseY, event.buttonInfo()), doubleClick)) return true;
@@ -1198,6 +1205,30 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         if (presentation.drag(button, dx, dy, MahjongUi.shiftDown())) return true;
         return super.mouseDragged(new net.minecraft.client.input.MouseButtonEvent(mouseX, mouseY, event.buttonInfo()), dx, dy);
     }
+    private boolean triggerPass(RiichiView view) {
+        if (view == null || decision.pending()) return false;
+        for (int i = 0; i < view.actions().size(); i++) {
+            if (view.actions().get(i).type() == RiichiAction.Type.PASS) {
+                send(view, i);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean handleMouseShortcut(net.minecraft.client.input.MouseButtonEvent event) {
+        if (getFocused() instanceof net.minecraft.client.gui.components.EditBox) return false;
+        RiichiView view = view();
+        if (view != null && view.exitVote() != null) return false;
+        if (TableKeyMappings.matchesMouse(TableKeyMappings.TOGGLE_VIEW, event)) {
+            toggleView();
+            return true;
+        }
+        if (TableKeyMappings.matchesMouse(TableKeyMappings.PASS, event) && triggerPass(view)) return true;
+        String automationKey = TableKeyMappings.automationMouseKey(event);
+        return automationKey != null && automation.trigger(automationKey);
+    }
+
     @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
         int key = event.key();
         if (key == GLFW.GLFW_KEY_ESCAPE && handlingDrag != null) { cancelHandling(); return true; }
@@ -1212,14 +1243,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             toggleView();
             return true;
         }
-        if (view != null && TableKeyMappings.matches(TableKeyMappings.PASS, event) && !decision.pending()) {
-            for (int i = 0; i < view.actions().size(); i++) {
-                if (view.actions().get(i).type() == RiichiAction.Type.PASS) {
-                    send(view, i);
-                    return true;
-                }
-            }
-        }
+        if (TableKeyMappings.matches(TableKeyMappings.PASS, event) && triggerPass(view)) return true;
         String automationKey = TableKeyMappings.automationKey(event);
         if (automationKey != null && automation.trigger(automationKey)) return true;
         if (view != null && view.viewerSeat() >= 0 && view.viewerSeat() < view.seats().size()

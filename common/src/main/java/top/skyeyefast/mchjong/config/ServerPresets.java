@@ -131,6 +131,7 @@ public final class ServerPresets {
                 bundles.add(bundle);
                 hashes.add(empty ? "" : PresetArchives.sha256(bundle));
             }
+            monitor.markApplied();
             return new Snapshot(List.copyOf(bundles), new PresetManifestPayload(UUID.randomUUID(), hashes), sticks, voices);
         }
     }

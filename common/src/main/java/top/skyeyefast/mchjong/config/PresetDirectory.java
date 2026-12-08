@@ -6,30 +6,46 @@ import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /** Polls ZIP metadata; two identical observations let archive writers finish before loading. */
 public final class PresetDirectory {
     private record Stamp(long size, FileTime modified, Object key) {}
     private final Path root;
-    private Map<Path, Stamp> observed, applied;
+    private final List<PresetArchives.Kind> kinds;
+    private Map<Path, Stamp> observed, candidate, applied;
 
     public PresetDirectory(Path root) throws IOException {
+        this(root, List.of(PresetArchives.Kind.values()));
+    }
+
+    public PresetDirectory(Path root, PresetArchives.Kind kind) throws IOException {
+        this(root, List.of(kind));
+    }
+
+    private PresetDirectory(Path root, List<PresetArchives.Kind> kinds) throws IOException {
         this.root = root;
-        observed = applied = snapshot();
+        this.kinds = List.copyOf(kinds);
+        observed = candidate = snapshot();
     }
 
     public boolean changed() throws IOException {
         var current = snapshot();
         boolean ready = current.equals(observed) && !current.equals(applied);
         observed = current;
-        if (ready) applied = current;
+        if (ready) candidate = current;
         return ready;
+    }
+
+    /** Records the most recently observed ready snapshot as loaded. */
+    public void markApplied() {
+        applied = candidate;
     }
 
     private Map<Path, Stamp> snapshot() throws IOException {
         var result = new HashMap<Path, Stamp>();
-        for (var kind : PresetArchives.Kind.values()) {
+        for (var kind : kinds) {
             Path directory = root.resolve(kind.directory());
             if (!Files.exists(directory)) continue;
             try (var files = Files.list(directory)) {

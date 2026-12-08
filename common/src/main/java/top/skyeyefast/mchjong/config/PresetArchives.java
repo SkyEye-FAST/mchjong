@@ -48,6 +48,7 @@ public final class PresetArchives {
     }
     public static final int MAX_ARCHIVE_BYTES = 32 * 1024 * 1024;
     private static final int MAX_ENTRY_BYTES = 8 * 1024 * 1024;
+    private static final int MAX_ENTRIES = 4096;
     private static final java.util.List<String> VOICE_KEYS = MahjongSounds.VOICES.stream().sorted().toList();
     private PresetArchives() {}
 
@@ -65,7 +66,7 @@ public final class PresetArchives {
         int entries = 0;
         try (var zip = new ZipInputStream(input, StandardCharsets.UTF_8)) {
             for (ZipEntry entry; (entry = zip.getNextEntry()) != null;) {
-                if (++entries > 4096) throw new IOException("Too many preset archive entries");
+                if (++entries > MAX_ENTRIES) throw new IOException("Too many preset archive entries");
                 if (entry.isDirectory()) continue;
                 String path = entry.getName();
                 if (path.startsWith("/") || path.contains("\\") || path.contains("../") || path.contains("/..")
@@ -105,14 +106,14 @@ public final class PresetArchives {
                     }
                     faces.put(preset, new Images(label, Map.copyOf(tiles)));
                 } else if (kind == Kind.BACK) {
-                    if (BuiltinPresets.DEFAULT.equals(id) || BuiltinPresets.BACKS.contains(id))
+                    if (BuiltinPresets.DEFAULT.equals(id) || BuiltinPresets.RESERVED_BACKS.contains(id))
                         throw new IOException("Reserved tile back preset ID: " + id);
                     byte[] image = files.get(root(id) + "back.png");
                     if (!png(image, true)) throw new IOException("Missing or invalid back.png for " + id);
                     expected.add(root(id) + "back.png");
                     backs.put(id, new Back(label, image));
                 } else if (kind == Kind.STICK) {
-                    if (BuiltinPresets.DEFAULT.equals(id) || BuiltinPresets.STICKS.contains(id))
+                    if (BuiltinPresets.DEFAULT.equals(id) || BuiltinPresets.RESERVED_STICKS.contains(id))
                         throw new IOException("Reserved riichi stick preset ID: " + id);
                     byte[] image = files.get(root(id) + "stick.png");
                     if (!png(image, 384, 32)) throw new IOException("Missing or invalid stick.png for " + id);
@@ -177,31 +178,35 @@ public final class PresetArchives {
 
     public static byte[] bundle(Collection presets, Kind kind) throws IOException {
         var output = new ByteArrayOutputStream();
+        int[] entries = {0};
+        long[] uncompressed = {0};
         try (var zip = new ZipOutputStream(output, StandardCharsets.UTF_8)) {
             if (kind == Kind.FACE) for (var entry : presets.faces().entrySet().stream()
                 .sorted(Map.Entry.comparingByKey(java.util.Comparator.comparing(TileFacePreset::getSerializedName))).toList()) {
                 var preset = entry.getKey();
-                put(zip, root(preset.id()) + "preset.toml", manifest(entry.getValue().name()));
-                for (String key : TILE_KEYS) put(zip, tilePath(preset, key), entry.getValue().tiles().get(key));
+                put(zip, root(preset.id()) + "preset.toml", manifest(entry.getValue().name()), entries, uncompressed);
+                for (String key : TILE_KEYS)
+                    put(zip, tilePath(preset, key), entry.getValue().tiles().get(key), entries, uncompressed);
             }
             if (kind == Kind.BACK) for (var entry : presets.backs().entrySet().stream()
                 .sorted(Map.Entry.comparingByKey(java.util.Comparator.comparing(Identifier::toString))).toList()) {
-                put(zip, root(entry.getKey()) + "preset.toml", manifest(entry.getValue().name()));
-                put(zip, root(entry.getKey()) + "back.png", entry.getValue().image());
+                put(zip, root(entry.getKey()) + "preset.toml", manifest(entry.getValue().name()), entries, uncompressed);
+                put(zip, root(entry.getKey()) + "back.png", entry.getValue().image(), entries, uncompressed);
             }
             if (kind == Kind.STICK) for (var entry : presets.sticks().entrySet().stream()
                 .sorted(Map.Entry.comparingByKey(java.util.Comparator.comparing(Identifier::toString))).toList()) {
                 var stick = entry.getValue();
                 put(zip, root(entry.getKey()) + "preset.toml",
-                    manifest(stick.name(), stick.length(), stick.width(), stick.height()));
-                put(zip, root(entry.getKey()) + "stick.png", stick.image());
+                    manifest(stick.name(), stick.length(), stick.width(), stick.height()), entries, uncompressed);
+                put(zip, root(entry.getKey()) + "stick.png", stick.image(), entries, uncompressed);
             }
             if (kind == Kind.VOICE) for (var entry : presets.voices().entrySet().stream()
                 .sorted(Map.Entry.comparingByKey(java.util.Comparator.comparing(Identifier::toString))).toList()) {
-                put(zip, root(entry.getKey()) + "preset.toml", manifest(entry.getValue().name()));
+                put(zip, root(entry.getKey()) + "preset.toml", manifest(entry.getValue().name()), entries, uncompressed);
                 for (String event : VOICE_KEYS) {
                     byte[] recording = entry.getValue().recordings().get(event);
-                    if (recording != null) put(zip, root(entry.getKey()) + "voices/" + event + ".ogg", recording);
+                    if (recording != null)
+                        put(zip, root(entry.getKey()) + "voices/" + event + ".ogg", recording, entries, uncompressed);
                 }
             }
         }
@@ -226,7 +231,11 @@ public final class PresetArchives {
         new TomlWriter().write(config, writer);
         return writer.toString().getBytes(StandardCharsets.UTF_8);
     }
-    private static void put(ZipOutputStream zip, String path, byte[] bytes) throws IOException {
+    private static void put(ZipOutputStream zip, String path, byte[] bytes,
+                            int[] entries, long[] uncompressed) throws IOException {
+        if (++entries[0] > MAX_ENTRIES) throw new IOException("Too many preset archive entries");
+        if (bytes.length > MAX_ENTRY_BYTES || (uncompressed[0] += bytes.length) > MAX_ARCHIVE_BYTES)
+            throw new IOException("Preset bundle exceeds size limit");
         var entry = new ZipEntry(path);
         entry.setTimeLocal(LocalDateTime.of(2000, 1, 1, 0, 0));
         zip.putNextEntry(entry);

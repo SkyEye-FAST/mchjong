@@ -355,6 +355,7 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             g.pose().pushMatrix();
             TableExitControls.renderVote(g, font, table().clientRoom(), uiWidth(), uiHeight(), s);
             super.extractRenderState(g, mx, my, partialTick);
+            transform.fixWidgetTooltip(g, this, mouseX, mouseY, mx, my, 1);
             if (!immersive() && table().clientRoom().exitVote() == null && (turnClock == null || !turnClock.visible)
                 && state().model().handling().state() != null && TableHandling.context(state().model()).action() >= 0) {
                 var help = Component.translatable(TableHandling.context(state().model()).help());
@@ -363,7 +364,7 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
                     (int) (uiWidth() / s) - 16, MahjongUi.MUTED, false);
                 g.pose().popMatrix();
             }
-            if (hovered >= 0 && table().clientRoom().exitVote() == null) g.setTooltipForNextFrame(font, tileLabel(hovered), mx, my);
+            if (hovered >= 0 && table().clientRoom().exitVote() == null) g.setTooltipForNextFrame(font, tileLabel(hovered), mouseX, mouseY);
             if (handDragTile >= 0 && handDragMoved) {
                 var deck = state().deck();
                 var dimensions = orderedModel().dimensions();
@@ -432,11 +433,31 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
     @Override public void resetView() { presentation.reset(); }
     @Override public void tick() { presentation.tick(); }
     private void cancelSelection() { selected = lastClicked = Tile.ABSENT; rebuild(); }
+    private boolean handleMouseShortcut(MouseButtonEvent event) {
+        if (getFocused() instanceof net.minecraft.client.gui.components.EditBox) return false;
+        if (table() != null && table().clientRoom() != null && table().clientRoom().exitVote() != null) return false;
+        if (TableKeyMappings.matchesMouse(TableKeyMappings.TOGGLE_VIEW, event)) {
+            toggleView();
+            return true;
+        }
+        var current = controls();
+        if (current != null && !pending && !current.paused() && TableKeyMappings.matchesMouse(TableKeyMappings.PASS, event)) {
+            int pass = actionTypes().indexOf("PASS");
+            if (pass >= 0) {
+                send(current, pass);
+                return true;
+            }
+        }
+        String automationKey = TableKeyMappings.automationMouseKey(event);
+        return automationKey != null && automation.trigger(automationKey);
+    }
+
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double x = event.x(), y = event.y(); int button = event.button();
-        if (!canvas().contains(x, y)) return false;
+        if (!canvas().contains(x, y)) return handleMouseShortcut(event);
         x = canvasX(x); y = canvasY(y);
         if (super.mouseClicked(new MouseButtonEvent(x, y, event.buttonInfo()), doubleClick)) return true;
+        if (handleMouseShortcut(event)) return true;
         if (button == 1) {
             if (presentation.cameraEnabled()) presentation.startDrag();
             else cancelSelection();

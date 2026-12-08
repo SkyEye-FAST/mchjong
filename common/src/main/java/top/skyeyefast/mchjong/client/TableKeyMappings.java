@@ -35,10 +35,21 @@ public final class TableKeyMappings {
         return !mapping.isUnbound() && mapping.matches(event);
     }
 
+    static boolean matchesMouse(KeyMapping mapping, net.minecraft.client.input.MouseButtonEvent event) {
+        return !mapping.isUnbound() && mapping.matchesMouse(event);
+    }
+
     static String automationKey(KeyEvent event) {
         if (matches(AUTO_WIN, event)) return "ui.mchjong.auto_win";
         if (matches(NO_CALLS, event)) return "ui.mchjong.no_calls";
         if (matches(AUTO_DISCARD, event)) return "ui.mchjong.auto_discard";
+        return null;
+    }
+
+    static String automationMouseKey(net.minecraft.client.input.MouseButtonEvent event) {
+        if (matchesMouse(AUTO_WIN, event)) return "ui.mchjong.auto_win";
+        if (matchesMouse(NO_CALLS, event)) return "ui.mchjong.no_calls";
+        if (matchesMouse(AUTO_DISCARD, event)) return "ui.mchjong.auto_discard";
         return null;
     }
 

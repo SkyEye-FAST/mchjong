@@ -61,6 +61,7 @@ public final class ReplayScreen extends Screen {
     private final java.util.List<AbstractWidget> playbackControls = new ArrayList<>();
     /** The control bar's groove and the step counter inside it. */
     private int barX, barY, barWidth, barHeight = BAR, stepX, stepY, stepWidth;
+    protected float framePartial;
 
     public ReplayScreen(Screen parent, ReplayMatch match) {
         super(Component.translatable("replay.mchjong.title"));
@@ -470,6 +471,7 @@ public final class ReplayScreen extends Screen {
             int widgetMouseX = dropdown != null && dropdown.visible ? -1 : interfaceX;
             int widgetMouseY = dropdown != null && dropdown.visible ? -1 : interfaceY;
             super.extractRenderState(graphics, widgetMouseX, widgetMouseY, partialTick);
+            canvas.fixWidgetTooltip(graphics, this, mouseX, mouseY, widgetMouseX, widgetMouseY, ui);
             if (dropdown != null) dropdown.extractRenderState(graphics, interfaceX, interfaceY, partialTick);
             graphics.pose().popMatrix();
         } finally {

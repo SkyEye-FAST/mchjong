@@ -95,6 +95,7 @@ public final class McrGame {
 
     private McrGame(McrGameState state) {
         pendingWallSeed = state.seed();
+        pendingOpeningSeed = state.openingSeed();
         manual = state.manual();
         stock = state.stock();
         handling = ManualHandling.restore(state.handling());
@@ -162,7 +163,10 @@ public final class McrGame {
                 player.drawn, player.points, winForbidden[seat]));
             if (replies[seat] != null) submitted.add(new McrGameState.Reply(seat, replies[seat]));
         }
-        return new McrGameState(McrGameState.FORMAT, phase == Phase.SHUFFLE ? pendingWallSeed : 0L, revision, decision, handNumber(), turn, phase,
+        long savedOpeningSeed = (phase == Phase.SHUFFLE || phase == Phase.BUILD_WALL && wall != null && wall.opening() == null)
+            ? pendingOpeningSeed : 0L;
+        return new McrGameState(McrGameState.FORMAT, phase == Phase.SHUFFLE ? pendingWallSeed : 0L, savedOpeningSeed,
+            revision, decision, handNumber(), turn, phase,
             wall == null ? null : wall.save(), seats, claimTile, claimFrom, pendingKong, drawWallLast, drawKong, submitted, penalties, result,
             manual, stock, handling.save());
     }

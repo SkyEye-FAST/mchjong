@@ -119,7 +119,7 @@ public final class McrSession extends TableSession {
         game = McrGame.fromStock(wallSeed, openingSeed, stock, manual);
         long now = System.currentTimeMillis();
         replay = new ReplayMatch(UUID.randomUUID(), tableId, now, now,
-            participants().stream().map(player -> new ReplayMatch.Participant(player.id(), player.name(), player.bot())).toList(),
+            participants().stream().map(player -> new ReplayMatch.Participant(player.id(), ReplayMatch.recordedName(player.name()), player.bot())).toList(),
             MahjongVariant.MCR, false, new McrReplay(List.of()));
         recorder = manual ? null : new McrReplayRecorder(game);
         resetDecision(true);

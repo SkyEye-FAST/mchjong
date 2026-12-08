@@ -832,6 +832,96 @@ class SichuanGameTest {
         for (int seat = 0; seat < 4 && game.phase() == SichuanGame.Phase.REACTION; seat++)
             if (!game.actions(seat).isEmpty()) choose(game, seat, PASS, -1);
     }
+    @Test void legacyActiveFlowerPigReplayStillPlaysBackUnderHistoricalRuling() {
+        var rules = SichuanPreset.SBR_2025.config();
+        var opening = new SichuanGame(913, rules, Tile.sichuanSet()).save().wall();
+        var slots = new ArrayList<>(opening.slots());
+        var order = SichuanWallLayout.traversal(opening.dealer(), opening.die1(), opening.die2(), rules.eastWestLongWall());
+        var stock = new ArrayList<>(Tile.sichuanSet());
+        var p0 = take(stock, "1m 4p 4p 4p 4p 2m 3m 5m 6m 7m 1p 2p 3p 6p");
+        int s5 = stock.stream().filter(t -> Tile.kind(t) == Tile.parseKind("5s")).findFirst().orElseThrow();
+        stock.remove(Integer.valueOf(s5));
+        int s7 = stock.stream().filter(t -> Tile.kind(t) == Tile.parseKind("7s")).findFirst().orElseThrow();
+        stock.remove(Integer.valueOf(s7));
+        // Deal into SichuanWall's exact 4-tile-packet layout so seat 0 receives p0.
+        for (int p = 0; p < 3; p++) {
+            for (int t = 0; t < 4; t++) slots.set(order.get(p * 16 + t), p0.get(p * 4 + t));
+            for (int seat = 1; seat < 4; seat++)
+                for (int t = 0; t < 4; t++) slots.set(order.get(p * 16 + seat * 4 + t), stock.removeFirst());
+        }
+        slots.set(order.get(48), p0.get(12));
+        slots.set(order.get(52), p0.get(13));
+        for (int seat = 1; seat <= 3; seat++) slots.set(order.get(48 + seat), stock.removeFirst());
+        // Seat 0 draws 5s at 56, then draws 7s at 105 as the concealed-kong replacement before wall exhaustion.
+        for (int slot = 53; slot < 108; slot++) {
+            if (slot == 56) slots.set(order.get(slot), s5);
+            else if (slot == 105) slots.set(order.get(slot), s7);
+            else slots.set(order.get(slot), stock.removeFirst());
+        }
+        var riggedOpening = new SichuanWall.State(slots, opening.dealer(), opening.die1(), opening.die2(), 0, rules.eastWestLongWall());
+        var legacyGame = SichuanGame.replayHand(rules, List.of(), riggedOpening, true);
+        var recorder = new SichuanReplayRecorder(legacyGame);
+        for (int seat = 0; seat < 4; seat++) {
+            var actions = legacyGame.actions(seat);
+            int idx = -1;
+            for (int i = 0; i < actions.size(); i++) {
+                var a = actions.get(i);
+                if (a.suit() == 2) { idx = i; break; }
+            }
+            var before = legacyGame.save();
+            assertTrue(legacyGame.act(seat, legacyGame.decision(), idx));
+            recorder.accepted(before, seat, actions, idx, legacyGame);
+        }
+        boolean konged = false;
+        while (!legacyGame.ended()) {
+            boolean acted = false;
+            for (int seat = 0; seat < 4; seat++) {
+                var actions = legacyGame.actions(seat);
+                if (actions.isEmpty()) continue;
+                int idx = -1;
+                if (legacyGame.phase() == SichuanGame.Phase.REACTION) {
+                    for (int i = 0; i < actions.size(); i++) if (actions.get(i).type() == PASS) { idx = i; break; }
+                } else if (seat == 0 && !konged && legacyGame.save().wall().cursor() >= 104) {
+                    for (int i = 0; i < actions.size(); i++) {
+                        var a = actions.get(i);
+                        if (a.type() == CONCEALED_KONG && Tile.kind(a.tiles().getFirst()) == Tile.parseKind("4p")) {
+                            idx = i; konged = true; break;
+                        }
+                    }
+                }
+                if (idx < 0) {
+                    int drawn = legacyGame.save().players().get(seat).drawn();
+                    for (int i = 0; i < actions.size(); i++) {
+                        var a = actions.get(i);
+                        if (a.type() == DRAW) { idx = i; break; }
+                        if (a.type() == DISCARD && (seat != 0 || konged && a.tiles().contains(s5)
+                            || (!konged && a.tiles().contains(drawn) && drawn != s5))) {
+                            idx = i; break;
+                        }
+                    }
+                }
+                if (idx < 0) {
+                    for (int i = 0; i < actions.size(); i++) if (actions.get(i).type() == DISCARD) { idx = i; break; }
+                }
+                var before = legacyGame.save();
+                assertTrue(legacyGame.act(seat, legacyGame.decision(), idx));
+                recorder.accepted(before, seat, actions, idx, legacyGame);
+                acted = true;
+                break;
+            }
+            assertTrue(acted);
+        }
+        assertTrue(konged);
+        assertEquals(SichuanSettlement.DrawStatus.ACTIVE_FLOWER_PIG, legacyGame.result().drawStatus().get(0));
+        var recordedHand = recorder.finish(legacyGame);
+        var players = java.util.stream.IntStream.range(0, 4)
+            .mapToObj(i -> new ReplayMatch.Participant(new java.util.UUID(50, i + 1), "P" + i, false)).toList();
+        var match = new ReplayMatch(new java.util.UUID(51, 1), new java.util.UUID(52, 1), 1, 2,
+            players, MahjongVariant.SICHUAN, false, new SichuanReplay(rules, List.of(recordedHand)));
+        var timeline = SichuanReplayPlayback.timeline(match, 0);
+        assertEquals(recordedHand.result(), timeline.frames().getLast().state().result());
+    }
+
     private static SichuanGame position(int[] suits, boolean exhausted, String... hands) {
         var stock = new ArrayList<>(Tile.sichuanSet());
         var selected = new ArrayList<ArrayList<Integer>>();

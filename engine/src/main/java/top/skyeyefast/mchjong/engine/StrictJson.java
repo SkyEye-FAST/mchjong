@@ -104,6 +104,8 @@ public final class StrictJson {
     @VariantApi
     public static void requireFields(JsonElement value, Type type) {
         if (type == RiichiSession.State.class && value.isJsonObject()) TableSessionCodec.restoreLegacyFields(value);
+        if (type == McrGameState.class && value.isJsonObject() && !value.getAsJsonObject().has("openingSeed"))
+            value.getAsJsonObject().addProperty("openingSeed", 0L);
         if (value.isJsonNull()) {
             if (type instanceof Class<?> field && field.isPrimitive()) throw new JsonParseException("Null primitive");
             return;
@@ -166,6 +168,24 @@ public final class StrictJson {
         } else if (keyType instanceof Class<?> enumType && enumType.isEnum()) {
             if (Arrays.stream(enumType.getEnumConstants()).noneMatch(constant -> ((Enum<?>) constant).name().equals(key)))
                 throw new JsonParseException("Unknown enum map key: " + key);
+        } else if (keyType == Integer.class) {
+            try { Integer.parseInt(key); } catch (NumberFormatException invalid) { throw new JsonParseException("Invalid integer map key", invalid); }
+        } else if (keyType == Long.class) {
+            try { Long.parseLong(key); } catch (NumberFormatException invalid) { throw new JsonParseException("Invalid long map key", invalid); }
+        } else if (keyType == Short.class) {
+            try { Short.parseShort(key); } catch (NumberFormatException invalid) { throw new JsonParseException("Invalid short map key", invalid); }
+        } else if (keyType == Byte.class) {
+            try { Byte.parseByte(key); } catch (NumberFormatException invalid) { throw new JsonParseException("Invalid byte map key", invalid); }
+        } else if (keyType == Double.class) {
+            try {
+                if (!Double.isFinite(Double.parseDouble(key))) throw new JsonParseException("Non-finite double map key");
+            } catch (NumberFormatException invalid) { throw new JsonParseException("Invalid double map key", invalid); }
+        } else if (keyType == Float.class) {
+            try {
+                if (!Float.isFinite(Float.parseFloat(key))) throw new JsonParseException("Non-finite float map key");
+            } catch (NumberFormatException invalid) { throw new JsonParseException("Invalid float map key", invalid); }
+        } else if (keyType == Boolean.class) {
+            if (!"true".equals(key) && !"false".equals(key)) throw new JsonParseException("Invalid boolean map key");
         } else if (keyType != String.class) {
             throw new JsonParseException("Unsupported map key type");
         }

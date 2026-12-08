@@ -9,6 +9,9 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -24,6 +27,11 @@ import top.skyeyefast.mchjong.replay.ReplayStore;
 
 public final class ClientReplays {
     private static final ChunkedTransfer TRANSFER = new ChunkedTransfer();
+    private static final ExecutorService LOCAL_SCANNER = Executors.newSingleThreadExecutor(task -> {
+        var thread = new Thread(task, "MChjong local replays");
+        thread.setDaemon(true);
+        return thread;
+    });
     private static Object connection;
     private ClientReplays() {}
 
@@ -105,28 +113,24 @@ public final class ClientReplays {
         return Minecraft.getInstance().gameDirectory.toPath().resolve("replays/mchjong");
     }
 
-    public static LocalCatalog listLocal(String search, boolean oldestFirst,
-                                         String variant, ReplayMatch.CompletionFilter completion) {
+    public static CompletableFuture<LocalCatalog> scanLocalAsync() {
+        return CompletableFuture.supplyAsync(ClientReplays::scanLocal, LOCAL_SCANNER);
+    }
+
+    public static LocalCatalog scanLocal() {
         Path dir = exportDirectory();
         if (!Files.isDirectory(dir)) return new LocalCatalog(List.of(), 0);
-        String query = search == null ? "" : search.strip().toLowerCase(Locale.ROOT);
-        String variantFilter = variant == null ? "" : variant.strip().toLowerCase(Locale.ROOT);
         var found = new ArrayList<LocalMatch>();
         int skipped = 0;
-        int scanned = 0;
         try (var files = Files.newDirectoryStream(dir, "*.json")) {
             for (Path file : files) {
-                if (!Files.isRegularFile(file) || ++scanned > 500) break;
+                if (!Files.isRegularFile(file)) continue;
+                if (file.getFileName().toString().endsWith(".tenhou.json")) {
+                    skipped++;
+                    continue;
+                }
                 try {
-                    ReplayMatch match = loadLocal(file);
-                    ReplayMatch.Header header = match.header();
-                    if (!variantFilter.isEmpty() && !header.variant().key().equals(variantFilter)) continue;
-                    if (completion == ReplayMatch.CompletionFilter.FINISHED && !header.complete()) continue;
-                    if (completion == ReplayMatch.CompletionFilter.ONGOING && header.complete()) continue;
-                    if (query.isEmpty()
-                        || header.id().toString().contains(query)
-                        || header.names().stream().anyMatch(name -> name.toLowerCase(Locale.ROOT).contains(query)))
-                        found.add(new LocalMatch(file, header));
+                    found.add(new LocalMatch(file, readLocalHeader(file)));
                 } catch (IOException | RuntimeException ignored) {
                     skipped++;
                 }
@@ -134,10 +138,46 @@ public final class ClientReplays {
         } catch (IOException failure) {
             LoggerFactory.getLogger("mchjong").warn("Cannot list local replays in {}", dir, failure);
         }
+        return new LocalCatalog(List.copyOf(found), skipped);
+    }
+
+    public static LocalCatalog filterLocal(LocalCatalog catalog, String search, boolean oldestFirst,
+                                           String variant, ReplayMatch.CompletionFilter completion) {
+        String query = search == null ? "" : search.strip().toLowerCase(Locale.ROOT);
+        String variantFilter = variant == null ? "" : variant.strip().toLowerCase(Locale.ROOT);
+        var filtered = new ArrayList<LocalMatch>();
+        for (var entry : catalog.matches()) {
+            ReplayMatch.Header header = entry.header();
+            if (!variantFilter.isEmpty() && !header.variant().key().equals(variantFilter)) continue;
+            if (completion == ReplayMatch.CompletionFilter.FINISHED && !header.complete()) continue;
+            if (completion == ReplayMatch.CompletionFilter.ONGOING && header.complete()) continue;
+            if (query.isEmpty()
+                || header.id().toString().contains(query)
+                || header.names().stream().anyMatch(name -> name.toLowerCase(Locale.ROOT).contains(query)))
+                filtered.add(entry);
+        }
         Comparator<LocalMatch> order = Comparator.comparingLong(entry -> entry.header().updatedAt());
         if (!oldestFirst) order = order.reversed();
-        found.sort(order.thenComparing(entry -> entry.header().id()));
-        return new LocalCatalog(List.copyOf(found), skipped);
+        filtered.sort(order.thenComparing(entry -> entry.header().id()));
+        return new LocalCatalog(List.copyOf(filtered), catalog.skipped());
+    }
+
+    public static LocalCatalog listLocal(String search, boolean oldestFirst,
+                                         String variant, ReplayMatch.CompletionFilter completion) {
+        return filterLocal(scanLocal(), search, oldestFirst, variant, completion);
+    }
+
+    private static ReplayMatch.Header readLocalHeader(Path file) throws IOException {
+        if (!Files.isRegularFile(file) || Files.size(file) > ReplayStore.MAX_BYTES)
+            throw new IOException("Invalid replay file size");
+        String text = Files.readString(file, StandardCharsets.UTF_8);
+        try {
+            ReplayMatch match = ReplayCodec.decode(text, ReplayMatch.class);
+            if (match == null || match.handCount() == 0) throw new IOException("Empty replay");
+            return match.header();
+        } catch (RuntimeException invalid) {
+            throw new IOException("Invalid native replay", invalid);
+        }
     }
 
     public static ReplayMatch loadLocal(Path file) throws IOException {
@@ -155,8 +195,9 @@ public final class ClientReplays {
     }
 
     public static Path export(ReplayMatch match) throws IOException {
-        Path path = exportDirectory().resolve(match.id() + ".json");
-        String json = TenhouReplay.supports(match) ? TableNetworking.JSON.toJson(TenhouReplay.export(match)) : ReplayCodec.encode(match);
+        boolean tenhou = TenhouReplay.supports(match);
+        Path path = exportDirectory().resolve(match.id() + (tenhou ? ".tenhou.json" : ".json"));
+        String json = tenhou ? TableNetworking.JSON.toJson(TenhouReplay.export(match)) : ReplayCodec.encode(match);
         ReplayStore.atomicWrite(path, json.getBytes(StandardCharsets.UTF_8));
         return path.toAbsolutePath();
     }

@@ -30,14 +30,16 @@ import top.skyeyefast.mchjong.network.PresetRequestPayload;
 public final class TileFacePresets {
     public record Definition(Identifier atlas, Identifier glyphs) {}
     private static Map<TileFacePreset, Definition> definitions = Map.of();
+    private static Map<TileFacePreset, Definition> builtin = Map.of();
     private static Map<TileFacePreset, Definition> local = Map.of();
     private static Map<TileFacePreset, String> localNames = Map.of();
     private static Map<TileFacePreset, Definition> server = Map.of();
     private static Map<TileFacePreset, String> serverNames = Map.of();
+    private static Set<Identifier> builtinTextures = Set.of();
     private static Set<Identifier> serverTextures = Set.of();
     private static Set<Identifier> localTextures = Set.of();
     private static List<TileFacePreset> choices = List.of();
-    private static top.skyeyefast.mchjong.config.PresetDirectory monitor;
+    private static final Map<Kind, top.skyeyefast.mchjong.config.PresetDirectory> MONITORS = new EnumMap<>(Kind.class);
     private static int ticks;
     private static net.minecraft.client.multiplayer.ClientPacketListener connection;
     private static final Map<Kind, String> installed = new EnumMap<>(Kind.class);
@@ -59,18 +61,14 @@ public final class TileFacePresets {
             : net.minecraft.network.chat.Component.literal(name);
     }
     public static boolean dynamicTexture(Identifier texture) {
-        return serverTextures.contains(texture) || localTextures.contains(texture);
+        return builtinTextures.contains(texture) || serverTextures.contains(texture) || localTextures.contains(texture);
     }
     public static Definition definition(TileFacePreset preset) {
         return definitions.getOrDefault(preset, definitions.getOrDefault(TileFacePreset.KANSAI, MISSING));
     }
 
     public static void reload(ResourceManager resources) {
-        try {
-            monitor = new top.skyeyefast.mchjong.config.PresetDirectory(
-                Minecraft.getInstance().gameDirectory.toPath().resolve("config/mchjong/presets"));
-        } catch (IOException failure) { com.mojang.logging.LogUtils.getLogger().error("Cannot watch local presets", failure); }
-        var loaded = new java.util.HashMap<TileFacePreset, Definition>();
+        var loaded = new HashMap<TileFacePreset, Definition>();
         var dynamic = new HashSet<Identifier>();
         resources.listResources("tile_face_presets", path -> path.getPath().endsWith(".json")).forEach((path, resource) -> {
             try (var reader = resource.openAsReader()) {
@@ -85,55 +83,111 @@ public final class TileFacePresets {
                 com.mojang.logging.LogUtils.getLogger().error("Cannot load tile face preset {}", path, error);
             }
         });
-        var names = new HashMap<TileFacePreset, String>();
-        var composed = new HashMap<TileFacePreset, TileFaceImages.Pair>();
-        try {
-            var root = Minecraft.getInstance().gameDirectory.toPath().resolve("config/mchjong/presets");
-            var archives = PresetArchives.loadDirectory(root.resolve("faces"), PresetArchives.Kind.FACE);
-            for (var entry : archives.faces().entrySet())
-                composed.put(entry.getKey(), TileFaceImages.compose(entry.getValue().tiles(), true));
-            for (var entry : archives.faces().entrySet()) {
-                loaded.put(entry.getKey(), register(entry.getKey(), composed.remove(entry.getKey()), "local_faces", dynamic));
-                names.put(entry.getKey(), entry.getValue().name());
+        for (var old : builtinTextures) if (!dynamic.contains(old)) Minecraft.getInstance().getTextureManager().release(old);
+        builtinTextures = Set.copyOf(dynamic);
+        builtin = Map.copyOf(loaded);
+
+        Path root = presetsRoot();
+        for (Kind kind : Kind.values()) {
+            try {
+                MONITORS.put(kind, new top.skyeyefast.mchjong.config.PresetDirectory(root, kind));
+            } catch (IOException failure) {
+                MONITORS.remove(kind);
+                com.mojang.logging.LogUtils.getLogger().error("Cannot watch local {} presets", kind, failure);
             }
-        } catch (IOException | RuntimeException failure) {
-            for (var pair : composed.values()) { pair.atlas().close(); pair.glyphs().close(); }
-            for (var id : localNames.keySet()) loaded.put(id, local.get(id));
-            names.putAll(localNames);
-            dynamic.addAll(localTextures);
-            com.mojang.logging.LogUtils.getLogger().error("Cannot load local tile face presets", failure);
+            if (reloadLocal(kind)) {
+                var monitor = MONITORS.get(kind);
+                if (monitor != null) monitor.markApplied();
+            }
         }
-        try {
-            var root = Minecraft.getInstance().gameDirectory.toPath().resolve("config/mchjong/presets/backs");
-            TileBackPresets.installLocal(PresetArchives.loadDirectory(root, PresetArchives.Kind.BACK).backs());
-        } catch (IOException | RuntimeException failure) {
-            com.mojang.logging.LogUtils.getLogger().error("Cannot load local tile back presets", failure);
-        }
-        try {
-            var root = Minecraft.getInstance().gameDirectory.toPath().resolve("config/mchjong/presets/sticks");
-            RiichiStickPresets.installLocal(PresetArchives.loadDirectory(root, PresetArchives.Kind.STICK).sticks());
-        } catch (IOException | RuntimeException failure) {
-            com.mojang.logging.LogUtils.getLogger().error("Cannot load local riichi stick presets", failure);
-        }
-        try {
-            var root = Minecraft.getInstance().gameDirectory.toPath().resolve("config/mchjong/presets/voices");
-            VoicePresets.installLocal(PresetArchives.loadDirectory(root, PresetArchives.Kind.VOICE).voices());
-        } catch (IOException | RuntimeException failure) {
-            com.mojang.logging.LogUtils.getLogger().error("Cannot load local voice presets", failure);
-        }
-        for (var old : localTextures) if (!dynamic.contains(old)) Minecraft.getInstance().getTextureManager().release(old);
-        localTextures = Set.copyOf(dynamic);
-        local = Map.copyOf(loaded);
-        localNames = Map.copyOf(names);
         update();
+    }
+
+    private static Path presetsRoot() {
+        return Minecraft.getInstance().gameDirectory.toPath().resolve("config/mchjong/presets");
+    }
+
+    private static boolean reloadLocal(Kind kind) {
+        Path directory = presetsRoot().resolve(kind.directory());
+        return switch (kind) {
+            case FACE -> {
+                var loaded = new HashMap<TileFacePreset, Definition>();
+                var names = new HashMap<TileFacePreset, String>();
+                var dynamic = new HashSet<Identifier>();
+                var composed = new HashMap<TileFacePreset, TileFaceImages.Pair>();
+                try {
+                    var archives = PresetArchives.loadDirectory(directory, Kind.FACE);
+                    for (var entry : archives.faces().entrySet())
+                        composed.put(entry.getKey(), TileFaceImages.compose(entry.getValue().tiles(), true));
+                    for (var entry : archives.faces().entrySet()) {
+                        loaded.put(entry.getKey(), register(entry.getKey(), composed.remove(entry.getKey()), "local_faces", dynamic));
+                        names.put(entry.getKey(), entry.getValue().name());
+                    }
+                    for (var old : localTextures) if (!dynamic.contains(old)) Minecraft.getInstance().getTextureManager().release(old);
+                    localTextures = Set.copyOf(dynamic);
+                    local = Map.copyOf(loaded);
+                    localNames = Map.copyOf(names);
+                    update();
+                    yield true;
+                } catch (IOException | RuntimeException failure) {
+                    for (var pair : composed.values()) { pair.atlas().close(); pair.glyphs().close(); }
+                    com.mojang.logging.LogUtils.getLogger().error("Cannot load local tile face presets", failure);
+                    yield false;
+                }
+            }
+            case BACK -> {
+                try {
+                    TileBackPresets.installLocal(PresetArchives.loadDirectory(directory, Kind.BACK).backs());
+                    yield true;
+                } catch (IOException | RuntimeException failure) {
+                    com.mojang.logging.LogUtils.getLogger().error("Cannot load local tile back presets", failure);
+                    yield false;
+                }
+            }
+            case STICK -> {
+                try {
+                    RiichiStickPresets.installLocal(PresetArchives.loadDirectory(directory, Kind.STICK).sticks());
+                    yield true;
+                } catch (IOException | RuntimeException failure) {
+                    com.mojang.logging.LogUtils.getLogger().error("Cannot load local riichi stick presets", failure);
+                    yield false;
+                }
+            }
+            case VOICE -> {
+                try {
+                    VoicePresets.installLocal(PresetArchives.loadDirectory(directory, Kind.VOICE).voices());
+                    yield true;
+                } catch (IOException | RuntimeException failure) {
+                    com.mojang.logging.LogUtils.getLogger().error("Cannot load local voice presets", failure);
+                    yield false;
+                }
+            }
+        };
     }
 
     public static void tick() {
         if (connection != null && connection != Minecraft.getInstance().getConnection()) clearServer();
-        if (++ticks % 20 != 0 || monitor == null || Minecraft.getInstance().getOverlay() != null) return;
-        try {
-            if (monitor.changed()) reload(Minecraft.getInstance().getResourceManager());
-        } catch (IOException failure) { com.mojang.logging.LogUtils.getLogger().error("Cannot inspect local presets", failure); }
+        if (++ticks % 20 != 0 || Minecraft.getInstance().getOverlay() != null) return;
+        Path root = presetsRoot();
+        for (Kind kind : Kind.values()) {
+            var monitor = MONITORS.get(kind);
+            if (monitor == null) {
+                try {
+                    monitor = new top.skyeyefast.mchjong.config.PresetDirectory(root, kind);
+                    MONITORS.put(kind, monitor);
+                } catch (IOException failure) {
+                    com.mojang.logging.LogUtils.getLogger().error("Cannot watch local {} presets", kind, failure);
+                    continue;
+                }
+                if (reloadLocal(kind)) monitor.markApplied();
+                continue;
+            }
+            try {
+                if (monitor.changed() && reloadLocal(kind)) monitor.markApplied();
+            } catch (IOException failure) {
+                com.mojang.logging.LogUtils.getLogger().error("Cannot inspect local {} presets", kind, failure);
+            }
+        }
     }
 
     public static void receive(PresetManifestPayload payload) {
@@ -297,7 +351,8 @@ public final class TileFacePresets {
 
     private static void update() {
         PresetSource.changed();
-        var merged = new HashMap<>(local);
+        var merged = new HashMap<>(builtin);
+        merged.putAll(local);
         merged.putAll(server);
         definitions = Map.copyOf(merged);
         choices = merged.keySet().stream().sorted(java.util.Comparator

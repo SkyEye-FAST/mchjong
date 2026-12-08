@@ -65,8 +65,12 @@ public class MahjongButton extends Button {
         refreshTooltip();
     }
 
+    Tooltip activeTooltip() {
+        return tooltipSet ? explicitTooltip : captionFits ? null : labelTooltip;
+    }
+
     private void refreshTooltip() {
-        super.setTooltip(tooltipSet ? explicitTooltip : captionFits ? null : labelTooltip);
+        super.setTooltip(activeTooltip());
     }
 
     /** Makes this button one of a group of choices; the chosen one is turned face up. */

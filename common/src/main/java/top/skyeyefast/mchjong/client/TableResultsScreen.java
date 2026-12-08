@@ -217,17 +217,40 @@ public abstract class TableResultsScreen extends Screen {
             g.nextStratum();
             TableExitControls.renderVote(g, font, p.room(), c.width(), c.height(), s);
             super.extractRenderState(g, mx, my, partial);
+            c.fixWidgetTooltip(g, this, mouseX, mouseY, mx, my, 1);
             if (results == null) renderOverlay(g, p, mx, my, c.width(), c.height(), s);
         } finally { c.end(g); }
     }
     private boolean overInformation(double x, double y) {
         return informationBounds.stream().anyMatch(r -> x >= r.left() && x < r.right() && y >= r.top() && y < r.bottom());
     }
+    private boolean canToggleView() {
+        var p = snapshot();
+        return p != null && p.room().exitVote() == null;
+    }
+    @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        if (super.keyPressed(event)) return true;
+        if (TableKeyMappings.matches(TableKeyMappings.TOGGLE_VIEW, event) && canToggleView()) {
+            toggleView();
+            return true;
+        }
+        return false;
+    }
     @Override public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
         double x = event.x(), y = event.y(); int button = event.button();
-        if (!canvas().contains(x, y)) return false;
+        if (!canvas().contains(x, y)) {
+            if (TableKeyMappings.matchesMouse(TableKeyMappings.TOGGLE_VIEW, event) && canToggleView()) {
+                toggleView();
+                return true;
+            }
+            return false;
+        }
         double lx = canvas().localX(x), ly = canvas().localY(y);
         if (super.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(lx, ly, event.buttonInfo()), doubleClick)) return true;
+        if (TableKeyMappings.matchesMouse(TableKeyMappings.TOGGLE_VIEW, event) && canToggleView()) {
+            toggleView();
+            return true;
+        }
         if (button == 1 && camera.cameraEnabled()) { camera.startDrag(); return true; }
         if (button == 0 && results == null && !overInformation(lx, ly)) {
             var p = snapshot();

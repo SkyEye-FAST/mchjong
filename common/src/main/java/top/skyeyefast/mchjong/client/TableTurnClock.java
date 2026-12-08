@@ -13,11 +13,14 @@ import top.skyeyefast.mchjong.engine.TimeControl;
 final class TableTurnClock extends AbstractWidget {
     private TimeControl.Clock clock = new TimeControl.Clock(0, 0, false);
     private float scale = 1;
+    private Tooltip currentTooltip;
 
     TableTurnClock() {
         super(0, 0, 96, 24, Component.empty());
         visible = false;
     }
+
+    Tooltip activeTooltip() { return currentTooltip; }
 
     void update(TimeControl.Clock clock, int right, int bottom, float scale) {
         this.clock = clock;
@@ -33,7 +36,7 @@ final class TableTurnClock extends AbstractWidget {
         Component label = Component.translatable("ui.mchjong.clock", clock.moveSeconds(), clock.reserveSeconds());
         if (!label.equals(getMessage())) {
             setMessage(label);
-            setTooltip(Tooltip.create(label));
+            setTooltip(currentTooltip = Tooltip.create(label));
         }
     }
 

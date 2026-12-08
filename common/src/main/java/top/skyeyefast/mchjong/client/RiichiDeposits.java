@@ -42,7 +42,7 @@ public final class RiichiDeposits {
             var id = stick.seat() == view.viewerSeat() ? TableSettings.get().riichiStickPreset
                 : RiichiStickPresets.forPlayer(view.seats().get(stick.seat()).name());
             var block = RiichiStickPresets.block(id);
-            boolean bamboo = block == Blocks.BAMBOO, chain = RiichiStickPresets.COPPER_CHAIN.equals(id);
+            boolean bamboo = block == Blocks.BAMBOO, chain = RiichiStickPresets.isCopperChain(id);
             var preset = RiichiStickPresets.definition(id);
             float length = preset == null ? 1 : preset.length() / RiichiStickPresets.DEFAULT_LENGTH;
             float width = preset == null ? 1 : preset.width() / RiichiStickPresets.DEFAULT_WIDTH;
