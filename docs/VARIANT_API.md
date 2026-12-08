@@ -104,6 +104,52 @@ do not read them during initialization, for example through
 `MahjongVariant.values()`. MChjong's own variants come first, followed by other
 mods' variants in order of their fully qualified module class names.
 
+### Minimal skeleton
+
+Place your module classes outside `top.skyeyefast.mchjong`, declare the identity
+once on the shared engine definition, and wire common and client registries
+from separate `ServiceLoader` entry points:
+
+```java
+package com.example.river;
+
+import top.skyeyefast.mchjong.engine.MahjongVariant;
+import top.skyeyefast.mchjong.engine.VariantDefinitions;
+import top.skyeyefast.mchjong.network.TablePayloadVariants;
+import top.skyeyefast.mchjong.variant.VariantModule;
+
+public final class RiverVariantModule implements VariantModule {
+    public static final MahjongVariant VARIANT = MahjongVariant.declare("EXAMPLEMOD_RIVER");
+
+    @Override
+    public void register() {
+        VariantDefinitions.register(new RiverVariantDefinition());
+        TablePayloadVariants.register(VARIANT, new RiverTablePayloads());
+    }
+}
+```
+
+```java
+package com.example.river.client;
+
+import top.skyeyefast.mchjong.client.ClientVariantDefinitions;
+import top.skyeyefast.mchjong.client.ClientVariantModule;
+
+public final class RiverClientModule implements ClientVariantModule {
+    @Override
+    public void register() {
+        ClientVariantDefinitions.register(new RiverClientDefinition());
+    }
+}
+```
+
+Register `com.example.river.RiverVariantModule` in
+`META-INF/services/top.skyeyefast.mchjong.variant.VariantModule` and
+`com.example.river.client.RiverClientModule` in
+`META-INF/services/top.skyeyefast.mchjong.client.ClientVariantModule`, then
+implement `VariantDefinition`, `TablePayloadVariants.Variant` and
+`ClientVariantDefinition` (or `ChineseClientDefinition` for Chinese-style tables).
+
 ## Language strings
 
 Ship your translations in your own mod's language files. MChjong's shared screens

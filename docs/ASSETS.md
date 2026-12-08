@@ -128,7 +128,8 @@ riichi-stick preset in Personal Presets. The dimensions control its model, while
 ### Voice recordings
 
 Action-recording names include `riichi`, `double_riichi`, `chi`, `pon`, `kan`, `nuki`,
-`ron`, `tsumo`, `draw_end` and `match_end`. Settlement recordings use names such
+`ron`, `tsumo`, `draw_end` and `match_end`. Call, win, draw and match-end
+callouts play in both Riichi mahjong and the five Chinese mahjong variants. Settlement recordings use names such
 as `yaku.riichi` and `score.mangan`. Counted bonus recordings use `yaku.dora`,
 `yaku.dora_2` through `yaku.dora_12`, and `yaku.dora_many` for thirteen or more dora tiles.
 Append `.ogg` to each recording name: for example, use `voices/ron.ogg` for the

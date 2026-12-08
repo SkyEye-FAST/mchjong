@@ -173,7 +173,7 @@ class ServerIntegrationTest {
             RiichiSession game = startedGame();
             var payload = new RiichiViewPayload(BlockPos.ZERO, TableNetworking.JSON.toJson(game.view(null)), false, true, false, 63,
                 game.roomView(null), game.roomSettings(),
-                new top.skyeyefast.mchjong.world.BotServiceState(null, java.util.Arrays.asList(null, null, null, null)),
+                new top.skyeyefast.mchjong.world.BotServiceState(null, java.util.Arrays.asList(null, null, null, null), false, false),
                 top.skyeyefast.mchjong.world.WorldSettings.Policy.DEFAULT, top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI);
             RiichiViewPayload.CODEC.encode(buffer, payload);
             assertEquals(payload, RiichiViewPayload.CODEC.decode(buffer));

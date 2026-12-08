@@ -52,7 +52,8 @@ back color and design in a single mahjong box. The table selects the tiles it
 needs and leaves spare tiles in storage; two incomplete boxes cannot supply one set.
 
 To make a new set, use a stonecutter to produce blank tiles. Open a held mahjong
-box, put exactly 136 or 144 matching blank tiles into its tile slots, and insert
+box, insert matching blank tiles manually or with Fill Tiles into the 45 tile slots
+(136 or 144 tiles for a complete set), and insert
 Mahjong Dye into the dye slot. Choose a face preset and select Apply. Printing
 produces ordinary fives; use Red Dora Dye on individual fives when your chosen
 Riichi mahjong preset requires red fives. Undo Dye reverses that conversion,
@@ -79,6 +80,8 @@ provide three-player presets. Sichuan mahjong offers MIL SBR 2025 and
 T/TFMJ 01-2024 presets, while Taiwanese mahjong offers Pocket and Southern presets.
 
 Edit match settings in the rule editor and select Apply Rules to save them.
+Riichi, Sichuan, Taiwanese and Hong Kong room rule editors also support saving and
+loading local room rule templates.
 Wait for confirmation before continuing; Cancel discards edits that have not
 been submitted. Invite other players or fill empty seats with computer opponents.
 Once the roster is complete, start seat assignment. Each human player must occupy
@@ -88,17 +91,20 @@ the assigned stool and select Ready.
 
 On ordinary mahjong tables, use the highlighted tiles and dice to shuffle the
 tiles, build the walls, deal the starting hands and draw tiles. Automatic mahjong
-tables perform these steps themselves. During play, click a tile in your hand to
-discard it and use the action buttons for calls and win declarations. At an
+tables perform these steps themselves. During play, click a tile in your hand (or
+select one with the left and right arrow keys and press Enter) to discard it, use
+the action buttons (or X to pass) for calls and win declarations, and turn off Auto
+Sort to drag hand tiles into a custom order. At an
 ordinary mahjong table, transfer physical point sticks or scoring cards through
 the side drawers after each hand, using the result screen's point changes as the
-payment reference. Each player who pays with scoring cards starts with 500 points
+payment reference (or the drawer's Pay Exact helper when exact denominations are
+available). Each player who pays with scoring cards starts with 500 points
 in cards and one reserve debt card. The drawer reference is 500 plus the game
 score. A debt card counts as -500 points outside the reserve slot. Players settle
 by hand; the server does not move or verify payments. When the match ends,
 drawers return to their starting contents.
 
-The view button switches between seated and immersive play. In seated view,
+The view button (default key `V`) switches between seated and immersive play; optional key bindings for Auto Win, No Calls and Auto Discard can also be configured in Minecraft's controls menu. In seated view,
 drag with the right mouse button to adjust the camera and scroll the mouse
 wheel to change its distance. Personal Settings lets you choose single- or
 double-click discards and adjust your display and audio preferences.
@@ -219,7 +225,10 @@ to false.
 ## Replays
 
 Open Replays at the table or run `/mchjong replays` to browse matches in which
-you participated. Select a match, then use the hand selector, timeline and
+you participated, filter by variant or completion status, or switch to local mode
+to open native JSON exports saved under `<game directory>/replays/mchjong/`.
+Select a match, then use the hand selector, timeline, keyboard shortcuts
+(`Space`, arrow keys, `[` and `]`), tile-face preset selector and
 viewpoint control to review its completed hands. Spectators cannot retrieve
 another player's replay, and opening a replay does not pause a live match.
 
