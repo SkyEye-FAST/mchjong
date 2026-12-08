@@ -23,6 +23,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.LoggerFactory;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
+import top.skyeyefast.mchjong.engine.ReplayCodec;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
 import top.skyeyefast.mchjong.engine.TableSession;
 import top.skyeyefast.mchjong.engine.stats.MatchSummary;
@@ -80,10 +81,12 @@ final class StatisticsPersistence {
     }
 
     private final Path queue;
+    private final Path replayQueue;
     private final Gson json;
     private final StatisticsStore store;
     private final StatisticsIndex index;
     private final StatisticsImport backfill;
+    private final ReplayStore replayStore;
     private final Executor server;
     private final Executor worker;
 
@@ -92,6 +95,7 @@ final class StatisticsPersistence {
     private final Set<UUID> oversized = new HashSet<>();
     // Journal reads, replacement and conditional deletion share a lock. Player writes run outside it.
     private final Map<UUID, Progress> journal = new HashMap<>();
+    private final Object replayJournal = new Object();
     private final Set<Path> failed = new HashSet<>();
     private final Map<Path, FileTime> unavailable = new HashMap<>();
     private boolean initialized;
@@ -99,24 +103,72 @@ final class StatisticsPersistence {
     private volatile boolean stopped;
 
     StatisticsPersistence(Path data, Gson json, StatisticsStore store, StatisticsIndex index, Executor server) {
-        this(data, json, store, index, server, Runnable::run);
+        this(data, json, store, index, server, Runnable::run, new ReplayStore(data.resolve("replays")));
     }
 
     StatisticsPersistence(Path data, Gson json, StatisticsStore store, StatisticsIndex index,
                           Executor server, Executor worker) {
+        this(data, json, store, index, server, worker, null);
+    }
+
+    StatisticsPersistence(Path data, Gson json, StatisticsStore store, StatisticsIndex index,
+                          Executor server, Executor worker, ReplayStore replayStore) {
         queue = data.resolve("statistics-pending");
+        replayQueue = data.resolve("replays-pending");
         this.json = json;
         this.store = store;
         this.index = index;
         this.server = server;
         this.worker = worker;
+        this.replayStore = replayStore;
         backfill = new StatisticsImport(store, data);
     }
 
     void stop() { stopped = true; }
 
     void retainOnRemoval(TableSession game) {
+        retainOnRemoval(game, null);
+    }
+
+    void retainOnRemoval(TableSession game, ReplayStore replays) {
         retain(game, true);
+        if (replays == null) return;
+        var pending = game.pendingReplays();
+        if (pending.isEmpty()) return;
+        var submitted = tables.get(game);
+        for (var match : pending) {
+            if (match.handCount() == 0 || match.participants().stream().allMatch(ReplayMatch.Participant::bot)
+                || oversized.contains(match.id())) continue;
+            var submission = submitted == null ? null : submitted.get(match.id());
+            if (submission != null && submission.match == match && submission.replaySaved) continue;
+            try {
+                journalReplay(match);
+            } catch (IOException | RuntimeException failure) {
+                LOGGER.error("Cannot journal mahjong replay during table removal for match {}", match.id(), failure);
+            }
+        }
+    }
+
+    private void journalReplay(ReplayMatch match) throws IOException {
+        byte[] contents = ReplayCodec.encode(match).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        if (contents.length > ReplayStore.MAX_BYTES) {
+            oversized.add(match.id());
+            LOGGER.warn("Cannot journal oversized mahjong replay {} during table removal", match.id());
+            return;
+        }
+        Revision revision = new Revision(match.handCount(), match.complete(), match.updatedAt());
+        Path file = replayQueue.resolve(match.id() + ".json");
+        synchronized (replayJournal) {
+            if (Files.isRegularFile(file)) {
+                try {
+                    ReplayMatch existing = ReplayCodec.decode(Files.readString(file), ReplayMatch.class);
+                    if (existing != null && existing.id().equals(match.id())
+                        && new Revision(existing.handCount(), existing.complete(), existing.updatedAt()).compareTo(revision) >= 0)
+                        return;
+                } catch (IOException | RuntimeException ignored) {}
+            }
+            ReplayStore.atomicWrite(file, contents);
+        }
     }
 
     static void logRemovalFailure(ReplayMatch match, Exception failure) {
@@ -238,7 +290,7 @@ final class StatisticsPersistence {
     }
 
     void cleanTemporaries(Path data) {
-        for (var directory : List.of(data.resolve("statistics"), queue)) {
+        for (var directory : List.of(data.resolve("statistics"), queue, replayQueue)) {
             if (Files.notExists(directory)) continue;
             try (var files = Files.newDirectoryStream(directory, ".mchjong-*.tmp")) {
                 for (var file : files) if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS))
@@ -269,6 +321,11 @@ final class StatisticsPersistence {
     }
 
     void drain() {
+        drainPendingStatistics();
+        drainPendingReplays();
+    }
+
+    private void drainPendingStatistics() {
         if (stopped || Files.notExists(queue)) return;
         var seen = new HashSet<Path>();
         var pending = new ArrayList<PendingWork>();
@@ -297,7 +354,7 @@ final class StatisticsPersistence {
             return;
         }
         failed.remove(queue);
-        unavailable.keySet().retainAll(seen);
+        unavailable.keySet().removeIf(path -> queue.equals(path.getParent()) && !seen.contains(path));
         if (pending.isEmpty()) return;
 
         var byPlayer = new LinkedHashMap<UUID, List<StatisticsStore.Update>>();
@@ -345,6 +402,71 @@ final class StatisticsPersistence {
             } catch (IOException | RuntimeException failure) {
                 logFailure(item.file(), failure);
             }
+        }
+    }
+
+    private void drainPendingReplays() {
+        if (stopped || replayStore == null || Files.notExists(replayQueue)) return;
+        var seen = new HashSet<Path>();
+        try (var files = Files.newDirectoryStream(replayQueue, "*.json")) {
+            for (Path file : files) {
+                if (stopped) return;
+                seen.add(file);
+                try {
+                    FileTime modified = Files.getLastModifiedTime(file);
+                    FileTime cached = unavailable.get(file);
+                    if (cached != null && cached.equals(modified)) continue;
+                    ReplayMatch match = readPendingReplay(file);
+                    if (match == null) continue;
+                    unavailable.remove(file);
+                    try {
+                        replayStore.save(match);
+                        deleteUnchangedPendingReplay(file, modified);
+                        failed.remove(file);
+                    } catch (ReplayStore.Oversized failure) {
+                        LOGGER.warn("Cannot archive oversized pending mahjong replay {}", match.id(), failure);
+                        deleteUnchangedPendingReplay(file, modified);
+                        failed.remove(file);
+                    }
+                } catch (IOException | RuntimeException failure) {
+                    logFailure(file, failure);
+                }
+            }
+        } catch (IOException | RuntimeException failure) {
+            logFailure(replayQueue, failure);
+            return;
+        }
+        failed.remove(replayQueue);
+        unavailable.keySet().removeIf(path -> replayQueue.equals(path.getParent()) && !seen.contains(path));
+    }
+
+    private ReplayMatch readPendingReplay(Path file) throws IOException {
+        synchronized (replayJournal) {
+            if (!Files.isRegularFile(file)) return null;
+            try {
+                ReplayMatch match = ReplayCodec.decode(Files.readString(file), ReplayMatch.class);
+                if (match == null || !file.getFileName().toString().equals(match.id() + ".json"))
+                    throw new IllegalArgumentException("Pending replay filename does not match its contents");
+                return match;
+            } catch (NoSuchFileException missing) {
+                return null;
+            } catch (CharacterCodingException | RuntimeException malformed) {
+                if (MahjongVariant.UnknownName.caused(malformed)) {
+                    unavailable.put(file, Files.getLastModifiedTime(file));
+                    return null;
+                }
+                var invalid = file.resolveSibling(file.getFileName() + "." + UUID.randomUUID() + ".invalid");
+                Files.move(file, invalid, StandardCopyOption.ATOMIC_MOVE);
+                LOGGER.warn("Quarantined malformed mahjong replay journal {}", invalid, malformed);
+                return null;
+            }
+        }
+    }
+
+    private void deleteUnchangedPendingReplay(Path file, FileTime expectedModified) throws IOException {
+        synchronized (replayJournal) {
+            if (Files.isRegularFile(file) && Files.getLastModifiedTime(file).equals(expectedModified))
+                Files.deleteIfExists(file);
         }
     }
 

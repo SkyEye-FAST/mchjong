@@ -67,7 +67,8 @@ public final class StatisticsServer {
         var store = new StatisticsStore(data.resolve("statistics"), TableNetworking.JSON);
         var index = new StatisticsIndex(store);
         var worker = Executors.newSingleThreadScheduledExecutor(task -> new Thread(task, "mchjong-statistics"));
-        var persistence = new StatisticsPersistence(data, TableNetworking.JSON, store, index, server::execute, worker);
+        var persistence = new StatisticsPersistence(data, TableNetworking.JSON, store, index, server::execute, worker,
+            ReplayServer.store(server));
         persistence.cleanTemporaries(data);
         STATES.put(server, new State(store, index, new RequestLimiter(), persistence, worker));
         worker.execute(() -> ReplayServer.prune(server));
@@ -94,13 +95,17 @@ public final class StatisticsServer {
     }
 
     public static void retainOnRemoval(MinecraftServer server, TableSession game) {
+        retainOnRemoval(server, game, null);
+    }
+
+    public static void retainOnRemoval(MinecraftServer server, TableSession game, ReplayStore replays) {
         State state = STATES.get(server);
         if (state == null) {
             for (var match : game.pendingReplays())
                 StatisticsPersistence.logRemovalFailure(match, new IOException("Mahjong statistics have not started"));
             return;
         }
-        state.persistence().retainOnRemoval(game);
+        state.persistence().retainOnRemoval(game, replays);
     }
 
     public static boolean flush(MinecraftServer server, TableSession game, ReplayStore replays) throws IOException {

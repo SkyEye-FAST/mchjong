@@ -64,13 +64,15 @@ public final class ReplayStore {
         var headerValue = match.header();
         byte[] header = ReplayCodec.encode(headerValue).getBytes(StandardCharsets.UTF_8);
         String fileName = match.id() + ".json";
+        var written = new ArrayList<UUID>();
         for (var player : match.participants()) {
             if (player.bot() || Files.exists(deleted(player.id(), match.id()))) continue;
             Path indexFile = index(player.id()).resolve(fileName);
             atomicWrite(indexFile, header);
             updateCachedHeader(player.id(), indexFile, fileName, headerValue);
-            enforceRetention(player.id());
+            written.add(player.id());
         }
+        for (UUID playerId : written) enforceRetention(playerId);
     }
 
     public ReplayMatch load(UUID player, UUID matchId) throws IOException {
@@ -94,10 +96,9 @@ public final class ReplayStore {
         atomicWrite(deleted(player, matchId), new byte[0]);
         Files.deleteIfExists(index(player).resolve(matchId + ".json"));
         invalidateCachedHeader(player, matchId + ".json");
-        if (match.participants().stream().filter(participant -> !participant.bot())
-                .allMatch(participant -> Files.exists(deleted(participant.id(), matchId)))) {
+        if (!isReferencedAnywhere(matchId + ".json")) {
             Files.deleteIfExists(root.resolve(matchId + ".json"));
-            if (match.complete()) clearDeletedMarkers(match);
+            if (match.complete()) removeDeletedMarkersForMatch(matchId + ".deleted");
         }
     }
 
@@ -227,13 +228,14 @@ public final class ReplayStore {
         headers.sort(Comparator.comparingLong(ReplayMatch.Header::updatedAt).thenComparing(ReplayMatch.Header::id));
         int toRemove = headers.size() - MAX_PER_PLAYER;
         for (int i = 0; i < toRemove; i++) {
-            UUID matchId = headers.get(i).id();
+            var header = headers.get(i);
+            UUID matchId = header.id();
             String fileName = matchId + ".json";
             Files.deleteIfExists(directory.resolve(fileName));
             invalidateCachedHeader(player, fileName);
             if (!isReferencedAnywhere(fileName)) {
                 Files.deleteIfExists(root.resolve(fileName));
-                removeDeletedMarkersForMatch(matchId + ".deleted");
+                if (header.complete()) removeDeletedMarkersForMatch(matchId + ".deleted");
             }
         }
     }

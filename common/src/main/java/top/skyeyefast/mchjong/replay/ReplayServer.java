@@ -42,6 +42,15 @@ public final class ReplayServer {
         state(server).store().pruneOrphanedDeleted();
     }
 
+    public static ReplayStore store(MinecraftServer server) {
+        return state(server).store();
+    }
+
+    public static void retainOnRemoval(MinecraftServer server, TableSession game) {
+        boolean saveReplays = WorldSettings.of(server).policy().replaysEnabled();
+        StatisticsServer.retainOnRemoval(server, game, saveReplays ? state(server).store() : null);
+    }
+
     /** Failed writes remain in the persisted session queue for retry. */
     public static boolean flush(MinecraftServer server, TableSession game) throws IOException {
         boolean saveReplays = WorldSettings.of(server).policy().replaysEnabled();
