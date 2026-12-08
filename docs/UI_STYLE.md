@@ -46,8 +46,8 @@ materials and from tile thickness, not from staggered or slanted layouts:
   widgets are rebuilt. Content must reach its final state immediately when
   animations are turned off in the personal settings.
 
-The felt and wood textures are hand-drawn images under the art module's source
-resources; the generator copies them without drawing them in code. Selected,
+The felt and wood textures are hand-drawn images in the common resources, not
+patterns drawn in code. Selected,
 focused and disabled controls must be distinguishable without relying on color
 alone.
 

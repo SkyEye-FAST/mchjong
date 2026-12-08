@@ -57,15 +57,13 @@ sourceSets.main {
     java.exclude 'top/skyeyefast/mchjong/compat/rei/**'
     java.exclude 'top/skyeyefast/mchjong/compat/maid/**'
     resources.srcDir '../common/src/main/resources'
-    resources.srcDir rootProject.file('art/generated/assets')
     resources.srcDir rootProject.layout.buildDirectory.dir('generated/data')
 }
 
 processResources {
     with rootProject.tileFaceResources
     exclude 'data/mchjong/recipe/mahjong_manual.json'
-    dependsOn ':art:generateData'
-    mustRunAfter ':art:generateAssets'
+    dependsOn ':datagen:generateData'
     def properties = [version: project.version, minecraft_version: minecraft_version, forge_loader_min_version: forge_loader_min_version, jei_min_version: jei_min_version]
     inputs.properties properties
     filesMatching('META-INF/mods.toml') { expand properties }

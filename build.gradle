@@ -70,7 +70,7 @@ allprojects {
 
 spotless {
     java {
-        target 'common/src/**/*.java', 'fabric/src/**/*.java', 'forge/src/**/*.java', 'art/src/**/*.java', 'neoforge/src/**/*.java', 'engine/src/**/*.java'
+        target 'common/src/**/*.java', 'fabric/src/**/*.java', 'forge/src/**/*.java', 'datagen/src/**/*.java', 'neoforge/src/**/*.java', 'engine/src/**/*.java'
         trimTrailingWhitespace()
         endWithNewline()
         leadingTabsToSpaces(4)
@@ -82,25 +82,21 @@ spotless {
         leadingTabsToSpaces(4)
     }
     format 'json', {
-        target 'common/src/main/resources/**/*.json', 'art/generated/assets/**/*.json', 'art/generated/assets/**/*.mcmeta', 'presets/tile_faces/**/*.json'
+        target 'common/src/main/resources/**/*.json', 'common/src/main/resources/**/*.mcmeta', 'presets/tile_faces/**/*.json'
         trimTrailingWhitespace()
         endWithNewline()
         leadingTabsToSpaces(2)
     }
     format 'misc', {
-        target '*.gradle', 'gradle/*.gradle', 'fabric/*.gradle', 'forge/*.gradle', 'neoforge/*.gradle', 'engine/*.gradle', 'bundle/*.gradle', 'art/*.gradle', '*.md', 'docs/*.md', '.gitignore', '.editorconfig'
+        target '*.gradle', 'gradle/*.gradle', 'fabric/*.gradle', 'forge/*.gradle', 'neoforge/*.gradle', 'engine/*.gradle', 'bundle/*.gradle', 'datagen/*.gradle', '*.md', 'docs/*.md', '.gitignore', '.editorconfig'
         targetExclude 'release-notes.md'
         trimTrailingWhitespace()
         endWithNewline()
     }
 }
 
-tasks.matching { it.name.startsWith('spotlessJson') }.configureEach {
-    mustRunAfter ':art:generateAssets'
-}
-
 tasks.register('buildAll') {
     group = 'build'
     description = 'Test the shared engine and build all loader artifacts for the selected Minecraft profile.'
-    dependsOn ':fabric:build', ':forge:build', ':engine:check', ':neoforge:build', ':art:check', 'spotlessCheck'
+    dependsOn ':fabric:build', ':forge:build', ':engine:check', ':neoforge:build', ':datagen:check', 'spotlessCheck'
 }

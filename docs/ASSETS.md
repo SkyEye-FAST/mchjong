@@ -27,12 +27,9 @@ Other replacement paths under `assets/mchjong/` include:
 | Default riichi-stick model and texture | `models/item/riichi_stick.json`, `textures/item/riichi_stick.png` |
 | Effect recordings and voice events | `sounds/table/`, `sounds.json` |
 
-For replacement images and models, browse the
-[generated resources](../art/generated/assets/assets/mchjong). Sound definitions
-and other source resources are under
-[common resources](../common/src/main/resources/assets/mchjong). Your resource pack
-uses the same `assets/mchjong/` paths, regardless of where the files are maintained
-in this repository.
+For replacement images, models and sounds, browse the
+[common resources](../common/src/main/resources/assets/mchjong). Your resource
+pack uses the same `assets/mchjong/` paths.
 
 ### Patchouli handbook
 
