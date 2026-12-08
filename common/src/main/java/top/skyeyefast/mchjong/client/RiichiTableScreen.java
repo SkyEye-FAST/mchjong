@@ -57,6 +57,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     private int hoveredTile = Tile.ABSENT;
     private long lastRevision = -1;
     private float framePartial;
+    private double tooltipMouseX, tooltipMouseY;
     private long lastClickAt;
     private int lastClickedTile = Tile.ABSENT;
     private Component informationTooltip;
@@ -734,6 +735,12 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         return information.contains(x, y);
     }
 
+    @Override public void setTooltipForNextRenderPass(List<net.minecraft.util.FormattedCharSequence> tooltip,
+                                                   net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner positioner,
+                                                   boolean override) {
+        super.setTooltipForNextRenderPass(tooltip, canvas().tooltipPositioner(positioner, this, tooltipMouseX, tooltipMouseY, 1, override), override);
+    }
+
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         framePartial = partialTick;
         RiichiView view = view();
@@ -748,6 +755,8 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             drawMouseX = (int) Math.floor(transform.localX(mouseX));
             drawMouseY = (int) Math.floor(transform.localY(mouseY));
         }
+        tooltipMouseX = drawMouseX;
+        tooltipMouseY = drawMouseY;
         transform.begin(graphics);
         int layoutWidth = uiWidth(), layoutHeight = uiHeight();
         try {

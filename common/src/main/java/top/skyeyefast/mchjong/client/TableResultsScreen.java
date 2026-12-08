@@ -36,6 +36,7 @@ public abstract class TableResultsScreen extends Screen {
     private TableResults results;
     private int winner;
     protected float framePartial;
+    private double tooltipMouseX, tooltipMouseY;
     private final List<ScreenRectangle> informationBounds = new ArrayList<>();
     TableResultsScreen(BlockPos pos, boolean immersive, Component title) {
         super(title); this.pos = pos.immutable(); camera.immersive(immersive);
@@ -197,11 +198,18 @@ public abstract class TableResultsScreen extends Screen {
             addRenderableWidget(button);
         }
     }
+    @Override public void setTooltipForNextRenderPass(List<net.minecraft.util.FormattedCharSequence> tooltip,
+                                                   net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner positioner,
+                                                   boolean override) {
+        super.setTooltipForNextRenderPass(tooltip, canvas().tooltipPositioner(positioner, this, tooltipMouseX, tooltipMouseY, 1, override), override);
+    }
+
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
         framePartial = partial;
         var p = snapshot(); if (p == null) return;
         if (revision != p.revision() || revealUntil != 0 && Util.getMillis() >= revealUntil && p.room().exitVote() == null) rebuild();
         var c = canvas(); int mx = (int) c.localX(mouseX), my = (int) c.localY(mouseY);
+        tooltipMouseX = mx; tooltipMouseY = my;
         float s = TableCanvas.interfaceScale(immersive());
         c.begin(g);
         try {
