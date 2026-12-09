@@ -1,5 +1,6 @@
 package top.skyeyefast.mchjong.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import top.skyeyefast.mchjong.text.CountedText;
 
 import java.util.ArrayList;
@@ -16,7 +17,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.network.PayloadPackets;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
 import top.skyeyefast.mchjong.engine.ExternalBot;
 import top.skyeyefast.mchjong.engine.RiichiAction;
 import top.skyeyefast.mchjong.engine.RiichiView;
@@ -108,7 +108,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         presentation.immersive(immersive);
     }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {}
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
     @Override public void removed() {
         clearAdvice();
         presentation.clearInput();
@@ -357,7 +357,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         decisionButtons.clear();
         adviceButton = null;
         advisedButton = null;
-        turnClock.visible = false;
+        turnClock.setVisible(false);
         privateHandBounds = null;
         RiichiView view = view();
         if (view == null) return;
@@ -470,7 +470,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         // Immersive, every caption is drawn in interface units like the controls around it.
         if (immersive()) for (var child : children())
             if (child instanceof MahjongButton button) button.textScale(TableCanvas.interfaceScale(true));
-        if (hintFocus && hints.visible) setFocused(hints);
+        if (hintFocus && hints.isVisible()) setFocused(hints);
         if (adviceFocus && adviceButton != null) setFocused(adviceButton);
     }
 
@@ -727,14 +727,17 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
 
     private boolean overWidget(double x, double y) {
         return children().stream().filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
-            .anyMatch(widget -> widget.visible && x >= widget.getX() && x < widget.getRight() && y >= widget.getY() && y < widget.getBottom());
+            .anyMatch(widget -> widget.isVisible() && x >= widget.getX() && x < widget.getRight() && y >= widget.getY() && y < widget.getBottom());
     }
 
     private boolean overInformation(double x, double y) {
         return information.contains(x, y);
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
         framePartial = partialTick;
         RiichiView view = view();
         if (view == null) return;
@@ -762,7 +765,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         if (view.exitVote() != null) {
             presentation.releasePointHold();
             renderExitVote(graphics, view);
-            super.extractRenderState(graphics, drawMouseX, drawMouseY, partialTick);
+            MahjongUi.withMouse(graphics, drawMouseX, drawMouseY, () -> super.extractRenderState(graphics));
         transform.fixWidgetTooltip(graphics, this, mouseX, mouseY, drawMouseX, drawMouseY, 1);
             return;
         }
@@ -783,12 +786,12 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         }
         for (CalloutButton button : callouts) {
             boolean guide = settings.guideLines == TableSettings.GuideLines.ALWAYS
-                || settings.guideLines == TableSettings.GuideLines.HOVER && button.isHoveredOrFocused();
+                || settings.guideLines == TableSettings.GuideLines.HOVER && (button.isHovered() || button.isFocused());
             if (guide && ActionPreview.hasGuide(button.action)) {
                 SeatedTableProjection.Point point = actionPoint(view, button.action);
-                if (point != null) elbow(graphics, point, button, button.isHoveredOrFocused() ? 0xffffdc89 : 0xff8fbca9);
+                if (point != null) elbow(graphics, point, button, (button.isHovered() || button.isFocused()) ? 0xffffdc89 : 0xff8fbca9);
             }
-            if (settings.highlightTiles && showsConsumed(button.action) && button.isHoveredOrFocused()) {
+            if (settings.highlightTiles && showsConsumed(button.action) && (button.isHovered() || button.isFocused())) {
                 for (RiichiTableScene.Piece piece : scene) if (piece.area() == RiichiTableScene.Area.HAND && piece.seat() == view.viewerSeat()
                     && button.action.tiles().contains(piece.tile())) {
                     SeatedTableProjection.Point own = projectHand(piece);
@@ -821,7 +824,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
                 Math.max(2, tileWidth / 8), facePreset(), tileMaterial(), tileBack(), tileBackPreset());
         }
         informationTooltip = information.tooltip(drawMouseX, drawMouseY);
-        super.extractRenderState(graphics, drawMouseX, drawMouseY, partialTick);
+        MahjongUi.withMouse(graphics, drawMouseX, drawMouseY, () -> super.extractRenderState(graphics));
         transform.fixWidgetTooltip(graphics, this, mouseX, mouseY, drawMouseX, drawMouseY, 1);
         if (advisedButton != null) graphics.outline(advisedButton.getX(), advisedButton.getY(),
             advisedButton.getWidth(), advisedButton.getHeight(), MahjongUi.ACCENT);
@@ -974,7 +977,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         float hintScale = TableCanvas.interfaceScale(immersive());
         int halfWidth = information.hintHalfWidth(hintCenter, hintBottom, Math.min(hintCenter - 8, layoutWidth - 8 - hintCenter), Math.round(57 * hintScale));
         for (var child : children()) if (child instanceof AbstractWidget widget && widget != hints && widget != dice
-            && widget.visible && widget.getY() < hintBottom && widget.getBottom() > hintBottom - Math.round(57 * hintScale)) {
+            && widget.isVisible() && widget.getY() < hintBottom && widget.getBottom() > hintBottom - Math.round(57 * hintScale)) {
             if (widget.getX() > hintCenter) halfWidth = Math.min(halfWidth, widget.getX() - hintCenter - 4);
             else if (widget.getRight() < hintCenter) halfWidth = Math.min(halfWidth, hintCenter - widget.getRight() - 4);
         }
@@ -1231,8 +1234,8 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
 
     @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
         int key = event.key();
-        if (key == GLFW.GLFW_KEY_ESCAPE && handlingDrag != null) { cancelHandling(); return true; }
-        if (key == GLFW.GLFW_KEY_ESCAPE && (handDrag != null || choosingRiichi || selectedTile >= 0 || showingAdvice())) {
+        if (key == InputConstants.KEY_ESCAPE && handlingDrag != null) { cancelHandling(); return true; }
+        if (key == InputConstants.KEY_ESCAPE && (handDrag != null || choosingRiichi || selectedTile >= 0 || showingAdvice())) {
             cancelSelection();
             return true;
         }
@@ -1247,21 +1250,21 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         String automationKey = TableKeyMappings.automationKey(event);
         if (automationKey != null && automation.trigger(automationKey)) return true;
         if (view != null && view.viewerSeat() >= 0 && view.viewerSeat() < view.seats().size()
-            && (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT)) {
+            && (key == InputConstants.KEY_LEFT || key == InputConstants.KEY_RIGHT)) {
             var handTiles = view.seats().get(view.viewerSeat()).hand();
             var candidates = choosingRiichi
                 ? handTiles.stream().filter(t -> tileAction(view, t, RiichiAction.Type.RIICHI) >= 0).toList()
                 : handTiles;
             if (!candidates.isEmpty() && candidates.stream().noneMatch(t -> t < 0)) {
                 clearAdvice();
-                selectedTile = TableKeyMappings.cycleSelection(candidates, selectedTile, key == GLFW.GLFW_KEY_RIGHT ? 1 : -1);
+                selectedTile = TableKeyMappings.cycleSelection(candidates, selectedTile, key == InputConstants.KEY_RIGHT ? 1 : -1);
                 setFocused(null);
                 rebuild();
                 return true;
             }
         }
         if (view != null && getFocused() == null && selectedTile >= 0 && !decision.pending() && !dealing()
-            && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER)) {
+            && (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER)) {
             clearAdvice();
             int action = choosingRiichi ? tileAction(view, selectedTile, RiichiAction.Type.RIICHI) : discardAction(view, selectedTile);
             if (action >= 0) {
@@ -1318,7 +1321,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             this.action = action;
             if (action.type() == RiichiAction.Type.RON || action.type() == RiichiAction.Type.TSUMO) primary();
         }
-        @Override protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        @Override protected void extractContents(GuiGraphicsExtractor graphics) {
             renderSurface(graphics);
             RiichiView view = view();
             float scale = TableCanvas.interfaceScale(immersive());

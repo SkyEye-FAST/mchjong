@@ -50,21 +50,21 @@ public final class ClientReplays {
             if (completed == null) return;
             if (completed.kind() == ChunkedPayload.Kind.REPLAY_INDEX) {
                 var index = ReplayCodec.decode(completed.text(), ReplayMatch.Index.class);
-                Screen parent = client.screen instanceof ReplayBrowserScreen browser ? browser.parent() : client.screen;
-                client.setScreen(new ReplayBrowserScreen(parent, index));
+                Screen parent = client.gui.screen() instanceof ReplayBrowserScreen browser ? browser.parent() : client.gui.screen();
+                client.gui.setScreen(new ReplayBrowserScreen(parent, index));
             } else if (completed.kind() == ChunkedPayload.Kind.REPLAY_MATCH) {
                 var match = ReplayCodec.decode(completed.text(), ReplayMatch.class);
                 if (match == null || match.handCount() == 0) throw new IllegalArgumentException("Empty replay");
                 // Compile and validate every completed hand before user-controlled seeking can render it.
                 ReplayCodec.validate(match);
-                client.setScreen(new ReplayScreen(client.screen, match));
+                client.gui.setScreen(new ReplayScreen(client.gui.screen(), match));
             } else {
                 throw new IllegalArgumentException("Unexpected replay chunk kind: " + completed.kind());
             }
         } catch (RuntimeException failure) {
             TRANSFER.reset();
             LoggerFactory.getLogger("mchjong").warn("Rejected invalid replay transfer", failure);
-            client.gui.getChat().addClientSystemMessage(Component.translatable("message.mchjong.replay_unavailable"));
+            client.gui.hud.getChat().addClientSystemMessage(Component.translatable("message.mchjong.replay_unavailable"));
         }
     }
 

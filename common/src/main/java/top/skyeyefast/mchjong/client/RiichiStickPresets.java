@@ -24,7 +24,7 @@ public final class RiichiStickPresets {
     public static final Identifier COPPER_CHAIN = id("copper_chain");
     private static final Map<Identifier, java.util.function.Supplier<Block>> BLOCKS = Map.of(
         id("bamboo"), () -> Blocks.BAMBOO,
-        id("lightning_rod"), () -> Blocks.LIGHTNING_ROD,
+        id("lightning_rod"), () -> Blocks.LIGHTNING_ROD.weathering().unaffected(),
         id("end_rod"), () -> Blocks.END_ROD);
     private static final Map<Identifier, Definition> BUILTIN_TEXTURES = BuiltinPresets.STICKS.stream()
         .filter(id -> !BLOCKS.containsKey(id) && !COPPER_CHAIN.equals(id)).collect(java.util.stream.Collectors.toUnmodifiableMap(id -> id,
@@ -108,7 +108,7 @@ public final class RiichiStickPresets {
                 var stick = entry.getValue();
                 var texture = Identifier.fromNamespaceAndPath("mchjong",
                     prefix + "/" + id.getNamespace() + "/" + id.getPath());
-                manager.register(texture, new PresetTexture(images.get(id)));
+                manager.registerProvider(texture, new PresetTexture(images.get(id)));
 
                 result.put(id, new Definition(stick.name(), texture, stick.length(), stick.width(), stick.height()));
             }

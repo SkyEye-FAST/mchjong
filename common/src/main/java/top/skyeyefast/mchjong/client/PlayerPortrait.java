@@ -7,8 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
@@ -68,7 +67,7 @@ final class PlayerPortrait {
                 if (companion != null) {
                     graphics.fill(x, y, x + size, y + size, MahjongUi.fade(MahjongUi.INPUT, alpha));
                     head(graphics, companion, x, y, size);
-                } else graphics.blitSprite(RenderPipelines.GUI_TEXTURED, BOT, x, y, size, size, alpha);
+                } else graphics.blitSprite(GuiPipeline.TEXTURED, BOT, x, y, size, size, alpha);
             } else {
                 var skin = resolveSkin(id, name);
                 PlayerFaceExtractor.extractRenderState(graphics, skin, x, y, size, MahjongUi.fade(0xffffffff, alpha));

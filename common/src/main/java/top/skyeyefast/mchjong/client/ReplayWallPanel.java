@@ -31,7 +31,7 @@ final class ReplayWallPanel extends AbstractWidget {
 
     void show(ReplayPresentation.Frame frame) { this.frame = frame; }
 
-    @Override public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
         if (frame == null) return;
         MahjongUi.panel(graphics, getX(), getY(), width, height);
         int left = getX() + MahjongUi.INSET, top = getY() + MahjongUi.INSET;

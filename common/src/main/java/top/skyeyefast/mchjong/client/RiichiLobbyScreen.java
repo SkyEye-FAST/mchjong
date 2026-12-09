@@ -37,7 +37,7 @@ public final class RiichiLobbyScreen extends Screen implements TableScreens.Lobb
     }
 
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {}
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
     @Override protected void init() { rebuild(); }
 
     public void receivedView() { if (lobby.receivedView()) rebuild(); }
@@ -67,12 +67,12 @@ public final class RiichiLobbyScreen extends Screen implements TableScreens.Lobb
         }
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
         var room = room();
-        if (room != null) lobby.extractRenderState(graphics, room, width, height, mouseX, mouseY, partialTick, super::extractRenderState);
+        if (room != null) lobby.extractRenderState(graphics, room, width, height, super::extractRenderState);
         else {
             lobby.dropdown().dismiss();
-            super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+            super.extractRenderState(graphics);
         }
     }
 

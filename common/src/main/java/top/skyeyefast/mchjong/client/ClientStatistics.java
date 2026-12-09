@@ -2,7 +2,6 @@ package top.skyeyefast.mchjong.client;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
 import java.util.Objects;
-import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -49,20 +48,20 @@ public final class ClientStatistics {
         try {
             var completed = TRANSFER.accept(chunk, Util.getMillis());
             if (completed == null) return;
-            Screen parent = client.screen;
+            Screen parent = client.gui.screen();
             if (parent instanceof ProfileScreen profile) parent = profile.parent();
             else if (parent instanceof LeaderboardScreen leaderboard) parent = leaderboard.parent();
             switch (completed.kind()) {
-                case STATISTICS_PROFILE -> client.setScreen(new ProfileScreen(parent,
+                case STATISTICS_PROFILE -> client.gui.setScreen(new ProfileScreen(parent,
                     Objects.requireNonNull(StatisticsServer.JSON.fromJson(completed.text(), ProfileView.class))));
-                case STATISTICS_LEADERBOARD -> client.setScreen(new LeaderboardScreen(parent,
+                case STATISTICS_LEADERBOARD -> client.gui.setScreen(new LeaderboardScreen(parent,
                     Objects.requireNonNull(StatisticsServer.JSON.fromJson(completed.text(), LeaderboardView.class))));
                 default -> throw new IllegalArgumentException("Unexpected statistics chunk kind: " + completed.kind());
             }
         } catch (RuntimeException failure) {
             TRANSFER.reset();
             LoggerFactory.getLogger("mchjong").warn("Rejected invalid statistics transfer", failure);
-            client.gui.getChat().addClientSystemMessage(Component.translatable("message.mchjong.statistics_unavailable"));
+            client.gui.hud.getChat().addClientSystemMessage(Component.translatable("message.mchjong.statistics_unavailable"));
         }
     }
 }

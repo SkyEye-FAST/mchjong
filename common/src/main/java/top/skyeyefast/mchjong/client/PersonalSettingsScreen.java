@@ -17,7 +17,7 @@ public final class PersonalSettingsScreen extends Screen implements TableChildSc
 
     @Override public Screen parent() { return parent; }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {}
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
 
     @Override protected void init() {
         clearWidgets();
@@ -25,21 +25,21 @@ public final class PersonalSettingsScreen extends Screen implements TableChildSc
         left = (width - span) / 2;
         top = (height - PANEL_HEIGHT) / 2;
         addRenderableWidget(MahjongButton.create(Component.translatable("settings.mchjong.preferences"), ignored ->
-            minecraft.setScreen(new TableSettingsScreen(this))).bounds(left, top + 38, span, 20).build());
+            minecraft.gui.setScreen(new TableSettingsScreen(this))).bounds(left, top + 38, span, 20).build());
         addRenderableWidget(MahjongButton.create(Component.translatable("settings.mchjong.personal_presets"), ignored ->
-            minecraft.setScreen(new PersonalPresetsScreen(this))).bounds(left, top + 64, span, 20).build());
+            minecraft.gui.setScreen(new PersonalPresetsScreen(this))).bounds(left, top + 64, span, 20).build());
         addRenderableWidget(MahjongButton.create(Component.translatable("controls.keybinds"), ignored ->
-            minecraft.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this, minecraft.options)))
+            minecraft.gui.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this, minecraft.options)))
             .bounds(left, top + 90, span, 20).build());
         addRenderableWidget(MahjongButton.create(Component.translatable("gui.done"), ignored -> onClose())
             .bounds(left, top + PANEL_HEIGHT - MahjongUi.INSET - 20, span, 20).build().primary());
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
         MahjongUi.panel(graphics, left - MahjongUi.INSET, top, span + 2 * MahjongUi.INSET, PANEL_HEIGHT);
         MahjongUi.text(graphics, font, title, left, top + MahjongUi.INSET, span, MahjongUi.TEXT, false);
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
-    @Override public void onClose() { minecraft.setScreen(parent); }
+    @Override public void onClose() { minecraft.gui.setScreen(parent); }
 }

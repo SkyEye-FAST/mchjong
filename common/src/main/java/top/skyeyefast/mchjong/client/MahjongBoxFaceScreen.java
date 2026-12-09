@@ -17,7 +17,7 @@ public final class MahjongBoxFaceScreen extends MahjongBoxPresetScreen {
         super(Component.translatable("box.mchjong.preset"), parent);
     }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {}
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
 
     @Override protected void init() {
         clearWidgets();
@@ -49,7 +49,7 @@ public final class MahjongBoxFaceScreen extends MahjongBoxPresetScreen {
             .bounds(left, footer, span, 20).build().primary());
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
         MahjongUi.backdrop(graphics, width, height, 304);
         int span = Math.min(304, width - 2 * MahjongUi.PANEL_CONTENT_MARGIN), left = (width - span) / 2;
         MahjongUi.text(graphics, font, Component.translatable("item.mchjong.mahjong_box").append(" › ").append(title),
@@ -64,7 +64,7 @@ public final class MahjongBoxFaceScreen extends MahjongBoxPresetScreen {
         }
         if (choices.size() > rows) graphics.centeredText(font,
             (page + 1) + " / " + ((choices.size() - 1) / rows + 1), width / 2, height - MahjongUi.PANEL_CONTENT_MARGIN - 41, MahjongUi.MUTED);
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     private java.util.List<TileFacePreset> choices() {

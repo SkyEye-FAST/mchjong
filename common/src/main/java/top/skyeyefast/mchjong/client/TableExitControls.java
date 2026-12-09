@@ -19,7 +19,7 @@ final class TableExitControls {
     static void request(Screen parent, BlockPos pos, TableRoomView room) {
         boolean closesRoom = room.lobby() ? room.viewerSeat() >= 0 && room.viewerSeat() == room.host()
             : room.seats().stream().filter(seat -> seat.participant().id() != null && !seat.participant().bot()).count() == 1;
-        if (closesRoom) net.minecraft.client.Minecraft.getInstance().setScreen(new TableExitScreen(parent, pos, room));
+        if (closesRoom) net.minecraft.client.Minecraft.getInstance().gui.setScreen(new TableExitScreen(parent, pos, room));
         else send(pos, room, TableSessionControlPayload.Operation.REQUEST_EXIT, room.decision(), false);
     }
 

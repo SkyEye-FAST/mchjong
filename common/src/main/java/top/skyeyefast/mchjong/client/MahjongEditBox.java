@@ -36,7 +36,7 @@ public final class MahjongEditBox extends EditBox {
         }
     }
 
-    @Override public void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractWidgetRenderState(GuiGraphicsExtractor g) {
         int x = getX(), y = getY(), w = width;
         MahjongUi.groove(g, x, y, w, height);
         if (isFocused()) g.outline(x, y, w, height, MahjongUi.ACCENT);
@@ -44,7 +44,7 @@ public final class MahjongEditBox extends EditBox {
         // only its stock frame while rendering, then restore the native interaction bounds.
         setBordered(false);
         setX(x + 4); setY(y + (height - 8) / 2); width = w - 8;
-        try { super.extractWidgetRenderState(g, mouseX, mouseY, partialTick); }
+        try { super.extractWidgetRenderState(g); }
         finally { setX(x); setY(y); width = w; setBordered(true); }
     }
 }

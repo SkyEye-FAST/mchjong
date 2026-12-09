@@ -63,12 +63,12 @@ public final class MahjongItemRenderer implements SpecialModelRenderer<MahjongIt
             var back = MahjongSupplies.back(stack);
             pose.translate(0, .35, 0);
             pose.scale(4.5f, 4.5f, 4.5f);
-            if (data.blank()) TileMesh.drawBlankFront(pose, buffers.getBuffer(TileRenderTypes.body(data.material())), light, data.material());
-            else TileMesh.drawArtwork(pose, buffers.getBuffer(TileRenderTypes.faces(MahjongSupplies.facePreset(stack))), TileMesh.artwork(data), light);
-            TileMesh.drawBack(pose, buffers.getBuffer(TileRenderTypes.back(data.material(), back)), false, light, data.material(), back);
-            TileMesh.drawBody(pose, buffers.getBuffer(TileRenderTypes.body(data.material())),
+            if (data.blank()) TileMesh.drawBlankFront(pose, buffers.apply(TileRenderTypes.body(data.material())), light, data.material());
+            else TileMesh.drawArtwork(pose, buffers.apply(TileRenderTypes.faces(MahjongSupplies.facePreset(stack))), TileMesh.artwork(data), light);
+            TileMesh.drawBack(pose, buffers.apply(TileRenderTypes.back(data.material(), back)), false, light, data.material(), back);
+            TileMesh.drawBody(pose, buffers.apply(TileRenderTypes.body(data.material())),
                 light, data.material(), back);
-            TileMesh.drawBackPattern(pose, buffers.getBuffer(TileRenderTypes.backPattern(MahjongSupplies.backPreset(stack))), false, light);
+            TileMesh.drawBackPattern(pose, buffers.apply(TileRenderTypes.backPattern(MahjongSupplies.backPreset(stack))), false, light);
         }
         buffers.submit(pose);
         pose.popPose();
@@ -82,8 +82,8 @@ public final class MahjongItemRenderer implements SpecialModelRenderer<MahjongIt
         float scale;
         switch (context) {
             case GUI, FIXED, ON_SHELF, NONE -> {
-                pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(context == net.minecraft.world.item.ItemDisplayContext.GUI ? 15 : 0));
-                pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(context == net.minecraft.world.item.ItemDisplayContext.GUI ? 225 : 0));
+                pose.rotateDegrees(com.mojang.math.Axis.XP, context == net.minecraft.world.item.ItemDisplayContext.GUI ? 15 : 0);
+                pose.rotateDegrees(com.mojang.math.Axis.YP, context == net.minecraft.world.item.ItemDisplayContext.GUI ? 225 : 0);
                 scale = (context == net.minecraft.world.item.ItemDisplayContext.GUI && !table ? .5f : .9f) / width;
                 pose.scale(scale, scale, scale);
                 pose.translate(0, -height / 2, 0);
@@ -95,20 +95,20 @@ public final class MahjongItemRenderer implements SpecialModelRenderer<MahjongIt
             }
             case HEAD -> {
                 // Native head Y inversion maps item-up to model-up; feet sit on the head crown.
-                pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180));
+                pose.rotateDegrees(com.mojang.math.Axis.YP, 180);
                 pose.translate(0, .4, 0);
                 scale = 1.1f / width;
                 pose.scale(scale, scale, scale);
             }
             case FIRST_PERSON_LEFT_HAND, FIRST_PERSON_RIGHT_HAND -> {
-                pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(context == net.minecraft.world.item.ItemDisplayContext.FIRST_PERSON_LEFT_HAND ? -30 : 30));
+                pose.rotateDegrees(com.mojang.math.Axis.YP, context == net.minecraft.world.item.ItemDisplayContext.FIRST_PERSON_LEFT_HAND ? -30 : 30);
                 scale = .63f / width;
                 pose.scale(scale, scale, scale);
                 pose.translate(0, -height / 2, 0);
             }
             case THIRD_PERSON_LEFT_HAND, THIRD_PERSON_RIGHT_HAND -> {
-                pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(75));
-                pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(context == net.minecraft.world.item.ItemDisplayContext.THIRD_PERSON_LEFT_HAND ? -45 : 45));
+                pose.rotateDegrees(com.mojang.math.Axis.XP, 75);
+                pose.rotateDegrees(com.mojang.math.Axis.YP, context == net.minecraft.world.item.ItemDisplayContext.THIRD_PERSON_LEFT_HAND ? -45 : 45);
                 scale = .54f / width;
                 pose.scale(scale, scale, scale);
                 pose.translate(0, -height / 2, 0);

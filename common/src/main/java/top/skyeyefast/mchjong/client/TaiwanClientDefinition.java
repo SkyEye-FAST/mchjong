@@ -59,7 +59,7 @@ final class TaiwanClientDefinition implements ChineseClientDefinition {
 
     @Override public List<RoomLobby.Option> rulesOptions(Screen parent, MahjongTableBlockEntity table, TableRoomView room) {
         return List.of(new RoomLobby.Option(Component.translatable("rules.mchjong.title"), presetSubtitle(parent, table), null, true, null,
-            () -> Minecraft.getInstance().setScreen(new TaiwanRulesScreen(parent, table.getBlockPos()))));
+            () -> Minecraft.getInstance().gui.setScreen(new TaiwanRulesScreen(parent, table.getBlockPos()))));
     }
 
     @Override public Component presetSubtitle(Screen parent, MahjongTableBlockEntity table) {

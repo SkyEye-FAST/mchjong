@@ -167,7 +167,7 @@ public final class TileFacePresets {
 
     public static void tick() {
         if (connection != null && connection != Minecraft.getInstance().getConnection()) clearServer();
-        if (++ticks % 20 != 0 || Minecraft.getInstance().getOverlay() != null) return;
+        if (++ticks % 20 != 0 || Minecraft.getInstance().gui.overlay() != null) return;
         Path root = presetsRoot();
         for (Kind kind : Kind.values()) {
             var monitor = MONITORS.get(kind);
@@ -330,8 +330,8 @@ public final class TileFacePresets {
         var atlasId = Identifier.fromNamespaceAndPath("mchjong", path + "/tiles");
         var glyphsId = Identifier.fromNamespaceAndPath("mchjong", path + "/glyphs");
         var textures = Minecraft.getInstance().getTextureManager();
-        textures.register(atlasId, new PresetTexture(pair.atlas()));
-        textures.register(glyphsId, new PresetTexture(pair.glyphs()));
+        textures.registerProvider(atlasId, new PresetTexture(pair.atlas()));
+        textures.registerProvider(glyphsId, new PresetTexture(pair.glyphs()));
         locations.add(atlasId); locations.add(glyphsId);
         return new Definition(atlasId, glyphsId);
     }

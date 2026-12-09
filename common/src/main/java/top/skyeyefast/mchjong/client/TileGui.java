@@ -87,14 +87,14 @@ public final class TileGui {
             var texture = TileRenderTypes.backTexture(material, dye);
             int textureWidth = 16;
             int textureHeight = 16;
-            graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, texture,
+            graphics.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, texture,
                 1, 1, 0, 0, width - 2, height - 2, textureWidth, textureHeight, textureWidth, textureHeight, backColor);
-            graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, TileBackPresets.texture(backPreset),
+            graphics.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, TileBackPresets.texture(backPreset),
                 1, 1, 0, 0, width - 2, height - 2, TileMesh.TILE_WIDTH, TileMesh.TILE_HEIGHT, TileMesh.TILE_WIDTH, TileMesh.TILE_HEIGHT);
         } else {
             graphics.fill(0, 0, width, height, 0xfff4eedb);
             float[] region = TileMesh.artworkRegion(artwork, (height - 2) / (float) Math.max(1, width - 2));
-            graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, TileMesh.atlas(preset), 1, 1,
+            graphics.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, TileMesh.atlas(preset), 1, 1,
                 region[0], region[1], width - 2, height - 2, Math.round(region[2]), Math.round(region[3]),
                 TileMesh.ATLAS_WIDTH, TileMesh.ATLAS_HEIGHT);
         }
@@ -111,7 +111,7 @@ public final class TileGui {
 
     private static void blitTinted(GuiGraphicsExtractor graphics, Identifier texture, int x, int y, int width, int height,
                                    int uWidth, int vHeight, int color) {
-        graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, texture,
+        graphics.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, texture,
             x, y, 0, 0, width, height, uWidth, vHeight, 16, 16, color);
     }
 

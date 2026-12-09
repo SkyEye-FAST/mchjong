@@ -3,7 +3,6 @@ package top.skyeyefast.mchjong.client;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.DyeColor;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
@@ -38,7 +37,7 @@ final class McrClientDefinition implements ChineseClientDefinition {
 
     @Override public List<RoomLobby.Option> rulesOptions(Screen parent, MahjongTableBlockEntity table, TableRoomView room) {
         return List.of(new RoomLobby.Option(Component.translatable("rules.mchjong.title"), Component.literal("›"), null, true, null,
-            () -> Minecraft.getInstance().setScreen(new McrRulesScreen(parent))));
+            () -> Minecraft.getInstance().gui.setScreen(new McrRulesScreen(parent))));
     }
 
     @Override public TileDimensions tileDimensions() { return TileDimensions.LARGE; }

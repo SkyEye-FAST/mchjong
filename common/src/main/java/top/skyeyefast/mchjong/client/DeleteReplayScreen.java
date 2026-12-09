@@ -17,7 +17,7 @@ public final class DeleteReplayScreen extends Screen {
     }
 
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int x, int y, float partialTick) {}
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
 
     @Override protected void init() {
         int span = Math.min(440, width - 2 * MahjongUi.PANEL_CONTENT_MARGIN), left = (width - span) / 2;
@@ -25,13 +25,13 @@ public final class DeleteReplayScreen extends Screen {
         var cancel = addRenderableWidget(MahjongButton.create(Component.translatable("gui.cancel"), ignored -> onClose())
             .bounds(left, footer, (span - 8) / 2, 20).build());
         addRenderableWidget(MahjongButton.create(Component.translatable("replay.mchjong.delete"), ignored -> {
-            minecraft.setScreen(parent);
+            minecraft.gui.setScreen(parent);
             parent.delete(match.id());
         }).bounds(left + (span + 8) / 2, footer, (span - 8) / 2, 20).build());
         setInitialFocus(cancel);
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
         int span = Math.min(440, width - 2 * MahjongUi.PANEL_CONTENT_MARGIN), left = (width - span) / 2;
         MahjongUi.backdrop(graphics, width, height, 440);
         MahjongUi.text(graphics, font, title, left, MahjongUi.PANEL_CONTENT_MARGIN + 2, span, MahjongUi.TEXT, true);
@@ -42,8 +42,8 @@ public final class DeleteReplayScreen extends Screen {
             graphics.text(font, line, left, y, MahjongUi.TEXT, false);
             y += 11;
         }
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
-    @Override public void onClose() { minecraft.setScreen(minecraft.level == null ? null : parent); }
+    @Override public void onClose() { minecraft.gui.setScreen(minecraft.level == null ? null : parent); }
 }

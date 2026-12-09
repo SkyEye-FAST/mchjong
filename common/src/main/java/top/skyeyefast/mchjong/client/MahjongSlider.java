@@ -13,7 +13,7 @@ public abstract class MahjongSlider extends AbstractSliderButton {
         super(x, y, width, height, message, value);
     }
 
-    @Override public void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractWidgetRenderState(GuiGraphicsExtractor g) {
         boolean lit = active && (isHovered() || isFocused());
         if (optionLabel == null) MahjongUi.groove(g, getX(), getY(), width, height);
         else {

@@ -1,5 +1,6 @@
 package top.skyeyefast.mchjong.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import top.skyeyefast.mchjong.text.CountedText;
 
 import java.io.IOException;
@@ -15,7 +16,6 @@ import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
 
@@ -48,7 +48,7 @@ public final class ReplayBrowserScreen extends Screen {
     }
     public Screen parent() { return parent; }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int x, int y, float partialTick) {}
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
 
     private boolean oldestFirst() { return localMode ? localOldestFirst : index.oldestFirst(); }
     private String variantFilter() { return localMode ? localVariant : index.variant(); }
@@ -74,7 +74,7 @@ public final class ReplayBrowserScreen extends Screen {
                 if (generation != localScanGeneration || !localMode) return;
                 localLoading = false;
                 rawLocalCatalog = failure == null && catalog != null ? catalog : new ClientReplays.LocalCatalog(List.of(), 0);
-                if (client.screen == this) init(width, height);
+                if (client.gui.screen() == this) init(width, height);
             });
         });
     }
@@ -170,7 +170,7 @@ public final class ReplayBrowserScreen extends Screen {
         addRenderableWidget(MahjongButton.create(Component.translatable("gui.done"), ignored -> onClose())
             .bounds(width / 2 - 55, footer, 110, 22).build());
     }
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
         graphics.fill(0, 0, width, height, MahjongUi.BACKDROP);
         MahjongUi.backdrop(graphics, width, height, width);
         int inset = MahjongUi.PANEL_CONTENT_MARGIN;
@@ -182,11 +182,11 @@ public final class ReplayBrowserScreen extends Screen {
                 : Component.translatable("replay.mchjong.archive_note", activePage() + 1);
         MahjongUi.text(graphics, font, note, noteX, inset + 7, width - inset - noteX,
             statusNote != null ? MahjongUi.NEGATIVE : MahjongUi.MUTED, false, true);
-        super.extractRenderState(graphics, x, y, partialTick);
+        super.extractRenderState(graphics);
     }
     @Override public void onClose() {
         localScanGeneration++;
-        minecraft.setScreen(minecraft.level == null ? null : parent);
+        minecraft.gui.setScreen(minecraft.level == null ? null : parent);
     }
 
     private void toggleSource() {
@@ -229,7 +229,7 @@ public final class ReplayBrowserScreen extends Screen {
     }
 
     private void confirmDelete() {
-        if (!localMode && !index.matches().isEmpty()) minecraft.setScreen(new DeleteReplayScreen(this, index.matches().get(selected)));
+        if (!localMode && !index.matches().isEmpty()) minecraft.gui.setScreen(new DeleteReplayScreen(this, index.matches().get(selected)));
     }
 
     void delete(java.util.UUID id) {
@@ -246,7 +246,7 @@ public final class ReplayBrowserScreen extends Screen {
         try {
             var match = ClientReplays.loadLocal(localPageEntries.get(selected).file());
             statusNote = null;
-            minecraft.setScreen(new ReplayScreen(this, match));
+            minecraft.gui.setScreen(new ReplayScreen(this, match));
         } catch (IOException | RuntimeException failure) {
             org.slf4j.LoggerFactory.getLogger("mchjong").warn("Cannot open local replay", failure);
             statusNote = Component.translatable("replay.mchjong.local_invalid");
@@ -255,7 +255,7 @@ public final class ReplayBrowserScreen extends Screen {
 
     @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
         int key = event.key();
-        if (search.isFocused() && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER)) {
+        if (search.isFocused() && (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER)) {
             refresh(0, oldestFirst());
             return true;
         }
@@ -292,7 +292,7 @@ public final class ReplayBrowserScreen extends Screen {
             scroll = Math.clamp(scroll, Math.max(0, (selected + 1) * ROW - height), selected * ROW);
         }
         private void activate() { openSelected(); }
-        @Override protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        @Override protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
             var visible = visibleHeaders();
             MahjongUi.groove(graphics, getX(), getY(), width, height);
             graphics.enableScissor(getX(), getY(), getX() + width, getY() + height);
@@ -351,10 +351,10 @@ public final class ReplayBrowserScreen extends Screen {
             int key = event.key();
             if (!isFocused()) return false;
             switch (key) {
-                case GLFW.GLFW_KEY_UP -> move(-1);
-                case GLFW.GLFW_KEY_DOWN -> move(1);
-                case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_SPACE -> activate();
-                case GLFW.GLFW_KEY_DELETE -> confirmDelete();
+                case InputConstants.KEY_UP -> move(-1);
+                case InputConstants.KEY_DOWN -> move(1);
+                case InputConstants.KEY_RETURN, InputConstants.KEY_SPACE -> activate();
+                case InputConstants.KEY_DELETE -> confirmDelete();
                 default -> { return super.keyPressed(event); }
             }
             return true;

@@ -24,7 +24,7 @@ public final class PersonalPresetsScreen extends Screen implements TableChildScr
     }
     @Override public Screen parent() { return parent; }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int x, int y, float partialTick) {}
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
 
     @Override protected void init() {
         clearWidgets();
@@ -90,7 +90,7 @@ public final class PersonalPresetsScreen extends Screen implements TableChildScr
         init();
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
         layout.paint(graphics, font, title);
         var choices = choices();
         int rows = rows();
@@ -102,14 +102,14 @@ public final class PersonalPresetsScreen extends Screen implements TableChildScr
                 graphics.item(new ItemStack(block.asItem()), contentLeft + (previewWidth - 16) / 2, listTop() + 2 + i * 22);
             } else if (RiichiStickPresets.isCopperChain(id)) {
                 chain(graphics, contentLeft + 4, listTop() + 7 + i * 22, previewWidth - 8);
-            } else graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, RiichiStickPresets.texture(id),
+            } else graphics.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, RiichiStickPresets.texture(id),
                 contentLeft + 4, listTop() + 7 + i * 22, 0, 0, previewWidth - 8, 7, 384, 32, 384, 32);
         }
         if (choices.size() > rows) graphics.centeredText(font,
             (page + 1) + " / " + ((choices.size() - 1) / rows + 1), contentLeft + contentSpan / 2, layout.paging() + 6, MahjongUi.MUTED);
         if (saveFailed) MahjongUi.text(graphics, font, Component.translatable("settings.mchjong.save_failed"),
             contentLeft, layout.paging() - 10, contentSpan, MahjongUi.NEGATIVE, false);
-        super.extractRenderState(graphics, x, y, partialTick);
+        super.extractRenderState(graphics);
     }
     /** The copper chain lying along a row, drawn from its model texture's three-texel strip of links at twice the size. */
     private static void chain(GuiGraphicsExtractor graphics, int x, int y, int width) {
@@ -121,7 +121,7 @@ public final class PersonalPresetsScreen extends Screen implements TableChildScr
         pose.rotate((float) Math.toRadians(-90));
         pose.scale(2, 2);
         for (int link = 0; link < links; link++)
-            graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, RiichiStickModel.COPPER_CHAIN_TEXTURE,
+            graphics.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, RiichiStickModel.COPPER_CHAIN_TEXTURE,
                 0, link * 16, 0, 0, 3, 16, 16, 16, 16, 16);
         pose.popMatrix();
     }
@@ -132,5 +132,5 @@ public final class PersonalPresetsScreen extends Screen implements TableChildScr
     private int listTop() { return layout.contentTop() + 24; }
     private int rows() { return Math.max(1, (layout.paging() - listTop()) / 22); }
     @Override public void tick() { if (presetRevision != PresetSource.revision()) init(); }
-    @Override public void onClose() { minecraft.setScreen(parent); }
+    @Override public void onClose() { minecraft.gui.setScreen(parent); }
 }

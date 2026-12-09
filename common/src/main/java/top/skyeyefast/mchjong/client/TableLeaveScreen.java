@@ -24,7 +24,7 @@ public final class TableLeaveScreen extends Screen {
 
     public boolean matches(BlockPos pos, UUID tableId) { return this.pos.equals(pos) && this.tableId.equals(tableId); }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {}
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
 
     @Override protected void init() {
         int span = Math.min(320, width - 2 * MahjongUi.PANEL_CONTENT_MARGIN), left = (width - span) / 2;
@@ -36,7 +36,7 @@ public final class TableLeaveScreen extends Screen {
         setInitialFocus(retain);
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
         int span = Math.min(320, width - 2 * MahjongUi.PANEL_CONTENT_MARGIN), left = (width - span) / 2;
         MahjongUi.backdrop(graphics, width, height, 470);
         MahjongUi.text(graphics, font, title, left, height / 2 - 38, span, MahjongUi.TEXT, true);
@@ -45,7 +45,7 @@ public final class TableLeaveScreen extends Screen {
             graphics.text(font, line, left, y, MahjongUi.MUTED, false);
             y += 11;
         }
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     private void answer(boolean retain) {
@@ -53,7 +53,7 @@ public final class TableLeaveScreen extends Screen {
         answered = true;
         if (minecraft.getConnection() != null) minecraft.getConnection().send(PayloadPackets.serverbound(
             new TableSessionControlPayload(pos, tableId, TableSessionControlPayload.Operation.RESOLVE_LEAVE, decision, retain)));
-        minecraft.setScreen(null);
+        minecraft.gui.setScreen(null);
     }
 
     @Override public void onClose() { answer(true); }

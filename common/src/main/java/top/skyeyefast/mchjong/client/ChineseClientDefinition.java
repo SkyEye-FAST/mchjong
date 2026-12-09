@@ -69,13 +69,13 @@ public interface ChineseClientDefinition extends ClientVariantDefinition {
         boolean automatic = table.automatic();
         long now = Util.getMillis();
         return (pose, buffers, collector, light) -> {
-            var screen = worldTableScreen(Minecraft.getInstance().screen);
+            var screen = worldTableScreen(Minecraft.getInstance().gui.screen());
             var active = screen != null && screen.tablePos().equals(pos) ? screen : null;
             ChineseSceneRenderer.render(pieces, state.deck(), pose, buffers, light,
                 piece -> active == null ? 0 : active.highlight(piece),
                 piece -> active != null && active.selected(piece), animation, now,
                 piece -> active == null ? Vec3.ZERO : active.handlingOffset(piece));
-            if (automatic) TableIndicator.render(model, pos, pose, buffers, light);
+            if (automatic) TableIndicator.render(model, pos, pose, buffers, collector, light);
             TableDice.renderWorld(model, pose, collector, light);
         };
     }

@@ -66,7 +66,7 @@ final class RiichiClientDefinition implements ClientVariantDefinition {
         return List.of(new RoomLobby.Option(Component.translatable("rules.mchjong.title"),
                 Component.translatable("rules.mchjong.summary", Component.translatable(rules.preset().presetKey()),
                     rules.players(), Component.translatable("rules.mchjong.option.match_length." + rules.matchLength())), null, true, null,
-                () -> Minecraft.getInstance().setScreen(new RiichiRulesScreen(parent, room, settings))),
+                () -> Minecraft.getInstance().gui.setScreen(new RiichiRulesScreen(parent, room, settings))),
             RoomLobby.Option.choice(Component.translatable("settings.mchjong.hand_visibility.label"), names,
                 settings.playerHandVisibility().ordinal(), reason == null, reason, index -> {
                     var current = table.clientRoom();

@@ -1,11 +1,13 @@
 package top.skyeyefast.mchjong.client;
 
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.util.function.Function;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.level.block.Blocks;
 import top.skyeyefast.mchjong.engine.RiichiView;
@@ -36,7 +38,7 @@ public final class RiichiDeposits {
     }
 
     public static void render(RiichiView view, boolean automatic, RiichiAnimation animation, boolean animated, long now,
-                              PoseStack pose, MultiBufferSource buffers, net.minecraft.client.renderer.SubmitNodeCollector collector, int light) {
+                              PoseStack pose, Function<RenderType, VertexConsumer> buffers, net.minecraft.client.renderer.SubmitNodeCollector collector, int light) {
         for (var stick : sticks(view)) {
             double progress = animated && stick.declared() ? animation.riichiProgress(stick.seat(), now) : 1;
             var id = stick.seat() == view.viewerSeat() ? TableSettings.get().riichiStickPreset
@@ -53,16 +55,16 @@ public final class RiichiDeposits {
             float renderedHeight = chain ? 2 * chainRadius : bamboo ? .025f : block != null ? .02f : HEIGHT * height;
             boolean upright = chain || block != null;
             pose.pushPose();
-            pose.mulPose(Axis.YP.rotationDegrees(stick.seat() * 90));
+            pose.rotateDegrees(Axis.YP, stick.seat() * 90);
             pose.translate(0, TableGeometry.FELT_Y + (automatic ? .044 : .002) + stick.layer() * (renderedHeight + .002)
                 + Math.sin(progress * Math.PI) * .09, RiichiTableScene.HAND_Z + (LANE_Z - RiichiTableScene.HAND_Z) * progress);
             if (upright) {
                 // Block models stand upright. Lay their long axis along the deposit lane.
                 float nativeLength = bamboo ? HALF_LENGTH * 2 : HALF_LENGTH * 1.45f;
                 pose.translate(nativeLength / 2, chain ? chainRadius - nativeCross / 2 : 0, -nativeCross / 2);
-                pose.mulPose(Axis.ZP.rotationDegrees(90));
+                pose.rotateDegrees(Axis.ZP, 90);
                 pose.scale(nativeCross, nativeLength, nativeCross);
-                var renderedBlock = chain ? Blocks.COPPER_CHAIN.unaffected() : block;
+                var renderedBlock = chain ? Blocks.COPPER_CHAIN.weathering().unaffected() : block;
                 var renderState = new net.minecraft.client.renderer.block.BlockModelRenderState();
                 new net.minecraft.client.renderer.block.BlockModelResolver(Minecraft.getInstance().getModelManager())
                     .update(renderState, renderedBlock.defaultBlockState(),

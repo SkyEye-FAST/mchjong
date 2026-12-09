@@ -15,9 +15,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import top.skyeyefast.mchjong.engine.RiichiRuleOption;
 
-/** Short help and precise handbook destinations share the handbook's existing resource pages. */
+/** Short rule explanations and examples use the handbook resource pages. */
 public final class RuleHelp {
-    record Topic(List<String> textKeys, List<String> tableKeys, String entry, int page, TileDiagram diagram) {
+    record Topic(List<String> textKeys, List<String> tableKeys, TileDiagram diagram) {
         Component description(boolean award) {
             String text = textKeys.stream().map(key -> Component.translatable(key).getString()).collect(java.util.stream.Collectors.joining("$(br2)"));
             if (award && text.startsWith("$(bold)") && text.contains("$(br2)")) text = text.substring(text.indexOf("$(br2)") + 6);
@@ -27,27 +27,7 @@ public final class RuleHelp {
     }
     private static Map<String, Topic> pages = Map.of();
     private static Map<String, Topic> awards = Map.of();
-    private static java.util.function.BiConsumer<String, Integer> handbook;
-    private static java.util.function.Predicate<Screen> handbookScreen;
-    private static Screen returnTo;
     private RuleHelp() {}
-
-    /** The optional adapter registers navigation only after its loader checks availability. */
-    public static void handbook(java.util.function.BiConsumer<String, Integer> open, java.util.function.Predicate<Screen> screen) {
-        handbook = open; handbookScreen = screen;
-    }
-    public static void tickHandbook() {
-        var client = Minecraft.getInstance();
-        if (returnTo != null && !handbookScreen.test(client.screen)) {
-            var parent = returnTo; returnTo = null;
-            if (client.screen == null && client.level != null) client.setScreen(parent);
-        }
-    }
-    static Screen manualParent(Screen screen) { return returnTo != null && handbookScreen.test(screen) ? returnTo : null; }
-    private static void openManual(Topic topic) {
-        returnTo = Minecraft.getInstance().screen;
-        handbook.accept(topic.entry(), topic.page());
-    }
 
     public static void reload(ResourceManager resources) {
         var nextPages = new HashMap<String, Topic>();
@@ -93,7 +73,7 @@ public final class RuleHelp {
             }
             TileDiagram diagram = page.has("tiles") ? TileDiagram.parse(page.get("tiles").getAsString(),
                 new top.skyeyefast.mchjong.item.TileFacePreset(Identifier.parse(page.get("face").getAsString()))) : null;
-            var topic = new Topic(List.copyOf(textKeys), List.copyOf(tableKeys), entry, index, diagram);
+            var topic = new Topic(List.copyOf(textKeys), List.copyOf(tableKeys), diagram);
             pages.put(key, topic);
             if (prefix != null && page.has("anchor")) awards.put(prefix + page.get("anchor").getAsString(), topic);
         }
@@ -113,8 +93,7 @@ public final class RuleHelp {
         if (topic != null) open(parent, label, topic.description(true), topic);
     }
     private static void open(Screen parent, Component label, Component description, Topic topic) {
-        Minecraft.getInstance().setScreen(new TableHelpScreen(parent, label, () -> List.of(description), topic == null ? null : topic.diagram(),
-            topic != null && handbook != null ? () -> openManual(topic) : null));
+        Minecraft.getInstance().gui.setScreen(new TableHelpScreen(parent, label, () -> List.of(description), topic == null ? null : topic.diagram()));
     }
     static MahjongButton setting(Screen parent, Component label, Component description, String target, int x, int y) {
         var topic = target == null ? null : pages.get(target);

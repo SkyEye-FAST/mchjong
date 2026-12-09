@@ -33,7 +33,7 @@ public final class TableClockScreen extends Screen implements TableChildScreen {
     }
     @Override public Screen parent() { return parent; }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {}
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
 
     @Override protected void init() {
         String reserveValue = reserve == null ? Integer.toString(initial.reserveSeconds()) : reserve.getValue();
@@ -68,13 +68,13 @@ public final class TableClockScreen extends Screen implements TableChildScreen {
         try { return new TimeControl(Integer.parseInt(reserve.getValue()), Integer.parseInt(move.getValue())); }
         catch (IllegalArgumentException failure) { return null; }
     }
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
         MahjongUi.panel(graphics, width / 2 - 100 - MahjongUi.INSET, top, 200 + 2 * MahjongUi.INSET, PANEL_HEIGHT);
         MahjongUi.text(graphics, font, title, width / 2 - 100, top + MahjongUi.INSET, 200, MahjongUi.TEXT, false);
         graphics.text(font, Component.translatable("ui.mchjong.reserve_time"), width / 2 - 100, top + 34, MahjongUi.MUTED);
         graphics.text(font, Component.translatable("ui.mchjong.move_time"), width / 2 - 100, top + 80, MahjongUi.MUTED);
         apply.active = control() != null;
-        super.extractRenderState(graphics, x, y, partialTick);
+        super.extractRenderState(graphics);
     }
-    @Override public void onClose() { minecraft.setScreen(minecraft.level == null ? null : parent); }
+    @Override public void onClose() { minecraft.gui.setScreen(minecraft.level == null ? null : parent); }
 }

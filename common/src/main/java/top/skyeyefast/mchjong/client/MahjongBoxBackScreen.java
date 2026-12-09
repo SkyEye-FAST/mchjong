@@ -13,7 +13,7 @@ public final class MahjongBoxBackScreen extends MahjongBoxPresetScreen {
         super(Component.translatable("box.mchjong.back_title"), parent);
     }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {}
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
 
     @Override protected void init() {
         clearWidgets();
@@ -45,7 +45,7 @@ public final class MahjongBoxBackScreen extends MahjongBoxPresetScreen {
             .bounds(left, footer, span, 20).build().primary());
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
         MahjongUi.backdrop(graphics, width, height, 304);
         int span = Math.min(304, width - 2 * MahjongUi.PANEL_CONTENT_MARGIN), left = (width - span) / 2;
         MahjongUi.text(graphics, font, Component.translatable("item.mchjong.mahjong_box").append(" › ").append(title),
@@ -54,12 +54,12 @@ public final class MahjongBoxBackScreen extends MahjongBoxPresetScreen {
         int rows = Math.max(1, Math.min(5, (height - 128) / 25));
         for (int i = 0; i < rows && page * rows + i < choices.size(); i++) {
             Identifier id = choices.get(page * rows + i);
-            graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, TileBackPresets.texture(id), left + 7, 62 + i * 25, 0, 0,
+            graphics.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, TileBackPresets.texture(id), left + 7, 62 + i * 25, 0, 0,
                 14, 20, 256, 384, 256, 384);
         }
         if (choices.size() > rows) graphics.centeredText(font,
             (page + 1) + " / " + ((choices.size() - 1) / rows + 1), width / 2, height - MahjongUi.PANEL_CONTENT_MARGIN - 41, MahjongUi.MUTED);
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     private java.util.List<Identifier> choices() {

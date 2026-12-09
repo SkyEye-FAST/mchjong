@@ -5,8 +5,9 @@ import java.util.function.IntConsumer;
 import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.navigation.FocusNavigationEvent;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.narration.NarrationTrigger;
+import net.minecraft.client.gui.navigation.FocusNavigationEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
@@ -55,28 +56,31 @@ public final class RoomVariantList extends AbstractWidget {
         first = Math.clamp(row, 0, maximum());
         for (int index = 0; index < buttons.size(); index++) {
             var button = buttons.get(index);
-            button.visible = index >= first && index < first + rows;
+            button.setVisible(index >= first && index < first + rows);
             button.setX(getX());
             button.setY(getY() + 2 + (index - first) * ROW);
             button.setWidth(width - (maximum() > 0 ? SCROLLBAR : 0));
             button.setHeight(TILE);
-            if (!button.visible) button.setFocused(false);
+            if (!button.isVisible()) button.setFocused(false);
         }
         changed.accept(first);
     }
 
-    @Override protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         if (maximum() == 0) return;
         // The next rule peeks out below the last whole row, cut at the list's lower edge.
         var peek = peek();
         if (peek != null) {
             MahjongUi.scissor(graphics, getX() - 2, getY(), getX() + width - 2, getY() + height);
-            peek.visible = true;
+            peek.setVisible(true);
             try {
                 boolean inside = isMouseOver(mouseX, mouseY) && mouseX < getX() + width - SCROLLBAR;
-                peek.extractRenderState(graphics, inside ? mouseX : Integer.MIN_VALUE, inside ? mouseY : Integer.MIN_VALUE, partialTick);
+                if (inside) peek.extractRenderState(graphics);
+                else graphics.extractWithoutMouse(() -> peek.extractRenderState(graphics));
             } finally {
-                if (peek() == peek) peek.visible = false;
+                if (peek() == peek) peek.setVisible(false);
                 graphics.disableScissor();
             }
         }
@@ -85,7 +89,7 @@ public final class RoomVariantList extends AbstractWidget {
     }
 
     @Override public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
-        if (!isMouseOver(x, y) || maximum() == 0 || vertical == 0) return false;
+        if (!isActive() || !areCoordinatesInRectangle(x, y) || maximum() == 0 || vertical == 0) return false;
         scrollTo(first - (int) Math.copySign(Math.max(1, Math.abs(Math.round(vertical))), vertical));
         return true;
     }
@@ -96,7 +100,7 @@ public final class RoomVariantList extends AbstractWidget {
 
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double x = event.x(), y = event.y(); int button = event.button();
-        if (button != 0 || maximum() == 0 || !isMouseOver(x, y)) return false;
+        if (button != 0 || maximum() == 0 || !isActive() || !areCoordinatesInRectangle(x, y)) return false;
         if (x >= getX() + width - SCROLLBAR) {
             scrolling = true;
             scrollAt(y);
@@ -123,6 +127,6 @@ public final class RoomVariantList extends AbstractWidget {
     }
 
     @Override public ComponentPath nextFocusPath(FocusNavigationEvent event) { return null; }
-    @Override public NarrationPriority narrationPriority() { return NarrationPriority.NONE; }
+    @Override public NarrationPriority narrationPriority(NarrationTrigger trigger) { return NarrationPriority.NONE; }
     @Override protected void updateWidgetNarration(NarrationElementOutput output) {}
 }

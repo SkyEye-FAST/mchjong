@@ -30,7 +30,7 @@ public final class TableParticipantsScreen extends Screen implements TableChildS
         return RoomMembers.externalBots(table());
     }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int x, int y, float partialTick) {}
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
 
     @Override protected void init() {
         clearWidgets();
@@ -90,7 +90,9 @@ public final class TableParticipantsScreen extends Screen implements TableChildS
         if (room.revision() != revision) init();
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int x = graphics.mouseX();
+        int y = graphics.mouseY();
         MahjongUi.panel(graphics, left - MahjongUi.INSET, top, span + 2 * MahjongUi.INSET, panelHeight);
         MahjongUi.text(graphics, font, title, left, top + MahjongUi.INSET, span, MahjongUi.TEXT, false);
         TableRoomView room = room();
@@ -109,8 +111,8 @@ public final class TableParticipantsScreen extends Screen implements TableChildS
                     graphics.setTooltipForNextFrame(font, status.getString().isEmpty() ? label : label.copy().append("\n").append(status), x, y);
             }
         }
-        super.extractRenderState(graphics, x, y, partialTick);
+        super.extractRenderState(graphics);
     }
 
-    @Override public void onClose() { minecraft.setScreen(minecraft.level == null ? null : parent); }
+    @Override public void onClose() { minecraft.gui.setScreen(minecraft.level == null ? null : parent); }
 }

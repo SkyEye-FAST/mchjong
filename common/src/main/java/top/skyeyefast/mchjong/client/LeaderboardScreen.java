@@ -30,8 +30,8 @@ public final class LeaderboardScreen extends Screen {
     public Screen parent() { return parent; }
     @Override public boolean isPauseScreen() { return false; }
     /** The panel draws its own dim backdrop; the vanilla blur would blur the panel drawn before the widgets. */
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {}
-    @Override public void onClose() { minecraft.setScreen(minecraft.level == null ? null : parent); }
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
+    @Override public void onClose() { minecraft.gui.setScreen(minecraft.level == null ? null : parent); }
 
     private LeaderboardView.Board current() { return view.boards().isEmpty() ? null : view.boards().get(Math.clamp(board, 0, view.boards().size() - 1)); }
 
@@ -95,7 +95,9 @@ public final class LeaderboardScreen extends Screen {
         return false;
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX();
+        int mouseY = g.mouseY();
         g.fill(0, 0, width, height, MahjongUi.BACKDROP);
         MahjongUi.panel(g, left - MahjongUi.INSET, top, span + 2 * MahjongUi.INSET, panelHeight);
         int titleY = top + MahjongUi.INSET;
@@ -127,7 +129,7 @@ public final class LeaderboardScreen extends Screen {
                 entry(g, current.own(), current.category(), left, y, mouseY >= y && mouseY < y + ROW && mouseX >= left && mouseX < left + span, true, 1);
             }
         }
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
+        super.extractRenderState(g);
     }
 
     /**

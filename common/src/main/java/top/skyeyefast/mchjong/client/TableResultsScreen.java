@@ -70,7 +70,7 @@ public abstract class TableResultsScreen extends Screen {
     protected final boolean overWidget(double x, double y) {
         return children().stream().filter(net.minecraft.client.gui.components.AbstractWidget.class::isInstance)
             .map(net.minecraft.client.gui.components.AbstractWidget.class::cast)
-            .anyMatch(widget -> widget.visible && x >= widget.getX() && x < widget.getRight() && y >= widget.getY() && y < widget.getBottom());
+            .anyMatch(widget -> widget.isVisible() && x >= widget.getX() && x < widget.getRight() && y >= widget.getY() && y < widget.getBottom());
     }
     Screen afterDrawer() {
         if (!resultCleared()) return this;
@@ -78,7 +78,7 @@ public abstract class TableResultsScreen extends Screen {
     }
     public void receivedView() { pending = false; rebuild(); }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor g, int x, int y, float partial) {}
+    @Override public void extractBackground(GuiGraphicsExtractor g) {}
     @Override public void removed() { camera.clearInput(); }
     @Override public void tick() {
         camera.tick();
@@ -197,7 +197,10 @@ public abstract class TableResultsScreen extends Screen {
             addRenderableWidget(button);
         }
     }
-    @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+    @Override public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX();
+        int mouseY = g.mouseY();
+        float partial = g.partialTicks();
         framePartial = partial;
         var p = snapshot(); if (p == null) return;
         if (revision != p.revision() || revealUntil != 0 && Util.getMillis() >= revealUntil && p.room().exitVote() == null) rebuild();
@@ -216,7 +219,7 @@ public abstract class TableResultsScreen extends Screen {
             if (results != null) new ResultFrame(c.width(), c.height(), s).paint(g, settlement.page());
             g.nextStratum();
             TableExitControls.renderVote(g, font, p.room(), c.width(), c.height(), s);
-            super.extractRenderState(g, mx, my, partial);
+            MahjongUi.withMouse(g, mx, my, () -> super.extractRenderState(g));
             c.fixWidgetTooltip(g, this, mouseX, mouseY, mx, my, 1);
             if (results == null) renderOverlay(g, p, mx, my, c.width(), c.height(), s);
         } finally { c.end(g); }

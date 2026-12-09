@@ -23,7 +23,7 @@ final class TableExitScreen extends Screen implements TableChildScreen {
 
     @Override public Screen parent() { return parent; }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {}
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
 
     @Override protected void init() {
         int span = Math.min(320, width - 2 * MahjongUi.PANEL_CONTENT_MARGIN), left = (width - span) / 2;
@@ -35,7 +35,7 @@ final class TableExitScreen extends Screen implements TableChildScreen {
         setInitialFocus(cancel);
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
         int span = Math.min(320, width - 2 * MahjongUi.PANEL_CONTENT_MARGIN), left = (width - span) / 2;
         MahjongUi.backdrop(graphics, width, height, 470);
         MahjongUi.text(graphics, font, title, left, height / 2 - 38, span, MahjongUi.TEXT, true);
@@ -44,15 +44,15 @@ final class TableExitScreen extends Screen implements TableChildScreen {
             graphics.text(font, line, left, y, MahjongUi.MUTED, false);
             y += 11;
         }
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     private void confirm() {
         if (answered) return;
         answered = true;
         TableExitControls.send(pos, room, TableSessionControlPayload.Operation.REQUEST_EXIT, room.decision(), false);
-        minecraft.setScreen(parent);
+        minecraft.gui.setScreen(parent);
     }
 
-    @Override public void onClose() { minecraft.setScreen(parent); }
+    @Override public void onClose() { minecraft.gui.setScreen(parent); }
 }

@@ -59,7 +59,7 @@ final class SichuanClientDefinition implements ChineseClientDefinition {
     @Override public List<RoomLobby.Option> rulesOptions(Screen parent, MahjongTableBlockEntity table, TableRoomView room) {
         var settings = settings(table);
         return List.of(new RoomLobby.Option(Component.translatable("rules.mchjong.title"), Component.translatable(settings.presetKey()), null, true, null,
-            () -> Minecraft.getInstance().setScreen(new SichuanRulesScreen(parent, table.getBlockPos(), room, settings))));
+            () -> Minecraft.getInstance().gui.setScreen(new SichuanRulesScreen(parent, table.getBlockPos(), room, settings))));
     }
 
     @Override public Component presetSubtitle(Screen parent, MahjongTableBlockEntity table) {

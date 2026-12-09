@@ -121,7 +121,7 @@ final class TableAutomation {
         buttons.add(new MahjongButton(origin, top + height, width, strip,
             Component.translatable(expanded ? "ui.mchjong.automation_hide" : "ui.mchjong.automation_show"),
             ignored -> { expanded = !expanded; rebuild.run(); }) {
-                @Override protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+                @Override protected void extractContents(GuiGraphicsExtractor graphics) {
                     MahjongUi.groove(graphics, frameX, frameY, frameWidth, frameHeight);
                     // The arrow is one more cell of the column, lit like the toggles above it.
                     boolean lit = isHovered() || isFocused();
@@ -144,7 +144,7 @@ final class TableAutomation {
                 choice.send().run();
                 rebuild.run();
             }) {
-                @Override protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+                @Override protected void extractContents(GuiGraphicsExtractor graphics) {
                     var font = Minecraft.getInstance().font;
                     // Plain captions in the groove: on is bright green, off is muted, and the pointer lights the cell.
                     if (active && (isHovered() || isFocused())) graphics.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), MahjongUi.HOVER);

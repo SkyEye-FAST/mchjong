@@ -1,6 +1,6 @@
 package top.skyeyefast.mchjong.client;
 
-import top.skyeyefast.mchjong.text.CountedText;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.Locale;
@@ -11,7 +11,6 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
 import top.skyeyefast.mchjong.engine.Tile;
@@ -86,7 +85,7 @@ public final class ReplayScreen extends Screen {
     public int handIndex() { return handIndex; }
     public int viewerSeat() { return viewer; }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int x, int y, float partialTick) {}
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
 
     private ReplayPresentation.Frame frame() { return playback.frames().get(cursor); }
     private int steps() { return playback.frames().size() - 1; }
@@ -275,11 +274,11 @@ public final class ReplayScreen extends Screen {
         board = new TableBoard(frame.board().replay(viewer), 20, TableCanvas.WIDTH - 20, 68,
             Math.max(300, Math.round(barY * ui) - 12), TableCanvas.HEIGHT, true);
         boolean shown = resultShown();
-        result.visible = result.active = shown;
+        result.setVisible(result.active = shown);
         result.setViewer(viewer);
-        for (var control : resultControls) control.visible = control.active = shown;
+        for (var control : resultControls) control.setVisible(control.active = shown);
         wallPanel.show(frame);
-        wallPanel.visible = wallPanel.active = wallOpen;
+        wallPanel.setVisible(wallPanel.active = wallOpen);
     }
 
     private void refresh() {
@@ -290,11 +289,11 @@ public final class ReplayScreen extends Screen {
         speedButton.setMessage(Component.literal(speedText() + "x"));
         speedButton.setTooltip(Tooltip.create(Component.translatable("replay.mchjong.speed", speedText())));
         roundButton.setMessage(roundLabel(handIndex));
-        rounds.visible = rounds.active = roundsOpen;
+        rounds.setVisible(rounds.active = roundsOpen);
         boolean shown = resultShown();
-        for (var control : playbackControls) control.visible = !shown;
+        for (var control : playbackControls) control.setVisible(!shown);
         if (shown && dropdown != null) dropdown.dismiss();
-        showResults.visible = !wallOpen && !roundsOpen && frame().settled() && !resultExpanded;
+        showResults.setVisible(!wallOpen && !roundsOpen && frame().settled() && !resultExpanded);
         previousDecision.active = !wallOpen && hasDecision(-1);
         nextDecision.active = !wallOpen && hasDecision(1);
     }
@@ -354,7 +353,7 @@ public final class ReplayScreen extends Screen {
 
     private void openFacePresets() {
         if (dropdown == null || faceButton == null) return;
-        if (dropdown.visible) {
+        if (dropdown.isVisible()) {
             dropdown.dismiss();
             return;
         }
@@ -378,7 +377,7 @@ public final class ReplayScreen extends Screen {
 
     private void toggleWall() {
         roundsOpen = false;
-        rounds.visible = rounds.active = false;
+        rounds.setVisible(rounds.active = false);
         wallOpen = !wallOpen;
         playing = false;
         playbackClock = 0;
@@ -414,10 +413,10 @@ public final class ReplayScreen extends Screen {
     private void export() {
         try {
             var path = ClientReplays.export(match);
-            minecraft.gui.getChat().addClientSystemMessage(Component.translatable("replay.mchjong.export_path", path.toString()));
+            minecraft.gui.hud.getChat().addClientSystemMessage(Component.translatable("replay.mchjong.export_path", path.toString()));
         } catch (java.io.IOException | RuntimeException failure) {
             org.slf4j.LoggerFactory.getLogger("mchjong").error("Cannot export replay {}", match.id(), failure);
-            minecraft.gui.getChat().addClientSystemMessage(Component.translatable("replay.mchjong.export_failed"));
+            minecraft.gui.hud.getChat().addClientSystemMessage(Component.translatable("replay.mchjong.export_failed"));
         }
     }
 
@@ -427,7 +426,9 @@ public final class ReplayScreen extends Screen {
      * The table and the hand are drawn on the immersive canvas with its perspective; the interface above them is laid
      * out in interface units and drawn at the interface scale, so both share one letterboxed transform.
      */
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         var canvas = canvas();
         double tableX = canvas.localX(mouseX), tableY = canvas.localY(mouseY);
         int interfaceX = (int) Math.floor(tableX / ui), interfaceY = (int) Math.floor(tableY / ui);
@@ -468,11 +469,11 @@ public final class ReplayScreen extends Screen {
                 var step = Component.translatable("replay.mchjong.step", cursor, steps());
                 graphics.text(font, step, stepX + (stepWidth - font.width(step)) / 2, stepY, MahjongUi.TEXT, true);
             }
-            int widgetMouseX = dropdown != null && dropdown.visible ? -1 : interfaceX;
-            int widgetMouseY = dropdown != null && dropdown.visible ? -1 : interfaceY;
-            super.extractRenderState(graphics, widgetMouseX, widgetMouseY, partialTick);
+            int widgetMouseX = dropdown != null && dropdown.isVisible() ? -1 : interfaceX;
+            int widgetMouseY = dropdown != null && dropdown.isVisible() ? -1 : interfaceY;
+            MahjongUi.withMouse(graphics, widgetMouseX, widgetMouseY, () -> super.extractRenderState(graphics));
             canvas.fixWidgetTooltip(graphics, this, mouseX, mouseY, widgetMouseX, widgetMouseY, ui);
-            if (dropdown != null) dropdown.extractRenderState(graphics, interfaceX, interfaceY, partialTick);
+            if (dropdown != null) MahjongUi.withMouse(graphics, interfaceX, interfaceY, () -> dropdown.extractRenderState(graphics));
             graphics.pose().popMatrix();
         } finally {
             canvas.end(graphics);
@@ -504,7 +505,7 @@ public final class ReplayScreen extends Screen {
                 card.width(), card.height());
             case 1 -> {
                 int top = TableCanvas.labelsOnCards() ? 44 : 60;
-                if (showResults.visible) top = Math.max(top, showResults.getBottom() + 4);
+                if (showResults.isVisible()) top = Math.max(top, showResults.getBottom() + 4);
                 yield TableCanvas.sideSeat(true, Math.round(top * ui));
             }
             case 2 -> {
@@ -550,7 +551,7 @@ public final class ReplayScreen extends Screen {
         var canvas = canvas();
         if (!canvas.contains(event.x(), event.y())) return false;
         double tableX = canvas.localX(event.x()), tableY = canvas.localY(event.y());
-        if (dropdown != null && dropdown.visible) {
+        if (dropdown != null && dropdown.isVisible()) {
             var localEvent = new net.minecraft.client.input.MouseButtonEvent(tableX / ui, tableY / ui, event.buttonInfo());
             if (dropdown.mouseClicked(localEvent, doubleClick)) return true;
             dropdown.dismiss();
@@ -595,41 +596,41 @@ public final class ReplayScreen extends Screen {
 
     @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
         int key = event.key();
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
+        if (key == InputConstants.KEY_ESCAPE) {
             if (dropdown != null && dropdown.dismiss()) return true;
             if (wallOpen) { toggleWall(); return true; }
             if (roundsOpen) { toggleRounds(); return true; }
             return super.keyPressed(event);
         }
-        if (dropdown != null && dropdown.visible) return dropdown.keyPressed(event);
+        if (dropdown != null && dropdown.isVisible()) return dropdown.keyPressed(event);
         switch (key) {
-            case GLFW.GLFW_KEY_SPACE -> { if (!wallOpen && !roundsOpen) { togglePlay(); return true; } }
-            case GLFW.GLFW_KEY_LEFT -> {
+            case InputConstants.KEY_SPACE -> { if (!wallOpen && !roundsOpen) { togglePlay(); return true; } }
+            case InputConstants.KEY_LEFT -> {
                 if (!wallOpen && !roundsOpen) {
                     if (MahjongUi.shiftDown()) jumpDecision(-1); else seek(cursor - 1);
                     return true;
                 }
             }
-            case GLFW.GLFW_KEY_RIGHT -> {
+            case InputConstants.KEY_RIGHT -> {
                 if (!wallOpen && !roundsOpen) {
                     if (MahjongUi.shiftDown()) jumpDecision(1); else seek(cursor + 1);
                     return true;
                 }
             }
-            case GLFW.GLFW_KEY_COMMA -> { if (!wallOpen && !roundsOpen) { jumpDecision(-1); return true; } }
-            case GLFW.GLFW_KEY_PERIOD -> { if (!wallOpen && !roundsOpen) { jumpDecision(1); return true; } }
-            case GLFW.GLFW_KEY_LEFT_BRACKET, GLFW.GLFW_KEY_PAGE_UP -> { if (handIndex > 0) { changeHand(-1); return true; } }
-            case GLFW.GLFW_KEY_RIGHT_BRACKET, GLFW.GLFW_KEY_PAGE_DOWN -> { if (handIndex + 1 < match.handCount()) { changeHand(1); return true; } }
-            case GLFW.GLFW_KEY_W -> { toggleWall(); return true; }
-            case GLFW.GLFW_KEY_R -> { toggleRounds(); return true; }
-            case GLFW.GLFW_KEY_H -> {
+            case InputConstants.KEY_COMMA -> { if (!wallOpen && !roundsOpen) { jumpDecision(-1); return true; } }
+            case InputConstants.KEY_PERIOD -> { if (!wallOpen && !roundsOpen) { jumpDecision(1); return true; } }
+            case InputConstants.KEY_LBRACKET, InputConstants.KEY_PAGEUP -> { if (handIndex > 0) { changeHand(-1); return true; } }
+            case InputConstants.KEY_RBRACKET, InputConstants.KEY_PAGEDOWN -> { if (handIndex + 1 < match.handCount()) { changeHand(1); return true; } }
+            case InputConstants.KEY_W -> { toggleWall(); return true; }
+            case InputConstants.KEY_R -> { toggleRounds(); return true; }
+            case InputConstants.KEY_H -> {
                 if (frame().settled() && !wallOpen && !roundsOpen) {
                     resultExpanded = !resultExpanded;
                     rebuildWidgets();
                     return true;
                 }
             }
-            case GLFW.GLFW_KEY_V -> {
+            case InputConstants.KEY_V -> {
                 if (!resultShown() && !wallOpen && !roundsOpen) {
                     viewer = (viewer + 1) % match.participants().size();
                     refresh();
@@ -641,7 +642,7 @@ public final class ReplayScreen extends Screen {
         return super.keyPressed(event);
     }
 
-    @Override public void onClose() { minecraft.setScreen(minecraft.level == null ? null : parent); }
+    @Override public void onClose() { minecraft.gui.setScreen(minecraft.level == null ? null : parent); }
 
     /**
      * A narrow tile with a drawn arrow icon: one or two triangles pointing left or right, or one beside a bar for the
@@ -657,7 +658,7 @@ public final class ReplayScreen extends Screen {
             setTooltip(Tooltip.create(TableKeyMappings.withKeyText(Component.translatable(key), shortcut)));
         }
 
-        @Override protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        @Override protected void extractContents(GuiGraphicsExtractor graphics) {
             renderSurface(graphics);
             String name = bar ? direction < 0 ? "first" : "last" : (count == 2 ? "double_" : "arrow_") + (direction < 0 ? "left" : "right");
             int iconWidth = bar ? 6 : count == 2 ? 9 : 4;
@@ -673,7 +674,7 @@ public final class ReplayScreen extends Screen {
             super(x, y, width, height, Component.translatable("replay.mchjong.rounds"));
         }
 
-        @Override public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        @Override public void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
             MahjongUi.panel(graphics, getX(), getY(), width, height);
             MahjongUi.scissor(graphics, getX() + 4, getY() + 4, getX() + width - 4, getY() + height - 4);
             for (int i = 0; i < match.handCount(); i++) {

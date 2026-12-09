@@ -69,7 +69,7 @@ final class TableToolbar {
         var client = Minecraft.getInstance();
         float scale = TableCanvas.interfaceScale(immersive);
         Runnable[] actions = {() -> TableExitControls.request(parent, pos, room),
-            () -> client.setScreen(new TableOptionsScreen(parent, pos)), switchView};
+            () -> client.gui.setScreen(new TableOptionsScreen(parent, pos)), switchView};
         layout(width, immersive, framed, (index, caption, x, y, span, height) -> {
             var button = MahjongButton.create(caption, ignored -> actions[index].run())
                 .bounds(x, y, span, height).build().textScale(scale);

@@ -54,7 +54,7 @@ public final class MahjongBoxScreen extends AbstractContainerScreen<MahjongBoxMe
 
     private void openPreset(net.minecraft.client.gui.screens.Screen screen) {
         openingPreset = true;
-        try { minecraft.setScreen(screen); }
+        try { minecraft.gui.setScreen(screen); }
         finally { openingPreset = false; }
     }
 
@@ -73,19 +73,19 @@ public final class MahjongBoxScreen extends AbstractContainerScreen<MahjongBoxMe
         presetChoice.setTooltip(TileFacePresets.source(facePreset()).tooltip(TileFacePresets.label(facePreset()), facePreset().id()));
         var reagent = menu.getSlot(MahjongSupplies.DYE_SLOT).getItem();
         boolean printing = MahjongSupplies.mahjongDye(reagent);
-        presetChoice.visible = printing;
+        presetChoice.setVisible(printing);
         presetChoice.active = !TileFacePresets.choices().isEmpty();
         boolean undo = reagent.is(MahjongContent.UNDO_DYE);
-        dyeBack.visible = undo || MahjongSupplies.dyeColor(reagent) != null;
-        dyeBack.active = dyeBack.visible && menu.canDyeBack();
+        dyeBack.setVisible(undo || MahjongSupplies.dyeColor(reagent) != null);
+        dyeBack.active = dyeBack.isVisible() && menu.canDyeBack();
         dyeBack.setMessage(Component.translatable(undo ? "box.mchjong.undo_dye_back" : "box.mchjong.dye_back"));
         backChoice.setMessage(Component.translatable("box.mchjong.back_choice", TileBackPresets.label(backPreset())));
         backChoice.setTooltip(TileBackPresets.source(backPreset()).tooltip(TileBackPresets.label(backPreset()), backPreset()));
-        backChoice.visible = printing;
+        backChoice.setVisible(printing);
         backChoice.active = MahjongSupplies.tileCount(menu.items()) > 0 && printing;
-        apply.visible = printing;
+        apply.setVisible(printing);
         apply.active = printing && menu.canApplyAppearance(facePreset(), backPreset());
-        if (getFocused() instanceof net.minecraft.client.gui.components.AbstractWidget widget && !widget.visible)
+        if (getFocused() instanceof net.minecraft.client.gui.components.AbstractWidget widget && !widget.isVisible())
             setFocused(null);
     }
 
@@ -105,7 +105,10 @@ public final class MahjongBoxScreen extends AbstractContainerScreen<MahjongBoxMe
     void selectFace(TileFacePreset preset) { selectedFace = preset; }
     void selectBack(net.minecraft.resources.Identifier preset) { selectedBack = preset; }
 
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
         graphics.fill(0, 0, width, height, MahjongUi.BACKDROP);
         extractPanel(graphics, partialTick, mouseX, mouseY);
     }
@@ -118,7 +121,7 @@ public final class MahjongBoxScreen extends AbstractContainerScreen<MahjongBoxMe
         for (Slot slot : menu.slots) MahjongUi.slot(graphics, leftPos + slot.x, topPos + slot.y, carrier(slot));
     }
 
-    @Override protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    @Override protected void extractLabels(GuiGraphicsExtractor graphics) {
         MahjongUi.text(graphics, font, title, 14, MahjongUi.INSET, 276, MahjongUi.TEXT, false);
         MahjongUi.text(graphics, font, Component.translatable("box.mchjong.supply_storage"), 14, 111, 136, MahjongUi.MUTED, false);
         MahjongUi.text(graphics, font, Component.translatable("item.mchjong.dice"), 154, 111, 40, MahjongUi.MUTED, true);
@@ -137,10 +140,10 @@ public final class MahjongBoxScreen extends AbstractContainerScreen<MahjongBoxMe
         var reagent = items.get(MahjongSupplies.DYE_SLOT);
         if (!reagent.isEmpty()) MahjongUi.text(graphics, font, Component.translatable(reagent.is(MahjongContent.CREATIVE_MAHJONG_DYE)
             ? "box.mchjong.unlimited" : "box.mchjong.dye_cost"), 218, 94, 72, MahjongUi.MUTED, false);
-        if (presetChoice.visible) {
+        if (presetChoice.isVisible()) {
             MahjongUi.text(graphics, font, Component.translatable("box.mchjong.preset"), 196, 122, 94, MahjongUi.TEXT, false);
             MahjongUi.text(graphics, font, Component.translatable("box.mchjong.back_title"), 196, 156, 94, MahjongUi.TEXT, false);
-        } else if (dyeBack.visible) {
+        } else if (dyeBack.isVisible()) {
             MahjongUi.text(graphics, font, reagent.getHoverName(), 196, 129, 94, MahjongUi.TEXT, false);
         } else paragraph(graphics, Component.translatable("box.mchjong.insert_dye"), 131, MahjongUi.MUTED);
     }
@@ -157,8 +160,11 @@ public final class MahjongBoxScreen extends AbstractContainerScreen<MahjongBoxMe
         return slot.container == minecraft.player.getInventory() && slot.getContainerSlot() == menu.ownerSlot();
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        super.extractRenderState(graphics);
+        var hoveredSlot = getHoveredSlot() == null ? null : getHoveredSlot().slot();
         if (hoveredSlot != null && carrier(hoveredSlot) && menu.getCarried().isEmpty()) {
             var lines = new java.util.ArrayList<>(getTooltipFromItem(minecraft, hoveredSlot.getItem()));
             lines.add(Component.translatable("box.mchjong.locked").withStyle(net.minecraft.ChatFormatting.GOLD));

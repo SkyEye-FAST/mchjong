@@ -34,7 +34,7 @@ final class HongKongRulesScreen extends Screen implements TableChildScreen {
     BlockPos tablePos() { return pos; }
     @Override public Screen parent() { return parent; }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int x, int y, float partial) {}
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
 
     private MahjongTableBlockEntity table() {
         var level = Minecraft.getInstance().level;
@@ -89,7 +89,7 @@ final class HongKongRulesScreen extends Screen implements TableChildScreen {
             updateControls(room());
         }).bounds(layout.left(), layout.contentTop(), layout.span(), 20).build().selected(draft));
         addRenderableWidget(MahjongButton.create(Component.translatable("rules.mchjong.templates"), ignored ->
-            minecraft.setScreen(new RuleTemplatesScreen<>(this, definition.variant(),
+            minecraft.gui.setScreen(new RuleTemplatesScreen<>(this, definition.variant(),
                 top.skyeyefast.mchjong.engine.HongKongRules.class,
                 () -> new top.skyeyefast.mchjong.engine.HongKongRules(draft),
                 loaded -> {
@@ -126,7 +126,7 @@ final class HongKongRulesScreen extends Screen implements TableChildScreen {
         flowers.active = reason == null;
         flowers.setTooltip(reason == null ? null : Tooltip.create(reason));
         apply.active = reason == null && draft != original;
-        reload.visible = stale(room) || rejected;
+        reload.setVisible(stale(room) || rejected);
         reload.active = pending == null && room != null && room.variant() == definition.variant();
         back.setMessage(Component.translatable(room == null || !room.lobby() || !RoomLobby.host(room) || pending != null
             ? "gui.back" : "gui.cancel"));
@@ -150,13 +150,13 @@ final class HongKongRulesScreen extends Screen implements TableChildScreen {
         updateControls(room);
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y, float partial) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
         layout.paint(graphics, font, title);
         var notice = rejected ? Component.translatable("rules.mchjong.rejected") : editReason(room());
         if (notice != null)
             MahjongUi.text(graphics, font, notice, layout.left(), layout.paging() - 14, layout.span(), MahjongUi.MUTED, false);
-        super.extractRenderState(graphics, x, y, partial);
+        super.extractRenderState(graphics);
     }
 
-    @Override public void onClose() { minecraft.setScreen(definition.afterRules(parent, table())); }
+    @Override public void onClose() { minecraft.gui.setScreen(definition.afterRules(parent, table())); }
 }

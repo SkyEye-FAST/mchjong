@@ -25,7 +25,7 @@ public final class TableInviteScreen extends Screen implements TableChildScreen 
     }
     @Override public Screen parent() { return parent; }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {}
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
 
     @Override protected void init() {
         clearWidgets();
@@ -61,7 +61,7 @@ public final class TableInviteScreen extends Screen implements TableChildScreen 
             .bounds(left, footer, span, 20).build());
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
         var room = minecraft.level != null && minecraft.level.getBlockEntity(pos) instanceof top.skyeyefast.mchjong.world.MahjongTableBlockEntity table ? table.clientRoom() : null;
         if (room != null) invitations.forEach((name, button) -> button.active = room.seats().stream()
             .noneMatch(seat -> seat.participant().id() != null && !seat.participant().bot()
@@ -70,7 +70,7 @@ public final class TableInviteScreen extends Screen implements TableChildScreen 
         MahjongUi.text(graphics, font, title, left, top + MahjongUi.INSET, span, MahjongUi.TEXT, false);
         if (pages > 1) graphics.centeredText(font, (page + 1) + " / " + pages, width / 2,
             top + panelHeight - MahjongUi.INSET - 40, MahjongUi.MUTED);
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
-    @Override public void onClose() { minecraft.setScreen(minecraft.level == null ? null : parent); }
+    @Override public void onClose() { minecraft.gui.setScreen(minecraft.level == null ? null : parent); }
 }

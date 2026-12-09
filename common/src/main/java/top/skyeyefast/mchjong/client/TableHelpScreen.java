@@ -13,7 +13,6 @@ public class TableHelpScreen extends Screen implements TableChildScreen {
     private final Screen parent;
     private final Supplier<List<Component>> contents;
     private final TileDiagram example;
-    private final Runnable manual;
     private List<Component> shown = List.of();
     private final List<FormattedCharSequence> lines = new ArrayList<>();
     private int page;
@@ -25,15 +24,15 @@ public class TableHelpScreen extends Screen implements TableChildScreen {
     private int exampleHeight;
 
     public TableHelpScreen(Screen parent, Component title, Supplier<List<Component>> contents) {
-        this(parent, title, contents, null, null);
+        this(parent, title, contents, null);
     }
-    public TableHelpScreen(Screen parent, Component title, Supplier<List<Component>> contents, TileDiagram example, Runnable manual) {
-        super(title); this.parent = parent; this.contents = contents; this.example = example; this.manual = manual;
+    public TableHelpScreen(Screen parent, Component title, Supplier<List<Component>> contents, TileDiagram example) {
+        super(title); this.parent = parent; this.contents = contents; this.example = example;
     }
     @Override public Screen parent() { return parent; }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int x, int y, float partialTick) {}
-    @Override public void onClose() { minecraft.setScreen(parent); }
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
+    @Override public void onClose() { minecraft.gui.setScreen(parent); }
     @Override public void tick() { if (!contents.get().equals(shown)) init(); }
 
     @Override protected void init() {
@@ -64,16 +63,13 @@ public class TableHelpScreen extends Screen implements TableChildScreen {
                 .bounds(left + span - MahjongUi.INSET - 24, footer, 24, 20).build());
             next.active = page + 1 < pages;
         }
-        int buttonWidth = manual == null ? 100 : Math.min(100, (span - 80) / 2);
-        int buttonLeft = left + (span - buttonWidth * (manual == null ? 1 : 2) - (manual == null ? 0 : 4)) / 2;
-        addRenderableWidget(MahjongButton.create(Component.translatable("gui.back"), ignored -> onClose()).bounds(buttonLeft, footer, buttonWidth, 20).build());
-        if (manual != null) addRenderableWidget(MahjongButton.create(Component.translatable("rules.mchjong.manual"), ignored -> manual.run())
-            .bounds(buttonLeft + buttonWidth + 4, footer, buttonWidth, 20).build());
+        addRenderableWidget(MahjongButton.create(Component.translatable("gui.back"), ignored -> onClose())
+            .bounds(left + (span - 100) / 2, footer, 100, 20).build());
     }
 
     private int footer() { return top + panelHeight - MahjongUi.INSET - 20; }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
         MahjongUi.panel(graphics, left, top, span, panelHeight);
         int textX = left + MahjongUi.INSET, textWidth = span - 2 * MahjongUi.INSET;
         MahjongUi.text(graphics, font, title, textX, top + MahjongUi.INSET, textWidth, MahjongUi.ACCENT, false);
@@ -86,7 +82,7 @@ public class TableHelpScreen extends Screen implements TableChildScreen {
             int drawnWidth = example.width(0, example.parts().size(), tileWidth);
             example.render(graphics, left + (span - drawnWidth) / 2, y + 22, tileWidth, 0, example.parts().size());
         }
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     @Override public void updateNarrationState(net.minecraft.client.gui.narration.NarrationElementOutput output) {

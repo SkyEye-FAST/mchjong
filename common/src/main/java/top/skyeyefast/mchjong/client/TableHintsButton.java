@@ -13,12 +13,12 @@ abstract class TableHintsButton extends MahjongButton {
         setTooltip(null);
     }
 
-    @Override protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override protected void extractContents(GuiGraphicsExtractor graphics) {
         graphics.pose().pushMatrix();
         graphics.pose().translate(getX(), getY());
         graphics.pose().scale(scale, scale);
         int centerX = 10, centerY = 8;
-        int edge = isHoveredOrFocused() ? MahjongUi.ACCENT : MahjongUi.EDGE;
+        int edge = (isHovered() || isFocused()) ? MahjongUi.ACCENT : MahjongUi.EDGE;
         for (int dy = -7; dy <= 7; dy++) {
             int half = 7 - Math.abs(dy);
             graphics.fill(centerX - half, centerY + dy, centerX + half + 1, centerY + dy + 1, edge);

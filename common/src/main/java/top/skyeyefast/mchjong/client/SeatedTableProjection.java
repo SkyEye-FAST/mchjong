@@ -12,7 +12,7 @@ record SeatedTableProjection(Vec3 origin, Vec3 forward, Vec3 right, double focal
 
     static SeatedTableProjection capture(BlockPos pos, int width, int height, float partialTick) {
         var client = Minecraft.getInstance();
-        var camera = client.gameRenderer.getMainCamera();
+        var camera = client.gameRenderer.mainCamera();
         double yaw = Math.toRadians(camera.yRot()), pitch = Math.toRadians(camera.xRot());
         var forward = new Vec3(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
         var right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));

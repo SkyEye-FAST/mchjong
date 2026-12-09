@@ -53,7 +53,7 @@ public final class TileRenderTypes {
         for (var dye : net.minecraft.world.item.DyeColor.values()) for (boolean folded : new boolean[]{false, true}) {
             var id = clothId(dye, folded);
             textures.release(id);
-            textures.register(id, new ClothTexture(dye, folded));
+            textures.registerProvider(id, new ClothTexture(dye, folded));
         }
     }
 }

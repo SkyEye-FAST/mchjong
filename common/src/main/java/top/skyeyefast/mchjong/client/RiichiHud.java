@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.DyeColor;
@@ -92,10 +92,10 @@ final class RiichiHud {
         }
         if (deposits) {
             int x = (width - sticks) / 2;
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("mchjong", "hud/honba_stick"), x, y + 3, CORNER_STICK, 2);
+            graphics.blitSprite(GuiPipeline.TEXTURED, Identifier.fromNamespaceAndPath("mchjong", "hud/honba_stick"), x, y + 3, CORNER_STICK, 2);
             graphics.text(font, honba, x + CORNER_STICK + 2, y, MahjongUi.TEXT, true);
             x += CORNER_STICK + 2 + font.width(honba) + 6;
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("mchjong", "hud/riichi_stick"), x, y + 3, CORNER_STICK, 2);
+            graphics.blitSprite(GuiPipeline.TEXTURED, Identifier.fromNamespaceAndPath("mchjong", "hud/riichi_stick"), x, y + 3, CORNER_STICK, 2);
             graphics.text(font, riichiSticks, x + CORNER_STICK + 2, y, MahjongUi.TEXT, true);
         }
         return new int[]{width, height};
@@ -276,7 +276,7 @@ final class RiichiHud {
             boolean turn = seat == view.turn() && settings.show(TableSettings.Information.TURN);
             if (!immersive) TableHud.surface(graphics, x, top, cardWidth, cardHeight, false, seat == view.viewerSeat(), turn);
             boolean riichi = !reveal && player.riichi() && settings.show(TableSettings.Information.STATUS);
-            if (riichi && !immersive) graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("mchjong", "hud/riichi_stick"), x + cardWidth - 28, top + 3, 24, 2);
+            if (riichi && !immersive) graphics.blitSprite(GuiPipeline.TEXTURED, Identifier.fromNamespaceAndPath("mchjong", "hud/riichi_stick"), x + cardWidth - 28, top + 3, 24, 2);
             if (board != null) {
                 if (board.perspective()) {
                     float unit = TableCanvas.interfaceScale(true);
@@ -298,7 +298,7 @@ final class RiichiHud {
                         (px, py, size) -> PlayerPortrait.draw(graphics, participant == null ? null : participant.id(), player.entityBot(), player.bot(), player.name(), px, py, size));
                     if (reveal && side != 0 && side != 2) cardHeight += Math.round(12 * unit);
                     int stickWidth = Math.round(24 * unit);
-                    if (riichi) graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("mchjong", "hud/riichi_stick"),
+                    if (riichi) graphics.blitSprite(GuiPipeline.TEXTURED, Identifier.fromNamespaceAndPath("mchjong", "hud/riichi_stick"),
                         x + (cardWidth - stickWidth) / 2, top + cardHeight + Math.round(3 * unit), stickWidth, Math.round(2 * unit));
                     int marker = Math.round(6 * unit), markerX = x + cardWidth - marker, markerY = top;
                     if (disconnected) graphics.fill(markerX, markerY, markerX + marker, markerY + marker, MahjongUi.NEGATIVE);
@@ -410,7 +410,7 @@ final class RiichiHud {
     private static final int STICK_WIDTH = 30;
 
     private static void stick(GuiGraphicsExtractor graphics, int x, int y, boolean riichi, int width) {
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED,
+        graphics.blitSprite(GuiPipeline.TEXTURED,
             Identifier.fromNamespaceAndPath("mchjong", "hud/" + (riichi ? "riichi_stick" : "honba_stick")),
             x, y, width, width / 10);
     }

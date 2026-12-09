@@ -40,7 +40,7 @@ final class TableTurnClock extends AbstractWidget {
         }
     }
 
-    @Override protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
         var font = Minecraft.getInstance().font;
         boolean usingReserve = clock.moveTicks() == 0;
         String move = Integer.toString(usingReserve ? clock.reserveSeconds() : clock.moveSeconds());

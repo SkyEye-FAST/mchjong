@@ -107,7 +107,7 @@ public class MahjongButton extends Button {
         refreshTooltip();
     }
 
-    @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    @Override protected void extractContents(GuiGraphicsExtractor g) {
         if (alpha <= 0.03f) return;
         renderSurface(g);
         var font = Minecraft.getInstance().font;

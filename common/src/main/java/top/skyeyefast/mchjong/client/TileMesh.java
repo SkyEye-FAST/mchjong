@@ -44,12 +44,12 @@ public final class TileMesh {
 
     public static int bodyColor(TileMaterial material, DyeColor dye) {
         return material == TileMaterial.GLASS && dye != null
-            ? material.color() & 0xff000000 | dye.getTextureDiffuseColor() & 0x00ffffff : material.color();
+            ? material.color() & 0xff000000 | ClothTexture.tint(dye) & 0x00ffffff : material.color();
     }
 
     public static int backColor(TileMaterial material, DyeColor dye) {
         return dye != null && material != TileMaterial.GLASS
-            ? 0xff000000 | dye.getTextureDiffuseColor() : bodyColor(material, dye);
+            ? 0xff000000 | ClothTexture.tint(dye) : bodyColor(material, dye);
     }
 
     public static boolean usesMaterialBack(TileMaterial material, DyeColor dye) {

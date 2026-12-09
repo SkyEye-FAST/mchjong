@@ -1,12 +1,13 @@
 package top.skyeyefast.mchjong.client;
 
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.world.phys.Vec3;
 import top.skyeyefast.mchjong.client.ChineseTableScene.Piece;
@@ -17,13 +18,13 @@ final class ChineseSceneRenderer {
     private enum Layer { BACK, BODY, FACE, PATTERN, OUTLINE }
     private ChineseSceneRenderer() {}
 
-    static void render(List<Piece> pieces, ChineseDeck deck, PoseStack pose, MultiBufferSource buffers, int light,
+    static void render(List<Piece> pieces, ChineseDeck deck, PoseStack pose, Function<RenderType, VertexConsumer> buffers, int light,
                        ToIntFunction<Piece> highlight, Predicate<Piece> selected, TableAnimation animation,
                        long now, Function<Piece, Vec3> offset) {
         var order = deck.material() == top.skyeyefast.mchjong.item.TileMaterial.GLASS
             ? new Layer[]{Layer.FACE, Layer.BACK, Layer.BODY, Layer.PATTERN, Layer.OUTLINE} : Layer.values();
         for (var layer : order) {
-            var vertices = buffers.getBuffer(switch (layer) {
+            var vertices = buffers.apply(switch (layer) {
                 case BACK -> TileRenderTypes.back(deck.material(), deck.back());
                 case BODY -> TileRenderTypes.body(deck.material());
                 case FACE -> TileRenderTypes.faces(deck.preset());
@@ -37,9 +38,9 @@ final class ChineseSceneRenderer {
                 var frame = animation.worldPose(piece, now);
                 var position = frame.position().add(offset.apply(piece));
                 pose.translate(position.x, position.y + (selected.test(piece) ? .035 : 0), position.z);
-                pose.mulPose(Axis.YP.rotationDegrees(frame.yaw()));
+                pose.rotateDegrees(Axis.YP, frame.yaw());
                 boolean faceDown = frame.back() && frame.pitch() > 0;
-                pose.mulPose(Axis.XP.rotationDegrees(frame.pitch()));
+                pose.rotateDegrees(Axis.XP, frame.pitch());
                 piece.dimensions().apply(pose);
                 switch (layer) {
                     case BACK -> TileMesh.drawBack(pose, vertices, faceDown, light, deck.material(), deck.back());

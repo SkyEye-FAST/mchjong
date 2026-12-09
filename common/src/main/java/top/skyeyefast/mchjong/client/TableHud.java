@@ -121,7 +121,7 @@ final class TableHud {
 
     static List<ScreenRectangle> exclusions(Screen screen, ScreenRectangle hand, ScreenRectangle popup, TableBoard board) {
         var occupied = new ArrayList<ScreenRectangle>();
-        for (var child : screen.children()) if (child instanceof AbstractWidget widget && widget.visible)
+        for (var child : screen.children()) if (child instanceof AbstractWidget widget && widget.isVisible())
             occupied.add(widget.getRectangle());
         if (hand != null) occupied.add(hand);
         if (popup != null) occupied.add(popup);

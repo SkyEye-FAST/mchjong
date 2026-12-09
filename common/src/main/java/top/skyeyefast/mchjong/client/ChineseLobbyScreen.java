@@ -31,7 +31,7 @@ final class ChineseLobbyScreen extends Screen implements TableScreens.Lobby {
         return minecraft.level != null && minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table ? table : null;
     }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {}
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
     @Override protected void init() { rebuild(); }
     public void receivedView() { if (lobby.receivedView()) rebuild(); }
     private void rebuild() {
@@ -47,12 +47,12 @@ final class ChineseLobbyScreen extends Screen implements TableScreens.Lobby {
             minecraft.getConnection().send(PayloadPackets.serverbound(new TableSeatPayload(pos, room.tableId())));
     }
     @Override public void removed() { lobby.dropdown().dismiss(); }
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
         var room = room();
-        if (room != null) lobby.extractRenderState(graphics, room, width, height, mouseX, mouseY, partialTick, super::extractRenderState);
+        if (room != null) lobby.extractRenderState(graphics, room, width, height, super::extractRenderState);
         else {
             lobby.dropdown().dismiss();
-            super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+            super.extractRenderState(graphics);
         }
     }
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {

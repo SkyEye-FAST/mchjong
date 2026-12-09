@@ -15,7 +15,10 @@ public final class MahjongTableScreen extends AbstractContainerScreen<MahjongTab
         super(menu, inventory, title, 230, 193);
     }
 
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
         graphics.fill(0, 0, width, height, MahjongUi.BACKDROP);
         extractPanel(graphics, partialTick, mouseX, mouseY);
     }
@@ -25,7 +28,7 @@ public final class MahjongTableScreen extends AbstractContainerScreen<MahjongTab
         for (var slot : menu.slots) MahjongUi.slot(graphics, leftPos + slot.x, topPos + slot.y, false);
     }
 
-    @Override protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    @Override protected void extractLabels(GuiGraphicsExtractor graphics) {
         MahjongUi.text(graphics, font, title, MahjongUi.INSET, MahjongUi.INSET, 206, MahjongUi.TEXT, true);
         int active = menu.activeBox();
         for (int slot = 0; slot < 2; slot++) {
@@ -42,7 +45,7 @@ public final class MahjongTableScreen extends AbstractContainerScreen<MahjongTab
         MahjongUi.text(graphics, font, playerInventoryTitle, 34, 94, 162, MahjongUi.MUTED, false);
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
     }
 }

@@ -7,7 +7,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.IntStream;
-import net.minecraft.util.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -89,7 +88,9 @@ public final class TableResults extends AbstractWidget {
         return view.phase() == RiichiView.Phase.HAND_END || view.phase() == RiichiView.Phase.MATCH_END;
     }
 
-    @Override public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         winner = selectedWinner();
         hits.clear(); awardHits.clear();
         int x = getX(), y = getY();
@@ -772,7 +773,7 @@ public final class TableResults extends AbstractWidget {
         double x = event.x(), y = event.y(); int button = event.button();
         double localX = (x - getX()) / (double) contentScale, localY = (y - getY()) / (double) contentScale;
         if (button == 0) for (int i = 0; i < awardHits.size(); i++) if (awardHits.get(i).contains(localX, localY)) {
-            helpRow = i; RuleHelp.openAward(Minecraft.getInstance().screen, awardHits.get(i).text()); return true;
+            helpRow = i; RuleHelp.openAward(Minecraft.getInstance().gui.screen(), awardHits.get(i).text()); return true;
         }
         int contentWidth = (int) (width / contentScale);
         if (button == 0 && page == Page.HAND && view.wins().size() > 1 && localY >= 0 && localY < 22) {

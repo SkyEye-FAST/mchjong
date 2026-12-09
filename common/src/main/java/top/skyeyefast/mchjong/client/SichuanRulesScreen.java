@@ -54,7 +54,7 @@ public final class SichuanRulesScreen extends Screen implements TableChildScreen
     private SichuanRoomSettings settings() { return SichuanClientDefinition.settings(table()); }
     @Override public Screen parent() { return parent; }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {}
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
 
     private boolean host() {
         var room = room();
@@ -99,7 +99,7 @@ public final class SichuanRulesScreen extends Screen implements TableChildScreen
             if (index < extras) {
                 if (index == 2) {
                     addRenderableWidget(MahjongButton.create(Component.translatable("rules.mchjong.templates"), ignored ->
-                        minecraft.setScreen(new RuleTemplatesScreen<>(this, MahjongVariant.SICHUAN, SichuanRules.class, () -> draft,
+                        minecraft.gui.setScreen(new RuleTemplatesScreen<>(this, MahjongVariant.SICHUAN, SichuanRules.class, () -> draft,
                             loaded -> {
                                 draft = loaded;
                                 selectedPreset = SichuanPreset.match(draft);
@@ -178,7 +178,7 @@ public final class SichuanRulesScreen extends Screen implements TableChildScreen
         var reason = editReason();
         editors.forEach(widget -> { widget.active = reason == null; if (widget instanceof MahjongEditBox field) field.setEditable(reason == null); if (reason != null) widget.setTooltip(Tooltip.create(reason)); });
         if (apply != null) apply.active = reason == null && !invalid() && !draft.equals(baselineSettings.rules());
-        if (reload != null) { reload.active = pending == null; reload.visible = stale() || rejected; }
+        if (reload != null) { reload.active = pending == null; reload.setVisible(stale() || rejected); }
         if (cancel != null) cancel.setMessage(Component.translatable(rejected || editReason() != null ? "gui.back" : "gui.cancel"));
     }
     private void submit() {
@@ -204,11 +204,13 @@ public final class SichuanRulesScreen extends Screen implements TableChildScreen
         return room == null || !room.tableId().equals(baseline.tableId()) || !room.incarnation().equals(baseline.incarnation());
     }
     @Override public void tick() {
-        if (minecraft.level == null) { minecraft.setScreen(null); return; }
+        if (minecraft.level == null) { minecraft.gui.setScreen(null); return; }
         if (pending != null && ++pendingTicks > 200) { pending = null; rejected = true; }
         updateControls();
     }
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         updateControls();
         int span = layout.bodyWidth(), left = layout.bodyLeft();
         layout.paint(graphics, font, title);
@@ -217,16 +219,16 @@ public final class SichuanRulesScreen extends Screen implements TableChildScreen
             if (mouseX >= label.x() && mouseX < label.x() + label.width() - 64 && mouseY >= label.y() && mouseY < label.y() + 20)
                 graphics.setTooltipForNextFrame(font, label.text().copy().append("\n").append(label.description()), mouseX, mouseY);
         }
-        if (!reload.visible) graphics.centeredText(font, (page + 1) + " / " + pages, left + span / 2, layout.paging() + 6, MahjongUi.MUTED);
+        if (!reload.isVisible()) graphics.centeredText(font, (page + 1) + " / " + pages, left + span / 2, layout.paging() + 6, MahjongUi.MUTED);
         Component notice = rejected ? Component.translatable("rules.mchjong.rejected") : editReason();
         if (notice == null && invalid()) notice = Component.translatable("rules.mchjong.invalid");
         if (notice != null) MahjongUi.text(graphics, font, notice, left, layout.paging() - 14, span,
             rejected || stale() || invalid() ? MahjongUi.NEGATIVE : MahjongUi.MUTED, false);
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
     @Override public void onClose() {
         var definition = (ChineseClientDefinition) ClientVariantDefinitions.get(MahjongVariant.SICHUAN);
-        minecraft.setScreen(definition.afterRules(parent, table()));
+        minecraft.gui.setScreen(definition.afterRules(parent, table()));
     }
     private static MahjongButton settingHelp(Screen parent, SichuanRuleOption option, Component label, Component description, int x, int y) {
         String target = switch (option) {

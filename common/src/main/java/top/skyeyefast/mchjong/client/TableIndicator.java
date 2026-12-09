@@ -1,11 +1,13 @@
 package top.skyeyefast.mchjong.client;
 
+import java.util.function.Function;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -30,42 +32,39 @@ public final class TableIndicator {
     }
 
     /** The machine housing remains visible even before a match snapshot exists. */
-    public static void renderStandby(PoseStack pose, MultiBufferSource buffers, int light) {
+    public static void renderStandby(PoseStack pose, Function<RenderType, VertexConsumer> buffers, int light) {
         housing(pose, buffers, light);
-        var vertices = buffers.getBuffer(TileRenderTypes.BACKS);
+        var vertices = buffers.apply(TileRenderTypes.BACKS);
         for (int seat = 0; seat < 4; seat++) {
             pose.pushPose();
-            pose.mulPose(Axis.YP.rotationDegrees(seat * 90));
+            pose.rotateDegrees(Axis.YP, seat * 90);
             TileMesh.box(pose, vertices, -.15f, SURFACE, .166f, .15f, SURFACE + .001f, .244f, 0xff22383d, light);
             panel(pose, vertices, -.14f, .237f, .14f, .242f, 0xff405052, light);
             pose.popPose();
         }
     }
 
-    private static void housing(PoseStack pose, MultiBufferSource buffers, int light) {
-        var vertices = buffers.getBuffer(TileRenderTypes.BACKS);
+    private static void housing(PoseStack pose, Function<RenderType, VertexConsumer> buffers, int light) {
+        var vertices = buffers.apply(TileRenderTypes.BACKS);
         TileMesh.box(pose, vertices, (float) -HALF_WIDTH, (float) TableGeometry.FELT_Y, (float) -HALF_WIDTH,
             (float) HALF_WIDTH, SURFACE - .004f, (float) HALF_WIDTH, 0xff243c40, light);
         TileMesh.box(pose, vertices, -.25f, SURFACE - .004f, -.25f, .25f, SURFACE, .25f, 0xff101e23, light);
     }
 
-    public static void render(RiichiView view, PoseStack pose, MultiBufferSource buffers, int light) {
-        render(view, null, pose, buffers, light);
-    }
-    public static void render(RiichiView view, BlockPos tablePos, PoseStack pose, MultiBufferSource buffers, int light) {
+    public static void render(RiichiView view, BlockPos tablePos, PoseStack pose, Function<RenderType, VertexConsumer> buffers, SubmitNodeCollector collector, int light) {
         render(TableBoardState.live(view), view.phase() == RiichiView.Phase.TURN || view.phase() == RiichiView.Phase.REACTION,
-            true, TablePointDisplay.active(tablePos), pose, buffers, light);
+            true, TablePointDisplay.active(tablePos), pose, buffers, collector, light);
     }
-    static void render(ChineseTableModel model, BlockPos tablePos, PoseStack pose, MultiBufferSource buffers, int light) {
-        render(model.board(), model.turnLamp(), model.seatWinds(), TablePointDisplay.active(tablePos), pose, buffers, light);
+    static void render(ChineseTableModel model, BlockPos tablePos, PoseStack pose, Function<RenderType, VertexConsumer> buffers, SubmitNodeCollector collector, int light) {
+        render(model.board(), model.turnLamp(), model.seatWinds(), TablePointDisplay.active(tablePos), pose, buffers, collector, light);
     }
     private static void render(TableBoardState view, boolean playing, boolean winds, boolean differences,
-                               PoseStack pose, MultiBufferSource buffers, int light) {
+                               PoseStack pose, Function<RenderType, VertexConsumer> buffers, SubmitNodeCollector collector, int light) {
         housing(pose, buffers, light);
-        var vertices = buffers.getBuffer(TileRenderTypes.BACKS);
+        var vertices = buffers.apply(TileRenderTypes.BACKS);
         for (int seat = 0; seat < view.seats().size(); seat++) {
             pose.pushPose();
-            pose.mulPose(Axis.YP.rotationDegrees(seat * 90));
+            pose.rotateDegrees(Axis.YP, seat * 90);
             TileMesh.box(pose, vertices, -.15f, SURFACE, .166f, .15f, SURFACE + .001f, .244f, 0xff22383d, light);
             panel(pose, vertices, -.14f, .237f, .14f, .242f,
                 playing && seat == view.turn() ? LAMP : 0xff405052, light);
@@ -76,7 +75,7 @@ public final class TableIndicator {
             pose.popPose();
         }
         pose.pushPose();
-        pose.mulPose(Axis.YP.rotationDegrees(Math.max(0, view.viewerSeat()) * 90));
+        pose.rotateDegrees(Axis.YP, Math.max(0, view.viewerSeat()) * 90);
         // Round number is a row of pips; the wall and stick pictograms identify their counters.
         for (int pip = 0; pip <= view.round() % view.players(); pip++)
             panel(pose, vertices, .002f + pip * .022f, -.066f, .012f + pip * .022f, -.056f, LAMP, light);
@@ -94,37 +93,37 @@ public final class TableIndicator {
         // Font rendering switches buffers; finish the machine mesh before drawing any text.
         for (int seat = 0; seat < view.seats().size(); seat++) {
             pose.pushPose();
-            pose.mulPose(Axis.YP.rotationDegrees(seat * 90));
-            if (winds) wind(pose, buffers, Math.floorMod(seat - view.dealer(), view.players()), -.119f, .202f, light);
-            else label(pose, buffers, Component.literal(Integer.toString(seat + 1)), -.119f, .202f, light);
+            pose.rotateDegrees(Axis.YP, seat * 90);
+            if (winds) wind(pose, collector, Math.floorMod(seat - view.dealer(), view.players()), -.119f, .202f, light);
+            else label(pose, collector, Component.literal(Integer.toString(seat + 1)), -.119f, .202f, light);
             if (seat == view.dealer())
-                label(pose, buffers, Component.translatable("ui.mchjong.dealer"), .10f, .231f, .08f, .012f, light);
+                label(pose, collector, Component.translatable("ui.mchjong.dealer"), .10f, .231f, .08f, .012f, light);
             pose.popPose();
         }
         pose.pushPose();
-        pose.mulPose(Axis.YP.rotationDegrees(Math.max(0, view.viewerSeat()) * 90));
-        if (winds) wind(pose, buffers, Math.min(3, view.round() / view.players()), -.04f, -.061f, light);
+        pose.rotateDegrees(Axis.YP, Math.max(0, view.viewerSeat()) * 90);
+        if (winds) wind(pose, collector, Math.min(3, view.round() / view.players()), -.04f, -.061f, light);
         if (view.indicator() != null)
-            label(pose, buffers, view.indicator().title(), 0, .065f, .23f, .035f, light);
+            label(pose, collector, view.indicator().title(), 0, .065f, .23f, .035f, light);
         pose.popPose();
     }
 
-    private static void wind(PoseStack pose, MultiBufferSource buffers, int wind, float x, float z, int light) {
-        label(pose, buffers, Component.translatable("wind.mchjong." + WINDS[wind] + ".short"), x, z, light);
+    private static void wind(PoseStack pose, SubmitNodeCollector collector, int wind, float x, float z, int light) {
+        label(pose, collector, Component.translatable("wind.mchjong." + WINDS[wind] + ".short"), x, z, light);
     }
-    private static void label(PoseStack pose, MultiBufferSource buffers, Component text, float x, float z, int light) {
-        label(pose, buffers, text, x, z, .05f, .05f, light);
+    private static void label(PoseStack pose, SubmitNodeCollector collector, Component text, float x, float z, int light) {
+        label(pose, collector, text, x, z, .05f, .05f, light);
     }
-    private static void label(PoseStack pose, MultiBufferSource buffers, Component text, float x, float z,
+    private static void label(PoseStack pose, SubmitNodeCollector collector, Component text, float x, float z,
                               float width, float height, int light) {
         var font = Minecraft.getInstance().font;
         float scale = Math.min(height / font.lineHeight, width / Math.max(1, font.width(text)));
         pose.pushPose();
         pose.translate(x, SURFACE + .004f, z);
-        pose.mulPose(Axis.XP.rotationDegrees(90));
+        pose.rotateDegrees(Axis.XP, 90);
         pose.scale(scale, scale, scale);
-        font.drawInBatch(text, -font.width(text) / 2f, -font.lineHeight / 2f, LAMP, false,
-            pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0, light);
+        collector.submitText(pose, -font.width(text) / 2f, -font.lineHeight / 2f, text.getVisualOrderText(), false,
+            Font.DisplayMode.NORMAL, light, LAMP, 0, 0);
         pose.popPose();
     }
 

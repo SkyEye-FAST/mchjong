@@ -40,7 +40,7 @@ public final class TaiwanRulesScreen extends Screen implements TableChildScreen 
     }
     private TableRoomView room() { return table() == null ? null : table().clientRoom(); }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor g, int x, int y, float partial) {}
+    @Override public void extractBackground(GuiGraphicsExtractor g) {}
     private void loadConfirmed() {
         if (room() == null || TaiwanClientDefinition.settings(table()) == null) return;
         baseline = room(); original = draft = TaiwanClientDefinition.settings(table()).rules();
@@ -90,7 +90,7 @@ public final class TaiwanRulesScreen extends Screen implements TableChildScreen 
             int y = layout.contentTop() + i % rows * 24;
             if (category == 0) basicRow(i, y);
             else if (i == 0) addRenderableWidget(MahjongButton.create(ClientYakuSets.selectionLabel(draft.yakuSelection()), ignored ->
-                minecraft.setScreen(new YakuSelectionScreen(this, draft.yakuSelection(), set -> { draft = draft.withYakuSelection(set); rejected = false; },
+                minecraft.gui.setScreen(new YakuSelectionScreen(this, draft.yakuSelection(), set -> { draft = draft.withYakuSelection(set); rejected = false; },
                     () -> editReason(true) == null, false))).bounds(left, y, span, 20).build());
             else paymentRow(i - 1, y);
         }
@@ -135,7 +135,7 @@ public final class TaiwanRulesScreen extends Screen implements TableChildScreen 
                 "manual.mchjong.entry.taiwan_payments.presets", left + span - 20, y));
         } else {
             addRenderableWidget(MahjongButton.create(Component.translatable("rules.mchjong.templates"), ignored ->
-                minecraft.setScreen(new RuleTemplatesScreen<>(this, MahjongVariant.TAIWAN, TaiwanGameState.Rules.class, () -> draft,
+                minecraft.gui.setScreen(new RuleTemplatesScreen<>(this, MahjongVariant.TAIWAN, TaiwanGameState.Rules.class, () -> draft,
                     loaded -> {
                         draft = loaded;
                         Arrays.fill(paymentText, null);
@@ -183,7 +183,7 @@ public final class TaiwanRulesScreen extends Screen implements TableChildScreen 
         boolean allowed = settings != null && (settings.rulesEditable()
             || Arrays.stream(TaiwanPreset.values()).anyMatch(p -> draft.equals(TaiwanGameState.Rules.of(p.rules()))));
         apply.active = editReason(false) == null && allowed && readPayment() != null && !draft.equals(original);
-        reload.visible = stale() || rejected; reload.active = pending == null;
+        reload.setVisible(stale() || rejected); reload.active = pending == null;
         cancel.setMessage(Component.translatable(pending != null || rejected || room() == null || !RoomLobby.host(room()) || !room().lobby() ? "gui.back" : "gui.cancel"));
     }
     private void submit() {
@@ -198,17 +198,18 @@ public final class TaiwanRulesScreen extends Screen implements TableChildScreen 
         if (pending != null && ++pendingTicks > 200) { pending = null; rejected = true; }
         updateControls();
     }
-    @Override public void extractRenderState(GuiGraphicsExtractor g, int x, int y, float partial) {
+    @Override public void extractRenderState(GuiGraphicsExtractor g) {
+        int y = g.mouseY();
         updateControls(); layout.paint(g, font, title);
         for (var label : labels) MahjongUi.text(g, font, label.text(), layout.bodyLeft(), label.y(), label.width(), MahjongUi.TEXT, false);
-        if (!reload.visible) g.centeredText(font, (page + 1) + " / " + pages, layout.bodyLeft() + layout.bodyWidth() / 2, layout.paging() + 6, MahjongUi.MUTED);
+        if (!reload.isVisible()) g.centeredText(font, (page + 1) + " / " + pages, layout.bodyLeft() + layout.bodyWidth() / 2, layout.paging() + 6, MahjongUi.MUTED);
         Component notice = rejected ? Component.translatable("rules.mchjong.rejected") : editReason(false);
         if (notice == null && readPayment() == null) notice = Component.translatable("rules.mchjong.invalid");
         if (notice != null) MahjongUi.text(g, font, notice, layout.bodyLeft(), layout.paging() - 14, layout.bodyWidth(), MahjongUi.MUTED, false);
-        super.extractRenderState(g, x, y, partial);
+        super.extractRenderState(g);
     }
     @Override public void onClose() {
         var definition = (ChineseClientDefinition) ClientVariantDefinitions.get(MahjongVariant.TAIWAN);
-        minecraft.setScreen(definition.afterRules(parent, table()));
+        minecraft.gui.setScreen(definition.afterRules(parent, table()));
     }
 }

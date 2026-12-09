@@ -49,10 +49,11 @@ public final class HeldSupplyArm {
         armPose.translate(grip.x(), grip.y(), grip.z());
         // Keep the arm at player scale; only the grip follows the resource-pack item transform.
         // A shallow pitch keeps the forearm below the grip instead of pointing it into the camera.
-        armPose.mulPose(Axis.ZP.rotationDegrees(side * 20));
-        armPose.mulPose(Axis.XP.rotationDegrees(-15));
+        armPose.rotateDegrees(Axis.ZP, side * 20);
+        armPose.rotateDegrees(Axis.XP, -15);
         armPose.translate(side * (slim ? 5.5f : 6f) / 16, -(slim ? 12.5f : 12f) / 16, 0);
         var skin = held.player().getSkin().body().texturePath();
-        FirstPersonArm.render(renderer, held.player(), armPose, collector, light, skin, leftHand);
+        if (leftHand) renderer.submitLeftHand(armPose, collector, light, skin, true);
+        else renderer.submitRightHand(armPose, collector, light, skin, true);
     }
 }

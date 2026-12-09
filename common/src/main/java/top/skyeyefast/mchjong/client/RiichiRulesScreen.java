@@ -82,7 +82,7 @@ public final class RiichiRulesScreen extends Screen implements TableChildScreen 
     }
     @Override public Screen parent() { return parent; }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int x, int y, float partial) {}
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
     private boolean stale() {
         var room = room();
         return room == null || !room.tableId().equals(baseline.tableId()) || !room.incarnation().equals(baseline.incarnation())
@@ -177,7 +177,7 @@ public final class RiichiRulesScreen extends Screen implements TableChildScreen 
             });
         }
         if (group == Category.SCORING) rows.add(y -> addRenderableWidget(MahjongButton.create(ClientYakuSets.selectionLabel(draft.yakuSelection()), ignored ->
-            minecraft.setScreen(new YakuSelectionScreen(this, draft.yakuSelection(), set -> { draft = draft.withYakuSelection(set); rejected = false; },
+            minecraft.gui.setScreen(new YakuSelectionScreen(this, draft.yakuSelection(), set -> { draft = draft.withYakuSelection(set); rejected = false; },
                 () -> customReason() == null, !draft.sanma())))
             .bounds(layout.bodyLeft(), y, layout.bodyWidth(), 20).build()));
         Arrays.stream(RiichiRuleOption.values()).filter(group::contains).filter(o -> o.visible(draft))
@@ -190,7 +190,7 @@ public final class RiichiRulesScreen extends Screen implements TableChildScreen 
                 ? text("rules.mchjong.insufficient_reds") : null, null);
         });
         if (group == Category.BASIC) rows.add(y -> addRenderableWidget(MahjongButton.create(text("rules.mchjong.templates"), ignored ->
-            minecraft.setScreen(new RuleTemplatesScreen<>(this, MahjongVariant.RIICHI, RiichiRules.class, () -> draft,
+            minecraft.gui.setScreen(new RuleTemplatesScreen<>(this, MahjongVariant.RIICHI, RiichiRules.class, () -> draft,
                 loaded -> { draft = loaded; numbers.clear(); rejected = false; },
                 loaded -> {
                     var presetProblem = presetReason(loaded.preset());
@@ -312,7 +312,7 @@ public final class RiichiRulesScreen extends Screen implements TableChildScreen 
         }
         apply.active = editReason() == null && allowedByWorld() && !invalid() && presetReason(draft.preset()) == null
             && !draft.equals(baselineSettings.rules());
-        reload.visible = stale() || rejected; reload.active = pending == null;
+        reload.setVisible(stale() || rejected); reload.active = pending == null;
         cancel.setMessage(text(pending != null || rejected || room() == null || !RoomLobby.host(room()) || !room().lobby() ? "gui.back" : "gui.cancel"));
     }
     private void submit() {
@@ -331,25 +331,27 @@ public final class RiichiRulesScreen extends Screen implements TableChildScreen 
         if (accepted) onClose(); else { rejected = true; updateControls(); }
     }
     @Override public void tick() {
-        if (minecraft.level == null || room() == null) { minecraft.setScreen(null); return; }
+        if (minecraft.level == null || room() == null) { minecraft.gui.setScreen(null); return; }
         if (pending != null && ++pendingTicks > 200) { pending = null; rejected = true; }
         updateControls();
     }
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         updateControls(); layout.paint(graphics, font, title);
         for (var label : labels) {
             MahjongUi.text(graphics, font, label.text(), label.x(), label.y(), label.width(), MahjongUi.TEXT, false);
             if (mouseX >= label.x() && mouseX < label.x() + label.width() && mouseY >= label.y() - 4 && mouseY < label.y() + 12)
                 graphics.setTooltipForNextFrame(font, label.tooltip(), mouseX, mouseY);
         }
-        if (!reload.visible) graphics.centeredText(font, (page + 1) + " / " + pages,
+        if (!reload.isVisible()) graphics.centeredText(font, (page + 1) + " / " + pages,
             layout.bodyLeft() + layout.bodyWidth() / 2, layout.paging() + 6, MahjongUi.MUTED);
         Component notice = rejected ? text("rules.mchjong.rejected") : editReason();
         if (notice == null && invalid()) notice = text("rules.mchjong.invalid");
         if (notice == null && !allowedByWorld()) notice = text("rules.mchjong.custom_locked");
         if (notice == null && !canSupplyReds(draft.sanma(), draft.redFives())) notice = text("rules.mchjong.insufficient_reds");
         if (notice != null) MahjongUi.text(graphics, font, notice, layout.bodyLeft(), layout.paging() - 14, layout.bodyWidth(), MahjongUi.MUTED, false);
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
-    @Override public void onClose() { minecraft.setScreen(minecraft.level == null ? null : parent); }
+    @Override public void onClose() { minecraft.gui.setScreen(minecraft.level == null ? null : parent); }
 }

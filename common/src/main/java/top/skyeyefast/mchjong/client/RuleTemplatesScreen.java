@@ -41,7 +41,7 @@ final class RuleTemplatesScreen<T> extends Screen implements TableChildScreen {
 
     @Override public Screen parent() { return parent; }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {}
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
 
     @Override protected void init() {
         String typed = nameBox == null ? "" : nameBox.getValue();
@@ -133,7 +133,7 @@ final class RuleTemplatesScreen<T> extends Screen implements TableChildScreen {
         }
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
         layout.paint(graphics, font, title);
         int nameWidth = Math.max(40, layout.span() - Math.min(58, Math.max(44, (layout.span() - 90) / 2)) * 2 - 12);
         if (rows.isEmpty()) {
@@ -148,10 +148,10 @@ final class RuleTemplatesScreen<T> extends Screen implements TableChildScreen {
         if (notice != null) {
             MahjongUi.text(graphics, font, notice, layout.left(), layout.paging() - 12, layout.span(), MahjongUi.MUTED, false);
         }
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     @Override public void onClose() {
-        minecraft.setScreen(minecraft.level == null ? null : parent);
+        minecraft.gui.setScreen(minecraft.level == null ? null : parent);
     }
 }

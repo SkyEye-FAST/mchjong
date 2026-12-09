@@ -1,5 +1,6 @@
 package top.skyeyefast.mchjong.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntConsumer;
@@ -18,7 +19,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * A list of choices anchored to the dropdown button that opens it: below the button, or above it when there is more
@@ -53,7 +53,7 @@ final class MahjongDropdown extends AbstractWidget implements ContainerEventHand
      */
     static void open(Screen parent, MahjongButton anchor, Component title, List<Component> labels, int selected,
                      IntConsumer choose, IntFunction<Component> unavailable) {
-        Minecraft.getInstance().setScreen(new Overlay(parent, anchor, title, labels, selected, choose, unavailable));
+        Minecraft.getInstance().gui.setScreen(new Overlay(parent, anchor, title, labels, selected, choose, unavailable));
     }
 
     /**
@@ -127,11 +127,11 @@ final class MahjongDropdown extends AbstractWidget implements ContainerEventHand
         first = Math.clamp(row, 0, maximum());
         for (int index = 0; index < buttons.size(); index++) {
             var button = buttons.get(index);
-            button.visible = index >= first && index < first + rows;
+            button.setVisible(index >= first && index < first + rows);
             button.setY(getY() + INSET + (index - first) * ROW);
         }
         int focused = buttons.indexOf(getFocused());
-        if (focused >= 0 && !buttons.get(focused).visible)
+        if (focused >= 0 && !buttons.get(focused).isVisible())
             setFocused(buttons.get(Math.clamp(focused, first, first + rows - 1)));
     }
 
@@ -140,7 +140,7 @@ final class MahjongDropdown extends AbstractWidget implements ContainerEventHand
         scrollTo((int) Math.round((y - getY() - INSET - thumb / 2.0) * maximum() / (rows * ROW - thumb)));
     }
 
-    @Override protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
         // Draw on the next stratum so the menu covers the host's text shadows while staying below tooltips.
         graphics.nextStratum();
         graphics.fill(getX() + 2, getY() + 2, getRight() + 2, getBottom() + 2, MahjongUi.SHADOW);
@@ -148,7 +148,7 @@ final class MahjongDropdown extends AbstractWidget implements ContainerEventHand
         graphics.outline(getX(), getY(), width, height, MahjongUi.TILE_EDGE);
         for (int index = first; index < first + rows; index++) {
             var button = buttons.get(index);
-            button.extractRenderState(graphics, mouseX, mouseY, partialTick);
+            button.extractRenderState(graphics);
             if (index == selected)
                 MahjongUi.icon(graphics, "check", button.getRight() - 15, button.getY() + (ROW - 6) / 2, 7, 6, MahjongUi.ACCENT);
         }
@@ -201,14 +201,14 @@ final class MahjongDropdown extends AbstractWidget implements ContainerEventHand
     @Override public boolean keyPressed(KeyEvent event) {
         int key = event.key();
         int step = switch (key) {
-            case GLFW.GLFW_KEY_UP -> -1;
-            case GLFW.GLFW_KEY_DOWN -> 1;
-            case GLFW.GLFW_KEY_TAB -> MahjongUi.shiftDown() ? -1 : 1;
+            case InputConstants.KEY_UP -> -1;
+            case InputConstants.KEY_DOWN -> 1;
+            case InputConstants.KEY_TAB -> MahjongUi.shiftDown() ? -1 : 1;
             default -> 0;
         };
         if (step != 0) {
             int next = buttons.indexOf(getFocused()) + step;
-            next = key == GLFW.GLFW_KEY_TAB ? Math.floorMod(next, buttons.size()) : Math.clamp(next, 0, buttons.size() - 1);
+            next = key == InputConstants.KEY_TAB ? Math.floorMod(next, buttons.size()) : Math.clamp(next, 0, buttons.size() - 1);
             if (next < first) scrollTo(next);
             else if (next >= first + rows) scrollTo(next - rows + 1);
             setFocused(buttons.get(next));
@@ -258,32 +258,32 @@ final class MahjongDropdown extends AbstractWidget implements ContainerEventHand
 
         @Override public Screen parent() { return parent; }
         @Override public boolean isPauseScreen() { return parent.isPauseScreen(); }
-        @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {}
+        @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
 
         @Override protected void init() {
             list = new MahjongDropdown(this, title, this::close);
             list.open(anchor, labels, selected, index -> chosen = index, unavailable, 0, 0, height);
-            if (!list.visible) { close(); return; }
+            if (!list.isVisible()) { close(); return; }
             addRenderableWidget(list);
         }
 
         /** Applies the choice before the parent lays itself out again, unless the choice opened another screen. */
         private void close() {
-            if (minecraft.screen != this) return;
+            if (minecraft.gui.screen() != this) return;
             if (chosen >= 0) choose.accept(chosen);
-            if (minecraft.screen == this) minecraft.setScreen(parent);
+            if (minecraft.gui.screen() == this) minecraft.gui.setScreen(parent);
         }
 
         @Override public void tick() { parent.tick(); }
         // The parent lays itself out again at a new size, which moves the anchor.
         @Override public void resize(int width, int height) {
-            if (width != this.width || height != this.height) minecraft.setScreen(parent);
+            if (width != this.width || height != this.height) minecraft.gui.setScreen(parent);
         }
         @Override public void onClose() { list.dismiss(); }
 
-        @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-            parent.extractRenderState(graphics, -1, -1, partialTick);
-            super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
+            graphics.extractWithoutMouse(() -> parent.extractRenderState(graphics));
+            super.extractRenderState(graphics);
         }
 
         @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) { return list.mouseClicked(event, doubleClick); }

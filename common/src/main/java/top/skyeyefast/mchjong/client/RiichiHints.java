@@ -51,7 +51,7 @@ final class RiichiHints extends TableHintsButton {
     record Layout(int x, int y, int width, int height, int unitWidth, int unitHeight, int step, int tileWidth, int columns) {}
 
     net.minecraft.client.gui.navigation.ScreenRectangle popupBounds() {
-        return visible && isHoveredOrFocused() && popup != null
+        return visible && (isHovered() || isFocused()) && popup != null
             ? new net.minecraft.client.gui.navigation.ScreenRectangle(popup.x(), popup.y(), popup.width(), popup.height()) : null;
     }
 
@@ -72,7 +72,7 @@ final class RiichiHints extends TableHintsButton {
     }
 
     void renderPopup(GuiGraphicsExtractor graphics, Font font, TileFacePreset preset) {
-        if (!visible || !isHoveredOrFocused()) return;
+        if (!visible || !(isHovered() || isFocused())) return;
         var box = popup;
         graphics.pose().pushMatrix();
         graphics.pose().translate(box.x(), box.y());

@@ -3,7 +3,7 @@ package top.skyeyefast.mchjong.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.MultiBufferSource;
+import java.util.function.Function;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -28,9 +28,9 @@ public final class FurnitureMesh {
     private static final int SHADE = 0xffb7aca0;
     private FurnitureMesh() {}
 
-    public static void table(PoseStack pose, MultiBufferSource buffers, int light,
+    public static void table(PoseStack pose, Function<RenderType, VertexConsumer> buffers, int light,
                              FurnitureWood wood, DyeColor cloth, boolean automatic) {
-        var wooden = buffers.getBuffer(texture("wood_" + wood.getSerializedName()));
+        var wooden = buffers.apply(texture("wood_" + wood.getSerializedName()));
         float felt = (float) TableGeometry.FELT_HALF_WIDTH;
         float outer = (float) TableGeometry.OUTER_HALF_WIDTH;
         float leg = felt - .1625f;
@@ -42,23 +42,23 @@ public final class FurnitureMesh {
         FurnitureShape.frame(pose, wooden, felt, outer, .859375f, 1, .015625f, WHITE, light);
         for (int side = 0; side < 4; side++) {
             pose.pushPose();
-            pose.mulPose(Axis.YP.rotationDegrees(side * 90));
+            pose.rotateDegrees(Axis.YP, side * 90);
             FurnitureShape.box(pose, wooden, -felt + .03125f, .640625f, felt - .09375f,
                 felt - .03125f, .84375f, felt + .03125f, WHITE, light);
             FurnitureShape.box(pose, wooden, -felt + .03125f, .625f, felt - .109375f,
                 felt - .03125f, .671875f, felt + .046875f, SHADE, light);
             if (!automatic) {
                 var drawer = TableGeometry.STICK_DRAWER;
-                var edge = buffers.getBuffer(texture("edge"));
+                var edge = buffers.apply(texture("edge"));
                 FurnitureShape.box(pose, edge, (float) drawer.minX, (float) drawer.minY, (float) drawer.minZ,
                     (float) drawer.maxX, (float) drawer.maxY, (float) drawer.maxZ - .006f, WHITE, light);
-                wooden = buffers.getBuffer(texture("wood_" + wood.getSerializedName()));
+                wooden = buffers.apply(texture("wood_" + wood.getSerializedName()));
                 FurnitureShape.box(pose, wooden, (float) drawer.minX + .012f, (float) drawer.minY + .012f, (float) drawer.minZ,
                     (float) drawer.maxX - .012f, (float) drawer.maxY - .012f, (float) drawer.maxZ - .003f, WHITE, light);
-                var handle = buffers.getBuffer(texture("brass"));
+                var handle = buffers.apply(texture("brass"));
                 FurnitureShape.box(pose, handle, -.105f, .715f, (float) drawer.maxZ - .003f,
                     .105f, .76f, (float) drawer.maxZ, WHITE, light);
-                wooden = buffers.getBuffer(texture("wood_" + wood.getSerializedName()));
+                wooden = buffers.apply(texture("wood_" + wood.getSerializedName()));
             }
             if (!automatic) FurnitureShape.box(pose, wooden, -leg, .171875f, leg - .040625f,
                 leg, .234375f, leg + .0375f, SHADE, light);
@@ -73,10 +73,10 @@ public final class FurnitureMesh {
             }
         }
         if (automatic) automaticBase(pose, buffers, light);
-        var brass = buffers.getBuffer(texture("brass"));
+        var brass = buffers.apply(texture("brass"));
         for (int side = 0; side < 4; side++) {
             pose.pushPose();
-            pose.mulPose(Axis.YP.rotationDegrees(side * 90));
+            pose.rotateDegrees(Axis.YP, side * 90);
             if (automatic) FurnitureShape.bevel(pose, brass, -.11f, .707f, felt + .0315f, .11f, .758f, felt + .0475f, .004f, WHITE, light);
             FurnitureShape.box(pose, brass, felt + .03125f, 1, felt + .03125f, felt + .09375f, 1.002f, felt + .09375f, WHITE, light);
             pose.popPose();
@@ -84,18 +84,18 @@ public final class FurnitureMesh {
         if (cloth != null) tableCloth(pose, buffers, light, cloth);
     }
 
-    private static void automaticBase(PoseStack pose, MultiBufferSource buffers, int light) {
-        var metal = buffers.getBuffer(texture("steel"));
+    private static void automaticBase(PoseStack pose, Function<RenderType, VertexConsumer> buffers, int light) {
+        var metal = buffers.apply(texture("steel"));
         FurnitureShape.bevel(pose, metal, -.75f, .025f, -.75f, .75f, .14f, .75f, .05f, WHITE, light);
         FurnitureShape.tapered(pose, metal, -.34375f, .125f, -.34375f, .34375f, .6875f, .34375f, .03125f, WHITE, light);
         FurnitureShape.bevel(pose, metal, -.453125f, .640625f, -.453125f, .453125f, .8125f, .453125f, .03125f, WHITE, light);
-        var brass = buffers.getBuffer(texture("brass"));
+        var brass = buffers.apply(texture("brass"));
         FurnitureShape.box(pose, brass, -.35f, .4375f, -.35f, .35f, .4765625f, .35f, WHITE, light);
-        var edge = buffers.getBuffer(texture("edge"));
+        var edge = buffers.apply(texture("edge"));
         FurnitureShape.box(pose, edge, -.703125f, 0, -.703125f, .703125f, .03125f, .703125f, WHITE, light);
         for (int side = 0; side < 4; side++) {
             pose.pushPose();
-            pose.mulPose(Axis.YP.rotationDegrees(side * 90));
+            pose.rotateDegrees(Axis.YP, side * 90);
             for (int vent = 0; vent < 3; vent++) {
                 float x = (vent - 1) * .125f;
                 FurnitureShape.box(pose, edge, x - .03125f, .53125f, .339f, x + .03125f, .59375f, .346f, WHITE, light);
@@ -104,28 +104,28 @@ public final class FurnitureMesh {
         }
     }
 
-    private static void tableCloth(PoseStack pose, MultiBufferSource buffers, int light, DyeColor color) {
-        var felt = buffers.getBuffer(texture("felt"));
+    private static void tableCloth(PoseStack pose, Function<RenderType, VertexConsumer> buffers, int light, DyeColor color) {
+        var felt = buffers.apply(texture("felt"));
         float half = (float) TableGeometry.FELT_HALF_WIDTH;
         FurnitureShape.box(pose, felt, -half, .925f, -half, half, .9375f, half, tint(color, 1), light, false, false);
         // One opaque plane: weave, edge line and pack artwork cannot fight for depth.
-        FurnitureShape.clothTop(pose, buffers.getBuffer(TileRenderTypes.cloth(color, false)), half, half, .9375f, 0, light);
+        FurnitureShape.clothTop(pose, buffers.apply(TileRenderTypes.cloth(color, false)), half, half, .9375f, 0, light);
     }
 
-    public static void stool(PoseStack pose, MultiBufferSource buffers, int light, FurnitureWood wood, DyeColor color) {
-        var wooden = buffers.getBuffer(texture("wood_" + wood.getSerializedName()));
+    public static void stool(PoseStack pose, Function<RenderType, VertexConsumer> buffers, int light, FurnitureWood wood, DyeColor color) {
+        var wooden = buffers.apply(texture("wood_" + wood.getSerializedName()));
         FurnitureShape.bevel(pose, wooden, -.390625f, .40625f, -.390625f, .390625f, .515625f, .390625f, .0234375f, WHITE, light);
         for (int x : new int[]{-1, 1}) for (int z : new int[]{-1, 1})
             FurnitureShape.tapered(pose, wooden, x * .265625f - .078125f, 0, z * .265625f - .078125f,
                 x * .265625f + .078125f, .4375f, z * .265625f + .078125f, .0234375f, WHITE, light);
         for (int side = 0; side < 4; side++) {
             pose.pushPose();
-            pose.mulPose(Axis.YP.rotationDegrees(side * 90));
+            pose.rotateDegrees(Axis.YP, side * 90);
             FurnitureShape.box(pose, wooden, -.265625f, .14f, .24f, .265625f, .1875f, .29f, SHADE, light);
             FurnitureShape.box(pose, wooden, -.28f, .34375f, .265625f, .28f, .421875f, .328125f, SHADE, light);
             pose.popPose();
         }
-        var felt = buffers.getBuffer(texture("felt"));
+        var felt = buffers.apply(texture("felt"));
         float top = (float) TableGeometry.STOOL_HEIGHT;
         FurnitureShape.bevel(pose, felt, -.375f, .5f, -.375f, .375f, .54375f, .375f, .0125f, tint(color, .68f), light);
         FurnitureShape.bevel(pose, felt, -.359375f, .52f, -.359375f, .359375f, top - .001f, .359375f, .04f, tint(color, 1), light);
@@ -134,8 +134,8 @@ public final class FurnitureMesh {
                 x * .15625f + .03125f, top, z * .15625f + .03125f, tint(color, .8f), light);
     }
 
-    public static void box(PoseStack pose, MultiBufferSource buffers, int light) {
-        var out = buffers.getBuffer(texture("mahjong_box"));
+    public static void box(PoseStack pose, Function<RenderType, VertexConsumer> buffers, int light) {
+        var out = buffers.apply(texture("mahjong_box"));
         // A vanilla cube net would be 84 pixels wide; separate faces fit this 64-pixel atlas.
         // Hidden horizontal faces share the plain underside region.
         FurnitureShape.uvBox(pose, out, -12, 0, -9, 24, 1, 18, 64, light,
@@ -149,33 +149,33 @@ public final class FurnitureMesh {
         // The lid inlay is a real Kansai Green Dragon tile front, sharper than the 32-texel case around it.
         pose.pushPose();
         pose.translate(0, 11 / 32f - .055f, 0);
-        pose.mulPose(Axis.XP.rotationDegrees(-90));
+        pose.rotateDegrees(Axis.XP, -90);
         pose.scale(1.75f, 1.75f, 1.75f);
-        TileMesh.drawArtwork(pose, buffers.getBuffer(TileRenderTypes.faces(TileFacePreset.KANSAI)), 32, light);
+        TileMesh.drawArtwork(pose, buffers.apply(TileRenderTypes.faces(TileFacePreset.KANSAI)), 32, light);
         pose.popPose();
     }
 
-    public static void foldedCloth(PoseStack pose, MultiBufferSource buffers, int light, DyeColor color) {
-        var felt = buffers.getBuffer(texture("felt"));
+    public static void foldedCloth(PoseStack pose, Function<RenderType, VertexConsumer> buffers, int light, DyeColor color) {
+        var felt = buffers.apply(texture("felt"));
         FurnitureShape.bevel(pose, felt, -.3125f, .1875f, -.28125f, .3125f, .24375f, .28125f, .015625f, tint(color, .78f), light);
         FurnitureShape.bevel(pose, felt, -.3f, .235f, -.28125f, .3f, .3f, .28125f, .015625f, tint(color, 1), light, false);
-        FurnitureShape.clothTop(pose, buffers.getBuffer(TileRenderTypes.cloth(color, true)),
+        FurnitureShape.clothTop(pose, buffers.apply(TileRenderTypes.cloth(color, true)),
             .284375f, .265625f, .3f, .0078125f, light);
     }
 
     private static int tint(DyeColor dye, float brightness) {
-        int rgb = dye.getTextureDiffuseColor();
+        int rgb = ClothTexture.tint(dye);
         return 0xff000000 | (int) ((rgb >> 16 & 255) * brightness) << 16
             | (int) ((rgb >> 8 & 255) * brightness) << 8 | (int) ((rgb & 255) * brightness);
     }
 
-    public static void stick(PoseStack pose, MultiBufferSource buffers, int light, int points) {
-        stick(pose, buffers.getBuffer(TileRenderTypes.sticks(points)), light);
+    public static void stick(PoseStack pose, Function<RenderType, VertexConsumer> buffers, int light, int points) {
+        stick(pose, buffers.apply(TileRenderTypes.sticks(points)), light);
     }
 
-    public static void card(PoseStack pose, MultiBufferSource buffers, int light, int points) {
+    public static void card(PoseStack pose, Function<RenderType, VertexConsumer> buffers, int light, int points) {
         var texture = Identifier.fromNamespaceAndPath("mchjong", "textures/scoring_card/" + points + ".png");
-        var out = buffers.getBuffer(RenderTypes.entityCutout(texture));
+        var out = buffers.apply(RenderTypes.entityCutout(texture));
         float x = .32f, z = .20f, y = .006f;
         for (int face : new int[]{-1, 1}) {
             float h = face > 0 ? y : 0;
@@ -184,12 +184,12 @@ public final class FurnitureMesh {
                 .setColor(WHITE).setUv((corners[i * 2] + x) / (2 * x), (corners[i * 2 + 1] + z) / (2 * z))
                 .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose.last(), 0, face, 0);
         }
-        TileMesh.box(pose, buffers.getBuffer(TileRenderTypes.BACKS), -x, .0005f, -z, x, y - .0005f, z, 0xffeee9da, light);
+        TileMesh.box(pose, buffers.apply(TileRenderTypes.BACKS), -x, .0005f, -z, x, y - .0005f, z, 0xffeee9da, light);
     }
 
     /** A custom riichi texture occupies one 384 by 32 strip on the same bounded bar mesh. */
-    public static void customStick(PoseStack pose, MultiBufferSource buffers, int light, Identifier texture) {
-        stick(pose, buffers.getBuffer(RenderTypes.entityCutout(texture)), light);
+    public static void customStick(PoseStack pose, Function<RenderType, VertexConsumer> buffers, int light, Identifier texture) {
+        stick(pose, buffers.apply(RenderTypes.entityCutout(texture)), light);
     }
 
     private static void stick(PoseStack pose, VertexConsumer out, int light) {

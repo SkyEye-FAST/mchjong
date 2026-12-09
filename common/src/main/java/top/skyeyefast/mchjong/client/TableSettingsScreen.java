@@ -27,7 +27,7 @@ public final class TableSettingsScreen extends Screen implements TableChildScree
     }
     @Override public Screen parent() { return parent; }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {}
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
 
     @Override protected void init() {
         clearWidgets();
@@ -146,13 +146,13 @@ public final class TableSettingsScreen extends Screen implements TableChildScree
         else settings.camera().reset(settings.cameraDistance, settings.cameraHeight);
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
         layout.paint(graphics, font, title);
         if (pages > 1) graphics.centeredText(font, (page + 1) + " / " + pages,
             layout.bodyLeft() + layout.bodyWidth() / 2, layout.paging() + 6, MahjongUi.MUTED);
         if (saveFailed) MahjongUi.text(graphics, font, Component.translatable("settings.mchjong.save_failed"),
             layout.bodyLeft(), layout.paging() - 10, layout.bodyWidth(), MahjongUi.NEGATIVE, false);
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
     }
 
     @Override public void onClose() {
@@ -160,7 +160,7 @@ public final class TableSettingsScreen extends Screen implements TableChildScree
             settings.save(TableSettings.configPath());
             var root = TableChildScreen.root(parent);
             boolean table = root instanceof TableScreen || root instanceof TableScreens.Lobby || root instanceof TableResultsScreen;
-            minecraft.setScreen(minecraft.level == null && table ? null : parent);
+            minecraft.gui.setScreen(minecraft.level == null && table ? null : parent);
         } catch (IOException failure) {
             org.slf4j.LoggerFactory.getLogger("mchjong").error("Cannot save table settings", failure);
             saveFailed = true;

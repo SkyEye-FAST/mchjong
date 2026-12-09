@@ -140,8 +140,8 @@ public final class VoicePresets {
         var definition = remote ? server.get(selected) : server.getOrDefault(selected, local.get(selected));
         var manager = Minecraft.getInstance().getSoundManager();
         if (DEFAULT.equals(selected) || definition == null) {
-            current = SimpleSoundInstance.forUI(MahjongSounds.voice(event), 1, volume);
-            if (current.resolve(manager) == null || current.getSound() == SoundManager.EMPTY_SOUND) current = null;
+            current = SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(MahjongSounds.voice(event)), 1, volume);
+            if (!current.resolveAndSelectSound(manager)) current = null;
         } else {
             var sound = definition.recordings().get(event);
             if (sound != null) current = new Recording(sound, volume);
@@ -198,12 +198,13 @@ public final class VoicePresets {
             this.attenuation = SoundInstance.Attenuation.NONE;
             file = new Sound(location, ConstantFloat.of(1), ConstantFloat.of(1), 1, Sound.Type.FILE,
                 false, false, 16);
-            events = new WeighedSoundEvents(location, null);
+            events = new WeighedSoundEvents(null);
             events.addSound(file);
         }
-        @Override public WeighedSoundEvents resolve(SoundManager manager) {
+        @Override public boolean resolveAndSelectSound(SoundManager manager) {
             sound = file;
-            return events;
+            soundEvent = events;
+            return true;
         }
     }
 }

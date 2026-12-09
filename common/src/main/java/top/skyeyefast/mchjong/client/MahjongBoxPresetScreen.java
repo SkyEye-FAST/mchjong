@@ -15,11 +15,11 @@ abstract class MahjongBoxPresetScreen extends Screen {
     }
 
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int x, int y, float partialTick) {}
+    @Override public void extractBackground(net.minecraft.client.gui.GuiGraphicsExtractor graphics) {}
 
     @Override public void tick() {
         if (minecraft.player == null || minecraft.player.containerMenu != parent.boxMenu()
-                || !minecraft.player.isAlive()) minecraft.setScreen(null);
+                || !minecraft.player.isAlive()) minecraft.gui.setScreen(null);
         else if (presetRevision != PresetSource.revision()) {
             presetRevision = PresetSource.revision();
             init();
@@ -28,7 +28,7 @@ abstract class MahjongBoxPresetScreen extends Screen {
 
     @Override public void onClose() {
         returning = minecraft.player != null && minecraft.player.containerMenu == parent.boxMenu();
-        minecraft.setScreen(returning ? parent : null);
+        minecraft.gui.setScreen(returning ? parent : null);
     }
 
     @Override public void removed() {

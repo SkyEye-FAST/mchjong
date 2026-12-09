@@ -1,17 +1,22 @@
 package top.skyeyefast.mchjong.client;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.DepthStencilState;
-import com.mojang.blaze3d.platform.CompareOp;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.BindGroupLayouts;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.variant.GuiRenderPipelineVariant;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2f;
@@ -22,9 +27,15 @@ import top.skyeyefast.mchjong.mixin.GuiGraphicsExtractorAccessor;
 
 /** Rule-independent tile solids, materials and depth painting through TableProjection. */
 final class ImmersiveTable {
-    private static final RenderPipeline GUI_DEPTH = RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
-        .withLocation("mchjong/gui_tile_depth")
-        .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, true)).build();
+    private static final GuiPipeline GUI_DEPTH = GuiPipeline.of(() -> RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+        .withLocation(Identifier.fromNamespaceAndPath("mchjong", "gui_tile_depth"))
+        .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+        .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+        .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+        .withVertexShader("core/position_tex_color").withFragmentShader("core/position_tex_color")
+        .withColorTargetState(GuiRenderPipelineVariant.TEXTURED.colorTargetState())
+        .withPrimitiveTopology(PrimitiveTopology.QUADS).withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
+        .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, true)).build());
     private final TileDimensions dimensions;
     private final double ratio;
     ImmersiveTable(TileDimensions dimensions) { this.dimensions = dimensions; ratio = dimensions.ratio(); }
@@ -43,7 +54,7 @@ final class ImmersiveTable {
             return sum / 4;
         }
     }
-    private record ProjectedFace(RenderPipeline pipeline, TextureSetup textureSetup, Matrix3x2f pose,
+    private record ProjectedFace(GuiPipeline pipeline, TextureSetup textureSetup, Matrix3x2f pose,
                                  TableProjection.Point[] points, float[] depths, float u0, float v0, float u1, float v1,
                                  int color, ScreenRectangle bounds) implements GuiElementRenderState {
         @Override public void buildVertices(VertexConsumer out) {
@@ -115,13 +126,13 @@ final class ImmersiveTable {
                 maxX = Math.max(maxX, points[i].x()); maxY = Math.max(maxY, points[i].y());
             }
             var texture = Minecraft.getInstance().getTextureManager().getTexture(face.texture());
-            var setup = TextureSetup.singleTexture(texture.getTextureView(), texture.getSampler());
+            var setup = TextureSetup.singleTexture(texture.textureView(), texture.sampler());
             var pose = new Matrix3x2f(graphics.pose());
             int left = (int) Math.floor(minX), top = (int) Math.floor(minY);
             var bounds = new ScreenRectangle(left, top, Math.max(1, (int) Math.ceil(maxX) - left),
                 Math.max(1, (int) Math.ceil(maxY) - top)).transformMaxBounds(pose);
             ((GuiGraphicsExtractorAccessor) (Object) graphics).mchjong$guiRenderState().addGuiElement(
-                new ProjectedFace(useDepth ? GUI_DEPTH : RenderPipelines.GUI_TEXTURED, setup, pose, points, depths, face.u0(), face.v0(),
+                new ProjectedFace(useDepth ? GUI_DEPTH : GuiPipeline.TEXTURED, setup, pose, points, depths, face.u0(), face.v0(),
                     face.u1(), face.v1(), face.color(), bounds));
         }
         if (!faces.isEmpty()) graphics.nextStratum();

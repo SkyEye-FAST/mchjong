@@ -137,7 +137,7 @@ public final class RoomLobby {
     boolean receivedView() {
         pending = false;
         // Periodic snapshots can repeat the same room. Do not interrupt a choice unless its source changed.
-        if (dropdown.visible && current(builtRoom)) return false;
+        if (dropdown.isVisible() && current(builtRoom)) return false;
         dropdown.dismiss();
         return true;
     }
@@ -167,7 +167,7 @@ public final class RoomLobby {
         if (dropdown.mouseClicked(event, doubleClick)) return true;
         boolean handled = lobbyClick.getAsBoolean();
         // Vanilla focuses the clicked anchor after its callback opens the menu.
-        if (dropdown.visible) parent.setFocused(dropdown);
+        if (dropdown.isVisible()) parent.setFocused(dropdown);
         return handled;
     }
 
@@ -197,7 +197,7 @@ public final class RoomLobby {
         toolbarWidth = Math.clamp(widest, 56, Math.max(56, (layout.right() - left) / 6));
         int toolbarLeft = layout.right() - 3 * toolbarWidth - 10;
         buttons.add(RoomLobbyControls.button(tools[0], toolbarLeft, top, toolbarWidth, 22,
-            () -> client.setScreen(new TableOptionsScreen(parent, pos))));
+            () -> client.gui.setScreen(new TableOptionsScreen(parent, pos))));
         int leave = RoomLobbyControls.find(room, RoomAction.Type.LEAVE_ROOM, List.of());
         var leaveButton = RoomLobbyControls.button(tools[1], toolbarLeft + toolbarWidth + 5, top, toolbarWidth, 22, () -> send(room, leave))
             .shortCaption(Component.translatable("action.mchjong.leave_room.short")).danger();
@@ -236,7 +236,7 @@ public final class RoomLobby {
             })
             .option(Component.translatable(other == 0 ? "room.mchjong.participants" : "lobby.mchjong.match_settings"), more));
         var invite = RoomLobbyControls.button(Component.translatable("ui.mchjong.invite"), linkX, linkY + Layout.LINK, linkWidth, Layout.LINK,
-            () -> client.setScreen(new TableInviteScreen(parent, pos))).option(Component.translatable("ui.mchjong.invite"), more);
+            () -> client.gui.setScreen(new TableInviteScreen(parent, pos))).option(Component.translatable("ui.mchjong.invite"), more);
         invite.active = room.viewerSeat() >= 0 && room.lobby() && table().clientWorldPolicy().invitationsEnabled();
         buttons.add(invite);
         var replays = RoomLobbyControls.button(Component.translatable("replay.mchjong.title"), linkX, linkY + 2 * Layout.LINK, linkWidth, Layout.LINK,
@@ -299,11 +299,11 @@ public final class RoomLobby {
             this.seat = seat;
         }
 
-        @Override protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        @Override protected void extractContents(GuiGraphicsExtractor graphics) {
             float enter = rosterEnter(seat);
             if (enter >= 1 || layout == null || builtRoom == null) {
                 setAlpha(1);
-                super.extractContents(graphics, mouseX, mouseY, partialTick);
+                super.extractContents(graphics);
                 return;
             }
             isHovered = false;
@@ -315,7 +315,7 @@ public final class RoomLobby {
             if (offset > 0) graphics.pose().translate(offset, 0);
             setAlpha(alpha);
             try {
-                super.extractContents(graphics, mouseX, mouseY, partialTick);
+                super.extractContents(graphics);
             } finally {
                 setAlpha(1);
                 graphics.pose().popMatrix();
@@ -423,7 +423,7 @@ public final class RoomLobby {
         int index = action;
         boolean help = !room.equipmentProblems().isEmpty();
         var primary = RoomLobbyControls.button(Component.translatable(key), x, y, span, 24, () -> {
-            if (help) Minecraft.getInstance().setScreen(new TableHelpScreen(parent, Component.translatable("room.mchjong.equipment.title"),
+            if (help) Minecraft.getInstance().gui.setScreen(new TableHelpScreen(parent, Component.translatable("room.mchjong.equipment.title"),
                 () -> table() == null ? List.of() : table().clientRoom().equipmentProblems().stream().map(p -> (Component) Component.translatable(p.translationKey())
                     .append("\n").append(Component.translatable(p.translationKey() + ".description"))).toList()));
             else send(room, index);
@@ -491,10 +491,10 @@ public final class RoomLobby {
         var state = table.clientState();
         options.addAll(ClientVariantDefinitions.get(room.variant()).rulesOptions(parent, table, room));
         if (!room.lobby()) options.add(new Option(Component.translatable("room.mchjong.participants"), Component.literal("›"), null, true, null,
-            () -> client.setScreen(new TableParticipantsScreen(parent, pos))));
+            () -> client.gui.setScreen(new TableParticipantsScreen(parent, pos))));
         var time = state.snapshot().timeControl();
         options.add(new Option(Component.translatable("ui.mchjong.clock_settings"), Component.translatable("lobby.mchjong.clock_summary", time.moveSeconds(), time.reserveSeconds()), null, host(room) && room.lobby(), null,
-            () -> client.setScreen(new TableClockScreen(parent, pos, time))));
+            () -> client.gui.setScreen(new TableClockScreen(parent, pos, time))));
         if (room.manual()) {
             boolean enabled = room.manualTimeout();
             options.add(new Option(Component.translatable("settings.mchjong.manual_timeout"), Component.empty(), enabled, host(room) && room.lobby(),
@@ -506,13 +506,15 @@ public final class RoomLobby {
         return options;
     }
 
-    void extractRenderState(GuiGraphicsExtractor graphics, TableRoomView room, int width, int height, int mouseX, int mouseY,
-                            float partialTick, Renderable widgets) {
+    void extractRenderState(GuiGraphicsExtractor graphics, TableRoomView room, int width, int height, Renderable widgets) {
         // The menu captures hover as well as clicks, and is drawn after the lobby's controls.
-        int lobbyX = dropdown.visible ? -1 : mouseX, lobbyY = dropdown.visible ? -1 : mouseY;
-        paint(graphics, room, width, height, lobbyX, lobbyY);
-        widgets.extractRenderState(graphics, lobbyX, lobbyY, partialTick);
-        dropdown.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        Runnable lobby = () -> {
+            paint(graphics, room, width, height, graphics.mouseX(), graphics.mouseY());
+            widgets.extractRenderState(graphics);
+        };
+        if (dropdown.isVisible()) graphics.extractWithoutMouse(lobby);
+        else lobby.run();
+        dropdown.extractRenderState(graphics);
     }
 
     private void paint(GuiGraphicsExtractor graphics, TableRoomView room, int width, int height, int mouseX, int mouseY) {

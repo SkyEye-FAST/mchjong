@@ -7,7 +7,6 @@ import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.tooltip.BelowOrAboveWidgetTooltipPositioner;
-import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.client.gui.screens.inventory.tooltip.MenuTooltipPositioner;
 
 /** The single immersive layout and its reversible, uniformly letterboxed screen transform. */
@@ -110,7 +109,7 @@ public record TableCanvas(int screenWidth, int screenHeight, boolean immersive) 
     }
 
     private static boolean isUnderPointer(AbstractWidget widget, double mouseX, double mouseY) {
-        return widget.visible && widget.isHovered()
+        return widget.isVisible() && widget.isHovered()
             && mouseX >= widget.getX() && mouseX < widget.getRight()
             && mouseY >= widget.getY() && mouseY < widget.getBottom();
     }

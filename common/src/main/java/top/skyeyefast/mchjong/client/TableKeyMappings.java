@@ -6,22 +6,21 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 /** Client key bindings for live mahjong tables. */
 public final class TableKeyMappings {
     public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(
         Identifier.fromNamespaceAndPath("mchjong", "table"));
     public static final KeyMapping TOGGLE_VIEW = new KeyMapping(
-        "key.mchjong.toggle_view", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, CATEGORY);
+        "key.mchjong.toggle_view", InputConstants.Type.KEYBOARD, InputConstants.KEY_V, CATEGORY);
     public static final KeyMapping PASS = new KeyMapping(
-        "key.mchjong.pass", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_X, CATEGORY);
+        "key.mchjong.pass", InputConstants.Type.KEYBOARD, InputConstants.KEY_X, CATEGORY);
     public static final KeyMapping AUTO_WIN = new KeyMapping(
-        "key.mchjong.auto_win", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), CATEGORY);
+        "key.mchjong.auto_win", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), CATEGORY);
     public static final KeyMapping NO_CALLS = new KeyMapping(
-        "key.mchjong.no_calls", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), CATEGORY);
+        "key.mchjong.no_calls", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), CATEGORY);
     public static final KeyMapping AUTO_DISCARD = new KeyMapping(
-        "key.mchjong.auto_discard", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), CATEGORY);
+        "key.mchjong.auto_discard", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), CATEGORY);
 
     private static final List<KeyMapping> ALL = List.of(TOGGLE_VIEW, PASS, AUTO_WIN, NO_CALLS, AUTO_DISCARD);
 

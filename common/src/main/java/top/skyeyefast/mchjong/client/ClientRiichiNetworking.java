@@ -39,27 +39,27 @@ public final class ClientRiichiNetworking {
         if (view == null) RiichiAnimation.of(table).acceptLobby(room.tableId(), room.viewerSeat(), Util.getMillis());
         else RiichiAnimation.of(table).accept(view, Util.getMillis());
         if (payload.leaveDecision()) {
-            if (!(client.screen instanceof TableLeaveScreen leave && leave.matches(payload.pos(), room.tableId())))
-                client.setScreen(new TableLeaveScreen(payload.pos(), room.tableId(), room.decision()));
+            if (!(client.gui.screen() instanceof TableLeaveScreen leave && leave.matches(payload.pos(), room.tableId())))
+                client.gui.setScreen(new TableLeaveScreen(payload.pos(), room.tableId(), room.decision()));
             return;
         }
-        if (client.screen instanceof TableLeaveScreen leave && leave.matches(payload.pos(), room.tableId()))
-            client.setScreen(null);
+        if (client.gui.screen() instanceof TableLeaveScreen leave && leave.matches(payload.pos(), room.tableId()))
+            client.gui.setScreen(null);
         var definition = ClientVariantDefinitions.get(room.variant());
-        var root = TableChildScreen.root(client.screen);
+        var root = TableChildScreen.root(client.gui.screen());
         var activeTable = RiichiTableScreen.active(root);
         var lobby = root instanceof RiichiLobbyScreen screen && screen.tablePos().equals(payload.pos()) ? screen : null;
         var results = root instanceof RiichiResultsScreen screen && screen.tablePos().equals(payload.pos()) ? screen : null;
-        var rules = TableChildScreen.find(client.screen, RiichiRulesScreen.class);
+        var rules = TableChildScreen.find(client.gui.screen(), RiichiRulesScreen.class);
         var activeRules = rules != null && payload.pos().equals(rules.tablePos()) ? rules : null;
         boolean tableShowing = activeTable != null && activeTable.tablePos().equals(payload.pos());
         boolean showing = tableShowing || lobby != null || results != null || activeRules != null;
         if (!room.lobby() && room.viewerSeat() < 0) {
-            if (showing) client.setScreen(null);
+            if (showing) client.gui.setScreen(null);
             return;
         }
         if (previousRoom != null && previousRoom.viewerSeat() >= 0 && room.viewerSeat() < 0 && room.lobby() && showing) {
-            client.setScreen(null);
+            client.gui.setScreen(null);
             return;
         }
         if (!payload.open() && payload.controlReply() && activeRules != null) {
@@ -67,24 +67,24 @@ public final class ClientRiichiNetworking {
             return;
         }
         if (view == null) {
-            if (!payload.open() && client.screen instanceof TableClockScreen clock && clock.showing(payload.pos(), definition)) return;
-            if (payload.open() || showing || ClientVariantDefinitions.otherLobbyShowing(client.screen, payload.pos(), room.variant())) {
+            if (!payload.open() && client.gui.screen() instanceof TableClockScreen clock && clock.showing(payload.pos(), definition)) return;
+            if (payload.open() || showing || ClientVariantDefinitions.otherLobbyShowing(client.gui.screen(), payload.pos(), room.variant())) {
                 if (lobby != null) lobby.receivedView();
-                else client.setScreen(definition.lobbyScreen(payload.pos()));
+                else client.gui.setScreen(definition.lobbyScreen(payload.pos()));
             }
             return;
         }
         if (!payload.open() && !showing) return;
         if (TableResults.available(view)) {
             if (results != null) results.receivedView();
-            else client.setScreen(new RiichiResultsScreen(payload.pos(), tableShowing && activeTable.immersive()));
+            else client.gui.setScreen(new RiichiResultsScreen(payload.pos(), tableShowing && activeTable.immersive()));
         } else if (tableShowing) {
             activeTable.receivedView();
             if (payload.controlReply()) activeTable.receivedControlReply();
         } else {
             boolean immersive = results != null && results.immersive();
             var screen = definition.tableScreen(payload.pos(), immersive);
-            client.setScreen(screen);
+            client.gui.setScreen(screen);
             if (!immersive && results == null && screen instanceof TableScreen tableScreen) tableScreen.resetView();
         }
     }

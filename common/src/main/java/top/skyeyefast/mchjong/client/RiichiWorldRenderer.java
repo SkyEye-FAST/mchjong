@@ -35,7 +35,7 @@ final class RiichiWorldRenderer {
             boolean animated, long now, List<RiichiAnimation.Frame> frames, TileMaterial material,
             DyeColor back, TileFacePreset preset, Identifier backPreset) implements MahjongTableRenderer.WorldRender {
         @Override public void submit(PoseStack pose, DeferredBuffers buffers, SubmitNodeCollector collector, int light) {
-            var screen = RiichiTableScreen.active(Minecraft.getInstance().screen);
+            var screen = RiichiTableScreen.active(Minecraft.getInstance().gui.screen());
             // Glass shells are sorted and blended with the glass body pass.
             boolean glass = material == TileMaterial.GLASS;
             if (!glass) {
@@ -43,7 +43,7 @@ final class RiichiWorldRenderer {
                 tiles(pose, buffers, light, screen, Layer.BODY);
             }
             tiles(pose, buffers, light, screen, Layer.FACE);
-            if (automatic) TableIndicator.render(view, pos, pose, buffers, light);
+            if (automatic) TableIndicator.render(view, pos, pose, buffers, collector, light);
             RiichiDeposits.render(view, automatic, animation, animated, now, pose, buffers, collector, light);
             TableDice.renderWorld(view, pose, collector, light);
             if (glass) {
@@ -56,7 +56,7 @@ final class RiichiWorldRenderer {
         }
 
         private void tiles(PoseStack pose, DeferredBuffers buffers, int light, RiichiTableScreen screen, Layer layer) {
-            var vertices = buffers.getBuffer(switch (layer) {
+            var vertices = buffers.apply(switch (layer) {
                 case BACK -> TileRenderTypes.back(material, back);
                 case BODY -> TileRenderTypes.body(material);
                 case FACE -> TileRenderTypes.faces(preset);
@@ -72,8 +72,8 @@ final class RiichiWorldRenderer {
                 boolean selected = screen != null && screen.selected(pos, piece);
                 var position = piece.position().add(screen == null ? Vec3.ZERO : screen.handlingOffset(pos, piece));
                 pose.translate(position.x, position.y + (selected ? .035 : 0), position.z);
-                pose.mulPose(Axis.YP.rotationDegrees(piece.yaw()));
-                pose.mulPose(Axis.XP.rotationDegrees(frame.pitch()));
+                pose.rotateDegrees(Axis.YP, piece.yaw());
+                pose.rotateDegrees(Axis.XP, frame.pitch());
                 RiichiTableScene.DIMENSIONS.apply(pose);
                 // A face-down tile turns the back image toward the table center, including during a flip.
                 boolean faceDown = frame.pitch() > 0;

@@ -44,7 +44,7 @@ final class HongKongClientDefinition implements ChineseClientDefinition {
 
     @Override public List<RoomLobby.Option> rulesOptions(Screen parent, MahjongTableBlockEntity table, TableRoomView room) {
         return List.of(new RoomLobby.Option(Component.translatable("rules.mchjong.title"), Component.literal("›"), null, true, null,
-            () -> Minecraft.getInstance().setScreen(new HongKongRulesScreen(this, parent, table.getBlockPos()))));
+            () -> Minecraft.getInstance().gui.setScreen(new HongKongRulesScreen(this, parent, table.getBlockPos()))));
     }
 
     @Override public Consumer<Boolean> rulesRefresh(Screen screen, BlockPos pos) {

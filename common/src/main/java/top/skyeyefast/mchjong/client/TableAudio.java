@@ -46,7 +46,7 @@ public final class TableAudio {
         float volume = (float) TableSettings.get().effectsVolume;
         if (volume <= 0) return;
         var event = MahjongSounds.effect(name);
-        var sound = pos == null ? SimpleSoundInstance.forUI(event, pitch, volume)
+        var sound = pos == null ? SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(event), pitch, volume)
             : new SimpleSoundInstance(event, SoundSource.BLOCKS, volume, pitch, random,
                 pos.getX() + .5, pos.getY() + .94, pos.getZ() + .5);
         Minecraft.getInstance().getSoundManager().playDelayed(sound, delay);

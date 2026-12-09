@@ -19,7 +19,7 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
     private MahjongButton payExact;
     public PointStickScreen(PointStickMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title, 308, 220);
-        var root = TableChildScreen.root(net.minecraft.client.Minecraft.getInstance().screen);
+        var root = TableChildScreen.root(net.minecraft.client.Minecraft.getInstance().gui.screen());
         tablePos = root instanceof TableScreen table ? table.tablePos()
             : root instanceof TableResultsScreen results ? results.tablePos() : null;
         parent = tablePos == null ? null : root;
@@ -45,7 +45,10 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
         payExact.active = menu.payableAmount() > 0 && menu.getCarried().isEmpty() && menu.recipientSide() < players();
     }
 
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
         graphics.fill(0, 0, width, height, MahjongUi.BACKDROP);
         extractPanel(graphics, partialTick, mouseX, mouseY);
     }
@@ -56,7 +59,7 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
             slot.index < PointStickMenu.DRAWER_SLOTS && slot.index / top.skyeyefast.mchjong.world.TableEquipment.STICK_SLOTS == menu.recipientSide());
     }
 
-    @Override protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    @Override protected void extractLabels(GuiGraphicsExtractor graphics) {
         MahjongUi.text(graphics, font, title, MahjongUi.INSET, MahjongUi.INSET, imageWidth - 2 * MahjongUi.INSET, MahjongUi.TEXT, true);
         var room = tablePos != null && minecraft.level != null
             && minecraft.level.getBlockEntity(tablePos) instanceof top.skyeyefast.mchjong.world.MahjongTableBlockEntity table
@@ -104,8 +107,11 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
         return super.mouseClicked(event, doubleClick);
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        super.extractRenderState(graphics);
+        var hoveredSlot = getHoveredSlot() == null ? null : getHoveredSlot().slot();
         if (hoveredSlot != null && hoveredSlot.index < PointStickMenu.DRAWER_SLOTS
             && hoveredSlot.index % top.skyeyefast.mchjong.world.TableEquipment.STICK_SLOTS == top.skyeyefast.mchjong.world.TableEquipment.BUST_SLOT) {
             var lines = new java.util.ArrayList<Component>();
@@ -131,7 +137,7 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
         if (parent != null && minecraft.player != null && minecraft.player.isAlive()
             && minecraft.player.getVehicle() instanceof top.skyeyefast.mchjong.world.SeatEntity seat
             && seat.tablePos().equals(tablePos)) {
-            minecraft.setScreen(parent instanceof TableResultsScreen results ? results.afterDrawer() : parent);
+            minecraft.gui.setScreen(parent instanceof TableResultsScreen results ? results.afterDrawer() : parent);
         }
     }
 }

@@ -60,12 +60,12 @@ final class TableDice extends MahjongButton {
         if (!visible) setFocused(false);
     }
 
-    @Override protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        if (active && isHoveredOrFocused()) graphics.outline(getX(), getY(), getWidth(), getHeight(), MahjongUi.ACCENT);
+    @Override protected void extractContents(GuiGraphicsExtractor graphics) {
+        if (active && (isHovered() || isFocused())) graphics.outline(getX(), getY(), getWidth(), getHeight(), MahjongUi.ACCENT);
     }
 
     void renderTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        if (!visible || !isHoveredOrFocused()) return;
+        if (!visible || !(isHovered() || isFocused())) return;
         if (!isHovered()) {
             mouseX = getX() + getWidth() / 2;
             mouseY = Math.max(RiichiHud.SEATED_CONTENT_TOP + 28, Math.min(getBottom(), graphics.guiHeight() / 2));
@@ -90,7 +90,7 @@ final class TableDice extends MahjongButton {
     }
 
     private static void face(GuiGraphicsExtractor graphics, int face, int x, int y) {
-        graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+        graphics.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED,
             MahjongContent.id("textures/item/dice_" + face + ".png"), x, y, 0, 0, 16, 16, 32, 32, 32, 32);
     }
 
@@ -115,10 +115,10 @@ final class TableDice extends MahjongButton {
             // Keep every entire cube inside the central 0.3-block square; a third die sits ahead of the pair.
             pose.translate(index == 2 ? 0 : index == 0 ? -.065 : .065, TableGeometry.FELT_Y + .0375, three ? index == 2 ? .05 : -.075 : -.06);
             pose.scale(.12f, .12f, .12f);
-            pose.mulPose(Axis.YP.rotationDegrees(face * 17 + index * 23));
+            pose.rotateDegrees(Axis.YP, face * 17 + index * 23);
             if (face == 2 || face == 5 || face == 6)
-                pose.mulPose(Axis.XP.rotationDegrees(face == 2 ? 90 : face == 5 ? -90 : 180));
-            if (face == 3 || face == 4) pose.mulPose(Axis.ZP.rotationDegrees(face == 3 ? 90 : -90));
+                pose.rotateDegrees(Axis.XP, face == 2 ? 90 : face == 5 ? -90 : 180);
+            if (face == 3 || face == 4) pose.rotateDegrees(Axis.ZP, face == 3 ? 90 : -90);
             var renderState = new ItemStackRenderState();
             client.getItemModelResolver().updateForTopItem(renderState, new ItemStack(MahjongContent.DICE),
                 ItemDisplayContext.NONE, client.level, client.player, index);

@@ -1,11 +1,13 @@
 package top.skyeyefast.mchjong.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import top.skyeyefast.mchjong.engine.VariantApi;
+import top.skyeyefast.mchjong.mixin.GuiGraphicsExtractorAccessor;
 
 /**
  * Shared visual vocabulary, taken from the table itself. A panel is felt inside a wooden frame; groups sit in grooves
@@ -109,10 +111,23 @@ public final class MahjongUi {
     }
 
     private MahjongUi() {}
+    // Scaled table widgets use canvas coordinates, while Minecraft passes window coordinates.
+    static void withMouse(GuiGraphicsExtractor graphics, int x, int y, Runnable extract) {
+        int previousX = graphics.mouseX(), previousY = graphics.mouseY();
+        var mouse = (GuiGraphicsExtractorAccessor) (Object) graphics;
+        mouse.mchjong$setMouseX(x);
+        mouse.mchjong$setMouseY(y);
+        try {
+            extract.run();
+        } finally {
+            mouse.mchjong$setMouseX(previousX);
+            mouse.mchjong$setMouseY(previousY);
+        }
+    }
+
     static boolean shiftDown() {
-        var window = net.minecraft.client.Minecraft.getInstance().getWindow();
-        return com.mojang.blaze3d.platform.InputConstants.isKeyDown(window, com.mojang.blaze3d.platform.InputConstants.KEY_LSHIFT)
-            || com.mojang.blaze3d.platform.InputConstants.isKeyDown(window, com.mojang.blaze3d.platform.InputConstants.KEY_RSHIFT);
+        return InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)
+            || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
     }
 
     public static int rankColor(int rank) {
@@ -145,7 +160,7 @@ public final class MahjongUi {
      * drawn, and the alpha fades it).
      */
     static void sprite(GuiGraphicsExtractor g, Identifier sprite, int x, int y, int width, int height, int tint) {
-        if (width > 0 && height > 0) g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, width, height, tint);
+        if (width > 0 && height > 0) g.blitSprite(GuiPipeline.TEXTURED, sprite, x, y, width, height, tint);
     }
 
     /**
@@ -153,7 +168,7 @@ public final class MahjongUi {
      * neighbor-sprite bleed across tile boundaries under fractional canvas scaling.
      */
     private static void surface(GuiGraphicsExtractor g, Identifier texture, int x, int y, int width, int height, int tint) {
-        if (width > 0 && height > 0) g.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0, 0, width, height, SURFACE_TILE, SURFACE_TILE, tint);
+        if (width > 0 && height > 0) g.blit(GuiPipeline.TEXTURED, texture, x, y, 0, 0, width, height, SURFACE_TILE, SURFACE_TILE, tint);
     }
 
     /** Felt in a mitred wooden frame with a drop shadow; the frame's rails cast a shadow onto the felt's top and left. */

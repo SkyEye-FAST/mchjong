@@ -42,8 +42,8 @@ public final class ProfileScreen extends Screen {
     public Screen parent() { return parent; }
     @Override public boolean isPauseScreen() { return false; }
     /** The panel draws its own dim backdrop; the vanilla blur would blur the panel drawn before the widgets. */
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {}
-    @Override public void onClose() { minecraft.setScreen(minecraft.level == null ? null : parent); }
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
+    @Override public void onClose() { minecraft.gui.setScreen(minecraft.level == null ? null : parent); }
 
     private PlayerStatistics statistics() {
         return view.entries().stream().filter(entry -> entry.variant() == group.variant() && entry.players() == group.players()
@@ -108,7 +108,7 @@ public final class ProfileScreen extends Screen {
         return super.mouseScrolled(x, y, horizontal, vertical);
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor g) {
         g.fill(0, 0, width, height, MahjongUi.BACKDROP);
         MahjongUi.panel(g, left - MahjongUi.INSET, top, span + 2 * MahjongUi.INSET, panelHeight);
         header(g);
@@ -133,7 +133,7 @@ public final class ProfileScreen extends Screen {
             int thumbY = bodyTop + (int) Math.round((track - thumb) * scroll / Math.max(1, contentHeight - track));
             MahjongUi.scrollThumb(g, left + span - 2, bodyTop, track, thumbY, thumb);
         }
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
+        super.extractRenderState(g);
     }
 
     private void header(GuiGraphicsExtractor g) {

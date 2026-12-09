@@ -35,7 +35,7 @@ final class YakuSelectionScreen extends Screen implements TableChildScreen {
     }
     @Override public Screen parent() { return parent; }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int x, int y, float partial) {}
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
     private List<YakuSet> catalog() {
         var result = new ArrayList<>(ClientYakuSets.available(selected.variant()));
         for (var frozen : selected.sets()) {
@@ -85,7 +85,7 @@ final class YakuSelectionScreen extends Screen implements TableChildScreen {
             }).bounds(layout.left(), y, layout.span() - 24, 20).tooltip(Tooltip.create(entry.set() == null
                 ? Component.translatable("rules.mchjong.yaku_set.native") : ClientYakuSets.text(entry.set().name()))).build().selected(on));
             choices.add(button);
-            if (entry.set() != null) addRenderableWidget(MahjongButton.create(Component.literal("?"), ignored -> minecraft.setScreen(
+            if (entry.set() != null) addRenderableWidget(MahjongButton.create(Component.literal("?"), ignored -> minecraft.gui.setScreen(
                 new TableHelpScreen(this, name, () -> details(entry.set().find(entry.id())))))
                 .bounds(layout.left() + layout.span() - 20, y, 20, 20).build());
         }
@@ -113,10 +113,10 @@ final class YakuSelectionScreen extends Screen implements TableChildScreen {
             ClientYakuSets.text(award.description()));
     }
     @Override public void tick() { if (!shownSets.equals(catalog())) init(); else updateChoices(); }
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y, float partial) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
         layout.paint(graphics, font, title);
         graphics.centeredText(font, (page + 1) + " / " + pages, width / 2, layout.paging() + 6, MahjongUi.MUTED);
-        super.extractRenderState(graphics, x, y, partial);
+        super.extractRenderState(graphics);
     }
-    @Override public void onClose() { minecraft.setScreen(parent); }
+    @Override public void onClose() { minecraft.gui.setScreen(parent); }
 }

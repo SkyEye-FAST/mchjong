@@ -83,7 +83,7 @@ public final class TileBackPresets {
                 Identifier id = entry.getKey();
                 Identifier texture = Identifier.fromNamespaceAndPath("mchjong",
                     prefix + "/" + id.getNamespace() + "/" + id.getPath());
-                textures.register(texture, new PresetTexture(entry.getValue()));
+                textures.registerProvider(texture, new PresetTexture(entry.getValue()));
 
                 loaded.put(id, texture);
                 newTextures.add(texture);

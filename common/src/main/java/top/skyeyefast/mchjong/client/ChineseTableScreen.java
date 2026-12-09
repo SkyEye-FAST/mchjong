@@ -1,5 +1,6 @@
 package top.skyeyefast.mchjong.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -11,7 +12,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
-import org.lwjgl.glfw.GLFW;
 import top.skyeyefast.mchjong.engine.Tile;
 import top.skyeyefast.mchjong.network.TableActionPayload;
 import top.skyeyefast.mchjong.network.PayloadPackets;
@@ -74,7 +74,7 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
     }
     @Override public boolean immersive() { return presentation.immersive(); }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor g, int x, int y, float partialTick) {}
+    @Override public void extractBackground(GuiGraphicsExtractor g) {}
     @Override public void removed() { cancelHandDrag(); presentation.clearInput(); }
     private TableCanvas canvas() { return presentation.canvas(width, height); }
     private int uiWidth() { return canvas().width(); }
@@ -244,7 +244,7 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
     }
     private boolean overWidget(double x, double y) {
         return children().stream().filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
-            .anyMatch(widget -> widget.visible
+            .anyMatch(widget -> widget.isVisible()
                 && x >= widget.getX() && x < widget.getRight() && y >= widget.getY() && y < widget.getBottom());
     }
     private boolean overInformation(double x, double y) {
@@ -297,7 +297,10 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
         return tile;
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX();
+        int mouseY = g.mouseY();
+        float partialTick = g.partialTicks();
         framePartial = partialTick;
         var controls = controls();
         if (controls == null || state().deck() == null) return;
@@ -354,9 +357,9 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             g.nextStratum();
             g.pose().pushMatrix();
             TableExitControls.renderVote(g, font, table().clientRoom(), uiWidth(), uiHeight(), s);
-            super.extractRenderState(g, mx, my, partialTick);
+            MahjongUi.withMouse(g, mx, my, () -> super.extractRenderState(g));
             transform.fixWidgetTooltip(g, this, mouseX, mouseY, mx, my, 1);
-            if (!immersive() && table().clientRoom().exitVote() == null && (turnClock == null || !turnClock.visible)
+            if (!immersive() && table().clientRoom().exitVote() == null && (turnClock == null || !turnClock.isVisible())
                 && state().model().handling().state() != null && TableHandling.context(state().model()).action() >= 0) {
                 var help = Component.translatable(TableHandling.context(state().model()).help());
                 g.pose().pushMatrix(); g.pose().scale(s, s);
@@ -553,9 +556,9 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
 
     @Override public boolean keyPressed(KeyEvent event) {
         int key = event.key();
-        if (key == GLFW.GLFW_KEY_ESCAPE && handlingDrag.active()) { handlingDrag.clear(); return true; }
-        if (key == GLFW.GLFW_KEY_ESCAPE && handDragTile >= 0) { cancelHandDrag(); return true; }
-        if (key == GLFW.GLFW_KEY_ESCAPE && selected >= 0) { cancelSelection(); return true; }
+        if (key == InputConstants.KEY_ESCAPE && handlingDrag.active()) { handlingDrag.clear(); return true; }
+        if (key == InputConstants.KEY_ESCAPE && handDragTile >= 0) { cancelHandDrag(); return true; }
+        if (key == InputConstants.KEY_ESCAPE && selected >= 0) { cancelSelection(); return true; }
         if (getFocused() instanceof net.minecraft.client.gui.components.EditBox) return super.keyPressed(event);
         var current = controls();
         if (table() != null && table().clientRoom() != null && table().clientRoom().exitVote() != null)
@@ -575,18 +578,18 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
         if (automationKey != null && automation.trigger(automationKey)) return true;
         var model = orderedModel();
         if (current != null && !current.ended() && model != null && model.board() != null
-            && (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT)) {
+            && (key == InputConstants.KEY_LEFT || key == InputConstants.KEY_RIGHT)) {
             int viewer = model.board().viewerSeat();
             if (viewer >= 0 && viewer < model.board().seats().size()) {
                 var handTiles = model.board().seats().get(viewer).hand();
                 if (!handTiles.isEmpty() && handTiles.stream().noneMatch(t -> t < 0)) {
-                    select(TableKeyMappings.cycleSelection(handTiles, selected, key == GLFW.GLFW_KEY_RIGHT ? 1 : -1));
+                    select(TableKeyMappings.cycleSelection(handTiles, selected, key == InputConstants.KEY_RIGHT ? 1 : -1));
                     return true;
                 }
             }
         }
         if (current != null && !pending && !current.paused() && !current.ended() && getFocused() == null && selected >= 0
-            && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER)) {
+            && (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER)) {
             int tile = selected;
             current.chooseTile(tile, index -> {
                 if (index >= 0) send(current, index);
@@ -613,7 +616,7 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
                 ? net.minecraft.client.gui.components.Tooltip.create(TableKeyMappings.withShortcut(getMessage(), TableKeyMappings.PASS))
                 : null;
         }
-        @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        @Override protected void extractContents(GuiGraphicsExtractor g) {
             renderSurface(g);
             float scale = contentScale();
             int icons = TableSettings.get().actionTiles ? action.tiles().size() * 10 : 0;

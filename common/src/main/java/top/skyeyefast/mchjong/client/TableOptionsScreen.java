@@ -49,7 +49,7 @@ public final class TableOptionsScreen extends Screen implements TableChildScreen
         return minecraft.level != null && minecraft.level.getBlockEntity(pos) instanceof top.skyeyefast.mchjong.world.MahjongTableBlockEntity table ? table : null;
     }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int x, int y, float partialTick) {}
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
 
     @Override protected void init() {
         clearWidgets();
@@ -104,11 +104,11 @@ public final class TableOptionsScreen extends Screen implements TableChildScreen
                     option.action(), option.choices(), option.selected(), option.choose()));
         } else {
             entries.add(new Entry(Component.translatable("settings.mchjong.title"), true,
-                () -> minecraft.setScreen(new TableSettingsScreen(this))));
+                () -> minecraft.gui.setScreen(new TableSettingsScreen(this))));
             entries.add(new Entry(Component.translatable("settings.mchjong.personal_presets"), true,
-                () -> minecraft.setScreen(new PersonalPresetsScreen(this))));
+                () -> minecraft.gui.setScreen(new PersonalPresetsScreen(this))));
             entries.add(new Entry(Component.translatable("controls.keybinds"), true,
-                () -> minecraft.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this, minecraft.options))));
+                () -> minecraft.gui.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this, minecraft.options))));
         }
         layout = SettingsLayout.of(width, height, scopes.length * 24, entries.size() * 22);
         int span = layout.bodyWidth(), left = layout.bodyLeft();
@@ -157,8 +157,9 @@ public final class TableOptionsScreen extends Screen implements TableChildScreen
 
     private boolean canEditWorld() {
         if (minecraft.getConnection() == null) return false;
-        var command = minecraft.getConnection().getCommands().getRoot().getChild("mchjong");
-        return command != null && command.getChild("world") != null;
+        var connection = minecraft.getConnection();
+        var parsed = connection.commandSuggestions().parse("mchjong world", connection.getSuggestionsProvider()).parseResults();
+        return !parsed.getReader().canRead() && parsed.getContext().getNodes().size() == 2;
     }
 
     private void setWorld(String setting, boolean enabled) {
@@ -175,12 +176,12 @@ public final class TableOptionsScreen extends Screen implements TableChildScreen
         if (revision != room.revision() || !java.util.Objects.equals(policy, table().clientWorldPolicy())) init();
     }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
         if (layout == null) return;
         layout.paint(graphics, font, title);
         if (pages > 1) graphics.centeredText(font, (page + 1) + " / " + pages,
             layout.bodyLeft() + layout.bodyWidth() / 2, layout.paging() + 6, MahjongUi.MUTED);
-        super.extractRenderState(graphics, x, y, partialTick);
+        super.extractRenderState(graphics);
     }
-    @Override public void onClose() { minecraft.setScreen(minecraft.level == null ? null : parent); }
+    @Override public void onClose() { minecraft.gui.setScreen(minecraft.level == null ? null : parent); }
 }
