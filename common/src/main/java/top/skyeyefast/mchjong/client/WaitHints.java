@@ -4,29 +4,27 @@ import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import top.skyeyefast.mchjong.engine.RiichiView;
 import top.skyeyefast.mchjong.engine.TenpaiHints;
 import top.skyeyefast.mchjong.engine.Tile;
 import top.skyeyefast.mchjong.item.TileFacePreset;
 
-/** Native focus target for an on-demand wait display above the private hand. */
-final class RiichiHints extends TableHintsButton {
-    private final TenpaiHints hints = new TenpaiHints();
+/** Native focus target for an on-demand wait display above the private hand, shown while convenience hints apply. */
+final class WaitHints extends TableHintsButton {
     private List<TenpaiHints.Wait> waits = List.of();
     private List<TenpaiHints.Wait> narrated = List.of();
     private Layout popup;
     private Component heading = Component.empty();
 
-    RiichiHints() {
+    WaitHints() {
         super();
     }
 
     void clear() { waits = List.of(); visible = active = false; }
 
-    void update(RiichiView view, int screenWidth, int buttonTop,
+    void update(List<TenpaiHints.Wait> waits, int screenWidth, int buttonTop,
                 int leftBound, int rightBound, int bottom, int topBound, float scale) {
         this.scale = scale;
-        waits = hints.waits(view);
+        this.waits = waits;
         popup = layout(rightBound, leftBound, topBound, bottom, waits.size(), scale);
         visible = active = !waits.isEmpty() && popup != null;
         if (!visible) setFocused(false);

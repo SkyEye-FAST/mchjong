@@ -80,7 +80,8 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     private record ImmersiveDiscardMotion(int tile, int seat, boolean tsumogiri, boolean riichi,
                                           long started, long duration, TableHand.Point source, int sourceWidth, double opponentX) {}
     private record ImmersiveDrawMotion(int tile, long started, long duration, TableHand.Point target, int targetWidth) {}
-    private final RiichiHints hints = new RiichiHints();
+    private final WaitHints hints = new WaitHints();
+    private final top.skyeyefast.mchjong.engine.TenpaiHints tenpai = new top.skyeyefast.mchjong.engine.TenpaiHints();
     private final TableDice dice = new TableDice(() -> {
         var current = view();
         if (current != null) {
@@ -985,7 +986,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             else if (widget.getRight() < hintCenter) halfWidth = Math.min(halfWidth, hintCenter - widget.getRight() - 4);
         }
         int hintLeft = hintCenter - halfWidth, hintRight = hintCenter + halfWidth;
-        hints.update(view, layoutWidth, board == null ? Math.max(information.bottom() + 4, actionTop - 22)
+        hints.update(tenpai.waits(view), layoutWidth, board == null ? Math.max(information.bottom() + 4, actionTop - 22)
             : layoutHeight - Math.round(16 * hintScale), hintLeft, hintRight,
             hintBottom, board == null ? information.bottom() + 4 : 38, hintScale);
     }

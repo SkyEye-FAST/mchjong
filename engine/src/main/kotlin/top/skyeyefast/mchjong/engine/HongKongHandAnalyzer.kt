@@ -4,6 +4,7 @@ import top.skyeyefast.hongkong.Flower
 import top.skyeyefast.hongkong.Group
 import top.skyeyefast.hongkong.GroupType
 import top.skyeyefast.hongkong.Hand
+import top.skyeyefast.hongkong.HongKongMahjong
 import top.skyeyefast.hongkong.HongKongScore
 import top.skyeyefast.hongkong.HongKongScoring
 import top.skyeyefast.hongkong.KongReplacement
@@ -28,6 +29,11 @@ object HongKongHandAnalyzer {
             Group(type, kinds.first()).also { require(it.tiles == kinds) }
         })
     }
+
+    /** Structural waits as engine kinds; excludes fifth copies already owned in hand or melds. */
+    @JvmStatic
+    fun waits(concealed: List<Int>, melds: List<Meld>): Set<Int> =
+        java.util.Collections.unmodifiableSet(HongKongMahjong.waitingTiles(hand(concealed, melds)).toSortedSet())
 
     @JvmStatic
     fun score(concealed: List<Int>, melds: List<Meld>, winningTile: Int, context: HongKongWinContext,

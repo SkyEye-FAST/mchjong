@@ -72,6 +72,7 @@ public abstract class TableSession {
     public MahjongVariant variant() { return variant; }
     public int capacity() { return capacity; }
     public Lifecycle lifecycle() { return lifecycle; }
+    public boolean handInPlay() { return lifecycle == Lifecycle.PLAYING && settlementPresentationTicks() < 0; }
     public long revision() { return revision; }
     public long decision() { return decision; }
     public RoomSeating.Stage seatingStage() { return seating.stage; }
@@ -180,8 +181,18 @@ public abstract class TableSession {
     protected final void resetAutomation() {
         java.util.Collections.fill(automation, MatchAutomation.DEFAULT);
     }
-    public boolean configureConvenienceHints(UUID actor, long expectedDecision, boolean enabled) { return false; }
-    protected boolean allowsConvenienceHints() { return false; }
+    protected boolean allowsConvenienceHints() {
+        return VariantDefinitions.get(variant).supportsConvenienceHints() && worldPolicy.allowConvenienceHints();
+    }
+
+    public boolean configureConvenienceHints(UUID actor, long expectedDecision, boolean enabled) {
+        if (!VariantDefinitions.get(variant).supportsConvenienceHints()
+            || convenienceHints == enabled || enabled && !allowsConvenienceHints() || !lobby() || exitVote != null
+            || !isHost(actor) || expectedDecision != decision) return false;
+        convenienceHints = enabled;
+        changed(false);
+        return true;
+    }
     public int host() { return seatOf(hostId); }
     public boolean isHost(UUID actor) { return actor != null && actor.equals(hostId) && seatOf(actor) >= 0; }
 
@@ -371,6 +382,8 @@ public abstract class TableSession {
             || seating.stage != RoomSeating.Stage.GATHERING) return null;
         TableSession replacement = VariantDefinitions.get(selected).createSession(tableId, seed);
         replacement.worldPolicy = worldPolicy;
+        if (VariantDefinitions.get(selected).supportsConvenienceHints() && worldPolicy.allowConvenienceHints())
+            replacement.convenienceHints = convenienceHints;
         for (int seat = 0; seat < Math.min(capacity, replacement.capacity); seat++) {
             var member = participants[seat];
             if (member.id == null || member.entityBot) continue;

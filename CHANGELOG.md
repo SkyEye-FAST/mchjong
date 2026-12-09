@@ -7,6 +7,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- Offer the Convenience Hints room setting at MCR, Sichuan mahjong, Taiwanese mahjong, Hong Kong mahjong and Zung Jung mahjong tables, showing the waits of the player's ready hand and their unseen copies as at Riichi mahjong tables.
+- Add `TableSession.handInPlay()` to the Variant API, and implement the Convenience Hints room setting in the base session for variants whose definition supports it.
+
 ## [0.13.1] - 2026-12-09
 
 ### Fixed

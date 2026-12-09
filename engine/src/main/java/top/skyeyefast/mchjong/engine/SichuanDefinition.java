@@ -11,6 +11,7 @@ import top.skyeyefast.mchjong.engine.stats.SichuanStatistics;
 final class SichuanDefinition implements VariantDefinition {
     @Override public MahjongVariant variant() { return MahjongVariant.SICHUAN; }
     @Override public TableSession createSession(UUID tableId, long seed) { return new SichuanSession(tableId, seed); }
+    @Override public boolean supportsConvenienceHints() { return true; }
     @Override public TableSession createDebugSession(UUID tableId, long seed, String preset) {
         return preset == null ? createSession(tableId, seed)
             : new SichuanSession(tableId, seed, SichuanPreset.valueOf(preset).config());

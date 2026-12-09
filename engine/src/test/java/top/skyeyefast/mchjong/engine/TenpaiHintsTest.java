@@ -1,5 +1,6 @@
 package top.skyeyefast.mchjong.engine;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,37 @@ class TenpaiHintsTest {
         game.players[0].hand.addAll(TestHands.tiles("123456p1113s"));
         game.players[0].melds.add(TestHands.meld(Meld.Type.CONCEALED_QUAD, "2222s"));
         assertEquals(List.of(new TenpaiHints.Wait(20, 3)), hints.waits(game.view(OWNER)));
+    }
+
+    @Test void sichuanEnforcesVoidSuitWinStatusAndDiscardCounts() {
+        var hints = new TenpaiHints();
+        var base = new SichuanGame(12).view(0);
+        var hand = TestHands.tiles("123456m1114577p");
+        var river = List.of(new SichuanPlayerState.Discard(Tile.id(11, 0, false), false));
+
+        var voiding = sichuanView(base, SichuanGame.Phase.VOIDING, hand, -1, false, List.of());
+        assertTrue(hints.waits(voiding).isEmpty());
+
+        var holdingVoid = sichuanView(base, SichuanGame.Phase.TURN, hand, 0, false, river);
+        assertTrue(hints.waits(holdingVoid).isEmpty());
+
+        var ready = sichuanView(base, SichuanGame.Phase.TURN, hand, 2, false, river);
+        assertEquals(List.of(new TenpaiHints.Wait(11, 3), new TenpaiHints.Wait(14, 4)), hints.waits(ready));
+
+        var won = sichuanView(base, SichuanGame.Phase.TURN, hand, 2, true, river);
+        assertTrue(hints.waits(won).isEmpty());
+    }
+
+    private static SichuanView sichuanView(SichuanView base, SichuanGame.Phase phase, List<Integer> hand,
+                                           int voidSuit, boolean won, List<SichuanPlayerState.Discard> river) {
+        var seats = new ArrayList<>(base.seats());
+        seats.set(0, new SichuanView.Seat(hand, List.of(), List.of(), voidSuit, won, Tile.ABSENT, Tile.ABSENT));
+        var other = seats.get(1);
+        seats.set(1, new SichuanView.Seat(other.hand(), other.melds(), river,
+            phase == SichuanGame.Phase.VOIDING ? -1 : 1, false, Tile.ABSENT, Tile.ABSENT));
+        return new SichuanView(base.revision(), base.decision(), base.rules(), phase, base.handNumber(),
+            base.dealer(), base.scores(), 0, base.turn(), base.wall(), seats, base.focus(), base.supplier(),
+            base.robbingKong(), false, List.of(), List.of(), List.of(), null, base.handling());
     }
 
     private static RiichiGame fixture(String hand, RiichiRules rules, PlayerHandVisibility visibility) {
