@@ -8,6 +8,43 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class HandScoreTest {
+    @Test void standingsUseStrictRiichiPaymentBoundariesWithHonbaAndDeposits() {
+        var variant = MahjongVariant.RIICHI;
+        var situation = Map.of("seat_wind", "south", "honba", "1", "deposits", "1");
+        var rules = RiichiPreset.TENHOU_4.config().with(RiichiRuleOption.KIRIAGE_MANGAN, 0);
+        var points = List.of(16_999L, 0L, 8_999L, 13_199L);
+        var targets = CalculatorStandings.overtakes(variant, rules, points, situation);
+        assertEquals(List.of(0, 3, 2), targets.stream().map(Overtake::seat).toList());
+        var ron = new Requirement(3, 60, null, 9_000, List.of(7_700L, 0L, 0L, 0L));
+        assertEquals(ron, targets.getFirst().direct());
+        assertEquals(ron, targets.getLast().other());
+
+        var selfDrawPoints = List.of(13_199L, 0L, -1L, -1L);
+        var manganRon = new Requirement(3, 0, "score.mangan", 9_300, List.of(8_000L, 0L, 0L, 0L));
+        assertEquals(new Requirement(3, 60, null, 9_200, List.of(3_900L, 0L, 2_000L, 2_000L)),
+            CalculatorStandings.overtakes(variant, rules, selfDrawPoints, situation).getFirst().selfDraw());
+        assertEquals(manganRon, CalculatorStandings.overtakes(variant, rules, List.of(17_000L, 0L, -1L, -1L),
+            situation).getFirst().direct());
+
+        var kiriage = rules.with(RiichiRuleOption.KIRIAGE_MANGAN, 1);
+        var rounded = CalculatorStandings.overtakes(variant, kiriage, points, situation);
+        assertEquals(manganRon, rounded.getFirst().direct());
+        assertEquals(manganRon, rounded.getLast().other());
+        assertEquals(new Requirement(3, 0, "score.mangan", 9_300, List.of(4_000L, 0L, 2_000L, 2_000L)),
+            CalculatorStandings.overtakes(variant, kiriage, selfDrawPoints, situation).getFirst().selfDraw());
+    }
+
+    @Test void standingsReturnNoRequirementsBeyondTheMaximumAndKeepTiedSeatsInWindOrder() {
+        var rules = RiichiPreset.TENHOU_4.config();
+        var targets = CalculatorStandings.overtakes(MahjongVariant.RIICHI, rules,
+            List.of(1_000_000L, 0L, 1_000_000L, 0L), Map.of("seat_wind", "south"));
+        assertEquals(new Overtake(0, 1_000_000, null, null, null), targets.get(0));
+        assertEquals(new Overtake(2, 1_000_000, null, null, null), targets.get(1));
+        assertEquals(3, targets.get(2).seat());
+        assertEquals(0, targets.get(2).gap());
+        assertNotNull(targets.get(2).direct());
+    }
+
     @Test void scoreOwnsImmutableValuesWithoutLookingUpYakuNames() {
         var awards = new ArrayList<>(List.of(new HandScore.Yaku("house:five_gates", 2, false)));
         var score = new HandScore(2, 30, 0, 2000, 0, 0, awards, 0);

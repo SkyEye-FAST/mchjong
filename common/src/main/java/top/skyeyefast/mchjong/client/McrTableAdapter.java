@@ -98,7 +98,8 @@ final class McrTableAdapter {
             .append(" ×" + f.count()), Component.literal(Integer.toString(f.points())), null)).toList();
     }
 
-    static Component total(McrHandScore score) { return Component.translatable("mcr.mchjong.total_fan", score.totalFan()); }
+    static Component total(McrHandScore score) { return total(score.totalFan()); }
+    static Component total(int fan) { return Component.translatable("mcr.mchjong.total_fan", fan); }
 
     static List<String> between(McrView before, McrView after) {
         if (before == null || after == null || after.revision() <= before.revision()

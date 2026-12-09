@@ -115,7 +115,11 @@ final class SichuanTableAdapter {
     }
 
     static Component total(SichuanSettlement.Score score) {
-        return Component.translatable("sichuan.mchjong.fan_value", score.fan(), score.value());
+        return total(score.fan(), score.value());
+    }
+
+    static Component total(int fan, int value) {
+        return Component.translatable("sichuan.mchjong.fan_value", fan, value);
     }
 
     static TableResultState result(SichuanRules rules, SichuanSettlement.Result result, List<SichuanView.Seat> players,

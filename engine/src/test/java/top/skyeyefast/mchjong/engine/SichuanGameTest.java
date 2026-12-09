@@ -1012,4 +1012,15 @@ class SichuanGameTest {
             List.of(), List.of(), List.of(), List.of(), Map.of("void_suit", "bamboo"), List.of());
         assertEquals(new CalculatorResult.Invalid("void_suit"), calculator.evaluate(voidWin));
     }
+
+    @Test void standingsLeaveOutPlayersWhoHaveAlreadyWon() {
+        var rules = SichuanPreset.SBR_2025.config();
+        var situation = Map.of("seat_wind", "south", "active_east", "false");
+        var east = CalculatorStandings.overtakes(MahjongVariant.SICHUAN, rules, List.of(5L, 0L, 0L, 0L), situation).getFirst();
+        assertNull(east.direct());
+        assertNotNull(east.other());
+        var drawn = CalculatorStandings.overtakes(MahjongVariant.SICHUAN, rules, List.of(5L, 0L, 0L, 0L),
+            Map.of("seat_wind", "south")).getFirst().selfDraw();
+        assertTrue(east.selfDraw().units() > drawn.units());
+    }
 }

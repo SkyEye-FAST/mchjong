@@ -140,6 +140,10 @@ class TaiwanSessionTest {
         assertEquals(2,room.view(roster[0].id()).handNumber()); assertEquals(scores,room.scores())
         assertEquals(1,room.game().opening.dealer); assertEquals(0,room.game().continuation)
         assertTrue(room.game().decision>token)
+        val nextView = TaiwanCodec.decodeSessionView(TaiwanCodec.encodeSessionView(room.view(roster[0].id())))
+        assertEquals(scores, nextView.scores())
+        assertEquals(scores.drop(1) + scores.first(), CalculatorImports.points(nextView))
+        assertNull(CalculatorImports.points(room.view(UUID.randomUUID())))
 
         val waiting=session(fixture(mapOf(0 to listOf(33),1 to wait)))
         submit(waiting,0,Type.DISCARD,33)

@@ -19,21 +19,27 @@ class TaiwanSettlement internal constructor(
 
         fun winPayments(rules: TaiwanRules, dealer: Int, continuation: Int, winner: Int?, supplier: Int?,
                         score: TaiwanHandAnalyzer.Score?, flowers: TaiwanHandAnalyzer.FlowerScore?, flowerPayer: Int?): List<Transfer> {
-            val transfers = mutableListOf<TaiwanSettlement.Transfer>()
-            if (winner != null) {
-                val ordinaryTai = if (flowers == null) score?.tai ?: 0 else minOf(score?.rawTai ?: 0, maxOf(0, flowers.tai - minOf(flowers.award.tai, flowers.tai)))
-                val flowerTai = flowers?.let { minOf(it.award.tai, it.tai) } ?: 0
-                for (payer in 0..3) if (payer != winner) {
-                    val ordinaryPays = score != null && (flowers != null || supplier == null || supplier == payer)
-                    val flowerPays = flowers != null && (flowerPayer == null || flowerPayer == payer)
-                    if (!ordinaryPays && !flowerPays) continue
-                    val tai = (if (ordinaryPays) ordinaryTai else 0) + (if (flowerPays) flowerTai else 0)
-                    val dealerTai = if (payer == dealer || winner == dealer) rules.payment.dealerTai + continuation * rules.payment.repeatTai else 0
-                    val amount = Math.addExact(rules.payment.base, Math.multiplyExact(rules.payment.perTai, (tai.toLong() + dealerTai)))
-                    transfers += TaiwanSettlement.Transfer(payer, winner, rules.payment.base, tai, dealerTai, amount)
-                }
+            if (winner == null) return emptyList()
+            val flowerTai = flowers?.let { minOf(it.award.tai, it.tai) }
+            val ordinaryTai = score?.let { if (flowers == null) it.tai else minOf(it.rawTai, flowers.tai - checkNotNull(flowerTai)) }
+            return winPayments(rules, dealer, continuation, winner, supplier, ordinaryTai, flowerTai, flowerPayer)
+        }
+
+        fun winPayments(rules: TaiwanRules, dealer: Int, continuation: Int, winner: Int, supplier: Int?,
+                        tai: Int): List<Transfer> =
+            winPayments(rules, dealer, continuation, winner, supplier, tai, null, null)
+
+        private fun winPayments(rules: TaiwanRules, dealer: Int, continuation: Int, winner: Int, supplier: Int?,
+                                ordinaryTai: Int?, flowerTai: Int?, flowerPayer: Int?): List<Transfer> = buildList {
+            for (payer in 0..3) if (payer != winner) {
+                val ordinary = ordinaryTai.takeIf { flowerTai != null || supplier == null || supplier == payer }
+                val flower = flowerTai.takeIf { flowerPayer == null || flowerPayer == payer }
+                if (ordinary == null && flower == null) continue
+                val tai = (ordinary ?: 0) + (flower ?: 0)
+                val dealerTai = if (payer == dealer || winner == dealer) rules.payment.dealerTai + continuation * rules.payment.repeatTai else 0
+                val amount = Math.addExact(rules.payment.base, Math.multiplyExact(rules.payment.perTai, (tai.toLong() + dealerTai)))
+                add(Transfer(payer, winner, rules.payment.base, tai, dealerTai, amount))
             }
-            return transfers
         }
     }
 }

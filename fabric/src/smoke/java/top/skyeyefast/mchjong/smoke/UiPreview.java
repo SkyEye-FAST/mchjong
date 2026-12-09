@@ -490,6 +490,14 @@ public final class UiPreview implements ClientModInitializer {
             CalculatorScreen.open(null, calculatorHand(room(client).variant(), true));
         }));
         captures.add(new ScreenCapture("calculator-details", "Details", () -> requirePress(client, "calculator.mchjong.details")));
+        captures.add(new ScreenCapture("calculator-standings", "CalculatorStandingsScreen", () -> {
+            client.setScreen(null);
+            var variant = room(client).variant();
+            // East trails two players, one of them by more than any Sichuan hand can make up on a third player's discard.
+            var points = variant == MahjongVariant.RIICHI ? List.of(18_000L, 35_300L, 24_000L, 22_700L) : List.of(-12L, 30L, 4L, -22L);
+            CalculatorScreen.open(null, calculatorHand(variant, true), null, () -> points);
+            requirePress(client, "calculator.mchjong.standings");
+        }));
         return captures;
     }
 

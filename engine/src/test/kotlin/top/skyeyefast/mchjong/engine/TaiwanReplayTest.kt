@@ -118,6 +118,14 @@ class TaiwanReplayTest {
         val committed = pending(); committed.pass()
         assertTrue(committed.finish().events().any { it.kind() == Kind.ADDED_KONG })
     }
+    @Test fun standingsUseTheLeastFavorableDiscarderAndPayDealerContinuation() {
+        val rules = TaiwanPreset.POCKET_COMMON.rules()
+        val target = CalculatorStandings.overtakes(MahjongVariant.TAIWAN, rules, listOf(-1L, 0L, 6L, -1L),
+            mapOf("seat_wind" to "south", "continuation" to "2")).single()
+        assertEquals(Overtake(2, 6, Requirement(3, 0, null, 4, listOf(0L, 0L, 4L, 0L)),
+            Requirement(6, 0, null, 7, listOf(0L, 0L, 0L, 7L)), Requirement(0, 0, null, 8, listOf(6L, 0L, 1L, 1L))), target)
+    }
+
     @Test fun readyNormalWinAndCompulsoryFlowerVictoriesAreNative() {
         val ready = Run(fixture(mapOf(0 to wait+30),draws=listOf(31,31,31,32)))
         ready.act(0,Type.READY_DISCARD,30); ready.pass(); ready.restore()

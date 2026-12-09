@@ -1,5 +1,6 @@
 package top.skyeyefast.mchjong.network;
 
+import java.util.ArrayList;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -24,8 +25,13 @@ public record CalculatorOpenPayload(CalculatorContext context) implements Custom
             CalculatorContext.Table table = null;
             if (TablePayloadCodecs.readBoolean(buffer)) {
                 var variant = TablePayloadCodecs.readVariant(buffer);
-                table = new CalculatorContext.Table(variant, readRules(buffer, variant), buffer.readVarInt(),
-                    buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt());
+                var rules = readRules(buffer, variant);
+                int seatWind = buffer.readVarInt(), roundWind = buffer.readVarInt();
+                int honba = buffer.readVarInt(), deposits = buffer.readVarInt();
+                int seats = rules instanceof RiichiRules riichi ? riichi.players() : 4;
+                var points = new ArrayList<Long>(seats);
+                for (int seat = 0; seat < seats; seat++) points.add(buffer.readVarLong());
+                table = new CalculatorContext.Table(variant, rules, seatWind, roundWind, honba, deposits, points);
             }
             return TablePayloadCodecs.requireEnd(buffer, new CalculatorOpenPayload(new CalculatorContext(table)));
         }
@@ -48,6 +54,7 @@ public record CalculatorOpenPayload(CalculatorContext context) implements Custom
             buffer.writeVarInt(table.roundWind());
             buffer.writeVarInt(table.honba());
             buffer.writeVarInt(table.deposits());
+            for (long points : table.points()) buffer.writeVarLong(points);
         }
     };
 

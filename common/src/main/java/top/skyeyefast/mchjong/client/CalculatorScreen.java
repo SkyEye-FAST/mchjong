@@ -1,6 +1,7 @@
 package top.skyeyefast.mchjong.client;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -23,6 +24,7 @@ import top.skyeyefast.mchjong.engine.CalculatorInput;
 import top.skyeyefast.mchjong.engine.CalculatorResult;
 import top.skyeyefast.mchjong.engine.CalculatorScore;
 import top.skyeyefast.mchjong.engine.CalculatorSetup;
+import top.skyeyefast.mchjong.engine.CalculatorStandings;
 import top.skyeyefast.mchjong.engine.FuBreakdown;
 import top.skyeyefast.mchjong.engine.HandCalculator;
 import top.skyeyefast.mchjong.engine.HandCalculators;
@@ -53,7 +55,7 @@ import top.skyeyefast.mchjong.network.CalculatorContext;
  */
 public final class CalculatorScreen extends Screen implements TableChildScreen {
     private static final int GAP = 6, SUMMARY = 46, ROW = 22, OPTION = 20, PAD = 5;
-    private static final List<String> WINDS = List.of("east", "south", "west", "north");
+    static final List<String> WINDS = List.of("east", "south", "west", "north");
     /** The last calculation, restored when the calculator next opens away from a table. */
     private static Draft last;
 
@@ -70,7 +72,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
     private record MeldEntry(Meld.Type type, List<Integer> tiles, int called) {}
     private record Draft(MahjongVariant variant, Object rules, Object matchRules, List<Integer> concealed, List<MeldEntry> melds,
                          Integer winning, List<Integer> dora, List<Integer> ura, List<Integer> norths, List<Integer> flowers,
-                         Map<String, String> situation, Target target) {}
+                         Map<String, String> situation, Target target, List<Long> points) {}
     /** One tile of the palette: an ordinary kind, its red five, or one flower. */
     private record Entry(int kind, boolean red, int flower) {
         int tile() { return flower >= 0 ? flower : red ? Tile.id(kind, 0, true) : kind * 4; }
@@ -90,6 +92,10 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
     private final Screen parent;
     /** The player's hand at the table the calculator was opened from, offered again by the import button; null elsewhere. */
     private Supplier<CalculatorInput> current;
+    /** Seat points at the table the calculator was opened from, offered by the standings screen; null elsewhere. */
+    private Supplier<List<Long>> tablePoints;
+    /** Every seat's points in wind order as edited on the standings screen; null until it first opens. */
+    private List<Long> points;
     private HandCalculator calculator;
     private Object rules;
     /** Rules of the table or match the calculator was opened from, offered before the presets; null otherwise. */
@@ -129,6 +135,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
             screen.situation.put("round_wind", WINDS.get(table.roundWind()));
             screen.situation.put("honba", Integer.toString(table.honba()));
             screen.situation.put("deposits", Integer.toString(table.deposits()));
+            screen.tablePoints = table::points;
         } else if (last != null) screen.restore(last);
         else {
             var riichi = HandCalculators.get(MahjongVariant.RIICHI).orElseThrow();
@@ -139,15 +146,17 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
     }
 
     /** Opens a hand, such as a winning position from a settlement or replay; closing returns to {@code parent}. */
-    public static void open(Screen parent, CalculatorInput input) { open(parent, input, null); }
+    public static void open(Screen parent, CalculatorInput input) { open(parent, input, null, null); }
 
     /**
-     * Opens the player's own hand at a table; closing returns to {@code parent}. {@code current} supplies the hand as it
-     * stands later, or null when the table has none to offer.
+     * Opens the player's own hand at a table; closing returns to {@code parent}. {@code current} and {@code points}
+     * supply the hand and seat points as they stand later, or null when the table has none to offer.
      */
-    public static void open(Screen parent, CalculatorInput input, Supplier<CalculatorInput> current) {
+    public static void open(Screen parent, CalculatorInput input, Supplier<CalculatorInput> current,
+                            Supplier<List<Long>> points) {
         var screen = new CalculatorScreen(parent);
         screen.current = current;
+        screen.tablePoints = points;
         screen.load(input);
         screen.evaluate();
         Minecraft.getInstance().setScreen(screen);
@@ -176,9 +185,16 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
     @Override public boolean isPauseScreen() { return false; }
     @Override public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {}
 
-    private MahjongVariant variant() { return calculator.variant(); }
+    MahjongVariant variant() { return calculator.variant(); }
+    Object rules() { return rules; }
+    Map<String, String> situation() { return situation; }
+    List<Long> points() { return points; }
     private String variantKey() { return variant().key(); }
-    private int seats() { return rules instanceof RiichiRules riichi ? riichi.players() : 4; }
+    int seats() { return rules instanceof RiichiRules riichi ? riichi.players() : 4; }
+    List<Long> livePoints() {
+        var live = tablePoints == null ? null : tablePoints.get();
+        return live != null && live.size() == seats() ? live : null;
+    }
     private TileFacePreset preset() { return ReplayScreen.defaultPreset(variant()); }
     private IntUnaryOperator artwork() { return ClientVariantDefinitions.get(variant())::replayArtwork; }
     private float ratio() { return TileDimensions.of(variant()).ratio(); }
@@ -187,12 +203,14 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
      * A calculator text: the variant's own wording under {@code calculator.mchjong.<variant>.*} where its terms differ,
      * otherwise the shared key.
      */
-    private Component text(String key, Object... arguments) {
+    Component text(String key, Object... arguments) {
         String specific = key.replaceFirst("^calculator\\.mchjong\\.", "calculator.mchjong." + variantKey() + ".");
         return Component.translatable(Language.getInstance().has(specific) ? specific : key, arguments);
     }
 
     private void select(MahjongVariant variant, Object rules, boolean fromMatch) {
+        // Points of one variant mean nothing in another; a different player count is caught when the standings open.
+        if (calculator != null && calculator.variant() != variant) points = null;
         calculator = HandCalculators.get(variant).orElseThrow();
         if (fromMatch) matchRules = calculator.presets().stream().anyMatch(p -> Objects.equals(p.rules(), rules)) ? null : rules;
         this.rules = rules;
@@ -214,6 +232,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         flowers.addAll(draft.flowers());
         situation.putAll(draft.situation());
         target = draft.target();
+        points = draft.points() == null ? null : new ArrayList<>(draft.points());
         fit();
     }
 
@@ -239,7 +258,8 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
 
     private Draft draft() {
         return new Draft(variant(), rules, matchRules, List.copyOf(concealed), List.copyOf(melds), winning, List.copyOf(dora),
-            List.copyOf(ura), List.copyOf(norths), List.copyOf(flowers), Map.copyOf(situation), target);
+            List.copyOf(ura), List.copyOf(norths), List.copyOf(flowers), Map.copyOf(situation), target,
+            points == null ? null : List.copyOf(points));
     }
 
     private int handCount() { return concealed.size() + 3 * melds.size(); }
@@ -349,7 +369,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
             : new Meld(meld.type(), meld.tiles(), left, meld.called())).toList();
     }
 
-    private int owner() { return Math.max(0, WINDS.indexOf(setup.constrain(situation).values().get("seat_wind"))); }
+    int owner() { return Math.max(0, WINDS.indexOf(setup.constrain(situation).values().get("seat_wind"))); }
 
     private CalculatorInput input() {
         return new CalculatorInput(variant(), rules, concealed, melds(owner()), winning, dora, ura, flowers, norths, situation, seen);
@@ -403,8 +423,21 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         titleControls();
         int columnX = left + paletteWidth + GAP, columnWidth = span - paletteWidth - GAP;
         targetControl(columnX, columnWidth);
-        situationList(columnX, middleTop + OPTION + 4, columnWidth, middleTop + middleHeight - (middleTop + OPTION + 4));
+        int listTop = middleTop + OPTION + 4, listBottom = middleTop + middleHeight - OPTION - 4;
+        situationList(columnX, listTop, columnWidth, listBottom - listTop);
+        addRenderableWidget(MahjongButton.create(text("calculator.mchjong.standings"), ignored -> openStandings())
+            .bounds(columnX, listBottom + 4, columnWidth, OPTION).build());
         summaryControls();
+    }
+
+    /** Opens the point differences, starting from the table's points or the rules' starting points the first time. */
+    private void openStandings() {
+        if (points == null || points.size() != seats()) {
+            var live = livePoints();
+            points = live != null ? new ArrayList<>(live)
+                : new ArrayList<>(Collections.nCopies(seats(), CalculatorStandings.startingPoints(variant(), rules)));
+        }
+        minecraft.setScreen(new CalculatorStandingsScreen(this));
     }
 
     private void titleControls() {

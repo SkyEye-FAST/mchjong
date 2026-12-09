@@ -103,10 +103,14 @@ public final class SichuanSettlement {
     }
 
     static List<Entry> winPayments(SichuanRules rules, int winner, int supplier, int activeSeats, Score score, int firstId) {
-        if (supplier != winner) return List.of(new Entry(firstId, Type.DISCARD_WIN, supplier, winner, score.value(), -1));
+        return winPayments(rules, winner, supplier, activeSeats, score.value(), firstId);
+    }
+
+    static List<Entry> winPayments(SichuanRules rules, int winner, int supplier, int activeSeats, int value, int firstId) {
+        if (supplier != winner) return List.of(new Entry(firstId, Type.DISCARD_WIN, supplier, winner, value, -1));
         var entries = new ArrayList<Entry>();
         for (int payer = 0; payer < 4; payer++) if (payer != winner && (activeSeats & (1 << payer)) != 0)
-            entries.add(new Entry(firstId + entries.size(), Type.SELF_DRAW_WIN, payer, winner, score.value() + rules.selfDrawBonus(), -1));
+            entries.add(new Entry(firstId + entries.size(), Type.SELF_DRAW_WIN, payer, winner, value + rules.selfDrawBonus(), -1));
         return List.copyOf(entries);
     }
 

@@ -1,5 +1,7 @@
 package top.skyeyefast.mchjong.world;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -9,6 +11,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import top.skyeyefast.mchjong.engine.CalculatorImports;
+import top.skyeyefast.mchjong.engine.CalculatorStandings;
 import top.skyeyefast.mchjong.engine.HandCalculator.FixedRules;
 import top.skyeyefast.mchjong.engine.HongKongSession;
 import top.skyeyefast.mchjong.engine.McrSession;
@@ -42,8 +46,11 @@ final class MahjongCalculatorItem extends Item {
 
     private static CalculatorContext.Table context(TableSession room, UUID player) {
         if (room == null) return null;
-        int seat = room.seatOf(player), dealer = 0, round = 0, honba = 0, deposits = 0, seats = 4;
+        int seat = room.lobby() ? room.seatOf(player) : room.viewerSeat(player);
+        if (seat < 0) return null;
+        int dealer = 0, round = 0, honba = 0, deposits = 0, seats = 4;
         Object rules;
+        List<Long> points = null;
         switch (room) {
             case RiichiSession session -> {
                 var view = session.view(player);
@@ -51,9 +58,10 @@ final class MahjongCalculatorItem extends Item {
                 seats = session.rules().players();
                 if (view != null) {
                     dealer = view.dealer();
-                    round = view.round() / seats;
+                    round = (view.round() / seats) % 4;
                     honba = view.honba();
                     deposits = view.riichiSticks();
+                    points = CalculatorImports.points(view);
                 }
             }
             case McrSession session -> {
@@ -62,12 +70,16 @@ final class MahjongCalculatorItem extends Item {
                 if (view != null) {
                     dealer = view.game().dealer();
                     round = view.game().roundWind() - Tile.EAST;
+                    points = CalculatorImports.points(view.game());
                 }
             }
             case SichuanSession session -> {
-                var game = session.game();
+                var view = session.view(player);
                 rules = session.rules();
-                if (game != null) dealer = game.dealer();
+                if (view != null) {
+                    dealer = view.game().dealer();
+                    points = CalculatorImports.points(view.game());
+                }
             }
             case TaiwanSession session -> {
                 var view = session.matchView(player);
@@ -75,6 +87,7 @@ final class MahjongCalculatorItem extends Item {
                 if (view != null && view.game() != null) {
                     dealer = view.game().dealer();
                     round = view.game().roundWind() - Tile.EAST;
+                    points = CalculatorImports.points(view);
                 }
             }
             case HongKongSession session -> {
@@ -83,6 +96,7 @@ final class MahjongCalculatorItem extends Item {
                 if (view != null) {
                     dealer = view.game().dealer();
                     round = (view.game().handNumber() - 1) / 4;
+                    points = CalculatorImports.points(view.game());
                 }
             }
             case ZungJungSession session -> {
@@ -91,10 +105,12 @@ final class MahjongCalculatorItem extends Item {
                 if (view != null) {
                     dealer = view.game().dealer();
                     round = (view.game().handNumber() - 1) / 4;
+                    points = CalculatorImports.points(view.game());
                 }
             }
             default -> { return null; }
         }
-        return new CalculatorContext.Table(room.variant(), rules, Math.floorMod(seat - dealer, seats), round, honba, deposits);
+        if (points == null) points = Collections.nCopies(seats, CalculatorStandings.startingPoints(room.variant(), rules));
+        return new CalculatorContext.Table(room.variant(), rules, Math.floorMod(seat - dealer, seats), round, honba, deposits, points);
     }
 }

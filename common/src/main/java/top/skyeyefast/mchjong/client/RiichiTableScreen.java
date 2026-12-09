@@ -83,7 +83,8 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     private final WaitHints hints = new WaitHints();
     private final top.skyeyefast.mchjong.engine.TenpaiHints tenpai = new top.skyeyefast.mchjong.engine.TenpaiHints();
     private final TableCalculatorButton calculator = new TableCalculatorButton(input -> CalculatorScreen.open(this, input,
-        () -> { var current = view(); return current == null ? null : top.skyeyefast.mchjong.engine.CalculatorImports.fromHand(current); }));
+        () -> { var current = view(); return current == null ? null : top.skyeyefast.mchjong.engine.CalculatorImports.fromHand(current); },
+        () -> { var current = view(); return current == null ? null : top.skyeyefast.mchjong.engine.CalculatorImports.points(current); }));
     private final TableDice dice = new TableDice(() -> {
         var current = view();
         if (current != null) {

@@ -5,7 +5,7 @@ import java.util.Objects;
 
 /** The counted awards and chosen decomposition, in engine tile kinds. */
 public record ZungJungHandScore(int points, int rawPoints, List<Award> awards, Shape shape, Integer winningGroupIndex) {
-    private static final int MAX_LISTED_POINTS = 480;
+    static final int MAX_LISTED_POINTS = 480;
 
     public enum Form { REGULAR, SEVEN_PAIRS, THIRTEEN_TERMINALS }
     public enum GroupType { SEQUENCE, TRIPLET }

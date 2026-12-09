@@ -22,6 +22,10 @@
     },
     {
       "type": "patchouli:text",
+      "text": "manual.mchjong.entry.calculator.standings"
+    },
+    {
+      "type": "patchouli:text",
       "text": "manual.mchjong.entry.calculator.availability"
     }
   ]

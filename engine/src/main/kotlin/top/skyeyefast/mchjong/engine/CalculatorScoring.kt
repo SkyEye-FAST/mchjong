@@ -17,8 +17,7 @@ internal fun scoreCalculatorWin(input: CalculatorInput, tile: Int, facts: Map<St
     return when (input.variant()) {
         MahjongVariant.RIICHI -> {
             val win = riichiWin(input, tile, facts) ?: return unqualified()
-            val deltas = transferDeltas(seats, win.payments).toMutableList()
-            deltas[winner] += RiichiSettlement.depositPoints(facts.number("deposits"))
+            val deltas = riichiCalculatorDeltas(seats, winner, win.payments, facts.number("deposits"))
             CalculatorScore(win.score, true, deltas, win.gain)
         }
         MahjongVariant.MCR -> {
@@ -94,11 +93,12 @@ internal val riichiFlags = mapOf("rinshan" to "Rinshan", "haitei" to "Haitei", "
 internal inline fun <reified E : Enum<E>> Map<String, String>.option(key: String): E =
     enumValueOf(getValue(key).uppercase(Locale.ROOT))
 
-private fun transferDeltas(seats: Int, payments: List<PointTransfer>): List<Long> {
+internal fun riichiCalculatorDeltas(seats: Int, winner: Int, payments: List<PointTransfer>, deposits: Int): List<Long> {
     val deltas = LongArray(seats)
     for (payment in payments) {
         deltas[payment.payer()] -= payment.points()
         deltas[payment.receiver()] += payment.points()
     }
+    deltas[winner] += RiichiSettlement.depositPoints(deposits)
     return deltas.toList()
 }

@@ -6,6 +6,36 @@ import top.skyeyefast.mchjong.engine.SichuanSettlement.Fan
 /** Imports winning positions available to the result viewer. Meld provenance is rotated to wind order. */
 object CalculatorImports {
     @JvmStatic
+    fun points(view: RiichiView): List<Long>? =
+        windPoints(view.viewerSeat(), view.dealer(), view.rules().players()) { view.seats()[it].points().toLong() }
+
+    @JvmStatic
+    fun points(view: McrView): List<Long>? =
+        windPoints(view.viewerSeat(), view.dealer(), 4) { view.seats()[it].points().toLong() }
+
+    @JvmStatic
+    fun points(view: SichuanView): List<Long>? =
+        windPoints(view.viewerSeat(), view.dealer(), 4) { view.scores()[it].toLong() }
+
+    /** Taiwanese match totals live in the session view; a view without a game has no seats to rotate. */
+    @JvmStatic
+    fun points(view: TaiwanSession.View): List<Long>? {
+        val game = view.game() ?: return null
+        return windPoints(view.recipient(), game.dealer(), 4) { view.scores()[it] }
+    }
+
+    @JvmStatic
+    fun points(view: HongKongView): List<Long>? =
+        windPoints(view.viewerSeat(), view.dealer(), 4) { view.seats()[it].points().toLong() }
+
+    @JvmStatic
+    fun points(view: ZungJungView): List<Long>? =
+        windPoints(view.viewerSeat(), view.dealer(), 4) { view.seats()[it].points().toLong() }
+
+    private inline fun windPoints(viewer: Int, dealer: Int, count: Int, points: (Int) -> Long): List<Long>? =
+        if (viewer in 0 until count) List(count) { points((dealer + it) % count) } else null
+
+    @JvmStatic
     fun fromLive(view: RiichiView): List<CalculatorInput> {
         val count = view.rules().players()
         val pots = (view.deltas().take(count).sum() / 1000).coerceAtLeast(0)

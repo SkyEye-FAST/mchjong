@@ -47,7 +47,8 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
     private final WaitHints hints = new WaitHints();
     private final top.skyeyefast.mchjong.engine.TenpaiHints tenpai = new top.skyeyefast.mchjong.engine.TenpaiHints();
     private final TableCalculatorButton calculator = new TableCalculatorButton(input -> CalculatorScreen.open(this, input,
-        () -> { var current = controls(); return current == null ? null : importHand(game(current)); }));
+        () -> { var current = controls(); return current == null ? null : importHand(game(current)); },
+        () -> importPoints(controls())));
 
     private List<TableAutomation.Toggle> automationOptions() {
         var current = controls();
@@ -219,6 +220,18 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             case top.skyeyefast.mchjong.engine.TaiwanView view -> top.skyeyefast.mchjong.engine.CalculatorImports.fromHand(view);
             case top.skyeyefast.mchjong.engine.HongKongView view -> top.skyeyefast.mchjong.engine.CalculatorImports.fromHand(view);
             case top.skyeyefast.mchjong.engine.ZungJungView view -> top.skyeyefast.mchjong.engine.CalculatorImports.fromHand(view);
+            case null, default -> null;
+        };
+    }
+
+    /** Every seat's points in wind order; Taiwanese match totals come from the session view, not the game view. */
+    private static List<Long> importPoints(ChineseTableControls controls) {
+        return switch (controls) {
+            case McrTableControls c -> top.skyeyefast.mchjong.engine.CalculatorImports.points(c.view().game());
+            case SichuanTableControls c -> top.skyeyefast.mchjong.engine.CalculatorImports.points(c.view().game());
+            case TaiwanTableControls c -> top.skyeyefast.mchjong.engine.CalculatorImports.points(c.view());
+            case HongKongTableControls c -> top.skyeyefast.mchjong.engine.CalculatorImports.points(c.view().game());
+            case ZungJungTableControls c -> top.skyeyefast.mchjong.engine.CalculatorImports.points(c.view().game());
             case null, default -> null;
         };
     }
