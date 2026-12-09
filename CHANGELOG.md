@@ -18,6 +18,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - List the scoring of a Riichi mahjong replay as the live settlement does, in the same yaku order and with separate Dora, Red Dora, North Dora and Ura Dora rows that show their han.
 - Show an MCR hand's points without a second "Total" label on the settlement receipt and the profile's best win.
 - Count the unseen copies in the Chinese waits hint with the tile counter 张/張 instead of 枚.
+- Keep the room's Convenience Hints setting when `/mchjong debug start` starts a match from the lobby.
 
 ## [0.13.1] - 2026-12-09
 

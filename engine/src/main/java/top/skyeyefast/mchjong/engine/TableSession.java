@@ -102,7 +102,10 @@ public abstract class TableSession {
             && Arrays.stream(participants).noneMatch(member -> member.id != null);
     }
 
-    /** Starts a prepared debug room with the previous lobby's physically seated participants in place. */
+    /**
+     * Starts a prepared debug room with the previous lobby's physically seated participants in place and its hint
+     * setting where the variant and world allow hints.
+     */
     public final boolean startSeatedMatch(TableSession previous) {
         if (!previous.lobby() || !lobby() || !tableId.equals(previous.tableId)
             || !equipped() || !canStartMatch()) return false;
@@ -115,6 +118,7 @@ public abstract class TableSession {
         }
         if (seated < capacity && !allowsBots()) return false;
         followRoom(previous);
+        convenienceHints = previous.convenienceHints && allowsConvenienceHints();
         for (int seat = 0; seat < capacity; seat++) {
             var member = previous.participants[seat];
             if (seat < previous.capacity && seatedEntity(member)) {
