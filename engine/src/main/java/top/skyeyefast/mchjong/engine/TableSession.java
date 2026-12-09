@@ -787,9 +787,7 @@ public abstract class TableSession {
                 changed(lobby());
             }
         }
-        if (lobby() && hostId != null && Arrays.stream(participants)
-            .filter(member -> member.id != null && !member.bot)
-            .allMatch(member -> member.presence == PlayerPresence.DISCONNECTED)) closeMatch();
+        if (lobby() && hostId != null && allHumansDisconnected()) closeMatch();
         if (hasSeatedHuman()) idleMatchTicks = 0;
         if (exitVote != null) {
             if (exitVote.ticksLeft() <= 1) cancelExit();
@@ -806,6 +804,13 @@ public abstract class TableSession {
         }
         if (exitCooldown > 0) exitCooldown--;
         roomTicks++;
+        return true;
+    }
+
+    private boolean allHumansDisconnected() {
+        for (Participant member : participants) {
+            if (member.id != null && !member.bot && member.presence != PlayerPresence.DISCONNECTED) return false;
+        }
         return true;
     }
 
