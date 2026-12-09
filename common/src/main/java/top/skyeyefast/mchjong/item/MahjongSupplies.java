@@ -91,7 +91,7 @@ public final class MahjongSupplies {
         if (!box.is(MahjongContent.BOX_ITEM) || box.getCount() != 1 || box.has(DataComponents.BUNDLE_CONTENTS)) return false;
         var stored = box.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
         if (box.has(MahjongComponents.BOX_PRESET)) return stored.nonEmptyItemCopyStream().findAny().isEmpty();
-        if (stored.allItemsCopyStream().limit(BOX_SLOTS + 1L).count() > BOX_SLOTS) return false;
+        if (stored.itemCopies().limit(BOX_SLOTS + 1L).count() > BOX_SLOTS) return false;
         var items = contents(box);
         for (int i = 0; i < items.size(); i++)
             if (!items.get(i).isEmpty() && (!boxAccepts(i, items.get(i)) || items.get(i).getCount() > items.get(i).getMaxStackSize())) return false;
@@ -103,13 +103,13 @@ public final class MahjongSupplies {
     }
 
     public static Map<Item, Integer> markings() {
-        return Map.of(Items.WHITE_DYE, 100, Items.BLUE_DYE, 1000,
-            Items.YELLOW_DYE, 5000, Items.RED_DYE, 10000, Items.BLACK_DYE, -10000);
+        return Map.of(Items.DYE.pick(net.minecraft.world.item.DyeColor.WHITE), 100, Items.DYE.pick(net.minecraft.world.item.DyeColor.BLUE), 1000,
+            Items.DYE.pick(net.minecraft.world.item.DyeColor.YELLOW), 5000, Items.DYE.pick(net.minecraft.world.item.DyeColor.RED), 10000, Items.DYE.pick(net.minecraft.world.item.DyeColor.BLACK), -10000);
     }
 
     public static Map<Item, Integer> cardMarkings() {
-        return Map.of(Items.WHITE_DYE, 1, Items.GREEN_DYE, 8, Items.BLUE_DYE, 10,
-            Items.YELLOW_DYE, 50, Items.RED_DYE, 100, Items.BLACK_DYE, -500);
+        return Map.of(Items.DYE.pick(net.minecraft.world.item.DyeColor.WHITE), 1, Items.DYE.pick(net.minecraft.world.item.DyeColor.GREEN), 8, Items.DYE.pick(net.minecraft.world.item.DyeColor.BLUE), 10,
+            Items.DYE.pick(net.minecraft.world.item.DyeColor.YELLOW), 50, Items.DYE.pick(net.minecraft.world.item.DyeColor.RED), 100, Items.DYE.pick(net.minecraft.world.item.DyeColor.BLACK), -500);
     }
 
     /** One physical five per application, even when the source is a larger stack. */

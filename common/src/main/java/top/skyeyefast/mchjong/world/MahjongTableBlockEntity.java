@@ -1,5 +1,6 @@
 package top.skyeyefast.mchjong.world;
 
+import net.minecraft.world.phys.Vec3;
 import java.security.SecureRandom;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -32,7 +33,6 @@ import top.skyeyefast.mchjong.network.RiichiControlPayload;
 import top.skyeyefast.mchjong.network.TableSessionControlPayload;
 import top.skyeyefast.mchjong.network.TableVariantPayload;
 import top.skyeyefast.mchjong.network.TableSeatPayload;
-import top.skyeyefast.mchjong.stats.StatisticsServer;
 
 public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     private static final Logger LOGGER = LoggerFactory.getLogger("mchjong");
@@ -99,7 +99,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
 
     static java.util.List<MahjongTableBlockEntity> nearbyTables(ServerLevel level, net.minecraft.world.phys.Vec3 pos) {
         return java.util.List.copyOf(TABLES).stream().filter(table -> table.level == level && !table.isRemoved()
-            && pos.distanceToSqr(table.worldPosition.getCenter()) <= 24 * 24
+            && pos.distanceToSqr(Vec3.atCenterOf(table.worldPosition)) <= 24 * 24
             && level.getChunkSource().hasChunk(table.worldPosition.getX() >> 4, table.worldPosition.getZ() >> 4)
             && level.getBlockEntity(table.worldPosition) == table).toList();
     }
@@ -503,7 +503,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         TableSession current = serverSession();
         if (current == null || player.level() != level || !player.isAlive() || player.isSpectator()) return null;
         if (current.lobby() && current.seatOf(player.getUUID()) >= 0
-            && player.distanceToSqr(worldPosition.getCenter()) <= 64) return player.getUUID();
+            && player.distanceToSqr(Vec3.atCenterOf(worldPosition)) <= 64) return player.getUUID();
         return seatedViewer(player);
     }
 
@@ -575,7 +575,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
 
     public void openStorage(ServerPlayer player) {
         if (player.level() != level || isRemoved() || player.isSpectator() || !equipmentEditable()
-            || !player.isAlive() || player.distanceToSqr(worldPosition.getCenter()) > 64) {
+            || !player.isAlive() || player.distanceToSqr(Vec3.atCenterOf(worldPosition)) > 64) {
             player.sendSystemMessage(Component.translatable("message.mchjong.equipment_locked"), true);
             return;
         }
@@ -592,7 +592,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     public boolean canUseSticks(net.minecraft.world.entity.player.Player player, int side) {
         return side >= 0 && side < 4 && !automatic() && unreadableSave == null && player.level() == level
             && !isRemoved() && player.isAlive() && !player.isRemoved() && !player.isSpectator()
-            && player.distanceToSqr(worldPosition.getCenter()) <= 64 && level.getBlockEntity(worldPosition) == this
+            && player.distanceToSqr(Vec3.atCenterOf(worldPosition)) <= 64 && level.getBlockEntity(worldPosition) == this
             && (equipmentEditable() || player instanceof ServerPlayer server && participantRoom(server) != null);
     }
 
@@ -636,7 +636,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             || player.isSpectator()) return false;
         if (!equipmentEditable() || face != net.minecraft.core.Direction.UP) return false;
         if (player.level() != level || isRemoved() || !player.isAlive()
-            || player.distanceToSqr(worldPosition.getCenter()) > 64 || !checkEquipmentMember(player)) return true;
+            || player.distanceToSqr(Vec3.atCenterOf(worldPosition)) > 64 || !checkEquipmentMember(player)) return true;
         var removed = equipment.removeCloth();
         if (removed.isEmpty()) return false;
         give(player, removed);
@@ -649,7 +649,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     public boolean useEquipment(ServerPlayer player, net.minecraft.world.item.ItemStack stack) {
         if (!stack.is(MahjongContent.CLOTH_ITEM)) return false;
         if (player.level() != level || isRemoved() || !player.isAlive()
-            || player.distanceToSqr(worldPosition.getCenter()) > 64 || player.isSpectator() || !equipmentEditable()) {
+            || player.distanceToSqr(Vec3.atCenterOf(worldPosition)) > 64 || player.isSpectator() || !equipmentEditable()) {
             player.sendSystemMessage(Component.translatable("message.mchjong.equipment_locked"), true);
             return true;
         }
@@ -664,7 +664,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     }
 
     private static void give(ServerPlayer player, net.minecraft.world.item.ItemStack stack) {
-        if (!stack.isEmpty() && !player.getInventory().add(stack)) player.drop(stack, false);
+        if (!stack.isEmpty() && !player.getInventory().add(stack)) player.drop(stack, false, net.minecraft.util.Prediction.SERVER_ONLY);
     }
 
     @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
@@ -786,7 +786,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         if (session == null || !worldPosition.equals(payload.pos()) || !session.tableId().equals(payload.tableId())
             || player.level() != level || isRemoved() || level.getBlockEntity(worldPosition) != this
             || !player.isAlive() || player.isRemoved() || player.isSpectator()
-            || player.distanceToSqr(worldPosition.getCenter()) > 36) return;
+            || player.distanceToSqr(Vec3.atCenterOf(worldPosition)) > 36) return;
         int seat = session.seatOf(player.getUUID());
         if (seat < 0 || seat >= session.capacity()) return;
         BlockPos stool = TableGeometry.stool(worldPosition, seat);
@@ -825,7 +825,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             || companion.level() != level || !companion.isAlive() || companion.isRemoved()) return -1;
         if (current.entityBot(companion.getUUID())) return current.seatOf(companion.getUUID());
         if (!(companion.getOwner() instanceof ServerPlayer owner) || owner.level() != level
-            || !owner.isAlive() || owner.isSpectator() || owner.distanceToSqr(worldPosition.getCenter()) > 64
+            || !owner.isAlive() || owner.isSpectator() || owner.distanceToSqr(Vec3.atCenterOf(worldPosition)) > 64
             || !current.canAddCompanion(owner.getUUID())) return -1;
         for (int seat = 0; seat < current.capacity(); seat++) if (freeStool(current, seat)) return seat;
         return -1;
@@ -842,7 +842,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         int seat = companionSeat(companion);
         if (seat < 0 || companion.isPassenger()) return false;
         BlockPos stool = TableGeometry.stool(worldPosition, seat);
-        if (companion.distanceToSqr(stool.getCenter()) > 4 || !level.getBlockState(stool).is(MahjongContent.STOOL)
+        if (companion.distanceToSqr(Vec3.atCenterOf(stool)) > 4 || !level.getBlockState(stool).is(MahjongContent.STOOL)
             || stoolOccupied(stool)) return false;
         SeatEntity mount = mount(companion, seat);
         if (mount == null) return false;

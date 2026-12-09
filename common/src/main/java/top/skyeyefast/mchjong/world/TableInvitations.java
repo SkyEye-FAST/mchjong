@@ -1,5 +1,6 @@
 package top.skyeyefast.mchjong.world;
 
+import net.minecraft.world.phys.Vec3;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.util.HashMap;
 import java.util.Map;
@@ -101,10 +102,10 @@ public final class TableInvitations {
         if (!recipient.isAlive() || recipient.isSpectator() || recipient.isPassenger())
             throw TableCommands.error("message.mchjong.invite_unavailable");
         var view = room.roomView(null);
-        boolean remote = recipient.level() != level || recipient.distanceToSqr(pos.getCenter()) > 36;
+        boolean remote = recipient.level() != level || recipient.distanceToSqr(Vec3.atCenterOf(pos)) > 36;
         if (remote && (!invitation.teleportOffered() || !WorldSettings.of(server).policy().invitationTeleport()))
             throw TableCommands.error("message.mchjong.invite_approach");
-        int nearest = TableGeometry.nearestSide(recipient.position().subtract(pos.getCenter()));
+        int nearest = TableGeometry.nearestSide(recipient.position().subtract(Vec3.atCenterOf(pos)));
         for (int offset = 0; offset < 4; offset++) {
             int seat = (nearest + offset) % 4;
             if (seat >= view.seats().size() || view.seats().get(seat).participant().id() != null

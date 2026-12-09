@@ -6,7 +6,6 @@ import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import com.google.gson.stream.JsonWriter;
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import java.io.IOException;
 import java.util.Map;
@@ -19,7 +18,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestLiteralString;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -117,26 +120,25 @@ public final class StatisticsServer {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         var profile = Commands.literal("profile")
             .executes(context -> profile(context.getSource().getPlayerOrException(), null))
-            .then(Commands.argument("player", StringArgumentType.string())
-                .suggests((context, builder) -> {
-                    var server = context.getSource().getServer();
+            .then(Commands.argument("player", StringArgument.string())
+                .suggests(SuggestionProviders.serverOnly((server, context, builder) -> {
                     State state = STATES.get(server);
                     Stream<String> online = Stream.of(server.getPlayerList().getPlayerNamesArray());
                     var names = state == null ? online : Stream.concat(online, state.index().names());
-                    return SharedSuggestionProvider.suggest(names.distinct().map(StringArgumentType::escapeIfRequired), builder);
-                })
+                    return SuggestionContext.suggest(names.distinct().map(StringArgumentType::escapeIfRequired), builder);
+                }))
                 .executes(context -> profile(context.getSource().getPlayerOrException(),
-                    StringArgumentType.getString(context, "player"))));
+                    StringArgument.getString(context, "player"))));
         var leaderboard = Commands.literal("leaderboard").executes(context ->
             leaderboard(context.getSource().getPlayerOrException(), MahjongVariant.RIICHI, 4));
         for (var variant : MahjongVariant.values()) {
             var counts = VariantDefinitions.seatCounts(variant);
             leaderboard.then(Commands.literal(variant.key())
                 .executes(context -> leaderboard(context.getSource().getPlayerOrException(), variant, counts.getLast()))
-                .then(Commands.argument("players", IntegerArgumentType.integer(counts.getFirst(), counts.getLast()))
-                    .suggests((context, builder) -> SharedSuggestionProvider.suggest(counts.stream().map(Object::toString), builder))
+                .then(Commands.argument("players", IntegerArgument.integer(counts.getFirst(), counts.getLast()))
+                    .suggests(new SuggestLiteralString(counts.stream().map(Object::toString).toList()).toBrigadier())
                     .executes(context -> leaderboard(context.getSource().getPlayerOrException(), variant,
-                        IntegerArgumentType.getInteger(context, "players")))));
+                        IntegerArgument.getInteger(context, "players")))));
         }
         dispatcher.register(Commands.literal("mchjong").then(profile).then(leaderboard));
     }

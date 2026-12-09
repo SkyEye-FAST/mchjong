@@ -1,5 +1,6 @@
 package top.skyeyefast.mchjong.item;
 
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -32,14 +33,14 @@ public final class MahjongTableMenu extends AbstractContainerMenu {
         selectedBox.set(-1);
         addDataSlot(selectedBox);
         for (int slot = 0; slot < TableEquipment.BOX_SLOTS; slot++)
-            addSlot(new Slot(contents, slot, 78 + slot * 58, 36) {
+            addSlot(new Slot(contents, slot, 78 + slot * 58, 36, Slot.Section.CONTAINER) {
                 @Override public int getMaxStackSize() { return 1; }
                 @Override public boolean mayPlace(ItemStack stack) { return stillValid(inventory.player) && MahjongSupplies.validBox(stack); }
                 @Override public boolean mayPickup(Player player) { return stillValid(player); }
             });
         for (int row = 0; row < 3; row++) for (int col = 0; col < 9; col++)
-            addSlot(new Slot(inventory, col + row * 9 + 9, 34 + col * 18, 106 + row * 18));
-        for (int col = 0; col < 9; col++) addSlot(new Slot(inventory, col, 34 + col * 18, 164));
+            addSlot(new Slot(inventory, col + row * 9 + 9, 34 + col * 18, 106 + row * 18, Slot.Section.INVENTORY));
+        for (int col = 0; col < 9; col++) addSlot(new Slot(inventory, col, 34 + col * 18, 164, Slot.Section.HOTBAR));
     }
 
     public boolean hasCloth() { return cloth.get() != 0; }
@@ -58,7 +59,7 @@ public final class MahjongTableMenu extends AbstractContainerMenu {
         if (player.level().isClientSide()) return active;
         active &= table != null && player.containerMenu == this && player.isAlive() && !player.isRemoved() && !player.isSpectator()
             && player.level() == table.getLevel() && !table.isRemoved() && table.equipmentEditable() && table.equipmentMember(player.getUUID())
-            && player.level().getBlockEntity(table.getBlockPos()) == table && player.distanceToSqr(table.getBlockPos().getCenter()) <= 64;
+            && player.level().getBlockEntity(table.getBlockPos()) == table && player.distanceToSqr(Vec3.atCenterOf(table.getBlockPos())) <= 64;
         return active;
     }
 

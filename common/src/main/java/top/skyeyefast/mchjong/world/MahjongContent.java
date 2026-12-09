@@ -3,7 +3,7 @@ package top.skyeyefast.mchjong.world;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -25,7 +25,7 @@ public final class MahjongContent {
     public static final String MOD_ID = "mchjong";
     public static final ResourceKey<CreativeModeTab> TAB_KEY = ResourceKey.create(Registries.CREATIVE_MODE_TAB, id("mchjong"));
     public static final MahjongTableBlock TABLE = new MahjongTableBlock(properties("mahjong_table").noOcclusion());
-    public static final MahjongTableBlock AUTO_TABLE = new MahjongTableBlock(properties("automatic_mahjong_table").noOcclusion().sound(SoundType.METAL));
+    public static final MahjongTableBlock AUTO_TABLE = new MahjongTableBlock(properties("automatic_mahjong_table").noOcclusion().sound(BlockSoundSets.METAL));
     public static final TableSpaceBlock SPACE = new TableSpaceBlock(properties("table_space").noOcclusion().noLootTable());
     public static final MahjongStoolBlock STOOL = new MahjongStoolBlock(properties("mahjong_stool").noOcclusion());
     public static final Item TABLE_ITEM = new MahjongTableItem(TABLE, furniture("mahjong_table"));
@@ -67,8 +67,8 @@ public final class MahjongContent {
     }
 
     private static BlockBehaviour.Properties properties(String name) {
-        return BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.5f).sound(SoundType.WOOD)
-            .pushReaction(PushReaction.BLOCK).setId(ResourceKey.create(Registries.BLOCK, id(name)));
+        return BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.5f).sound(BlockSoundSets.WOOD)
+            .pushReaction(PushReaction.IMMOVEABLE).setId(ResourceKey.create(Registries.BLOCK, id(name)));
     }
 
     public static Identifier id(String path) { return Identifier.fromNamespaceAndPath(MOD_ID, path); }

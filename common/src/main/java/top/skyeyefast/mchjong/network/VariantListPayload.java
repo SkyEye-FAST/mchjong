@@ -21,7 +21,8 @@ public record VariantListPayload(List<String> names) implements CustomPacketPayl
         }
 
         @Override public void encode(RegistryFriendlyByteBuf buffer, VariantListPayload payload) {
-            buffer.writeCollection(payload.names(), (b, name) -> b.writeUtf(name, TablePayloadCodecs.VARIANT_LIMIT));
+            buffer.writeVarInt(payload.names().size());
+            for (var name : payload.names()) buffer.writeUtf(name, TablePayloadCodecs.VARIANT_LIMIT);
         }
     };
 

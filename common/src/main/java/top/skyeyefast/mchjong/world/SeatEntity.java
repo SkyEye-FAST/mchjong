@@ -26,8 +26,8 @@ public final class SeatEntity extends Entity {
     public SeatEntity(EntityType<? extends SeatEntity> type, Level level) {
         super(type, level);
         noPhysics = true;
+        setPermanentlyInvulnerable(true);
         setNoGravity(true);
-        setInvulnerable(true);
     }
 
     public void initialize(BlockPos table, int seat, UUID player) {

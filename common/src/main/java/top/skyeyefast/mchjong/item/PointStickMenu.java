@@ -57,7 +57,7 @@ public final class PointStickMenu extends AbstractContainerMenu {
             Container contents = table == null ? new SimpleContainer(TableEquipment.STICK_SLOTS) : table.equipment().drawer(row);
             for (int slot = 0; slot < TableEquipment.STICK_SLOTS; slot++) {
                 boolean reserve = slot == TableEquipment.BUST_SLOT;
-                addSlot(new Slot(contents, slot, 113 + slot * 18 + (reserve ? 4 : 0), ROW_TOP + row * ROW_HEIGHT) {
+                addSlot(new Slot(contents, slot, 113 + slot * 18 + (reserve ? 4 : 0), ROW_TOP + row * ROW_HEIGHT, Slot.Section.CONTAINER) {
                     @Override public int getMaxStackSize() { return reserve ? 1 : super.getMaxStackSize(); }
                     @Override public boolean mayPlace(ItemStack stack) {
                         return stillValid(inventory.player) && accepts(stack) && (!locked() || internalCursor)
@@ -75,7 +75,7 @@ public final class PointStickMenu extends AbstractContainerMenu {
     private boolean locked() { return table == null ? locked.get() != 0 : !table.equipmentEditable(); }
 
     private void playerSlot(int index, int x, int y) {
-        addSlot(new Slot(inventory, index, x, y) {
+        addSlot(new Slot(inventory, index, x, y, index < 9 ? Slot.Section.HOTBAR : Slot.Section.INVENTORY) {
             @Override public boolean mayPlace(ItemStack stack) { return !locked(); }
             @Override public boolean mayPickup(Player player) { return !locked(); }
         });

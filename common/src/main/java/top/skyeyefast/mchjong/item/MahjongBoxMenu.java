@@ -34,7 +34,7 @@ public final class MahjongBoxMenu extends AbstractContainerMenu {
             int slot = index;
             int x = slot == MahjongSupplies.DYE_SLOT ? 196 : slot == MahjongSupplies.DICE_SLOT ? 176 : 14 + (slot % 9) * 18;
             int y = slot < MahjongSupplies.TILE_SLOTS ? 23 + slot / 9 * 18 : slot == MahjongSupplies.DYE_SLOT ? 90 : 121;
-            addSlot(new Slot(contents, slot, x, y) {
+            addSlot(new Slot(contents, slot, x, y, Slot.Section.CONTAINER) {
                 @Override public boolean mayPlace(ItemStack stack) {
                     return stillValid(inventory.player) && MahjongSupplies.boxAccepts(slot, stack);
                 }
@@ -169,7 +169,7 @@ public final class MahjongBoxMenu extends AbstractContainerMenu {
     }
 
     private void playerSlot(int inventorySlot, int x, int y) {
-        addSlot(new Slot(inventory, inventorySlot, x, y) {
+        addSlot(new Slot(inventory, inventorySlot, x, y, inventorySlot < 9 ? Slot.Section.HOTBAR : Slot.Section.INVENTORY) {
             @Override public boolean mayPickup(Player player) { return inventorySlot != ownerSlot() && stillValid(player); }
             @Override public boolean mayPlace(ItemStack stack) { return inventorySlot != ownerSlot() && stillValid(inventory.player); }
         });

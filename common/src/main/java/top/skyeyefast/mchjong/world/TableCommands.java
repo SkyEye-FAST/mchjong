@@ -1,11 +1,17 @@
 package top.skyeyefast.mchjong.world;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.BooleanArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestLiteralString;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import top.skyeyefast.mchjong.engine.RiichiPreset;
@@ -25,7 +31,7 @@ public final class TableCommands {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         top.skyeyefast.mchjong.replay.ReplayServer.register(dispatcher);
         top.skyeyefast.mchjong.stats.StatisticsServer.register(dispatcher);
-        var world = Commands.literal("world").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+        var world = Commands.literal("world").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
             .executes(context -> showWorld(context.getSource()))
             .then(Commands.literal("reload").executes(context -> {
                 try { WorldSettings.of(context.getSource().getServer()).reload(); }
@@ -36,21 +42,21 @@ public final class TableCommands {
         for (String setting : new String[]{"invitationTeleport", "invitationsEnabled",
                 "allowConvenienceHints", "allowExperienceRewards", "deductNegativeExperience", "replaysEnabled",
                 "allowBots", "allowCompanionPlayers", "allowCustomRules"})
-            world.then(Commands.literal(setting).then(Commands.argument("enabled", com.mojang.brigadier.arguments.BoolArgumentType.bool())
+            world.then(Commands.literal(setting).then(Commands.argument("enabled", BooleanArgument.bool())
                 .executes(context -> {
                     try { WorldSettings.of(context.getSource().getServer()).set(setting,
-                        com.mojang.brigadier.arguments.BoolArgumentType.getBool(context, "enabled")); }
+                        BooleanArgument.getBool(context, "enabled")); }
                     catch (java.io.IOException failure) { throw error("message.mchjong.world_settings_failed"); }
                     return showWorld(context.getSource());
                 })));
         world.then(Commands.literal("spectatorHandVisibility")
-            .then(Commands.argument("visibility", com.mojang.brigadier.arguments.StringArgumentType.word())
-                .suggests((context, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+            .then(Commands.argument("visibility", StringArgument.word())
+                .suggests(new SuggestLiteralString(
                     java.util.Arrays.stream(SpectatorHandVisibility.values())
-                        .map(value -> value.name().toLowerCase(java.util.Locale.ROOT)).toList(), builder))
+                        .map(value -> value.name().toLowerCase(java.util.Locale.ROOT)).toList()).toBrigadier())
                 .executes(context -> {
                     try {
-                        String value = com.mojang.brigadier.arguments.StringArgumentType.getString(context, "visibility");
+                        String value = StringArgument.getString(context, "visibility");
                         WorldSettings.of(context.getSource().getServer()).setSpectatorHandVisibility(
                             SpectatorHandVisibility.valueOf(value.toUpperCase(java.util.Locale.ROOT)));
                     } catch (java.io.IOException | IllegalArgumentException failure) {
@@ -59,23 +65,23 @@ public final class TableCommands {
                     return showWorld(context.getSource());
                 })));
         world.then(Commands.literal("maxExperienceChange")
-            .then(Commands.argument("amount", IntegerArgumentType.integer(0, top.skyeyefast.mchjong.engine.WorldPolicy.MAX_EXPERIENCE_LIMIT))
+            .then(Commands.argument("amount", IntegerArgument.integer(0, top.skyeyefast.mchjong.engine.WorldPolicy.MAX_EXPERIENCE_LIMIT))
                 .executes(context -> {
                     try { WorldSettings.of(context.getSource().getServer()).setMaxExperienceChange(
-                        IntegerArgumentType.getInteger(context, "amount")); }
+                        IntegerArgument.getInteger(context, "amount")); }
                     catch (java.io.IOException | IllegalArgumentException failure) {
                         throw error("message.mchjong.world_settings_failed");
                     }
                     return showWorld(context.getSource());
                 })));
         world.then(Commands.literal("forcedPreset")
-            .then(Commands.argument("preset", com.mojang.brigadier.arguments.StringArgumentType.word())
-                .suggests((context, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+            .then(Commands.argument("preset", StringArgument.word())
+                .suggests(new SuggestLiteralString(
                     java.util.stream.Stream.concat(java.util.stream.Stream.of("none"), java.util.Arrays.stream(RiichiPreset.values())
-                        .map(value -> value.name().toLowerCase(java.util.Locale.ROOT))).toList(), builder))
+                        .map(value -> value.name().toLowerCase(java.util.Locale.ROOT))).toList()).toBrigadier())
                 .executes(context -> {
                     try {
-                        String value = com.mojang.brigadier.arguments.StringArgumentType.getString(context, "preset");
+                        String value = StringArgument.getString(context, "preset");
                         WorldSettings.of(context.getSource().getServer()).setForcedPreset(value.equalsIgnoreCase("none") ? null
                             : RiichiPreset.valueOf(value.toUpperCase(java.util.Locale.ROOT)));
                     } catch (java.io.IOException | IllegalArgumentException failure) {
@@ -85,10 +91,10 @@ public final class TableCommands {
                 })));
         dispatcher.register(Commands.literal("mchjong")
             .then(world)
-            .then(Commands.literal("bot").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+            .then(Commands.literal("bot").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("reload").executes(context -> reloadBotService(context.getSource()))))
             .then(TableDebugCommands.commands())
-            .then(Commands.literal("table").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+            .then(Commands.literal("table").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("close").then(Commands.argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
                     .executes(context -> {
                         var source = context.getSource();
@@ -129,11 +135,11 @@ public final class TableCommands {
                     table.open(player);
                     return 1;
                 })))
-            .then(Commands.literal("invite").then(Commands.argument("player", com.mojang.brigadier.arguments.StringArgumentType.word())
-                .suggests((context, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
-                    context.getSource().getServer().getPlayerNames(), builder))
+            .then(Commands.literal("invite").then(Commands.argument("player", StringArgument.word())
+                .suggests(SuggestionProviders.serverOnly((server, context, builder) ->
+                    SuggestionContext.suggest(server.getPlayerNames(), builder)))
                 .executes(context -> {
-                    String name = com.mojang.brigadier.arguments.StringArgumentType.getString(context, "player");
+                    String name = StringArgument.getString(context, "player");
                     var players = context.getSource().getServer().getPlayerList();
                     ServerPlayer target;
                     try { target = players.getPlayer(java.util.UUID.fromString(name)); }
@@ -148,12 +154,12 @@ public final class TableCommands {
                 .executes(context -> TableInvitations.respond(context.getSource().getPlayerOrException(),
                     net.minecraft.commands.arguments.UuidArgument.getUuid(context, "invitation"), false))))
             .then(Commands.literal("clock")
-                .then(Commands.argument("reserve", IntegerArgumentType.integer(0, 600))
-                    .then(Commands.argument("move", IntegerArgumentType.integer(1, 120)).executes(context -> {
+                .then(Commands.argument("reserve", IntegerArgument.integer(0, 600))
+                    .then(Commands.argument("move", IntegerArgument.integer(1, 120)).executes(context -> {
                         ServerPlayer player = context.getSource().getPlayerOrException();
                         MahjongTableBlockEntity table = roomTable(player);
                         boolean changed = table.participantRoom(player).configureClock(player.getUUID(), new TimeControl(
-                            IntegerArgumentType.getInteger(context, "reserve"), IntegerArgumentType.getInteger(context, "move")));
+                            IntegerArgument.getInteger(context, "reserve"), IntegerArgument.getInteger(context, "move")));
                         if (!changed) throw error("message.mchjong.host_lobby");
                         table.setChanged();
                         table.open(player);

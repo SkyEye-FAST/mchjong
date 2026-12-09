@@ -1,9 +1,9 @@
 package top.skyeyefast.mchjong.replay;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.BoolArgumentType;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.BooleanArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import java.io.IOException;
 import java.util.Locale;
 import java.util.Map;
@@ -11,7 +11,7 @@ import java.util.UUID;
 import java.util.WeakHashMap;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestLiteralString;
 import net.minecraft.commands.arguments.UuidArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -60,50 +60,46 @@ public final class ReplayServer {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("mchjong")
             .then(Commands.literal("replays").executes(context -> send(context.getSource().getPlayerOrException(), null, false, 0, "", false, "all", "all"))
-                .then(Commands.argument("page", IntegerArgumentType.integer(1, 100_001)).executes(context ->
-                    send(context.getSource().getPlayerOrException(), null, false, IntegerArgumentType.getInteger(context, "page") - 1, "", false, "all", "all"))
-                    .then(Commands.argument("oldest", BoolArgumentType.bool()).executes(context ->
-                        send(context.getSource().getPlayerOrException(), null, false, IntegerArgumentType.getInteger(context, "page") - 1,
-                            "", BoolArgumentType.getBool(context, "oldest"), "all", "all"))
-                        .then(Commands.argument("search", StringArgumentType.string()).executes(context ->
-                            send(context.getSource().getPlayerOrException(), null, false, IntegerArgumentType.getInteger(context, "page") - 1,
-                                StringArgumentType.getString(context, "search"), BoolArgumentType.getBool(context, "oldest"), "all", "all"))
-                            .then(Commands.argument("variant", StringArgumentType.word()).suggests((context, builder) ->
-                                    SharedSuggestionProvider.suggest(variantSuggestions(), builder))
+                .then(Commands.argument("page", IntegerArgument.integer(1, 100_001)).executes(context ->
+                    send(context.getSource().getPlayerOrException(), null, false, IntegerArgument.getInteger(context, "page") - 1, "", false, "all", "all"))
+                    .then(Commands.argument("oldest", BooleanArgument.bool()).executes(context ->
+                        send(context.getSource().getPlayerOrException(), null, false, IntegerArgument.getInteger(context, "page") - 1,
+                            "", BooleanArgument.getBool(context, "oldest"), "all", "all"))
+                        .then(Commands.argument("search", StringArgument.string()).executes(context ->
+                            send(context.getSource().getPlayerOrException(), null, false, IntegerArgument.getInteger(context, "page") - 1,
+                                StringArgument.getString(context, "search"), BooleanArgument.getBool(context, "oldest"), "all", "all"))
+                            .then(Commands.argument("variant", StringArgument.word()).suggests(new SuggestLiteralString(variantSuggestions()).toBrigadier())
                                 .executes(context -> send(context.getSource().getPlayerOrException(), null, false,
-                                    IntegerArgumentType.getInteger(context, "page") - 1,
-                                    StringArgumentType.getString(context, "search"),
-                                    BoolArgumentType.getBool(context, "oldest"),
-                                    StringArgumentType.getString(context, "variant"), "all"))
-                                .then(Commands.argument("completion", StringArgumentType.word()).suggests((context, builder) ->
-                                        SharedSuggestionProvider.suggest(java.util.List.of("all", "finished", "ongoing"), builder))
+                                    IntegerArgument.getInteger(context, "page") - 1,
+                                    StringArgument.getString(context, "search"),
+                                    BooleanArgument.getBool(context, "oldest"),
+                                    StringArgument.getString(context, "variant"), "all"))
+                                .then(Commands.argument("completion", StringArgument.word()).suggests(new SuggestLiteralString(java.util.List.of("all", "finished", "ongoing")).toBrigadier())
                                     .executes(context -> send(context.getSource().getPlayerOrException(), null, false,
-                                        IntegerArgumentType.getInteger(context, "page") - 1,
-                                        StringArgumentType.getString(context, "search"),
-                                        BoolArgumentType.getBool(context, "oldest"),
-                                        StringArgumentType.getString(context, "variant"),
-                                        StringArgumentType.getString(context, "completion")))))))))
+                                        IntegerArgument.getInteger(context, "page") - 1,
+                                        StringArgument.getString(context, "search"),
+                                        BooleanArgument.getBool(context, "oldest"),
+                                        StringArgument.getString(context, "variant"),
+                                        StringArgument.getString(context, "completion")))))))))
             .then(Commands.literal("replay").then(Commands.argument("match", UuidArgument.uuid()).executes(context ->
                 send(context.getSource().getPlayerOrException(), UuidArgument.getUuid(context, "match"), false, 0, "", false, "all", "all"))
                 .then(Commands.literal("delete").executes(context ->
                     send(context.getSource().getPlayerOrException(), UuidArgument.getUuid(context, "match"), true, 0, "", false, "all", "all"))
-                    .then(Commands.argument("oldest", BoolArgumentType.bool()).executes(context ->
+                    .then(Commands.argument("oldest", BooleanArgument.bool()).executes(context ->
                         send(context.getSource().getPlayerOrException(), UuidArgument.getUuid(context, "match"), true, 0,
-                            "", BoolArgumentType.getBool(context, "oldest"), "all", "all"))
-                        .then(Commands.argument("search", StringArgumentType.string()).executes(context ->
+                            "", BooleanArgument.getBool(context, "oldest"), "all", "all"))
+                        .then(Commands.argument("search", StringArgument.string()).executes(context ->
                             send(context.getSource().getPlayerOrException(), UuidArgument.getUuid(context, "match"), true, 0,
-                                StringArgumentType.getString(context, "search"), BoolArgumentType.getBool(context, "oldest"), "all", "all"))
-                            .then(Commands.argument("variant", StringArgumentType.word()).suggests((context, builder) ->
-                                    SharedSuggestionProvider.suggest(variantSuggestions(), builder))
+                                StringArgument.getString(context, "search"), BooleanArgument.getBool(context, "oldest"), "all", "all"))
+                            .then(Commands.argument("variant", StringArgument.word()).suggests(new SuggestLiteralString(variantSuggestions()).toBrigadier())
                                 .executes(context -> send(context.getSource().getPlayerOrException(), UuidArgument.getUuid(context, "match"), true, 0,
-                                    StringArgumentType.getString(context, "search"), BoolArgumentType.getBool(context, "oldest"),
-                                    StringArgumentType.getString(context, "variant"), "all"))
-                                .then(Commands.argument("completion", StringArgumentType.word()).suggests((context, builder) ->
-                                        SharedSuggestionProvider.suggest(java.util.List.of("all", "finished", "ongoing"), builder))
+                                    StringArgument.getString(context, "search"), BooleanArgument.getBool(context, "oldest"),
+                                    StringArgument.getString(context, "variant"), "all"))
+                                .then(Commands.argument("completion", StringArgument.word()).suggests(new SuggestLiteralString(java.util.List.of("all", "finished", "ongoing")).toBrigadier())
                                     .executes(context -> send(context.getSource().getPlayerOrException(), UuidArgument.getUuid(context, "match"), true, 0,
-                                        StringArgumentType.getString(context, "search"), BoolArgumentType.getBool(context, "oldest"),
-                                        StringArgumentType.getString(context, "variant"),
-                                        StringArgumentType.getString(context, "completion")))))))))));
+                                        StringArgument.getString(context, "search"), BooleanArgument.getBool(context, "oldest"),
+                                        StringArgument.getString(context, "variant"),
+                                        StringArgument.getString(context, "completion")))))))))));
     }
 
     private static java.util.List<String> variantSuggestions() {
