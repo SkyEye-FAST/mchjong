@@ -2,7 +2,11 @@ package top.skyeyefast.mchjong;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
+import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
+import net.minecraft.core.Registry;
+import net.minecraft.core.WritableRegistry;
 import net.minecraft.client.renderer.entity.EntityRenderers;
 import top.skyeyefast.mchjong.client.ClientRiichiNetworking;
 import top.skyeyefast.mchjong.client.ClientVariantDefinitions;
@@ -22,10 +26,7 @@ import top.skyeyefast.mchjong.world.MahjongContent;
 public final class MchjongClient implements ClientModInitializer {
     @Override public void onInitializeClient() {
         VariantModules.register(ClientVariantModule.class, ClientVariantModule::register);
-        boolean patchouli = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("patchouli");
-        if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("touhou_little_maid"))
-            top.skyeyefast.mchjong.compat.maid.client.MaidSeatMounts.register();
-        top.skyeyefast.mchjong.fabric.mixin.SpecialModelRenderersAccessor.mchjong$idMapper().put(
+        Registry.register(BuiltInClientRegistries.SPECIAL_MODEL_RENDERER_TYPE,
             top.skyeyefast.mchjong.client.MahjongItemRenderer.TYPE,
             top.skyeyefast.mchjong.client.MahjongItemRenderer.MAP_CODEC);
         net.fabricmc.fabric.api.resource.v1.ResourceLoader.get(net.minecraft.server.packs.PackType.CLIENT_RESOURCES)
@@ -38,11 +39,13 @@ public final class MchjongClient implements ClientModInitializer {
         net.minecraft.client.KeyMapping.Category.register(top.skyeyefast.mchjong.client.TableKeyMappings.CATEGORY.id());
         for (var mapping : top.skyeyefast.mchjong.client.TableKeyMappings.all())
             net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.registerKeyMapping(mapping);
-        net.minecraft.client.gui.screens.MenuScreens.register(MahjongContent.BOX_MENU, top.skyeyefast.mchjong.client.MahjongBoxScreen::new);
-        net.minecraft.client.gui.screens.MenuScreens.register(MahjongContent.TABLE_MENU, top.skyeyefast.mchjong.client.MahjongTableScreen::new);
-        net.minecraft.client.gui.screens.MenuScreens.register(MahjongContent.STICK_MENU, top.skyeyefast.mchjong.client.PointStickScreen::new);
+        MenuScreens.register((WritableRegistry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN,
+            MahjongContent.BOX_MENU, top.skyeyefast.mchjong.client.MahjongBoxScreen::new);
+        MenuScreens.register((WritableRegistry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN,
+            MahjongContent.TABLE_MENU, top.skyeyefast.mchjong.client.MahjongTableScreen::new);
+        MenuScreens.register((WritableRegistry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN,
+            MahjongContent.STICK_MENU, top.skyeyefast.mchjong.client.PointStickScreen::new);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            top.skyeyefast.mchjong.compat.patchouli.ManualClient.tick(patchouli);
             top.skyeyefast.mchjong.client.RiichiAudio.tick();
             top.skyeyefast.mchjong.client.SeatedCamera.tick();
             top.skyeyefast.mchjong.client.ClientReplays.tick();
@@ -51,9 +54,11 @@ public final class MchjongClient implements ClientModInitializer {
         });
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(client ->
             top.skyeyefast.mchjong.client.RiichiAudio.close());
-        BlockEntityRenderers.register(MahjongContent.TABLE_ENTITY, MahjongTableRenderer::new);
-        BlockEntityRenderers.register(MahjongContent.STOOL_ENTITY, top.skyeyefast.mchjong.client.FurnitureRenderer::new);
-        EntityRenderers.register(MahjongContent.SEAT_ENTITY, SeatRenderer::new);
+        BlockEntityRenderers.register((WritableRegistry<net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider<?, ?>>) BuiltInClientRegistries.BLOCK_ENTITY_RENDERER,
+            MahjongContent.TABLE_ENTITY, MahjongTableRenderer::new);
+        BlockEntityRenderers.register((WritableRegistry<net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider<?, ?>>) BuiltInClientRegistries.BLOCK_ENTITY_RENDERER,
+            MahjongContent.STOOL_ENTITY, top.skyeyefast.mchjong.client.FurnitureRenderer::new);
+        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, MahjongContent.SEAT_ENTITY, SeatRenderer::new);
         ClientPlayNetworking.registerGlobalReceiver(RiichiViewPayload.TYPE,
             (payload, context) -> context.client().execute(() -> ClientRiichiNetworking.receive(payload)));
         ClientBotAdvice.initialize(() -> ClientPlayNetworking.canSend(BotAdviceRequest.TYPE));

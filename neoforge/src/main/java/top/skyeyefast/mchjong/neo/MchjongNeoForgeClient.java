@@ -1,24 +1,53 @@
 package top.skyeyefast.mchjong.neo;
 
+import net.minecraft.client.core.registries.ClientRegistries;
+import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
+import top.skyeyefast.mchjong.client.FurnitureRenderer;
+import top.skyeyefast.mchjong.client.MahjongBoxScreen;
+import top.skyeyefast.mchjong.client.MahjongItemRenderer;
 import top.skyeyefast.mchjong.client.MahjongTableRenderer;
+import top.skyeyefast.mchjong.client.MahjongTableScreen;
+import top.skyeyefast.mchjong.client.PointStickScreen;
 import top.skyeyefast.mchjong.client.SeatRenderer;
+import top.skyeyefast.mchjong.item.MahjongBoxMenu;
+import top.skyeyefast.mchjong.item.MahjongTableMenu;
+import top.skyeyefast.mchjong.item.PointStickMenu;
+import top.skyeyefast.mchjong.world.FurnitureBlockEntity;
 import top.skyeyefast.mchjong.world.MahjongContent;
+import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
+import top.skyeyefast.mchjong.world.SeatEntity;
 
 @EventBusSubscriber(modid = MahjongContent.MOD_ID, value = Dist.CLIENT)
 public final class MchjongNeoForgeClient {
-    private static final boolean PATCHOULI = net.neoforged.fml.ModList.get().isLoaded("patchouli");
     private MchjongNeoForgeClient() {}
     public static void registerConfigScreen(net.neoforged.fml.ModContainer container) {
         container.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,
             (ignored, parent) -> new top.skyeyefast.mchjong.client.PersonalSettingsScreen(parent));
     }
-    @SubscribeEvent public static void specialModels(net.neoforged.neoforge.client.event.RegisterSpecialModelRendererEvent event) {
-        event.register(top.skyeyefast.mchjong.client.MahjongItemRenderer.TYPE,
-            top.skyeyefast.mchjong.client.MahjongItemRenderer.MAP_CODEC);
+    @SubscribeEvent public static void registerClientContent(RegisterEvent event) {
+        event.register(ClientRegistries.SPECIAL_MODEL_RENDERER_TYPE, MahjongItemRenderer.TYPE,
+            () -> MahjongItemRenderer.MAP_CODEC);
+        event.register(ClientRegistries.MENU_SCREEN, registry -> {
+            MenuScreens.ScreenConstructor<MahjongBoxMenu, MahjongBoxScreen> box = MahjongBoxScreen::new;
+            MenuScreens.ScreenConstructor<MahjongTableMenu, MahjongTableScreen> table = MahjongTableScreen::new;
+            MenuScreens.ScreenConstructor<PointStickMenu, PointStickScreen> sticks = PointStickScreen::new;
+            registry.register(MahjongContent.id("mahjong_box"), box);
+            registry.register(MahjongContent.id("mahjong_table"), table);
+            registry.register(MahjongContent.id("point_sticks"), sticks);
+        });
+        event.register(ClientRegistries.BLOCK_ENTITY_RENDERER, registry -> {
+            BlockEntityRendererProvider<MahjongTableBlockEntity, MahjongTableRenderer.State> table = MahjongTableRenderer::new;
+            BlockEntityRendererProvider<FurnitureBlockEntity, FurnitureRenderer.State> stool = FurnitureRenderer::new;
+            registry.register(MahjongContent.id("mahjong_table"), table);
+            registry.register(MahjongContent.id("mahjong_stool"), stool);
+        });
+        event.register(ClientRegistries.ENTITY_RENDERER, MahjongContent.id("seat"), () -> (EntityRendererProvider<SeatEntity>) SeatRenderer::new);
     }
     @SubscribeEvent public static void resources(net.neoforged.neoforge.client.event.AddClientReloadListenersEvent event) {
         event.addListener(MahjongContent.id("tile_face_presets"), (net.minecraft.server.packs.resources.ResourceManagerReloadListener)
@@ -30,17 +59,7 @@ public final class MchjongNeoForgeClient {
         event.registerCategory(top.skyeyefast.mchjong.client.TableKeyMappings.CATEGORY);
         for (var mapping : top.skyeyefast.mchjong.client.TableKeyMappings.all()) event.register(mapping);
     }
-    @SubscribeEvent public static void setup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
-        if (net.neoforged.fml.ModList.get().isLoaded("touhou_little_maid"))
-            event.enqueueWork(top.skyeyefast.mchjong.compat.maid.client.MaidSeatMounts::register);
-    }
-    @SubscribeEvent public static void screens(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent event) {
-        event.register(MahjongContent.BOX_MENU, top.skyeyefast.mchjong.client.MahjongBoxScreen::new);
-        event.register(MahjongContent.TABLE_MENU, top.skyeyefast.mchjong.client.MahjongTableScreen::new);
-        event.register(MahjongContent.STICK_MENU, top.skyeyefast.mchjong.client.PointStickScreen::new);
-    }
     @SubscribeEvent public static void tick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
-        top.skyeyefast.mchjong.compat.patchouli.ManualClient.tick(PATCHOULI);
         top.skyeyefast.mchjong.client.RiichiAudio.tick();
         top.skyeyefast.mchjong.client.SeatedCamera.tick();
         top.skyeyefast.mchjong.client.ClientReplays.tick();
@@ -49,10 +68,5 @@ public final class MchjongNeoForgeClient {
     }
     @SubscribeEvent public static void close(net.neoforged.neoforge.event.GameShuttingDownEvent event) {
         top.skyeyefast.mchjong.client.RiichiAudio.close();
-    }
-    @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerBlockEntityRenderer(MahjongContent.TABLE_ENTITY, MahjongTableRenderer::new);
-        event.registerBlockEntityRenderer(MahjongContent.STOOL_ENTITY, top.skyeyefast.mchjong.client.FurnitureRenderer::new);
-        event.registerEntityRenderer(MahjongContent.SEAT_ENTITY, SeatRenderer::new);
     }
 }

@@ -48,7 +48,6 @@ public final class MchjongNeoForge {
             VariantModules.register(ClientVariantModule.class, ClientVariantModule::register);
             MchjongNeoForgeClient.registerConfigScreen(container);
         }
-        top.skyeyefast.mchjong.compat.maid.MaidData.register(bus);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.AddServerReloadListenersEvent event) ->
             event.addListener(MahjongContent.id("yaku_sets"), new top.skyeyefast.mchjong.config.YakuSets()));
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
@@ -74,8 +73,6 @@ public final class MchjongNeoForge {
                 if (event.getEntity() instanceof ServerPlayer player) {
                     VariantListPayload.send(player);
                     top.skyeyefast.mchjong.config.ServerPresets.send(player);
-                    if (net.neoforged.fml.ModList.get().isLoaded("patchouli"))
-                        top.skyeyefast.mchjong.compat.patchouli.ManualGift.give(player);
                 }
             });
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(

@@ -49,7 +49,6 @@ public class Mchjong implements ModInitializer {
     @Override
     public void onInitialize() {
         VariantModules.registerCommon();
-        top.skyeyefast.mchjong.compat.maid.MaidData.register();
         net.fabricmc.fabric.api.resource.v1.ResourceLoader.get(net.minecraft.server.packs.PackType.SERVER_DATA)
             .registerReloadListener(MahjongContent.id("yaku_sets"), new top.skyeyefast.mchjong.config.YakuSets());
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(
@@ -72,8 +71,6 @@ public class Mchjong implements ModInitializer {
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             VariantListPayload.send(handler.player);
             top.skyeyefast.mchjong.config.ServerPresets.send(handler.player);
-            if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("patchouli"))
-                top.skyeyefast.mchjong.compat.patchouli.ManualGift.give(handler.player);
         });
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
             top.skyeyefast.mchjong.config.ServerPresets.leave(handler.player));
