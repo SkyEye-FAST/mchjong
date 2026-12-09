@@ -2060,7 +2060,6 @@
   "ui.mchjong.dealing.immersive": "正在配牌...",
   "ui.mchjong.dice_result": "%1$s + %2$s = %3$s",
   "ui.mchjong.dice_result_three": "%1$s + %2$s + %3$s = %4$s",
-  "ui.mchjong.dora": "寶牌：%s",
   "ui.mchjong.dora.short": "寶牌",
   "ui.mchjong.drawer": "點棒抽屜",
   "ui.mchjong.empty": "空席",

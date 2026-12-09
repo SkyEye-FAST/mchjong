@@ -49,27 +49,14 @@ public final class ScoreAnnouncements {
     public static List<Row> rows(RiichiView view, RiichiView.Win win) {
         var score = win.score();
         var player = view.seats().get(win.seat());
-        var result = new ArrayList<Row>();
-        score.yaku().stream().filter(value -> score.yakuman() == 0 || value.yakuman())
-            .sorted(Comparator.comparingInt((HandScore.Yaku value) -> {
-                int index = ORDER.indexOf(value.name());
-                return index < 0 ? ORDER.size() : index;
-            }).thenComparing(HandScore.Yaku::name)).forEach(value -> {
-                String voice = switch (value.name()) {
-                    case "SelfWind" -> "yaku.seat_wind_" + WINDS.get(Math.floorMod(win.seat() - view.dealer(), view.rules().players()));
-                    case "RoundWind" -> "yaku.round_wind_" + WINDS.get(view.round() / view.rules().players());
-                    default -> yaku(value.name());
-                };
-                result.add(new Row(YakuCatalog.translationKey(value.name()), value.yakuman() ? 0 : value.han(), voice, value.name()));
-            });
+        int red = 0, north = 0, ura = 0;
         if (score.yakuman() == 0 && score.dora() > 0) {
             var tiles = new ArrayList<>(player.hand());
             if (win.tile() >= 0 && tiles.size() + player.melds().size() * 3 == 13) tiles.add(win.tile());
             player.melds().forEach(meld -> tiles.addAll(meld.tiles()));
             tiles.addAll(player.norths());
-            int red = (int) tiles.stream().filter(Tile::red).count();
-            int north = player.norths().size();
-            int ura = 0;
+            red = (int) tiles.stream().filter(Tile::red).count();
+            north = player.norths().size();
             if (view.rules().uraDora() && player.riichi()) {
                 for (int i = 0; i < 5; i++) {
                     int index = view.wall().size() - 6 - 2 * i;
@@ -79,7 +66,33 @@ public final class ScoreAnnouncements {
                     }
                 }
             }
-            bonus(result, "dora", score.dora() - red - north - ura);
+        }
+        int players = view.rules().players();
+        return rows(score, score.dora() - red - north - ura, red, north, ura,
+            Math.floorMod(win.seat() - view.dealer(), players), view.round() / players);
+    }
+
+    /**
+     * Receipt rows of a scored hand whose bonus tiles the caller has already counted: its yaku in announcement order
+     * (only the yakuman of a yakuman hand), then the plain, red, extracted north and ura dora. The wind indexes, 0 for
+     * east, choose the seat and round wind recordings.
+     */
+    public static List<Row> rows(HandScore score, int dora, int red, int north, int ura, int seatWind, int roundWind) {
+        var result = new ArrayList<Row>();
+        score.yaku().stream().filter(value -> score.yakuman() == 0 || value.yakuman())
+            .sorted(Comparator.comparingInt((HandScore.Yaku value) -> {
+                int index = ORDER.indexOf(value.name());
+                return index < 0 ? ORDER.size() : index;
+            }).thenComparing(HandScore.Yaku::name)).forEach(value -> {
+                String voice = switch (value.name()) {
+                    case "SelfWind" -> "yaku.seat_wind_" + WINDS.get(seatWind);
+                    case "RoundWind" -> "yaku.round_wind_" + WINDS.get(roundWind);
+                    default -> yaku(value.name());
+                };
+                result.add(new Row(YakuCatalog.translationKey(value.name()), value.yakuman() ? 0 : value.han(), voice, value.name()));
+            });
+        if (score.yakuman() == 0) {
+            bonus(result, "dora", dora);
             bonus(result, "red_dora", red);
             bonus(result, "nuki_dora", north);
             bonus(result, "ura_dora", ura);
