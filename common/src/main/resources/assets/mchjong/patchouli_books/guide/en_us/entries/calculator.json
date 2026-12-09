@@ -18,6 +18,10 @@
     },
     {
       "type": "patchouli:text",
+      "text": "manual.mchjong.entry.calculator.progress"
+    },
+    {
+      "type": "patchouli:text",
       "text": "manual.mchjong.entry.calculator.availability"
     }
   ]

@@ -58,6 +58,48 @@ class GameLifecycleTest {
         }
     }
 
+    @Test void calculatorEvaluatesRiichiNotReadySeenCountsAndDiscardOrdering() {
+        var calculator = HandCalculators.get(MahjongVariant.RIICHI).orElseThrow();
+        var rules = RiichiPreset.TENHOU_4.config();
+        var hand = TestHands.tiles("123456m78p23s115z");
+        var seen = List.of(Tile.id(14, 0, false), Tile.id(14, 1, false),
+            Tile.id(17, 0, false), Tile.id(17, 1, false), Tile.id(17, 2, false), Tile.id(17, 3, false));
+        var notReady = assertInstanceOf(CalculatorResult.NotReady.class, calculator.evaluate(
+            new CalculatorInput(MahjongVariant.RIICHI, rules, hand, List.of(), null,
+                List.of(), List.of(), List.of(), List.of(), Map.of(), seen)));
+        assertEquals(1, notReady.shanten());
+        assertEquals(List.of(
+            new CalculatorResult.Effective(Tile.parseKind("6p"), 2),
+            new CalculatorResult.Effective(Tile.parseKind("9p"), 0),
+            new CalculatorResult.Effective(Tile.parseKind("1s"), 4),
+            new CalculatorResult.Effective(Tile.parseKind("4s"), 4)
+        ), notReady.effective());
+
+        var repeated = new CalculatorInput(MahjongVariant.RIICHI, rules, hand, List.of(), null,
+            List.of(), List.of(), List.of(), List.of(), Map.of(), List.of(hand.getFirst()));
+        assertEquals(new CalculatorResult.Invalid("copies"), calculator.evaluate(repeated));
+
+        var discardHand = TestHands.tiles("123456m789p2345s");
+        int winning = Tile.id(Tile.EAST, 0, false);
+        var seenForDiscards = List.of(
+            Tile.id(19, 1, false), Tile.id(19, 2, false), Tile.id(19, 3, false),
+            Tile.id(22, 2, false), Tile.id(22, 3, false));
+        var notWinning = assertInstanceOf(CalculatorResult.NotWinning.class, calculator.evaluate(
+            new CalculatorInput(MahjongVariant.RIICHI, rules, discardHand, List.of(), winning,
+                List.of(), List.of(), List.of(), List.of(), Map.of(), seenForDiscards)));
+        assertEquals(Tile.parseKind("2s"), notWinning.discards().get(0).kind());
+        assertEquals(0, notWinning.discards().get(0).shanten());
+        assertEquals(Tile.parseKind("5s"), notWinning.discards().get(1).kind());
+        assertEquals(0, notWinning.discards().get(1).shanten());
+        assertEquals(Tile.parseKind("1z"), notWinning.discards().get(2).kind());
+        assertEquals(0, notWinning.discards().get(2).shanten());
+        assertEquals(List.of(
+            new CalculatorResult.Effective(Tile.parseKind("2s"), 0),
+            new CalculatorResult.Effective(Tile.parseKind("5s"), 1)
+        ), notWinning.discards().get(2).effective());
+        assertTrue(notWinning.discards().get(3).shanten() > 0);
+    }
+
     static RiichiGame started(RiichiPreset rules, long seed, boolean debugSeed) {
         RiichiSession session = new RiichiSession(new UUID(seed, seed + 1), rules, seed);
         if (debugSeed) {

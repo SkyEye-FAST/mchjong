@@ -16,31 +16,10 @@ internal fun scoreCalculatorWin(input: CalculatorInput, tile: Int, facts: Map<St
     fun paid(score: Any, deltas: List<Long>) = CalculatorScore(score, true, deltas, deltas[winner])
     return when (input.variant()) {
         MahjongVariant.RIICHI -> {
-            val rules = input.rules() as RiichiRules
-            val riichi = facts["riichi"] != "none" && melds.all(Meld::closed)
-            val extra = buildList {
-                if (riichi) {
-                    add(if (facts["riichi"] == "double_riichi") "WRichi" else "Richi")
-                    if (facts.flag("ippatsu")) add("Ippatsu")
-                }
-                for ((field, yaku) in riichiFlags) if (facts.flag(field)) add(yaku)
-                if (facts.flag("first_turn_draw")) add(if (winner == 0) "Tenhou" else "Chihou")
-            }
-            val indicators = input.doraIndicators() + if (riichi && rules.uraDora()) input.uraIndicators() else emptyList()
-            val dora = HandBonuses.count(hand, melds, input.norths(), tile, HandBonuses.indicators(indicators, rules.sanma()))
-            val score = RiichiHandAnalyzer.score(hand, melds, tile, self, winner, round, dora, extra, rules)
-                ?: return unqualified()
-            val liable = RiichiSettlement.pao(rules, score,
-                melds.filter { it.kind() >= Tile.WHITE }.getOrNull(2)?.takeUnless(Meld::closed)?.fromSeat() ?: -1,
-                melds.filter { it.kind() in Tile.EAST..Tile.NORTH }.getOrNull(3)?.takeUnless(Meld::closed)?.fromSeat() ?: -1,
-                if (rules.suukantsuPao()) melds.filter(Meld::quad).getOrNull(3)
-                    ?.takeIf { it.type() == Meld.Type.OPEN_QUAD }?.fromSeat() ?: -1 else -1)
-            val honba = facts.number("honba")
-            val payments = RiichiSettlement.winPayments(rules, 0, winner, supplier, score, honba, liable)
-            val deltas = transferDeltas(seats, payments).toMutableList()
+            val win = riichiWin(input, tile, facts) ?: return unqualified()
+            val deltas = transferDeltas(seats, win.payments).toMutableList()
             deltas[winner] += RiichiSettlement.depositPoints(facts.number("deposits"))
-            val gain = RiichiSettlement.winPayments(rules, 0, winner, supplier, score, 0, liable).sumOf(PointTransfer::points)
-            CalculatorScore(score, true, deltas, gain)
+            CalculatorScore(win.score, true, deltas, win.gain)
         }
         MahjongVariant.MCR -> {
             val context = McrWinContext(facts.option("method"), Tile.EAST + winner, Tile.EAST + round,

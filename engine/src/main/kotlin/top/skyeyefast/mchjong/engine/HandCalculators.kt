@@ -1,7 +1,6 @@
 package top.skyeyefast.mchjong.engine
 
 import java.util.Optional
-import top.skyeyefast.hongkong.HongKongMahjong
 import top.skyeyefast.mchjong.engine.HandCalculator.FixedRules
 import top.skyeyefast.mchjong.engine.HandCalculator.Preset
 
@@ -59,22 +58,23 @@ private enum class BuiltInCalculator(private val identity: MahjongVariant) : Han
         val hongKongFlowerWin = this == HONG_KONG && tile != null && tile in input.flowers() && facts["method"] == "self_draw"
         val structural = input.concealed() + input.melds().flatMap(Meld::tiles)
         val indicators = input.doraIndicators() + input.uraIndicators()
-        if (structural.any(Tile::isFlower) || indicators.any(Tile::isFlower)
+        if (structural.any(Tile::isFlower) || indicators.any(Tile::isFlower) || input.seen().any(Tile::isFlower)
             || input.flowers().any { !Tile.isFlower(it) } || tile != null && Tile.isFlower(tile) && !hongKongFlowerWin) {
             return CalculatorResult.Invalid("flower")
         }
         val occupied = structural + indicators + input.flowers() + input.norths() +
             if (hongKongFlowerWin) emptyList() else listOfNotNull(tile)
+        val allTiles = occupied + input.seen()
         val pool = setup.tiles.toHashSet()
-        if (occupied.any { it !in pool }) return CalculatorResult.Invalid("tile")
-        if (occupied.toSet().size != occupied.size) return CalculatorResult.Invalid("copies")
+        if (allTiles.any { it !in pool }) return CalculatorResult.Invalid("tile")
+        if (allTiles.toSet().size != allTiles.size) return CalculatorResult.Invalid("copies")
         if (input.doraIndicators().size > setup.maxDoraIndicators || input.uraIndicators().size > setup.maxUraIndicators ||
             input.uraIndicators().size > input.doraIndicators().size || input.norths().size > setup.maxNorths ||
             input.norths().any { Tile.isFlower(it) || Tile.kind(it) != Tile.NORTH }) return CalculatorResult.Invalid("bonuses")
         if (input.melds().any { !validMeld(it, owner, seats, setup) }) return CalculatorResult.Invalid("meld")
         if (hongKongFlowerWin) return scoreCalculatorWin(input, checkNotNull(tile), facts, seats).asWin()
         val void = listOf("characters", "circles", "bamboo").indexOf(facts["void_suit"])
-        if (this == SICHUAN && (structural + listOfNotNull(tile)).any { Tile.kind(it) / 9 == void }) {
+        if (this == SICHUAN && (input.melds().flatMap(Meld::tiles) + listOfNotNull(tile)).any { Tile.kind(it) / 9 == void }) {
             return CalculatorResult.Invalid("void_suit")
         }
         if (size < setup.handSize) return CalculatorResult.Incomplete()
@@ -89,25 +89,62 @@ private enum class BuiltInCalculator(private val identity: MahjongVariant) : Han
         }
 
         val byKind = setup.tiles.filterNot(Tile::isFlower).groupBy(Tile::kind)
-        val owned = structural.toHashSet()
-        val kinds = when (this) {
-            RIICHI -> RiichiHandAnalyzer.waits(input.concealed(), input.melds())
-            MCR -> McrHandAnalyzer.waits(input.concealed(), input.melds(), owner)
-            SICHUAN -> SichuanHandAnalyzer.waits(input.concealed(), input.melds(), void, input.rules() as SichuanRules)
-            TAIWAN -> TaiwanHandAnalyzer.waits(input.concealed(), input.melds(), owner)
-            HONG_KONG, ZUNG_JUNG -> byKind.filterValues { copies ->
+        val used = allTiles.toHashSet()
+        fun remainingOf(kind: Int): Int = byKind.getValue(kind).count { it !in used }
+        fun effectiveList(kinds: Iterable<Int>): List<CalculatorResult.Effective> =
+            kinds.filter { it in byKind }.distinct().sorted().map { CalculatorResult.Effective(it, remainingOf(it)) }
+        fun waitsFor(concealed: List<Int>): List<Int> = when (this) {
+            RIICHI -> RiichiHandAnalyzer.waits(concealed, input.melds())
+            MCR -> McrHandAnalyzer.waits(concealed, input.melds(), owner)
+            SICHUAN -> SichuanHandAnalyzer.waits(concealed, input.melds(), void, input.rules() as SichuanRules)
+            TAIWAN -> TaiwanHandAnalyzer.waits(concealed, input.melds(), owner)
+            HONG_KONG -> HongKongHandAnalyzer.waits(concealed, input.melds())
+            ZUNG_JUNG -> byKind.filterValues { copies ->
+                val owned = (concealed + input.melds().flatMap(Meld::tiles)).toHashSet()
                 val candidate = copies.firstOrNull { it !in owned } ?: return@filterValues false
-                val complete = input.concealed() + candidate
-                if (this == HONG_KONG) HongKongMahjong.winningShapes(HongKongHandAnalyzer.hand(complete, input.melds())).isNotEmpty()
-                else ZungJungHandAnalyzer.complete(complete, input.melds())
+                ZungJungHandAnalyzer.complete(concealed + candidate, input.melds())
             }.keys
         }.filter { it in byKind }.sorted()
-        if (tile != null) {
-            if (Tile.kind(tile) !in kinds) return CalculatorResult.NotWinning()
-            return CalculatorResult.Complete(scoreCalculatorWin(input, tile, facts, seats))
+        fun progressFor(concealed: List<Int>): Pair<Int, List<CalculatorResult.Effective>> {
+            val ownedCounts = IntArray(34)
+            for (t in concealed) ownedCounts[Tile.kind(t)]++
+            for (m in input.melds()) for (t in m.tiles()) ownedCounts[Tile.kind(t)]++
+            val (rawShanten, rawEffective) = when (this) {
+                RIICHI -> RiichiHandAnalyzer.handEfficiency(concealed, input.melds(), false).let { it.shanten to it.improving }
+                MCR -> McrHandAnalyzer.progress(concealed, input.melds(), owner)
+                SICHUAN -> SichuanHandAnalyzer.progress(concealed, input.melds(), void)
+                TAIWAN -> TaiwanHandAnalyzer.analyze(concealed, input.melds(), owner, emptyList()).let { analysis ->
+                    analysis.shanten to analysis.effectiveTiles.map { it.kind }
+                }
+                HONG_KONG -> HongKongHandAnalyzer.progress(concealed, input.melds())
+                ZUNG_JUNG -> ZungJungHandAnalyzer.progress(concealed, input.melds())
+            }
+            val filtered = rawEffective.filter { it in byKind && ownedCounts[it] < 4 }
+            val shanten = if (rawShanten == 0 && filtered.isEmpty()) 1 else rawShanten
+            return shanten to effectiveList(filtered)
         }
-        if (kinds.isEmpty()) return CalculatorResult.NotReady()
-        val used = occupied.toHashSet()
+
+        val owned = structural.toHashSet()
+        val kinds = waitsFor(input.concealed())
+        if (tile != null) {
+            if (Tile.kind(tile) in kinds) return CalculatorResult.Complete(scoreCalculatorWin(input, tile, facts, seats))
+            val complete = input.concealed() + tile
+            val discards = complete.groupBy(Tile::kind).values.map { group ->
+                val discardTile = group.minBy { if (Tile.red(it)) 1 else 0 }
+                val after = complete - discardTile
+                val (shanten, effective) = progressFor(after)
+                CalculatorResult.Discard(Tile.kind(discardTile), shanten, effective)
+            }.sortedWith(
+                compareBy<CalculatorResult.Discard> { it.shanten() }
+                    .thenByDescending { it.effective().sumOf(CalculatorResult.Effective::remaining) }
+                    .thenBy { it.kind() }
+            )
+            return CalculatorResult.NotWinning(discards)
+        }
+        if (kinds.isEmpty()) {
+            val (shanten, effective) = progressFor(input.concealed())
+            return CalculatorResult.NotReady(shanten, effective)
+        }
         return CalculatorResult.Ready(kinds.map { kind ->
             val copies = byKind.getValue(kind)
             val available = copies.filterNot { it in used }
@@ -128,7 +165,7 @@ private enum class BuiltInCalculator(private val identity: MahjongVariant) : Han
     }
 
     private fun CalculatorScore.asWin(): CalculatorResult =
-        if (qualifies()) CalculatorResult.Complete(this) else CalculatorResult.NotWinning()
+        if (qualifies()) CalculatorResult.Complete(this) else CalculatorResult.NotWinning(emptyList())
 
     private fun validMeld(meld: Meld, owner: Int, seats: Int, setup: CalculatorSetup): Boolean {
         if (meld.type() !in setup.meldTypes || meld.tiles().size != when (meld.type()) {

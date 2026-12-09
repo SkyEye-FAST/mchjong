@@ -984,4 +984,32 @@ class SichuanGameTest {
             state.phase(), state.revision(), state.decision(), state.turn(), wall, state.players(), state.focus(), state.supplier(),
             state.pendingKong(), state.replacementDraw(), state.afterKong(), state.kongLedgerStart(), state.responses(), state.wins(), state.ledger(), state.result(), state.manual(), state.handling()));
     }
+
+    @Test void calculatorSupportsVoidSuitTilesInConcealedHandAndRejectsVoidMeldsOrWins() {
+        var calculator = HandCalculators.get(MahjongVariant.SICHUAN).orElseThrow();
+        var rules = SichuanPreset.SBR_2025.config();
+        var concealed = TestHands.tiles("123456789m123p5s");
+        var notReady = assertInstanceOf(CalculatorResult.NotReady.class, calculator.evaluate(
+            new CalculatorInput(MahjongVariant.SICHUAN, rules, concealed, List.of(), null,
+                List.of(), List.of(), List.of(), List.of(), Map.of("void_suit", "bamboo"), List.of())));
+        assertEquals(1, notReady.shanten());
+        assertTrue(notReady.effective().stream().noneMatch(e -> e.kind() / 9 == 2));
+
+        int winning = Tile.id(Tile.parseKind("1p"), 1, false);
+        var notWinning = assertInstanceOf(CalculatorResult.NotWinning.class, calculator.evaluate(
+            new CalculatorInput(MahjongVariant.SICHUAN, rules, concealed, List.of(), winning,
+                List.of(), List.of(), List.of(), List.of(), Map.of("void_suit", "bamboo"), List.of())));
+        var best = notWinning.discards().getFirst();
+        assertEquals(Tile.parseKind("5s"), best.kind());
+        assertEquals(0, best.shanten());
+        assertEquals(List.of(
+            new CalculatorResult.Effective(Tile.parseKind("1p"), 2),
+            new CalculatorResult.Effective(Tile.parseKind("4p"), 4)
+        ), best.effective());
+
+        var voidWin = new CalculatorInput(MahjongVariant.SICHUAN, rules, TestHands.tiles("123456789m1234p"),
+            List.of(), Tile.id(Tile.parseKind("1s"), 0, false),
+            List.of(), List.of(), List.of(), List.of(), Map.of("void_suit", "bamboo"), List.of());
+        assertEquals(new CalculatorResult.Invalid("void_suit"), calculator.evaluate(voidWin));
+    }
 }

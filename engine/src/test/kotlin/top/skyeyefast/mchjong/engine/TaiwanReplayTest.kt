@@ -134,7 +134,7 @@ class TaiwanReplayTest {
         assertEquals(hand.settlement().deltas(), result.score().deltas())
         val invalid = CalculatorInput(input.variant(), input.rules(), input.concealed(), input.melds(),
             input.winningTile(), emptyList(), emptyList(), emptyList(), emptyList(),
-            input.situation() + mapOf("method" to "self_draw", "flower_event" to "eight_after_replacement"))
+            input.situation() + mapOf("method" to "self_draw", "flower_event" to "eight_after_replacement"), emptyList())
         assertEquals(CalculatorResult.Invalid("flower_event"), HandCalculators.get(input.variant()).orElseThrow().evaluate(invalid))
         val restored = TaiwanGame.restore(hand.finalState())
         assertTrue(CalculatorImports.fromLive(restored.view(0)).isEmpty())

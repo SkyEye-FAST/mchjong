@@ -10,6 +10,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.IntUnaryOperator;
+import java.util.function.Supplier;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -22,6 +23,7 @@ import top.skyeyefast.mchjong.engine.CalculatorInput;
 import top.skyeyefast.mchjong.engine.CalculatorResult;
 import top.skyeyefast.mchjong.engine.CalculatorScore;
 import top.skyeyefast.mchjong.engine.CalculatorSetup;
+import top.skyeyefast.mchjong.engine.FuBreakdown;
 import top.skyeyefast.mchjong.engine.HandCalculator;
 import top.skyeyefast.mchjong.engine.HandCalculators;
 import top.skyeyefast.mchjong.engine.HandScore;
@@ -29,6 +31,8 @@ import top.skyeyefast.mchjong.engine.HongKongHandScore;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.McrHandScore;
 import top.skyeyefast.mchjong.engine.Meld;
+import top.skyeyefast.mchjong.engine.NextHan;
+import top.skyeyefast.mchjong.engine.RiichiCalculatorDetails;
 import top.skyeyefast.mchjong.engine.RiichiRules;
 import top.skyeyefast.mchjong.engine.ScoreAnnouncements;
 import top.skyeyefast.mchjong.engine.SichuanRules;
@@ -47,7 +51,7 @@ import top.skyeyefast.mchjong.network.CalculatorContext;
  * score of that hand under one variant's rules. Clicking a tile of the hand takes it back. Scoring runs off the render
  * thread because a hand with many interpretations can take longer than a frame.
  */
-public final class CalculatorScreen extends Screen {
+public final class CalculatorScreen extends Screen implements TableChildScreen {
     private static final int GAP = 6, SUMMARY = 46, ROW = 22, OPTION = 20, PAD = 5;
     private static final List<String> WINDS = List.of("east", "south", "west", "north");
     /** The last calculation, restored when the calculator next opens away from a table. */
@@ -78,8 +82,14 @@ public final class CalculatorScreen extends Screen {
         boolean contains(double px, double py) { return px >= x && px < x + width && py >= y && py < y + height; }
     }
     private record Group(Component caption, List<Integer> tiles, int capacity) {}
+    /** One tile of the summary's row with its count; a click runs {@code action} when it is not null. */
+    private record Cell(int tile, int count, boolean dimmed, Runnable action, Component tooltip) {}
+    /** A result with the Riichi details of a qualifying Riichi win, which are null otherwise. */
+    private record Evaluation(CalculatorResult result, NextHan nextHan, FuBreakdown fu) {}
 
     private final Screen parent;
+    /** The player's hand at the table the calculator was opened from, offered again by the import button; null elsewhere. */
+    private Supplier<CalculatorInput> current;
     private HandCalculator calculator;
     private Object rules;
     /** Rules of the table or match the calculator was opened from, offered before the presets; null otherwise. */
@@ -87,11 +97,15 @@ public final class CalculatorScreen extends Screen {
     private CalculatorSetup setup;
     private final List<Integer> concealed = new ArrayList<>(), dora = new ArrayList<>(), ura = new ArrayList<>(),
         norths = new ArrayList<>(), flowers = new ArrayList<>();
+    /** Tiles seen elsewhere at the table, such as discards; they are out of the palette and of every remaining count. */
+    private final List<Integer> seen = new ArrayList<>();
     private final List<MeldEntry> melds = new ArrayList<>();
     private Integer winning;
     private final Map<String, String> situation = new HashMap<>();
     private Target target = Target.HAND;
     private CalculatorResult result;
+    private NextHan nextHan;
+    private FuBreakdown fu;
     private CalculatorInput evaluated;
     private int generation, situationFirst;
     private final List<Hit> hits = new ArrayList<>();
@@ -125,21 +139,38 @@ public final class CalculatorScreen extends Screen {
     }
 
     /** Opens a hand, such as a winning position from a settlement or replay; closing returns to {@code parent}. */
-    public static void open(Screen parent, CalculatorInput input) {
+    public static void open(Screen parent, CalculatorInput input) { open(parent, input, null); }
+
+    /**
+     * Opens the player's own hand at a table; closing returns to {@code parent}. {@code current} supplies the hand as it
+     * stands later, or null when the table has none to offer.
+     */
+    public static void open(Screen parent, CalculatorInput input, Supplier<CalculatorInput> current) {
         var screen = new CalculatorScreen(parent);
-        screen.select(input.variant(), input.rules(), true);
-        screen.concealed.addAll(input.concealed());
-        for (var meld : input.melds()) screen.melds.add(new MeldEntry(meld.type(), meld.tiles(),
-            meld.closed() ? Tile.ABSENT : meld.calledTile()));
-        screen.winning = input.winningTile();
-        screen.dora.addAll(input.doraIndicators());
-        screen.ura.addAll(input.uraIndicators());
-        screen.norths.addAll(input.norths());
-        screen.flowers.addAll(input.flowers());
-        screen.situation.putAll(input.situation());
-        screen.fit();
+        screen.current = current;
+        screen.load(input);
         screen.evaluate();
         Minecraft.getInstance().setScreen(screen);
+    }
+
+    @Override public Screen parent() { return parent; }
+
+    /** Replaces everything entered with {@code input}. */
+    private void load(CalculatorInput input) {
+        concealed.clear(); melds.clear(); dora.clear(); ura.clear(); norths.clear(); flowers.clear(); seen.clear();
+        situation.clear();
+        select(input.variant(), input.rules(), true);
+        concealed.addAll(input.concealed());
+        for (var meld : input.melds()) melds.add(new MeldEntry(meld.type(), meld.tiles(), meld.closed() ? Tile.ABSENT : meld.calledTile()));
+        winning = input.winningTile();
+        dora.addAll(input.doraIndicators());
+        ura.addAll(input.uraIndicators());
+        norths.addAll(input.norths());
+        flowers.addAll(input.flowers());
+        seen.addAll(input.seen());
+        situation.putAll(input.situation());
+        target = Target.HAND;
+        fit();
     }
 
     @Override public boolean isPauseScreen() { return false; }
@@ -197,6 +228,7 @@ public final class CalculatorScreen extends Screen {
         norths.removeIf(tile -> !pool.contains(tile));
         if (!setup.flowersAsTiles()) flowers.clear();
         flowers.removeIf(tile -> !pool.contains(tile));
+        seen.removeIf(tile -> !pool.contains(tile) || Tile.isFlower(tile));
         while (dora.size() > setup.maxDoraIndicators()) dora.removeLast();
         while (ura.size() > Math.min(setup.maxUraIndicators(), dora.size())) ura.removeLast();
         while (norths.size() > setup.maxNorths()) norths.removeLast();
@@ -232,7 +264,7 @@ public final class CalculatorScreen extends Screen {
         var used = new HashSet<Integer>(concealed);
         for (var meld : melds) used.addAll(meld.tiles());
         if (winning != null) used.add(winning);
-        used.addAll(dora); used.addAll(ura); used.addAll(norths); used.addAll(flowers);
+        used.addAll(dora); used.addAll(ura); used.addAll(norths); used.addAll(flowers); used.addAll(seen);
         return used;
     }
 
@@ -301,7 +333,7 @@ public final class CalculatorScreen extends Screen {
 
     private void clearHand() {
         concealed.clear(); melds.clear(); winning = null;
-        dora.clear(); ura.clear(); norths.clear(); flowers.clear();
+        dora.clear(); ura.clear(); norths.clear(); flowers.clear(); seen.clear();
         changed();
     }
 
@@ -320,21 +352,29 @@ public final class CalculatorScreen extends Screen {
     private int owner() { return Math.max(0, WINDS.indexOf(setup.constrain(situation).values().get("seat_wind"))); }
 
     private CalculatorInput input() {
-        return new CalculatorInput(variant(), rules, concealed, melds(owner()), winning, dora, ura, flowers, norths, situation);
+        return new CalculatorInput(variant(), rules, concealed, melds(owner()), winning, dora, ura, flowers, norths, situation, seen);
     }
 
     private void evaluate() {
         int ticket = ++generation;
         var input = input();
         var scorer = calculator;
-        CompletableFuture.supplyAsync(() -> scorer.evaluate(input), Util.backgroundExecutor())
+        CompletableFuture.supplyAsync(() -> {
+                var value = scorer.evaluate(input);
+                return value instanceof CalculatorResult.Complete complete && complete.score().qualifies()
+                    && complete.score().nativeScore() instanceof HandScore
+                    ? new Evaluation(value, RiichiCalculatorDetails.nextHan(input), RiichiCalculatorDetails.fu(input))
+                    : new Evaluation(value, null, null);
+            }, Util.backgroundExecutor())
             .exceptionally(failure -> {
                 org.slf4j.LoggerFactory.getLogger("mchjong").error("Cannot evaluate a calculator hand", failure);
-                return new CalculatorResult.Invalid("error");
+                return new Evaluation(new CalculatorResult.Invalid("error"), null, null);
             })
             .thenAcceptAsync(value -> {
                 if (ticket != generation) return;
-                result = value;
+                result = value.result();
+                nextHan = value.nextHan();
+                fu = value.fu();
                 evaluated = input;
                 if (minecraft != null && minecraft.screen == this) rebuildWidgets();
             }, Minecraft.getInstance());
@@ -376,9 +416,11 @@ public final class CalculatorScreen extends Screen {
         int variantWidth = variantLabels.stream().mapToInt(font::width).max().orElse(60) + 26;
         var ruleLabels = ruleLabels();
         int rulesWidth = ruleLabels.stream().mapToInt(font::width).max().orElse(60) + 26;
-        int controls = clearWidth + variantWidth + rulesWidth + 8;
+        var load = Component.translatable("calculator.mchjong.import_hand");
+        int loadWidth = current == null ? 0 : font.width(load) + 16 + 4;
+        int controls = loadWidth + clearWidth + variantWidth + rulesWidth + 8;
         bigTitle = font.width(title) * 2 + 12 + controls <= span;
-        int room = span - (bigTitle ? font.width(title) * 2 : font.width(title)) - 12 - clearWidth - variantWidth - 8;
+        int room = span - (bigTitle ? font.width(title) * 2 : font.width(title)) - 12 - loadWidth - clearWidth - variantWidth - 8;
         rulesWidth = Math.max(40, Math.min(rulesWidth, room));
         int x = left + span - clearWidth;
         addRenderableWidget(MahjongButton.create(clear, ignored -> clearHand()).bounds(x, top, clearWidth, height).build());
@@ -395,10 +437,20 @@ public final class CalculatorScreen extends Screen {
                     var chosen = calculators.get(index);
                     if (chosen == calculator) return;
                     matchRules = null;
+                    seen.clear();
                     select(chosen.variant(), chosen.presets().getFirst().rules(), false);
                     evaluate();
                 }, index -> null))
             .bounds(x, top, variantWidth, height).build().dropdown());
+        if (current != null) {
+            x -= loadWidth;
+            addRenderableWidget(MahjongButton.create(load, ignored -> {
+                var hand = current.get();
+                if (hand == null) return;
+                load(hand);
+                changed();
+            }).bounds(x, top, loadWidth - 4, height).build());
+        }
     }
 
     private List<Component> ruleLabels() {
@@ -505,8 +557,11 @@ public final class CalculatorScreen extends Screen {
         int width = font.width(label) + 20;
         var score = complete.score();
         var input = evaluated;
-        addRenderableWidget(MahjongButton.create(label, ignored -> minecraft.setScreen(new Details(this, details(input, score),
-                preset(), artwork())))
+        var breakdown = fu;
+        addRenderableWidget(MahjongButton.create(label, ignored -> {
+                var details = details(input, score);
+                minecraft.setScreen(new Details(this, details, breakdown == null ? null : fuDetails(details, breakdown), preset(), artwork()));
+            })
             .bounds(left + span - PAD - width, summaryTop + (SUMMARY - 20) / 2, width, 20).build());
     }
 
@@ -708,10 +763,10 @@ public final class CalculatorScreen extends Screen {
             }), x, middle, width, MahjongUi.NEGATIVE, false, true);
             case CalculatorResult.Incomplete ignored -> MahjongUi.text(graphics, font, text("calculator.mchjong.incomplete",
                 Math.max(1, setup.handSize() - handCount())), x, middle, width, MahjongUi.MUTED, false, true);
-            case CalculatorResult.NotReady ignored -> MahjongUi.text(graphics, font, text("calculator.mchjong.not_ready"),
-                x, middle, width, MahjongUi.MUTED, false, true);
-            case CalculatorResult.NotWinning ignored -> MahjongUi.text(graphics, font, text("calculator.mchjong.not_winning"),
-                x, middle, width, MahjongUi.NEGATIVE, false, true);
+            case CalculatorResult.NotReady progress -> renderProgress(graphics, progress, mouseX, mouseY);
+            case CalculatorResult.NotWinning choices when choices.discards().isEmpty() -> MahjongUi.text(graphics, font,
+                text("calculator.mchjong.not_winning"), x, middle, width, MahjongUi.NEGATIVE, false, true);
+            case CalculatorResult.NotWinning choices -> renderDiscards(graphics, choices, mouseX, mouseY);
             case CalculatorResult.Ready ready -> renderWaits(graphics, ready, mouseX, mouseY);
             case CalculatorResult.Complete complete -> renderScore(graphics, complete.score());
         }
@@ -720,31 +775,106 @@ public final class CalculatorScreen extends Screen {
     private void renderWaits(GuiGraphics graphics, CalculatorResult.Ready ready, int mouseX, int mouseY) {
         var waits = ready.waits();
         int total = waits.stream().mapToInt(CalculatorResult.Wait::remaining).sum();
-        int x = left + 8;
-        MahjongUi.text(graphics, font, text("calculator.mchjong.waits", waits.size(), total), x, summaryTop + 5, span - 16,
+        MahjongUi.text(graphics, font, text("calculator.mchjong.waits", waits.size(), total), left + 8, summaryTop + 5, span - 16,
             MahjongUi.ACCENT, false, true);
-        int countWidth = font.width("4") + 2;
-        int tile = 14;
-        while (tile > 8 && waits.size() * (tile + 2 + countWidth + 8) > span - 16) tile--;
-        int cell = tile + 2 + countWidth + 8, tileHeight = Math.round(tile * ratio());
-        int y = summaryTop + 17 + (SUMMARY - 17 - tileHeight) / 2 - 1;
         var used = used();
         var definition = ClientVariantDefinitions.get(variant());
-        for (var wait : waits) {
+        renderCells(graphics, waits.stream().map(wait -> {
             var copies = free(wait.kind(), used);
             int shown = copies.isEmpty() ? wait.kind() * 4 : copies.getFirst();
-            boolean hover = !copies.isEmpty() && over(mouseX, mouseY, x, y, cell - 6, tileHeight);
-            drawTile(graphics, shown, x, y, tile, false, wait.remaining() == 0, hover);
-            graphics.drawString(font, Integer.toString(wait.remaining()), x + tile + 2, y + tileHeight - 8,
-                wait.remaining() == 0 ? MahjongUi.NEGATIVE : MahjongUi.TEXT, true);
             var tooltip = tileName(shown).copy()
                 .append("\n").append(gain(definition.discardWin(), wait.discardWin()))
                 .append("\n").append(gain(definition.selfDraw(), wait.selfDraw()));
-            hits.add(new Hit(x, y, cell - 6, tileHeight, copies.isEmpty() ? null : () -> {
+            return new Cell(shown, wait.remaining(), wait.remaining() == 0, copies.isEmpty() ? null : () -> {
                 winning = copies.getFirst();
                 changed();
-            }, tooltip));
-            x += cell;
+            }, tooltip);
+        }).toList(), mouseX, mouseY);
+    }
+
+    /** A hand that is not ready: its distance from a ready hand and the tiles whose draw brings it closer. */
+    private void renderProgress(GuiGraphics graphics, CalculatorResult.NotReady progress, int mouseX, int mouseY) {
+        var effective = progress.effective();
+        renderHeading(graphics, state(progress.shanten()), effective(effective));
+        var used = used();
+        renderCells(graphics, effective.stream().map(tile -> {
+            var copies = free(tile.kind(), used);
+            int shown = copies.isEmpty() ? tile.kind() * 4 : copies.getFirst();
+            return new Cell(shown, tile.remaining(), tile.remaining() == 0, copies.isEmpty() ? null : () -> {
+                winning = copies.getFirst();
+                changed();
+            }, tileName(shown));
+        }).toList(), mouseX, mouseY);
+    }
+
+    /**
+     * A hand holding one tile too many: every discard, best first, with the tiles that would then complete or improve the
+     * hand. Discards that leave the hand further from ready than the best are dimmed.
+     */
+    private void renderDiscards(GuiGraphics graphics, CalculatorResult.NotWinning choices, int mouseX, int mouseY) {
+        var discards = choices.discards();
+        int best = discards.getFirst().shanten();
+        renderHeading(graphics, text("calculator.mchjong.discards"), text("calculator.mchjong.discards.best", state(best)));
+        // The result may still describe the previous edit, so the tiles come from the input it was evaluated for.
+        var held = new ArrayList<>(evaluated.concealed());
+        if (evaluated.winningTile() != null) held.add(evaluated.winningTile());
+        renderCells(graphics, discards.stream().map(choice -> {
+            int tile = held.stream().filter(t -> Tile.kind(t) == choice.kind()).min(Comparator.comparing(Tile::red)).orElseThrow();
+            int count = choice.effective().stream().mapToInt(CalculatorResult.Effective::remaining).sum();
+            var tooltip = text("calculator.mchjong.discard", tileName(tile)).copy().append("\n").append(choice.shanten() == 0
+                ? text("calculator.mchjong.waits", choice.effective().size(), count)
+                : state(choice.shanten()).copy().append("\n").append(effective(choice.effective())));
+            return new Cell(tile, count, choice.shanten() > best, () -> discard(tile), tooltip);
+        }).toList(), mouseX, mouseY);
+    }
+
+    /** A ready hand or the distance from one, in the variant's words. */
+    private Component state(int shanten) {
+        return shanten == 0 ? text("calculator.mchjong.ready")
+            : text("calculator.mchjong.shanten." + (shanten == 1 ? "one" : "other"), shanten);
+    }
+
+    private Component effective(List<CalculatorResult.Effective> effective) {
+        return text("calculator.mchjong.effective", effective.size(),
+            effective.stream().mapToInt(CalculatorResult.Effective::remaining).sum());
+    }
+
+    /** Discards {@code tile}: it joins the tiles seen elsewhere, and a winning tile kept instead joins the hand. */
+    private void discard(int tile) {
+        if (winning != null && winning == tile) winning = null;
+        else if (concealed.contains(tile)) {
+            concealed.remove(Integer.valueOf(tile));
+            if (winning != null) concealed.add(winning);
+            winning = null;
+        } else return;
+        seen.add(tile);
+        changed();
+    }
+
+    /** The summary's first line: {@code state} in the accent color, then {@code detail}. */
+    private void renderHeading(GuiGraphics graphics, Component state, Component detail) {
+        int x = left + 8, y = summaryTop + 5, shift = font.width(state) + 12;
+        graphics.drawString(font, state, x, y, MahjongUi.ACCENT, true);
+        MahjongUi.text(graphics, font, detail, x + shift, y, span - 16 - shift, MahjongUi.MUTED, false, true);
+    }
+
+    /** The summary's tile row; tiles shrink and close up until the row fits. */
+    private void renderCells(GuiGraphics graphics, List<Cell> cells, int mouseX, int mouseY) {
+        int countWidth = cells.stream().mapToInt(cell -> font.width(Integer.toString(cell.count()))).max().orElse(0) + 2;
+        int tile = 14, gap = 8;
+        while (cells.size() * (tile + 2 + countWidth + gap) > span - 16 && (tile > 8 || gap > 3)) {
+            if (tile > 10 || gap <= 3) tile--;
+            else gap--;
+        }
+        int cell = tile + 2 + countWidth, tileHeight = Math.round(tile * ratio());
+        int x = left + 8, y = summaryTop + 17 + (SUMMARY - 17 - tileHeight) / 2 - 1;
+        for (var entry : cells) {
+            boolean hover = entry.action() != null && over(mouseX, mouseY, x, y, cell, tileHeight);
+            drawTile(graphics, entry.tile(), x, y, tile, false, entry.dimmed(), hover);
+            graphics.drawString(font, Integer.toString(entry.count()), x + tile + 2, y + tileHeight - 8,
+                entry.count() == 0 ? MahjongUi.NEGATIVE : entry.dimmed() ? MahjongUi.MUTED : MahjongUi.TEXT, true);
+            hits.add(new Hit(x, y, cell, tileHeight, entry.action(), entry.tooltip()));
+            x += cell + gap;
         }
     }
 
@@ -771,7 +901,16 @@ public final class CalculatorScreen extends Screen {
             graphics.drawString(font, grade, gx, top + 4, MahjongUi.ACCENT, true);
             gx += font.width(grade) + 10;
         }
-        MahjongUi.delta(graphics, font, score.winnerGain(), gx, top, 2, -1);
+        gx += MahjongUi.delta(graphics, font, score.winnerGain(), gx, top, 2, -1) + 14;
+        if (nextHan != null) {
+            var limit = nextHan.limit() == null ? Component.translatable("ui.mchjong.han_fu", nextHan.han(), nextHan.fu())
+                : Component.translatable(ScoreAnnouncements.SUBTITLES.get(nextHan.limit()));
+            var next = Component.translatable("calculator.mchjong.next_han", limit, nextHan.gain());
+            int details = font.width(Component.translatable("calculator.mchjong.details")) + 20;
+            int room = left + span - PAD - details - 8 - gx;
+            MahjongUi.text(graphics, font, next, gx, top + 4, room, MahjongUi.MUTED, false, true);
+            if (font.width(next) > room) hits.add(new Hit(gx, top + 3, Math.max(0, room), 10, null, next));
+        }
         // Every seat's change, the winner's first after East as the table counts them.
         int sx = x, sy = summaryTop + SUMMARY - 14;
         for (int seat = 0; seat < score.deltas().size(); seat++) {
@@ -866,6 +1005,25 @@ public final class CalculatorScreen extends Screen {
             score.deltas(), List.of(), List.of(), List.of(), List.of(), List.of(), 0, 0, false);
     }
 
+    /** The receipt of {@code details} with the fu items as its rows, then the rounding up to the scored fu. */
+    private TableResultState fuDetails(TableResultState details, FuBreakdown breakdown) {
+        var rows = new ArrayList<TableResultState.Row>();
+        for (var item : breakdown.items()) {
+            String key = "calculator.mchjong.fu." + item.kind().name().toLowerCase(java.util.Locale.ROOT);
+            var label = item.tile() == Tile.ABSENT ? Component.translatable(key) : Component.translatable(key, tileName(item.tile() * 4));
+            rows.add(new TableResultState.Row(label, Component.translatable("calculator.mchjong.fu", item.fu()), null));
+        }
+        if (breakdown.fu() > breakdown.raw()) rows.add(new TableResultState.Row(Component.translatable("calculator.mchjong.fu.rounding"),
+            Component.translatable("calculator.mchjong.fu", breakdown.fu() - breakdown.raw()), null));
+        var win = details.wins().getFirst();
+        var fuWin = new TableResultState.Win(win.seat(), win.tile(), win.source(),
+            Component.translatable("calculator.mchjong.fu", breakdown.fu()), rows, Component.empty(), null, win.indicators(), win.ura(),
+            win.points(), win.notes());
+        return new TableResultState(details.heading(), details.viewerSeat(), details.seats(), List.of(fuWin), details.drawWaits(),
+            details.deltas(), details.finalRanks(), details.finalUma(), details.finalScores(), details.payments(), details.transfers(),
+            details.dealer(), details.firstDealer(), details.sharedRanks());
+    }
+
     /** How the hand was won, in the words the variant's settlement uses. */
     private Component source(boolean selfDraw, Component supplier) {
         String key = variantKey();
@@ -917,18 +1075,20 @@ public final class CalculatorScreen extends Screen {
         minecraft.setScreen(parent instanceof TableResultsScreen results ? results.afterDrawer() : parent);
     }
 
-    /** The receipt of the calculated win, on the settlement's hand page. */
-    private static final class Details extends Screen {
+    /** The receipt of the calculated win, on the settlement's hand page, and its fu when a Riichi hand has them. */
+    private static final class Details extends Screen implements TableChildScreen {
         private final Screen parent;
-        private final TableResultState state;
+        private final TableResultState state, fu;
         private final TileFacePreset preset;
         private final IntUnaryOperator artwork;
         private int panelX, panelY, panelWidth, panelHeight;
+        private boolean showFu;
 
-        Details(Screen parent, TableResultState state, TileFacePreset preset, IntUnaryOperator artwork) {
+        Details(Screen parent, TableResultState state, TableResultState fu, TileFacePreset preset, IntUnaryOperator artwork) {
             super(Component.translatable("calculator.mchjong.details"));
             this.parent = parent;
             this.state = state;
+            this.fu = fu;
             this.preset = preset;
             this.artwork = artwork;
         }
@@ -944,8 +1104,18 @@ public final class CalculatorScreen extends Screen {
             panelY = (height - panelHeight) / 2;
             int left = panelX + MahjongUi.INSET, span = panelWidth - 2 * MahjongUi.INSET;
             int top = panelY + MahjongUi.INSET + 24, footer = panelY + panelHeight - MahjongUi.INSET - 20;
-            addRenderableWidget(new TableResults(font, state, preset, TileMaterial.BONE, null, TileBackPresets.DEFAULT,
+            addRenderableWidget(new TableResults(font, showFu ? fu : state, preset, TileMaterial.BONE, null, TileBackPresets.DEFAULT,
                 left, top, span, footer - 8 - top, 0, TableResults.Page.HAND, 0, 1).artwork(artwork));
+            if (fu != null) {
+                var yaku = Component.translatable("calculator.mchjong.details.yaku");
+                var fuLabel = Component.translatable("calculator.mchjong.details.fu");
+                int tabWidth = Math.max(font.width(yaku), font.width(fuLabel)) + 20, tabTop = panelY + MahjongUi.INSET - 3;
+                int x = left + span - 2 * tabWidth - 4;
+                addRenderableWidget(MahjongButton.create(yaku, ignored -> { showFu = false; rebuildWidgets(); })
+                    .bounds(x, tabTop, tabWidth, 18).build().selected(!showFu));
+                addRenderableWidget(MahjongButton.create(fuLabel, ignored -> { showFu = true; rebuildWidgets(); })
+                    .bounds(x + tabWidth + 4, tabTop, tabWidth, 18).build().selected(showFu));
+            }
             var back = Component.translatable("gui.back");
             int backWidth = Math.max(80, font.width(back) + 24);
             addRenderableWidget(MahjongButton.create(back, ignored -> onClose())
@@ -959,6 +1129,7 @@ public final class CalculatorScreen extends Screen {
             super.render(graphics, mouseX, mouseY, partialTick);
         }
 
+        @Override public Screen parent() { return parent; }
         @Override public void onClose() { minecraft.setScreen(parent); }
     }
 }

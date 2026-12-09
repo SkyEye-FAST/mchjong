@@ -100,6 +100,89 @@ object CalculatorImports {
                 "responsible_seat" to seatId(win.responsibleSeat(), view.dealer(), 4))))
     }
 
+    @JvmStatic
+    fun fromHand(view: RiichiView): CalculatorInput? {
+        val viewer = view.viewerSeat()
+        if (viewer !in view.seats().indices || view.phase() !in setOf(
+                RiichiView.Phase.DRAW, RiichiView.Phase.TURN, RiichiView.Phase.REACTION)) return null
+        val seat = view.seats()[viewer]
+        val count = view.rules().players()
+        val dora = indicators(view.wall(), 5)
+        val values = mapOf(
+            "round_wind" to winds[(view.round() / count) % 4],
+            "riichi" to if (!seat.riichi()) "none" else if (seat.doubleRiichi()) "double_riichi" else "riichi",
+            "honba" to view.honba().toString(),
+            "deposits" to view.riichiSticks().toString(),
+        )
+        return handPosition(MahjongVariant.RIICHI, view.rules(), view.dealer(), viewer, 13, seat.hand(), seat.drawn(),
+            seat.melds(), emptyList(), values, VisibleTiles.tiles(view), dora, seat.norths())
+    }
+
+    @JvmStatic
+    fun fromHand(view: McrView): CalculatorInput? {
+        val viewer = view.viewerSeat()
+        if (viewer !in view.seats().indices || view.phase() !in setOf(
+                McrGame.Phase.INITIAL_FLOWERS, McrGame.Phase.REPLACE_FLOWER,
+                McrGame.Phase.DRAW, McrGame.Phase.TURN, McrGame.Phase.REACTION)) return null
+        val seat = view.seats()[viewer]
+        val values = mapOf("round_wind" to winds[view.roundWind() - Tile.EAST])
+        return handPosition(MahjongVariant.MCR, FixedRules.MCR, view.dealer(), viewer, 13, seat.hand(), seat.drawn(),
+            seat.melds(), seat.flowers(), values, VisibleTiles.tiles(view))
+    }
+
+    @JvmStatic
+    fun fromHand(view: SichuanView): CalculatorInput? {
+        val viewer = view.viewerSeat()
+        if (viewer !in view.seats().indices || view.phase() !in setOf(
+                SichuanGame.Phase.VOIDING, SichuanGame.Phase.TURN, SichuanGame.Phase.REACTION)) return null
+        val seat = view.seats()[viewer]
+        if (seat.won()) return null
+        val values = buildMap {
+            if (seat.voidSuit() in 0..2) put("void_suit", listOf("characters", "circles", "bamboo")[seat.voidSuit()])
+            for (i in view.seats().indices) {
+                put("active_${seatId(i, view.dealer(), 4)}", (!view.seats()[i].won()).toString())
+            }
+        }
+        return handPosition(MahjongVariant.SICHUAN, view.rules(), view.dealer(), viewer, 13, seat.hand(), seat.drawn(),
+            seat.melds(), emptyList(), values, VisibleTiles.tiles(view))
+    }
+
+    @JvmStatic
+    fun fromHand(view: TaiwanView): CalculatorInput? {
+        val viewer = view.recipient()
+        if (viewer !in view.seats().indices || view.phase() !in setOf(
+                TaiwanGame.Phase.DRAW, TaiwanGame.Phase.TURN, TaiwanGame.Phase.REACTION)) return null
+        val seat = view.seats()[viewer]
+        val values = mapOf(
+            "round_wind" to winds[view.roundWind() - Tile.EAST],
+            "continuation" to view.continuation().toString(),
+            "ready" to seat.ready().calculatorId(),
+        )
+        return handPosition(MahjongVariant.TAIWAN, view.rules().restore(), view.dealer(), viewer, 16, seat.concealed(),
+            seat.drawn(), seat.melds(), seat.flowers().map(FlowerTile::id), values, VisibleTiles.tiles(view))
+    }
+
+    @JvmStatic
+    fun fromHand(view: HongKongView): CalculatorInput? {
+        val viewer = view.viewerSeat()
+        if (viewer !in view.seats().indices || view.phase() !in setOf(
+                HongKongGame.Phase.DRAW, HongKongGame.Phase.TURN, HongKongGame.Phase.REACTION)) return null
+        val seat = view.seats()[viewer]
+        val values = mapOf("round_wind" to winds[view.prevailingWind() - Tile.EAST])
+        return handPosition(HongKongDefinition.HONG_KONG, view.rules(), view.dealer(), viewer, 13, seat.hand(),
+            seat.drawn(), seat.melds(), seat.flowers().map(FlowerTile::id), values, VisibleTiles.tiles(view))
+    }
+
+    @JvmStatic
+    fun fromHand(view: ZungJungView): CalculatorInput? {
+        val viewer = view.viewerSeat()
+        if (viewer !in view.seats().indices || view.phase() !in setOf(
+                ZungJungGame.Phase.DRAW, ZungJungGame.Phase.TURN, ZungJungGame.Phase.REACTION)) return null
+        val seat = view.seats()[viewer]
+        return handPosition(ZungJungDefinition.ZUNG_JUNG, FixedRules.ZUNG_JUNG, view.dealer(), viewer, 13, seat.hand(),
+            seat.drawn(), seat.melds(), emptyList(), emptyMap(), VisibleTiles.tiles(view))
+    }
+
     /** Uses existing replay validation and reconstruction for formats that store moves instead of final hands. */
     @JvmStatic
     fun fromReplay(match: ReplayMatch, handIndex: Int): List<CalculatorInput> = when (match.variant) {
@@ -123,13 +206,28 @@ private fun indicators(wall: List<Int>, offset: Int): List<Int> =
 private fun seatId(seat: Int, dealer: Int, count: Int): String =
     if (seat < 0) "none" else winds[Math.floorMod(seat - dealer, count)]
 
+private fun handPosition(variant: MahjongVariant, rules: Any, dealer: Int, viewer: Int, handSize: Int,
+                         hand: List<Int>, drawn: Int, melds: List<Meld>, flowers: List<Int>,
+                         values: Map<String, String>, visible: Set<Int>,
+                         dora: List<Int> = emptyList(), norths: List<Int> = emptyList()): CalculatorInput? {
+    if (hand.any { it < 0 || Tile.isFlower(it) } ||
+        melds.any { meld -> meld.tiles().any { it < 0 || Tile.isFlower(it) } }) return null
+    val tile = if (hand.size + 3 * melds.size == handSize + 1) drawn.takeIf { it >= 0 && it in hand } ?: hand.last() else null
+    val situation = if (tile != null) values + ("method" to "self_draw") else values
+    val owned = (hand + melds.flatMap(Meld::tiles) + dora + norths).toHashSet()
+    val seen = (visible - owned).sorted()
+    return position(variant, rules, dealer, viewer, -1, hand, melds, tile, flowers, situation,
+        dora, emptyList(), norths, seen)
+}
+
 private fun position(variant: MahjongVariant, rules: Any, dealer: Int, winner: Int, supplier: Int, hand: List<Int>,
                      melds: List<Meld>, tile: Int?, flowers: List<Int>, values: Map<String, String>,
-                     dora: List<Int> = emptyList(), ura: List<Int> = emptyList(), norths: List<Int> = emptyList()): CalculatorInput {
+                     dora: List<Int> = emptyList(), ura: List<Int> = emptyList(), norths: List<Int> = emptyList(),
+                     seen: List<Int> = emptyList()): CalculatorInput {
     val count = (rules as? RiichiRules)?.players() ?: 4
     val rotated = melds.map { Meld(it.type(), it.tiles(), Math.floorMod(it.fromSeat() - dealer, count), it.calledTile()) }
     return CalculatorInput(variant, rules, if (tile == null) hand else hand - tile, rotated, tile, dora, ura, flowers, norths,
-        values + mapOf("seat_wind" to seatId(winner, dealer, count), "discarder" to seatId(supplier, dealer, count)))
+        values + mapOf("seat_wind" to seatId(winner, dealer, count), "discarder" to seatId(supplier, dealer, count)), seen)
 }
 
 private fun riichiInput(rules: RiichiRules, dealer: Int, round: Int, hand: RiichiView.Seat, winner: Int,

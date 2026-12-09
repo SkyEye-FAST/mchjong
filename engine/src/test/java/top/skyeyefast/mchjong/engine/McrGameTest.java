@@ -27,6 +27,24 @@ class McrGameTest {
         assertEquals(win.deltas().stream().map(Integer::longValue).toList(), result.score().deltas());
     }
 
+    @Test void calculatorFromHandRoundTripsLiveMcrSeatsAndVisibility() {
+        var game = fixed(2, new Fixture().hand(1, "19m19p19s1234567z").at(53, 0).build());
+        assertNull(CalculatorImports.fromHand(game.view(-1)));
+        var turnInput = assertInstanceOf(CalculatorInput.class, CalculatorImports.fromHand(game.view(0)));
+        assertNotNull(turnInput.winningTile());
+        assertEquals(game.drawn(0), turnInput.winningTile());
+        var calculator = HandCalculators.get(MahjongVariant.MCR).orElseThrow();
+        assertFalse(calculator.evaluate(turnInput) instanceof CalculatorResult.Invalid);
+
+        discard(game, 0, game.drawn(0));
+        passAll(game);
+        play(game, 1, DRAW);
+        var waitInput = assertInstanceOf(CalculatorInput.class, CalculatorImports.fromHand(game.view(2)));
+        assertNull(waitInput.winningTile());
+        assertFalse(waitInput.seen().isEmpty());
+        assertFalse(calculator.evaluate(waitInput) instanceof CalculatorResult.Invalid);
+    }
+
     @Test void manualDealRestoresBeforeOrderedFlowerDraws() {
         var stock = new ArrayList<>(Tile.standard144Set());
         java.util.Collections.reverse(stock);

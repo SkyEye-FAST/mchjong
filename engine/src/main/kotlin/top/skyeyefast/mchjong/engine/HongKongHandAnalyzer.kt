@@ -35,6 +35,13 @@ object HongKongHandAnalyzer {
     fun waits(concealed: List<Int>, melds: List<Meld>): Set<Int> =
         java.util.Collections.unmodifiableSet(HongKongMahjong.waitingTiles(hand(concealed, melds)).toSortedSet())
 
+    /** Structural shanten and improving kinds (excluding 5th copies owned in hand/melds). */
+    @JvmSynthetic
+    internal fun progress(concealed: List<Int>, melds: List<Meld>): Pair<Int, Set<Int>> {
+        val analysis = HongKongMahjong.analyze(hand(concealed, melds))
+        return analysis.shanten to analysis.effectiveTiles.mapTo(sortedSetOf()) { it.kind }
+    }
+
     @JvmStatic
     fun score(concealed: List<Int>, melds: List<Meld>, winningTile: Int, context: HongKongWinContext,
               flowers: List<FlowerTile>): HongKongHandScore? {

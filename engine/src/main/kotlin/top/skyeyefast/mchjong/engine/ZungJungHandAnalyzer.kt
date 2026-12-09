@@ -59,6 +59,13 @@ object ZungJungHandAnalyzer {
     internal fun discards(concealed: List<Int>, melds: List<Meld>, known: Set<Int>) =
         ZungJungMahjong.discards(hand(concealed, melds), visible(concealed, melds, known))
 
+    /** Structural shanten and improving kinds (excluding 5th copies owned in hand/melds). */
+    @JvmSynthetic
+    internal fun progress(concealed: List<Int>, melds: List<Meld>): Pair<Int, Set<Int>> {
+        val analysis = ZungJungMahjong.analyze(hand(concealed, melds))
+        return analysis.shanten to analysis.effectiveTiles.mapTo(sortedSetOf()) { it.kind }
+    }
+
     private fun visible(concealed: List<Int>, melds: List<Meld>, known: Set<Int>): List<Int> =
         (known - concealed.toSet() - melds.flatMap { it.tiles() }.toSet()).map(Tile::kind)
 }

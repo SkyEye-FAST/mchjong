@@ -505,7 +505,7 @@ public final class UiPreview implements ClientModInitializer {
         situation.put("void_suit", "bamboo");
         return new CalculatorInput(variant, rules, tiles, List.of(), won ? 13 : null,
             setup.maxDoraIndicators() > 0 ? List.of(36) : List.of(), List.of(),
-            setup.flowersAsTiles() ? List.of(136, 141) : List.of(), List.of(), situation);
+            setup.flowersAsTiles() ? List.of(136, 141) : List.of(), List.of(), situation, List.of());
     }
 
     private void selectLobbyVariant(Minecraft client) {

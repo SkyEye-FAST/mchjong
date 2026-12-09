@@ -9,7 +9,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
-- Add the mahjong calculator, a craftable item that shows the waits or the full score of a hand entered for any of the six built-in variants, including every player's point change. Settlement screens and the replay viewer open a winning hand in it. During a hand it opens only in rooms with Convenience Hints enabled.
+- Add the mahjong calculator, a craftable item that shows the waits or the full score of a hand entered for any of the six built-in variants, including every player's point change. A hand that is not ready shows its distance from a ready hand and its improving tiles, a hand holding one tile too many compares every discard, and Riichi mahjong scores also list their fu and what one more han would pay. Settlement screens and the replay viewer open a winning hand in it. During a hand it opens only in rooms with Convenience Hints enabled, where a table button loads the player's current hand and leaves the tiles they can see out of every remaining count.
 - Offer the Convenience Hints room setting at MCR, Sichuan mahjong, Taiwanese mahjong, Hong Kong mahjong and Zung Jung mahjong tables, showing the waits of the player's ready hand and their unseen copies as at Riichi mahjong tables.
 - Add `TableSession.handInPlay()` to the Variant API, and implement the Convenience Hints room setting in the base session for variants whose definition supports it.
 
@@ -17,6 +17,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - List the scoring of a Riichi mahjong replay as the live settlement does, in the same yaku order and with separate Dora, Red Dora, North Dora and Ura Dora rows that show their han.
 - Show an MCR hand's points without a second "Total" label on the settlement receipt and the profile's best win.
+- Count the unseen copies in the Chinese waits hint with the tile counter 张/張 instead of 枚.
 
 ## [0.13.1] - 2026-12-09
 
