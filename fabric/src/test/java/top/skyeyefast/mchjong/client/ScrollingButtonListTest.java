@@ -5,16 +5,16 @@ import java.util.stream.IntStream;
 import net.minecraft.network.chat.Component;
 import org.junit.jupiter.api.Test;
 
-class RoomVariantListTest {
+class ScrollingButtonListTest {
     @Test void lastTileNeedsNoTrailingGapAndPeekScrollsIntoView() {
         var buttons = IntStream.range(0, 6).mapToObj(index ->
             new MahjongButton(0, 0, 84, 20, Component.literal("Rule " + index), ignored -> {})).toList();
         int[] saved = {0};
-        var exact = new RoomVariantList(16, 44, 84, 102, buttons, 0, value -> saved[0] = value);
+        var exact = new ScrollingButtonList(16, 44, 84, 102, 26, 22, buttons, 0, value -> saved[0] = value);
         assertEquals(4, buttons.stream().filter(button -> button.visible).count());
         assertEquals(exact.getY() + exact.getHeight(), buttons.get(3).getY() + buttons.get(3).getHeight());
 
-        var peek = new RoomVariantList(16, 44, 84, 110, buttons, 0, value -> saved[0] = value);
+        var peek = new ScrollingButtonList(16, 44, 84, 110, 26, 22, buttons, 0, value -> saved[0] = value);
         assertFalse(peek.mouseClicked(30, 44 + 110, 0));
         assertTrue(peek.mouseClicked(30, 44 + 108, 0));
         assertEquals(1, saved[0]);
@@ -25,7 +25,7 @@ class RoomVariantListTest {
         var buttons = IntStream.range(0, 18).mapToObj(index ->
             new MahjongButton(0, 0, 84, 20, Component.literal("Rule " + index), ignored -> {})).toList();
         int[] saved = {0};
-        var list = new RoomVariantList(16, 44, 84, 132, buttons, 0, value -> saved[0] = value);
+        var list = new ScrollingButtonList(16, 44, 84, 132, 26, 22, buttons, 0, value -> saved[0] = value);
         assertEquals(5, buttons.stream().filter(button -> button.visible).count());
         assertFalse(list.mouseScrolled(110, 50, 0, -1));
         assertTrue(list.mouseScrolled(30, 50, 0, -100));
@@ -33,7 +33,7 @@ class RoomVariantListTest {
         assertFalse(buttons.getFirst().visible);
         assertEquals(13, saved[0]);
         for (var button : buttons) {
-            assertEquals(84 - RoomVariantList.SCROLLBAR, button.getWidth());
+            assertEquals(84 - ScrollingButtonList.SCROLLBAR, button.getWidth());
             if (button.visible) {
                 assertTrue(button.getY() >= list.getY() && button.getY() + button.getHeight() <= list.getY() + list.getHeight());
                 assertFalse(button.isMouseOver(110, button.getY() + 4));
@@ -46,7 +46,7 @@ class RoomVariantListTest {
         assertTrue(list.mouseClicked(97, 50, 0));
         assertTrue(list.mouseDragged(97, 200, 0, 0, 150));
         assertTrue(buttons.getLast().visible);
-        var rebuilt = new RoomVariantList(16, 44, 84, 132, buttons, saved[0], value -> saved[0] = value);
+        var rebuilt = new ScrollingButtonList(16, 44, 84, 132, 26, 22, buttons, saved[0], value -> saved[0] = value);
         assertTrue(buttons.getLast().visible);
         rebuilt.reveal(6);
         assertTrue(buttons.get(6).visible);

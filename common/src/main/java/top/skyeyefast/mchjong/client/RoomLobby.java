@@ -211,7 +211,7 @@ public final class RoomLobby {
             button.active &= !pending;
             variants.add(button);
         }
-        var variantList = new RoomVariantList(left, layout.contentTop(), side, layout.linksTop() - 8 - layout.contentTop(),
+        var variantList = new ScrollingButtonList(left, layout.contentTop(), side, layout.linksTop() - 8 - layout.contentTop(), 26, 22,
             variants, variantScroll, value -> { variantScroll = value; remember(); });
         if (selectedVariant != room.variant()) variantList.reveal(definitions.indexOf(ClientVariantDefinitions.get(room.variant())));
         selectedVariant = room.variant();

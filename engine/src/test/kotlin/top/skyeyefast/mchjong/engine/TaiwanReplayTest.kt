@@ -124,12 +124,29 @@ class TaiwanReplayTest {
         assertTrue(ready.finish().events().any { it.kind() == Kind.READY })
         val win = Run(fixture(mapOf(0 to listOf(33),1 to wait,2 to wait)))
         win.act(0,Type.DISCARD,33); win.act(2,Type.WIN); win.restore(); win.act(3,Type.PASS); win.act(1,Type.WIN)
-        assertEquals(1,win.finish().settlement().winner())
+        val hand = win.finish()
+        assertEquals(1, hand.settlement().winner())
+        val input = CalculatorImports.fromReplay(hand).single()
+        val result = HandCalculators.get(input.variant()).orElseThrow().evaluate(input) as CalculatorResult.Complete
+        val score = result.score().nativeScore() as TaiwanHandAnalyzer.Score
+        assertEquals(hand.settlement().score()!!.awards(), score.awards)
+        assertEquals(hand.settlement().score()!!.tai(), score.tai)
+        assertEquals(hand.settlement().deltas(), result.score().deltas())
+        val invalid = CalculatorInput(input.variant(), input.rules(), input.concealed(), input.melds(),
+            input.winningTile(), emptyList(), emptyList(), emptyList(), emptyList(),
+            input.situation() + mapOf("method" to "self_draw", "flower_event" to "eight_after_replacement"))
+        assertEquals(CalculatorResult.Invalid("flower_event"), HandCalculators.get(input.variant()).orElseThrow().evaluate(invalid))
+        val restored = TaiwanGame.restore(hand.finalState())
+        assertTrue(CalculatorImports.fromLive(restored.view(0)).isEmpty())
+        assertEquals(input.situation(), CalculatorImports.fromLive(restored.view(1)).single().situation())
         for (eight in listOf(false,true)) {
             val flowers = Run(fixture(if (eight) mapOf(1 to (136..143).toList()) else mapOf(1 to (136..142).toList(),2 to listOf(143))))
-            val hand = flowers.finish()
-            assertTrue(hand.decisions().isEmpty())
-            assertTrue(hand.events().any { it.kind() == Kind.FLOWER_WIN && it.actionCursor() == 0 })
+            val flowerHand = flowers.finish()
+            assertTrue(flowerHand.decisions().isEmpty())
+            assertTrue(flowerHand.events().any { it.kind() == Kind.FLOWER_WIN && it.actionCursor() == 0 })
+            val flowerInput = CalculatorImports.fromReplay(flowerHand).single()
+            val flowerResult = HandCalculators.get(flowerInput.variant()).orElseThrow().evaluate(flowerInput) as CalculatorResult.Complete
+            assertEquals(flowerHand.settlement().deltas(), flowerResult.score().deltas())
         }
         val steal = Run(fixture(mapOf(1 to (136..142).toList()),draws=listOf(32,143)))
         steal.act(0,Type.DISCARD); steal.pass(); steal.act(1,Type.DISCARD,32); steal.pass()

@@ -9,6 +9,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- Add the mahjong calculator, a craftable item that shows the waits or the full score of a hand entered for any of the six built-in variants, including every player's point change. Settlement screens and the replay viewer open a winning hand in it. During a hand it opens only in rooms with Convenience Hints enabled.
 - Offer the Convenience Hints room setting at MCR, Sichuan mahjong, Taiwanese mahjong, Hong Kong mahjong and Zung Jung mahjong tables, showing the waits of the player's ready hand and their unseen copies as at Riichi mahjong tables.
 - Add `TableSession.handInPlay()` to the Variant API, and implement the Convenience Hints room setting in the base session for variants whose definition supports it.
 

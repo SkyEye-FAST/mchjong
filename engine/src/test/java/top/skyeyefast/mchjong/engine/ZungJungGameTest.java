@@ -55,6 +55,10 @@ class ZungJungGameTest {
         assertEquals(1, resumed.result().win().responsibleSeat());
         assertEquals(ZungJungWinContext.Method.ROBBING_KONG, resumed.result().win().context().method());
         assertTrue(hasAward(resumed.result().win().score(), "robbing_a_kong"));
+        var input = CalculatorImports.fromLive(resumed.view(-1)).getFirst();
+        var calculated = assertInstanceOf(CalculatorResult.Complete.class, HandCalculators.get(input.variant()).orElseThrow().evaluate(input));
+        assertEquals(resumed.result().win().score(), calculated.score().nativeScore());
+        assertEquals(resumed.result().deltas().stream().map(Integer::longValue).toList(), calculated.score().deltas());
         assertEquals(Meld.Type.TRIPLET, resumed.melds(1).get(0).type());
         assertEquals(river, resumed.river(1));
         assertTrue(resumed.hand(2).contains(tile));

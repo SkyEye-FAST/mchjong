@@ -559,6 +559,11 @@ class SichuanGameTest {
         assertEquals(SichuanSettlement.DrawStatus.NOT_READY, transferred.result().drawStatus().get(0));
         assertEquals(3, transferred.result().ledger().stream().filter(entry -> entry.type() == SichuanSettlement.Type.KONG_TRANSFER).count());
         assertTrue(transferred.result().ledger().stream().noneMatch(entry -> entry.type() == SichuanSettlement.Type.KONG_REFUND));
+        var input = CalculatorImports.fromLive(transferred.view(-1)).getFirst();
+        var calculated = assertInstanceOf(CalculatorResult.Complete.class, HandCalculators.get(input.variant()).orElseThrow().evaluate(input));
+        var winPayments = transferred.result().ledger().stream().filter(entry -> entry.type() == SichuanSettlement.Type.DISCARD_WIN
+            || entry.kongTransfer()).toList();
+        assertEquals(SichuanSettlement.points(winPayments).stream().map(Integer::longValue).toList(), calculated.score().deltas());
         transferred.validate();
     }
 
@@ -750,6 +755,20 @@ class SichuanGameTest {
         var game = position(new int[]{2, 2, 2, 2}, false, "9p", WAIT, WAIT, WAIT);
         choose(game, 0, DISCARD, Tile.parseKind("9p"));
         choose(game, 1, WIN, -1); choose(game, 2, WIN, -1); choose(game, 3, WIN, -1);
+        var inputs = CalculatorImports.fromLive(game.view(-1));
+        assertEquals(3, inputs.size());
+        int dealer = game.dealer();
+        for (var input : inputs) {
+            int winner = List.of("east", "south", "west", "north").indexOf(input.situation().get("seat_wind"));
+            int seat = (dealer + winner) % 4;
+            var win = game.result().wins().stream().filter(item -> item.seat() == seat).findFirst().orElseThrow();
+            var calculated = assertInstanceOf(CalculatorResult.Complete.class, HandCalculators.get(input.variant()).orElseThrow().evaluate(input));
+            assertEquals(win.score(), calculated.score().nativeScore());
+            var ledger = game.result().ledger().stream().filter(entry -> entry.recipient() == seat).toList();
+            var deltas = SichuanSettlement.points(ledger);
+            assertEquals(java.util.stream.IntStream.range(0, 4).mapToObj(wind -> deltas.get((dealer + wind) % 4).longValue()).toList(),
+                calculated.score().deltas());
+        }
         var session = session(game);
         var view = session.view(id(0));
         for (int seat = 0; seat < 4; seat++)

@@ -2,6 +2,8 @@ package top.skyeyefast.mchjong.client;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import top.skyeyefast.mchjong.engine.CalculatorImports;
+import top.skyeyefast.mchjong.engine.CalculatorInput;
 import top.skyeyefast.mchjong.engine.TableRoomView;
 import top.skyeyefast.mchjong.engine.TableSession;
 
@@ -25,6 +27,19 @@ final class ChineseResultsScreen extends TableResultsScreen {
     @Override protected boolean resultCleared() {
         var state = definition.snapshot(table());
         return state != null && state.controls() != null && !state.controls().ended();
+    }
+
+    @Override protected java.util.List<CalculatorInput> calculatorInputs() {
+        var state = definition.snapshot(table());
+        if (state == null) return java.util.List.of();
+        return switch (state.controls()) {
+            case McrTableControls controls -> CalculatorImports.fromLive(controls.view().game());
+            case SichuanTableControls controls -> CalculatorImports.fromLive(controls.view().game());
+            case TaiwanTableControls controls -> CalculatorImports.fromLive(controls.view().game());
+            case HongKongTableControls controls -> CalculatorImports.fromLive(controls.view().game());
+            case ZungJungTableControls controls -> CalculatorImports.fromLive(controls.view().game());
+            case null, default -> java.util.List.of();
+        };
     }
 
     @Override protected Presentation snapshot() {

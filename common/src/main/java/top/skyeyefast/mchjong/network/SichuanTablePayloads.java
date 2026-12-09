@@ -54,14 +54,14 @@ public final class SichuanTablePayloads implements TablePayloadVariants.Variant 
         writeBaseRules(buffer, ((Rules) proposal).baseRules());
     }
 
-    private static SichuanRules readBaseRules(RegistryFriendlyByteBuf buffer) {
+    static SichuanRules readBaseRules(RegistryFriendlyByteBuf buffer) {
         return new SichuanRules(buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(),
             buffer.readVarInt(), buffer.readVarInt(), TablePayloadCodecs.readBoolean(buffer), TablePayloadCodecs.readBoolean(buffer),
             buffer.readVarInt(), TablePayloadCodecs.readBoolean(buffer), TablePayloadCodecs.readBoolean(buffer),
             TablePayloadCodecs.readBoolean(buffer), TablePayloadCodecs.readBoolean(buffer));
     }
 
-    private static void writeBaseRules(RegistryFriendlyByteBuf buffer, SichuanRules rules) {
+    static void writeBaseRules(RegistryFriendlyByteBuf buffer, SichuanRules rules) {
         buffer.writeVarInt(rules.fanCap()); buffer.writeVarInt(rules.selfDrawBonus());
         buffer.writeVarInt(rules.concealedKongPayment()); buffer.writeVarInt(rules.discardKongPayment());
         buffer.writeVarInt(rules.addedKongPayment()); buffer.writeVarInt(rules.activeFlowerPigPenalty());

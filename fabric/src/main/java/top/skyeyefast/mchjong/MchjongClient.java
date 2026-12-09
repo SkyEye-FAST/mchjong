@@ -11,6 +11,7 @@ import top.skyeyefast.mchjong.client.SeatRenderer;
 import top.skyeyefast.mchjong.client.ClientVariantModule;
 import top.skyeyefast.mchjong.client.ClientBotAdvice;
 import top.skyeyefast.mchjong.network.BotAdviceReply;
+import top.skyeyefast.mchjong.network.CalculatorOpenPayload;
 import top.skyeyefast.mchjong.network.BotAdviceRequest;
 import top.skyeyefast.mchjong.network.RiichiViewPayload;
 import top.skyeyefast.mchjong.network.TablePayloadVariants;
@@ -69,6 +70,8 @@ public final class MchjongClient implements ClientModInitializer {
             (payload, context) -> context.client().execute(() -> ClientBotAdvice.receive(payload)));
         ClientPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.YakuSetsPayload.TYPE,
             (payload, context) -> context.client().execute(() -> top.skyeyefast.mchjong.client.ClientYakuSets.receive(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(CalculatorOpenPayload.TYPE,
+            (payload, context) -> context.client().execute(() -> top.skyeyefast.mchjong.client.CalculatorScreen.open(payload.context())));
         ClientPlayNetworking.registerGlobalReceiver(TableViewPayload.TYPE,
             (payload, context) -> context.client().execute(() -> TablePayloadVariants.receive(payload)));
         ClientPlayNetworking.registerGlobalReceiver(VariantListPayload.TYPE,

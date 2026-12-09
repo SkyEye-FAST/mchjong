@@ -49,6 +49,8 @@ public record TaiwanView(long revision, long decision, TaiwanGameState.Rules rul
         if (recipient >= 0) for (var action : actions) if (!seats.get(recipient).concealed().containsAll(action.tiles()))
             throw new IllegalArgumentException("Action tiles do not belong to recipient");
         if (result != null) {
+            if (result.winFacts() != null && !Objects.equals(result.winner(), recipient))
+                throw new IllegalArgumentException("Win facts must belong to the recipient");
             var awards = new java.util.ArrayList<>(result.awards());
             if (result.flowerAward() != null) awards.add(result.flowerAward());
             if (awards.stream().map(TaiwanHandAnalyzer.Award::id).distinct().count() != awards.size())
@@ -94,10 +96,14 @@ public record TaiwanView(long revision, long decision, TaiwanGameState.Rules rul
     public record Focus(int seat, int tile, boolean addedKong) {
         public Focus { if (seat < 0 || seat > 3 || tile < 0 || tile >= 136) throw new IllegalArgumentException("Invalid Taiwan focus"); }
     }
-    /** Public awards/payments omit decomposition, winning placement and every private hand. */
+    public record WinFacts(int tile, TaiwanWinContext.Method method, TaiwanWinContext.DrawOrigin drawOrigin,
+                           boolean lastTile, TaiwanWinContext.Opening opening, TaiwanHandAnalyzer.FlowerEvent flowerEvent) {}
+
+    /** The winner's own view includes the winning tile and scoring context. */
     public record Result(Integer winner, Integer supplier, List<TaiwanHandAnalyzer.Award> awards,
                          TaiwanHandAnalyzer.Award flowerAward, int rawTai, int tai,
-                         List<TaiwanSettlement.Transfer> transfers, List<Long> deltas, int nextDealer, int nextContinuation) {
+                         List<TaiwanSettlement.Transfer> transfers, List<Long> deltas, int nextDealer, int nextContinuation,
+                         WinFacts winFacts) {
         public Result {
             awards = List.copyOf(awards); transfers = List.copyOf(transfers); deltas = List.copyOf(deltas);
             if (winner != null && (winner < 0 || winner > 3) || supplier != null && (supplier < 0 || supplier > 3 || supplier.equals(winner))
@@ -105,12 +111,13 @@ public record TaiwanView(long revision, long decision, TaiwanGameState.Rules rul
                 || rawTai < 0 || tai < 0 || tai > rawTai || nextDealer < 0 || nextDealer > 3 || nextContinuation < 0 || nextContinuation > 1_000_001)
                 throw new IllegalArgumentException("Invalid Taiwan result view");
         }
-        public static Result of(TaiwanSettlement r) {
+        static Result of(TaiwanSettlement r, WinFacts winFacts) {
             if (r == null) return null;
             var score = r.getScore(); var flower = r.getFlowerScore();
             return new Result(r.getWinner(),r.getSupplier(),score == null ? List.of() : score.getAwards(),flower == null ? null : flower.getAward(),
                 flower != null ? flower.getRawTai() : score == null ? 0 : score.getRawTai(),
-                flower != null ? flower.getTai() : score == null ? 0 : score.getTai(),r.getTransfers(),r.getDeltas(),r.getNextDealer(),r.getNextContinuation());
+                flower != null ? flower.getTai() : score == null ? 0 : score.getTai(),r.getTransfers(),r.getDeltas(),r.getNextDealer(),
+                r.getNextContinuation(),winFacts);
         }
     }
 }

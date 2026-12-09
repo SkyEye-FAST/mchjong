@@ -9,7 +9,7 @@ final class ForgeNetworking {
     private ForgeNetworking() {}
 
     static void register() {
-        var channel = ChannelBuilder.named("mchjong:play").networkProtocolVersion(27)
+        var channel = ChannelBuilder.named("mchjong:play").networkProtocolVersion(28)
             .payloadChannel().protocol(NetworkProtocol.PLAY)
             .serverbound()
             .addMain(PresetRequestPayload.TYPE, PresetRequestPayload.CODEC, (payload, context) -> {
@@ -70,6 +70,8 @@ final class ForgeNetworking {
                 if (context.getSender() != null) TableNetworking.receive(context.getSender(), payload);
             })
             .clientbound()
+            .addMain(CalculatorOpenPayload.TYPE, CalculatorOpenPayload.CODEC,
+                (payload, context) -> top.skyeyefast.mchjong.client.CalculatorScreen.open(payload.context()))
             .addMain(BotAdviceReply.TYPE, BotAdviceReply.CODEC,
                 (payload, context) -> top.skyeyefast.mchjong.client.ClientBotAdvice.receive(payload))
             .addMain(VariantListPayload.TYPE, VariantListPayload.CODEC,

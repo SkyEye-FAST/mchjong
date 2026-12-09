@@ -103,6 +103,21 @@ final class SichuanTableAdapter {
         return label;
     }
 
+    static List<Row> rows(SichuanRules rules, SichuanSettlement.Score score) {
+        var rows = new ArrayList<Row>();
+        if (score.patterns().isEmpty()) rows.add(new Row(Component.translatable("sichuan.mchjong.fan.basic"), Component.empty(), null));
+        for (var f : score.patterns().stream().distinct().toList()) {
+            long count = score.patterns().stream().filter(other -> other == f).count();
+            String key = f == SichuanSettlement.Fan.ROOT && !rules.separateKongFan() ? "root_with_kong" : f.name().toLowerCase(Locale.ROOT);
+            rows.add(new Row(Component.translatable("sichuan.mchjong.fan." + key), Component.literal("×" + count), null));
+        }
+        return List.copyOf(rows);
+    }
+
+    static Component total(SichuanSettlement.Score score) {
+        return Component.translatable("sichuan.mchjong.fan_value", score.fan(), score.value());
+    }
+
     static TableResultState result(SichuanRules rules, SichuanSettlement.Result result, List<SichuanView.Seat> players,
                                    List<Integer> scores, int viewer, int dealer, List<TableParticipant> participants) {
         var seats = IntStream.range(0, 4).mapToObj(i -> {
@@ -112,18 +127,9 @@ final class SichuanTableAdapter {
                 result.exhaustive() ? Component.translatable("sichuan.mchjong.draw." + result.drawStatus().get(i).name().toLowerCase(Locale.ROOT))
                     : status(s), MahjongVariant.SICHUAN);
         }).toList();
-        var wins = result.wins().stream().map(w -> {
-            var rows = new ArrayList<Row>();
-            if (w.score().patterns().isEmpty()) rows.add(new Row(Component.translatable("sichuan.mchjong.fan.basic"), Component.empty(), null));
-            for (var f : w.score().patterns().stream().distinct().toList()) {
-                long count = w.score().patterns().stream().filter(other -> other == f).count();
-                String key = f == SichuanSettlement.Fan.ROOT && !rules.separateKongFan() ? "root_with_kong" : f.name().toLowerCase(Locale.ROOT);
-                rows.add(new Row(Component.translatable("sichuan.mchjong.fan." + key), Component.literal("×" + count), null));
-            }
-            return new Win(w.seat(), w.tile(), Component.translatable(w.selfDraw() ? "sichuan.mchjong.self_draw" : w.robbingKong()
+        var wins = result.wins().stream().map(w -> new Win(w.seat(), w.tile(), Component.translatable(w.selfDraw() ? "sichuan.mchjong.self_draw" : w.robbingKong()
                 ? "sichuan.mchjong.robbing_kong" : "sichuan.mchjong.discard_win").append("  ").append(seats.get(w.supplier()).name()),
-                Component.translatable("sichuan.mchjong.fan_value", w.score().fan(), w.score().value()), List.copyOf(rows), Component.empty(), null, List.of(), List.of());
-        }).toList();
+                total(w.score()), rows(rules, w.score()), Component.empty(), null, List.of(), List.of())).toList();
         var payments = result.ledger().stream().<Component>map(entry -> {
             Component text = CountedText.of("sichuan.mchjong.payment_row", 4, entry.id() + 1,
                 Component.translatable("sichuan.mchjong.payment." + entry.type().name().toLowerCase(Locale.ROOT)), participants.get(entry.payer()).name(),

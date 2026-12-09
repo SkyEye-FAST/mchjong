@@ -19,6 +19,45 @@ class GameLifecycleTest {
         return started(rules, seed, false);
     }
 
+    @Test void calculatorReproducesRiichiSettlementAndReplay() {
+        var session = new RiichiSession(new UUID(75, 76), RiichiPreset.MAHJONG_SOUL_4, 75);
+        for (int seat = 0; seat < 4; seat++) assertTrue(session.join(new UUID(75, seat), "Player " + seat, seat));
+        assertTrue(session.queueRig(RiichiRig.RIICHI_TSUMO));
+        startPositioned(session);
+        var game = session.game();
+        int winner = session.host();
+        for (int i = 0; i < 20 && game.wins.isEmpty(); i++) {
+            if (game.phase() == RiichiGame.Phase.REACTION) {
+                for (int seat = 0; seat < 4 && game.phase() == RiichiGame.Phase.REACTION; seat++) {
+                    var actions = game.actions(seat);
+                    int pass = actions.indexOf(new RiichiAction(RiichiAction.Type.PASS));
+                    if (pass >= 0) assertTrue(game.act(game.players[seat].member.id, game.decision(), pass));
+                }
+            } else {
+                int seat = game.turn;
+                var actions = game.actions(seat);
+                int index = actions.indexOf(new RiichiAction(RiichiAction.Type.DISCARD, game.players[seat].drawn));
+                if (seat == winner) {
+                    var preferred = actions.stream().filter(action -> action.type() == RiichiAction.Type.TSUMO
+                        || action.type() == RiichiAction.Type.RIICHI && Tile.kind(action.tiles().getFirst()) == Tile.NORTH).findFirst();
+                    if (preferred.isPresent()) index = actions.indexOf(preferred.get());
+                }
+                assertTrue(game.act(game.players[seat].member.id, game.decision(), index));
+            }
+        }
+        var view = game.view(null);
+        var win = view.wins().getFirst();
+        assertEquals(winner, win.seat());
+        var live = CalculatorImports.fromLive(view).getFirst();
+        var replay = CalculatorImports.fromReplay(game.replay, 0).getFirst();
+        for (var input : List.of(live, replay)) {
+            var result = assertInstanceOf(CalculatorResult.Complete.class, HandCalculators.get(input.variant()).orElseThrow().evaluate(input));
+            assertEquals(win.score(), result.score().nativeScore());
+            assertEquals(java.util.stream.IntStream.range(0, 4).mapToObj(wind -> view.deltas().get((view.dealer() + wind) % 4).longValue()).toList(),
+                result.score().deltas());
+        }
+    }
+
     static RiichiGame started(RiichiPreset rules, long seed, boolean debugSeed) {
         RiichiSession session = new RiichiSession(new UUID(seed, seed + 1), rules, seed);
         if (debugSeed) {
