@@ -1,5 +1,3 @@
-import java.security.MessageDigest
-
 plugins {
     id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
@@ -14,32 +12,9 @@ repositories {
         url = 'https://maven.terraformersmc.com/releases/'
         content { includeGroup 'com.terraformersmc' }
     }
-    exclusiveContent {
-        forRepository {
-            ivy {
-                name = 'OrihimeSnapshots'
-                url = 'https://github.com/Sh1roCu/TouhouLittleMaid-Orihime/releases/download'
-                patternLayout { artifact '[revision]/touhoulittlemaid-fabric-[artifact].[ext]' }
-                metadataSources { artifact() }
-            }
-        }
-        filter { includeGroup 'cn.sh1rocu.snapshot' }
-    }
-    exclusiveContent {
-        forRepository { maven { url = 'https://raw.githubusercontent.com/Fuzss/modresources/main/maven/' } }
-        filter { includeGroup 'fuzs.forgeconfigapiport' }
-    }
 }
 
-def maidDependency = "cn.sh1rocu.snapshot:${orihime_version}:${orihime_snapshot}@jar"
-configurations { maidSnapshot }
-
-def withPatchouli = providers.gradleProperty('withPatchouli').getOrElse('false').toBoolean()
 dependencies {
-    compileOnly "vazkii.patchouli:patchouli-fabric:${patchouli_version}"
-    if (withPatchouli) {
-        localRuntime "vazkii.patchouli:patchouli-fabric:${patchouli_version}"
-    }
     compileOnly "com.terraformersmc:modmenu:${modmenu_version}"
     if (providers.gradleProperty('withModMenu').getOrElse('false').toBoolean()) {
         localRuntime "com.terraformersmc:modmenu:${modmenu_version}"
@@ -50,25 +25,6 @@ dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
-    compileOnly "mezz.jei:jei-${minecraft_version}-fabric-api:${jei_version}"
-    compileOnly "me.shedaniel:RoughlyEnoughItems-api-fabric:${rei_version}"
-    compileOnly "dev.architectury:architectury-fabric:${rei_architectury_version}"
-    compileOnly "me.shedaniel.cloth:basic-math:${rei_basic_math_version}"
-    compileOnly maidDependency
-    maidSnapshot maidDependency
-    if (providers.gradleProperty('withMaid').getOrElse('false').toBoolean()) {
-        runtimeOnly maidDependency
-        runtimeOnly "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${forge_config_api_port_version}"
-    }
-    if (providers.gradleProperty('recipeBrowser').getOrElse('none') == 'jei') {
-        // The published mod already contains the JEI libraries listed in its POM.
-        runtimeOnly("mezz.jei:jei-${minecraft_version}-fabric:${jei_version}") { transitive = false }
-        runtimeOnly "net.mezzdev.config:mezz_config-${minecraft_version}-fabric:${mezz_config_version}"
-    }
-    if (providers.gradleProperty('recipeBrowser').getOrElse('none') == 'rei') {
-        runtimeOnly "me.shedaniel:RoughlyEnoughItems-fabric:${rei_version}"
-        runtimeOnly "dev.architectury:architectury-fabric:${rei_architectury_version}"
-    }
     implementation project(path: ':bundle', configuration: 'embeddedEngine')
     compileOnly "org.jetbrains.kotlin:kotlin-stdlib:${kotlin_version}"
     include project(path: ':bundle', configuration: 'embeddedEngine')
@@ -119,10 +75,7 @@ processResources {
         minecraft_version: minecraft_version,
         java_version: java_version,
         fabric_loader_min_version: fabric_loader_min_version,
-        fabric_api_min_version: fabric_api_min_version,
-        jei_min_version: jei_min_version,
-        rei_min_version: rei_min_version,
-        orihime_min_version: orihime_min_version
+        fabric_api_min_version: fabric_api_min_version
     ]
     inputs.properties properties
     filesMatching('fabric.mod.json') { expand properties }
@@ -152,14 +105,10 @@ sourceSets {
         runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
     }
 }
-def recipeBrowser = providers.gradleProperty('recipeBrowser').getOrElse('none')
-if (!(recipeBrowser in ['none', 'jei', 'rei'])) throw new GradleException('recipeBrowser must be none, jei or rei')
 def smokeEvidence = layout.buildDirectory.dir('smoke/evidence')
 def smokeRun = layout.buildDirectory.dir('smoke/run')
 def previewOutput = layout.buildDirectory.dir('preview/screens')
 def previewRun = layout.buildDirectory.dir('preview/run')
-def handbookOutput = layout.buildDirectory.dir('handbook/evidence')
-def handbookRun = layout.buildDirectory.dir('handbook/run')
 loom {
     mods {
         mchjong { sourceSet sourceSets.main }
@@ -194,18 +143,6 @@ loom {
             property 'mchjong.preview.stay', providers.gradleProperty('previewStay').getOrElse('false')
             property 'java.io.tmpdir', previewRun.get().asFile.absolutePath
         }
-        handbookCheck {
-            client()
-            source sourceSets.smoke
-            runDir handbookRun.get().asFile.absolutePath
-            programArgs '--width', '960', '--height', '540'
-            property 'mchjong.handbook', 'true'
-            property 'mchjong.handbook.output', handbookOutput.get().asFile.absolutePath
-            property 'mchjong.handbook.entries', providers.gradleProperty('handbookEntries').getOrElse('all')
-            property 'mchjong.handbook.locales', providers.gradleProperty('handbookLocales').getOrElse('en_us,ja_jp,zh_cn,zh_tw')
-            property 'mchjong.handbook.screenshots', providers.gradleProperty('handbookScreenshots').getOrElse('false')
-            property 'java.io.tmpdir', handbookRun.get().asFile.absolutePath
-        }
     }
 }
 
@@ -214,19 +151,6 @@ tasks.named('runUiPreview') {
     doLast {
         if (!new File(previewOutput.get().asFile, 'DONE.txt').isFile()) {
             throw new GradleException("Interface preview failed; see ${previewRun.get().asFile}/logs/latest.log")
-        }
-    }
-}
-
-tasks.named('runHandbookCheck') {
-    doFirst {
-        if (!withPatchouli) throw new GradleException('Run the handbook check with -PwithPatchouli=true')
-        delete handbookOutput
-    }
-    doLast {
-        def report = handbookOutput.get().file('report.txt').asFile
-        if (!report.isFile() || report.withReader('UTF-8') { it.readLine() } != 'PASS') {
-            throw new GradleException("Handbook check failed; see ${report} and ${handbookRun.get().asFile}/logs/latest.log")
         }
     }
 }
@@ -240,16 +164,3 @@ tasks.named('runSmokeClient') {
         }
     }
 }
-
-tasks.register('verifyMaidSnapshot') {
-    inputs.files configurations.maidSnapshot
-    inputs.property 'sha256', orihime_sha256
-    doLast {
-        def digest = MessageDigest.getInstance('SHA-256').digest(configurations.maidSnapshot.singleFile.bytes)
-        if (digest.encodeHex().toString() != orihime_sha256)
-            throw new GradleException('The pinned Orihime snapshot checksum does not match')
-    }
-}
-tasks.named('compileJava') { dependsOn 'verifyMaidSnapshot' }
-
-apply from: rootProject.file('gradle/quilt-smoke.gradle')

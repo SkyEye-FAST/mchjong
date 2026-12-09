@@ -10,13 +10,6 @@ logoFile="assets/mchjong/icon.png"
 authors="SkyEye_FAST"
 description='''Playable, in-world mahjong tables with configurable rules.'''
 
-[[dependencies.mchjong]]
-modId="touhou_little_maid"
-type="optional"
-versionRange="[${touhou_little_maid_min_version},)"
-ordering="AFTER"
-side="BOTH"
-
 [[mixins]]
 config="mchjong.client.mixins.json"
 
@@ -33,24 +26,3 @@ type="required"
 versionRange="[${minecraft_version}]"
 ordering="NONE"
 side="BOTH"
-
-[[dependencies.mchjong]]
-modId="patchouli"
-type="optional"
-versionRange="[${patchouli_version},)"
-ordering="AFTER"
-side="BOTH"
-
-[[dependencies.mchjong]]
-modId="jei"
-type="optional"
-versionRange="[${jei_min_version},)"
-ordering="AFTER"
-side="CLIENT"
-
-[[dependencies.mchjong]]
-modId="roughlyenoughitems"
-type="optional"
-versionRange="[${rei_min_version},)"
-ordering="AFTER"
-side="CLIENT"

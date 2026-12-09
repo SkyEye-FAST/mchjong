@@ -23,25 +23,7 @@ ext.tileFaceResources = copySpec {
 }
 
 allprojects {
-    repositories {
-        exclusiveContent {
-            forRepository { maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven' } }
-            filter { includeGroup 'maven.modrinth' }
-        }
-        exclusiveContent {
-            forRepository { maven { name = 'JEI'; url = 'https://maven.blamejared.com/' } }
-            filter { includeGroup 'mezz.jei'; includeGroup 'net.mezzdev.config'; includeGroup 'vazkii.patchouli' }
-        }
-        exclusiveContent {
-            forRepository { maven { name = 'Shedaniel'; url = 'https://maven.shedaniel.me/' } }
-            filter {
-                includeGroup 'me.shedaniel'
-                includeGroup 'me.shedaniel.cloth'
-                includeGroup 'dev.architectury'
-            }
-        }
-        mavenCentral()
-    }
+    repositories { mavenCentral() }
 
     tasks.withType(JavaCompile).configureEach {
         options.encoding = 'UTF-8'

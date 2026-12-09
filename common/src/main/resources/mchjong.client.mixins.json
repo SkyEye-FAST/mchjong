@@ -6,9 +6,6 @@
   "client": [
     "GuiGraphicsExtractorAccessor",
     "HeldSupplyArmMixin",
-    "MaidBedrockHeadMixin",
-    "MaidFurnitureStateMixin",
-    "MaidGeckoHeadMixin",
     "SeatedEyePositionMixin",
     "SeatedLookMixin",
     "SupplyItemContextMixin",

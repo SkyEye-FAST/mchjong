@@ -11,9 +11,6 @@
   "icon": "assets/mchjong/icon.png",
   "environment": "*",
   "entrypoints": {
-    "little_maid_extension": [
-      "top.skyeyefast.mchjong.compat.maid.MaidExtension"
-    ],
     "main": [
       "top.skyeyefast.mchjong.Mchjong"
     ],
@@ -22,27 +19,13 @@
     ],
     "modmenu": [
       "top.skyeyefast.mchjong.compat.modmenu.MchjongModMenu"
-    ],
-    "jei_mod_plugin": [
-      "top.skyeyefast.mchjong.compat.jei.MahjongJeiPlugin"
-    ],
-    "rei_client": [
-      "top.skyeyefast.mchjong.compat.rei.MahjongReiPlugin"
-    ],
-    "rei_common": [
-      "top.skyeyefast.mchjong.compat.rei.MahjongReiCommonPlugin"
     ]
   },
   "mixins": [
-    "mchjong.client.mixins.json",
-    "mchjong.fabric.mixins.json"
+    "mchjong.client.mixins.json"
   ],
   "suggests": {
-    "modmenu": "*",
-    "patchouli": "*",
-    "jei": ">=${jei_min_version}",
-    "roughlyenoughitems": ">=${rei_min_version}",
-    "touhou_little_maid": ">=${orihime_min_version}"
+    "modmenu": "*"
   },
   "depends": {
     "fabricloader": ">=${fabric_loader_min_version}",

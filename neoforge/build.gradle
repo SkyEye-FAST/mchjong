@@ -8,17 +8,6 @@ version = rootProject.mod_version
 base.archivesName = "mchjong-neoforge-${minecraft_version}"
 repositories {
     exclusiveContent {
-        forRepository {
-            ivy {
-                name = 'TouhouLittleMaidSnapshots'
-                url = 'https://github.com/TouhouLittleMaid/TouhouLittleMaid-26.1/releases/download'
-                patternLayout { artifact '[revision]/touhoulittlemaid-[artifact]-snapshot.[ext]' }
-                metadataSources { artifact() }
-            }
-        }
-        filter { includeGroup 'touhoulittlemaid.snapshot' }
-    }
-    exclusiveContent {
         forRepository { maven { name = 'NeoForgedReleases'; url = 'https://maven.neoforged.net/releases' } }
         filter {
             includeModule 'net.neoforged', 'neoforge'
@@ -52,30 +41,8 @@ neoForge {
     }
 }
 
-def maidDependency = "touhoulittlemaid.snapshot:${touhou_little_maid_version}:${touhou_little_maid_snapshot}@jar"
-configurations { maidSnapshot }
 dependencies {
-    compileOnly "vazkii.patchouli:patchouli-neoforge:${patchouli_version}"
-    if (providers.gradleProperty('withPatchouli').getOrElse('false').toBoolean()) {
-        runtimeOnly "vazkii.patchouli:patchouli-neoforge:${patchouli_version}"
-    }
     compileOnly "com.electronwill.night-config:toml:${night_config_version}"
-    compileOnly maidDependency
-    maidSnapshot maidDependency
-    if (providers.gradleProperty('withMaid').getOrElse('false').toBoolean()) runtimeOnly maidDependency
-    compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
-    compileOnly "me.shedaniel:RoughlyEnoughItems-neoforge:${rei_version}"
-    compileOnly "dev.architectury:architectury-neoforge:${rei_architectury_version}"
-    compileOnly "me.shedaniel.cloth:basic-math:${rei_basic_math_version}"
-    if (providers.gradleProperty('recipeBrowser').getOrElse('none') == 'jei') {
-        // The published mod already contains the JEI libraries listed in its POM.
-        runtimeOnly("mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}") { transitive = false }
-        runtimeOnly "net.mezzdev.config:mezz_config-${minecraft_version}-neoforge:${mezz_config_version}"
-    }
-    if (providers.gradleProperty('recipeBrowser').getOrElse('none') == 'rei') {
-        runtimeOnly "me.shedaniel:RoughlyEnoughItems-neoforge:${rei_version}"
-        runtimeOnly "dev.architectury:architectury-neoforge:${rei_architectury_version}"
-    }
     implementation project(path: ':bundle', configuration: 'embeddedEngine')
     compileOnly "org.jetbrains.kotlin:kotlin-stdlib:${kotlin_version}"
     jarJar project(path: ':bundle', configuration: 'embeddedEngine')
@@ -99,26 +66,9 @@ processResources {
     def properties = [
         version: project.version,
         minecraft_version: rootProject.minecraft_version,
-        neo_loader_min_version: rootProject.neo_loader_min_version,
-        patchouli_version: rootProject.patchouli_version,
-        jei_min_version: rootProject.jei_min_version,
-        rei_min_version: rootProject.rei_min_version,
-        touhou_little_maid_min_version: rootProject.touhou_little_maid_min_version
+        neo_loader_min_version: rootProject.neo_loader_min_version
     ]
     inputs.properties properties
     filesMatching('META-INF/neoforge.mods.toml') { expand properties }
 }
 jar { from(rootProject.file('LICENSE')) }
-
-def recipeBrowser = providers.gradleProperty('recipeBrowser').getOrElse('none')
-if (!(recipeBrowser in ['none', 'jei', 'rei'])) throw new GradleException('recipeBrowser must be none, jei or rei')
-
-tasks.register('verifyMaidSnapshot') {
-    inputs.files configurations.maidSnapshot
-    inputs.property 'sha256', touhou_little_maid_sha256
-    doLast {
-        def digest = java.security.MessageDigest.getInstance('SHA-256').digest(configurations.maidSnapshot.singleFile.bytes).encodeHex().toString()
-        if (digest != touhou_little_maid_sha256) throw new GradleException('The pinned Touhou Little Maid snapshot checksum does not match')
-    }
-}
-tasks.named('compileJava') { dependsOn 'verifyMaidSnapshot' }
