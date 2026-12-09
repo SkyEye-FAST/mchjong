@@ -11,8 +11,26 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
-- Scale the immersive table's center console text to fit within the inner panel without overlapping side seat labels, position widget and HUD tooltips in screen coordinates over scaled table canvases, and tile material surface textures directly to remove atlas seams on buttons.
-- Make exact-change drawer payments atomic and prune unreceivable stacks before solving, keep 0.12.0 Sichuan exhaustive-draw replay compatibility, enforce the 8 MB session save limit per state rather than across archived replay histories, preserve colliding custom presets, isolate per-category preset hot reloads, enforce reader bundle limits on the server, guard rule template saves against discarding or merging entries, preserve shared, evicted and table-removal replays alongside deletion markers, scan all local native replays off the client thread with distinct Tenhou export filenames, accept long companion names in replay rosters, handle view and mouse shortcuts reliably across table and result screens, preserve manual MCR opening seeds, and fix integer-keyed `StrictJson` maps, null dropdown callbacks and Sichuan multi-winner voice attribution.
+- Scale the immersive table's center console text and side seat labels to fit inside the inner panel without overlapping.
+- Position widget and HUD tooltips in screen coordinates over scaled table, settlement and replay canvases.
+- Tile seamless material surface textures directly instead of through the GUI sprite atlas, removing vertical atlas seams on buttons.
+- Handle mouse-bound shortcuts on live tables, allow unconsumed clicks over Riichi mahjong widgets to trigger mouse shortcuts, and handle the view-toggle shortcut on settlement screens.
+- Guard dropdown menus without an unavailability callback so clicking a read-only entry does not crash the client.
+- Play the winning voice callout for every new winner in Sichuan mahjong when multiple players win on the same discard.
+- Verify full destination drawer capacity before moving point sticks or scoring cards in exact-change payments, and prune unreceivable source stacks before solving so valid combinations are not missed.
+- Keep playing back 0.12.0 Sichuan mahjong replays recorded under the older active-flower-pig exhaustive-draw ruling.
+- Truncate long companion names consistently when creating replay participants and validating saved rosters so matches with names longer than 128 characters can start and reload.
+- Persist the pending opening seed of a manual MCR hand across saves made before the dice are rolled.
+- Enforce the 8 MB table save limit per serialized session state instead of across queued replay histories.
+- Support numeric and boolean map keys when decoding with `StrictJson`.
+- Write replay indexes for all human participants before enforcing per-player retention, remove unreferenced replay archives when the last visible copy is deleted, and keep deletion markers intact when ongoing matches are evicted.
+- Journal pending completed replays to world storage when a table is removed, and flush replays immediately after Chinese-family table actions.
+- Scan all local native replay headers off the client thread and keep active scans running while filter dropdowns are open.
+- Export Tenhou replays to `.tenhou.json` files so exporting a locally opened native replay does not overwrite it.
+- Abort rule template saves and deletions when the saved template file is unreadable or would drop or merge entries, instead of overwriting the file.
+- Allow custom tile-back and riichi-stick preset archives to override built-in IDs added after 0.12.0, keeping custom labels, textures and stick models ahead of those built-ins without duplicating dropdown entries.
+- Retry transient preset archive read failures and isolate client hot reloads and directory monitors per preset category so an invalid archive does not interrupt unrelated voice playback.
+- Enforce the client's entry-count and uncompressed-size limits when building server preset bundles.
 
 ## [0.13.0] - 2026-12-08
 
