@@ -38,6 +38,7 @@ import top.skyeyefast.mchjong.stats.StatisticsServer;
 public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     private static final Logger LOGGER = LoggerFactory.getLogger("mchjong");
     private static final SecureRandom SEEDS = new SecureRandom();
+    private static final String[] SEAT_WINDS = {"east", "south", "west", "north"};
     private static final java.util.Set<MahjongTableBlockEntity> TABLES = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
     private record SentView(Object connection, long revision, WorldSettings.Policy policy, BotServiceState botState) {}
     private static java.lang.ref.WeakReference<net.minecraft.server.MinecraftServer> cachedPlayersServer = new java.lang.ref.WeakReference<>(null);
@@ -78,10 +79,15 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     private final java.util.Map<UUID, Integer> hintedSeats = new java.util.HashMap<>();
     private final java.util.Map<UUID, Integer> seatHintEnds = new java.util.HashMap<>();
 
+    private final AABB seatSearchBounds;
+
     public TableEquipment equipment() { return equipment; }
     public boolean automatic() { return getBlockState().is(MahjongContent.AUTO_TABLE); }
 
-    public MahjongTableBlockEntity(BlockPos pos, BlockState state) { super(MahjongContent.TABLE_ENTITY, pos, state); }
+    public MahjongTableBlockEntity(BlockPos pos, BlockState state) {
+        super(MahjongContent.TABLE_ENTITY, pos, state);
+        this.seatSearchBounds = new AABB(pos).inflate(4);
+    }
 
     @Override public void setLevel(Level level) {
         super.setLevel(level);
@@ -108,7 +114,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     Component debugStools() {
         Component[] names = new Component[4];
         java.util.Arrays.fill(names, Component.translatable("message.mchjong.debug_empty_stool"));
-        for (var mount : level.getEntitiesOfClass(SeatEntity.class, new AABB(worldPosition).inflate(4))) {
+        for (var mount : level.getEntitiesOfClass(SeatEntity.class, seatSearchBounds)) {
             if (mount.tablePos().equals(worldPosition) && mount.getFirstPassenger() instanceof net.minecraft.world.entity.LivingEntity rider
                 && rider.isAlive()) names[mount.seat()] = rider.getDisplayName();
         }
@@ -324,9 +330,10 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         TableSession session = host.session();
         if (seatsSyncedOnce && session.lobby() && !hasOccupant(session)) return;
         seatsSyncedOnce = true;
-        var mounted = new java.util.HashMap<UUID, Integer>();
         var connected = connectedPlayers(((ServerLevel) level).getServer());
-        for (SeatEntity seat : level.getEntitiesOfClass(SeatEntity.class, new AABB(worldPosition).inflate(4))) {
+        var seatEntities = level.getEntitiesOfClass(SeatEntity.class, seatSearchBounds);
+        java.util.Map<UUID, Integer> mounted = null;
+        for (SeatEntity seat : seatEntities) {
             if (seat.tablePos().equals(worldPosition) && !seat.isRemoved()
                 && seat.getFirstPassenger() instanceof net.minecraft.world.entity.TamableAnimal companion) {
                 int assigned = session.entityBot(companion.getUUID()) ? session.seatOf(companion.getUUID()) : -1;
@@ -340,6 +347,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
                         seat.initialize(worldPosition, assigned, companion.getUUID());
                         companion.setYRot(TableGeometry.yaw(assigned));
                     }
+                    if (mounted == null) mounted = java.util.HashMap.newHashMap(seatEntities.size());
                     mounted.put(companion.getUUID(), assigned);
                 }
                 continue;
@@ -354,13 +362,15 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
                 if (assigned >= 0) {
                     BlockPos destination = TableGeometry.stool(worldPosition, assigned);
                     player.sendSystemMessage(Component.translatable("message.mchjong.assigned_seat",
-                        Component.translatable("wind.mchjong." + new String[]{"east", "south", "west", "north"}[assigned]),
+                        Component.translatable("wind.mchjong." + SEAT_WINDS[assigned]),
                         destination.getX(), destination.getY(), destination.getZ()));
                 }
-            } else if (level.getBlockState(TableGeometry.stool(worldPosition, seat.seat())).is(MahjongContent.STOOL))
+            } else if (level.getBlockState(TableGeometry.stool(worldPosition, seat.seat())).is(MahjongContent.STOOL)) {
+                if (mounted == null) mounted = java.util.HashMap.newHashMap(seatEntities.size());
                 mounted.put(player.getUUID(), seat.seat());
+            }
         }
-        session.synchronizeSeats(mounted, connected);
+        session.synchronizeSeats(mounted == null ? java.util.Map.of() : mounted, connected);
     }
 
     /** Recipient-only, short-lived cue at the actual furniture; never moves or mounts a player. */
