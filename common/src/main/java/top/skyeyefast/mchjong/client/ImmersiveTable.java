@@ -1,22 +1,15 @@
 package top.skyeyefast.mchjong.client;
 
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.pipeline.CompareOp;
-import com.mojang.renderpearl.api.pipeline.DepthStencilState;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.PriorityQueue;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.pipeline.RenderPipelines;
-import net.minecraft.client.renderer.pipeline.variant.GuiRenderPipelineVariant;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2f;
@@ -25,17 +18,11 @@ import top.skyeyefast.mchjong.item.TileMaterial;
 import top.skyeyefast.mchjong.mixin.GuiGraphicsExtractorAccessor;
 
 
-/** Rule-independent tile solids, materials and depth painting through TableProjection. */
+/** Rule-independent tile solids, materials and visibility-ordered painting through TableProjection. */
 final class ImmersiveTable {
-    private static final GuiPipeline GUI_DEPTH = GuiPipeline.of(() -> RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
-        .withLocation(Identifier.fromNamespaceAndPath("mchjong", "gui_tile_depth"))
-        .withBindGroupLayout(BindGroupLayouts.PROJECTION)
-        .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
-        .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
-        .withVertexShader("core/position_tex_color").withFragmentShader("core/position_tex_color")
-        .withColorTargetState(GuiRenderPipelineVariant.TEXTURED.colorTargetState())
-        .withPrimitiveTopology(PrimitiveTopology.QUADS).withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
-        .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, true)).build());
+    private static final double CAMERA_Z = 1500 * .694;
+    private static final double CAMERA_H = 1500 * .72;
+    private static final double ORDER_EPSILON = 1e-4;
     private final TileDimensions dimensions;
     private final double ratio;
     ImmersiveTable(TileDimensions dimensions) { this.dimensions = dimensions; ratio = dimensions.ratio(); }
@@ -53,22 +40,28 @@ final class ImmersiveTable {
             for (var v : vertices) sum += .694 * v.z() + .72 * v.h();
             return sum / 4;
         }
+        double cameraDepth() {
+            double x = 0, z = 0, h = 0;
+            for (var v : vertices) { x += v.x(); z += v.z(); h += v.h(); }
+            double dx = x / 4, dz = z / 4 - CAMERA_Z, dh = h / 4 - CAMERA_H;
+            return -(dx * dx + dz * dz + dh * dh);
+        }
     }
     private record ProjectedFace(GuiPipeline pipeline, TextureSetup textureSetup, Matrix3x2f pose,
-                                 TableProjection.Point[] points, float[] depths, float u0, float v0, float u1, float v1,
+                                 TableProjection.Point[] points, float u0, float v0, float u1, float v1,
                                  int color, ScreenRectangle bounds) implements GuiElementRenderState {
         @Override public void buildVertices(VertexConsumer out) {
             for (int i = 3; i >= 0; i--) {
                 var p = points[i];
                 out.addVertex(pose.m00() * p.x() + pose.m10() * p.y() + pose.m20(),
-                    pose.m01() * p.x() + pose.m11() * p.y() + pose.m21(), depths[i])
+                    pose.m01() * p.x() + pose.m11() * p.y() + pose.m21(), 0)
                     .setUv(i == 0 || i == 3 ? u0 : u1, i < 2 ? v0 : v1)
                     .setColor(color);
             }
         }
         @Override public ScreenRectangle scissorArea() { return null; }
     }
-    private final List<Face> faces = new ArrayList<>();
+    final List<Face> faces = new ArrayList<>();
 
     private TileFacePreset preset;
     private java.util.function.IntUnaryOperator artworkIndex;
@@ -107,42 +100,143 @@ final class ImmersiveTable {
     }
 
     void paint(GuiGraphicsExtractor graphics) {
-        paint(graphics, v -> TableProjection.project(v.x(), v.z(), v.h()), Face::depth, depthTest);
+        paint(graphics, v -> TableProjection.project(v.x(), v.z(), v.h()), Face::cameraDepth, depthTest, true);
     }
 
     void paint(GuiGraphicsExtractor graphics, java.util.function.Function<Vertex, TableProjection.Point> projection,
-                       java.util.function.ToDoubleFunction<Face> depth, boolean useDepth) {
-        faces.sort(Comparator.comparingInt((Face face) -> face.contact() ? 0 : 1).thenComparingDouble(depth));
-        for (var face : faces) {
-            var points = new TableProjection.Point[4];
-            var depths = new float[4];
-            float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
-            for (int i = 0; i < 4; i++) {
-                points[i] = projection.apply(face.vertices()[i]);
-                if (useDepth) {
-                    depths[i] = guiDepth(face.vertices()[i]);
-                }
-                minX = Math.min(minX, points[i].x()); minY = Math.min(minY, points[i].y());
-                maxX = Math.max(maxX, points[i].x()); maxY = Math.max(maxY, points[i].y());
-            }
-            var texture = Minecraft.getInstance().getTextureManager().getTexture(face.texture());
+               java.util.function.ToDoubleFunction<Face> depth, boolean useDepth) {
+        paint(graphics, projection, depth, useDepth, false);
+    }
+
+    private void paint(GuiGraphicsExtractor graphics, java.util.function.Function<Vertex, TableProjection.Point> projection,
+                       java.util.function.ToDoubleFunction<Face> depth, boolean useDepth, boolean perspectiveX) {
+        // Minecraft 26.4 renders GUI passes into COLOR_ONLY targets without a depth attachment, so opaque solids must
+        // cull back-facing quads and resolve visibility order on the CPU before submission.
+        var ordered = orderFaces(faces, projection, depth, useDepth, perspectiveX);
+        var textures = Minecraft.getInstance().getTextureManager();
+        var renderState = ((GuiGraphicsExtractorAccessor) (Object) graphics).mchjong$guiRenderState();
+        for (var entry : ordered) {
+            var face = entry.face();
+            var texture = textures.getTexture(face.texture());
             var setup = TextureSetup.singleTexture(texture.textureView(), texture.sampler());
             var pose = new Matrix3x2f(graphics.pose());
-            int left = (int) Math.floor(minX), top = (int) Math.floor(minY);
-            var bounds = new ScreenRectangle(left, top, Math.max(1, (int) Math.ceil(maxX) - left),
-                Math.max(1, (int) Math.ceil(maxY) - top)).transformMaxBounds(pose);
-            ((GuiGraphicsExtractorAccessor) (Object) graphics).mchjong$guiRenderState().addGuiElement(
-                new ProjectedFace(useDepth ? GUI_DEPTH : GuiPipeline.TEXTURED, setup, pose, points, depths, face.u0(), face.v0(),
-                    face.u1(), face.v1(), face.color(), bounds));
+            int left = (int) Math.floor(entry.minX()), top = (int) Math.floor(entry.minY());
+            var bounds = new ScreenRectangle(left, top, Math.max(1, (int) Math.ceil(entry.maxX()) - left),
+                Math.max(1, (int) Math.ceil(entry.maxY()) - top)).transformMaxBounds(pose);
+            renderState.addGuiElement(new ProjectedFace(GuiPipeline.TEXTURED, setup, pose, entry.points(),
+                face.u0(), face.v0(), face.u1(), face.v1(), face.color(), bounds));
         }
-        if (!faces.isEmpty()) graphics.nextStratum();
+        if (!ordered.isEmpty()) graphics.nextStratum();
         faces.clear();
     }
 
-    static float guiDepth(Vertex vertex) {
-        // The GUI model starts at the far plane (-11000); positive Z stays inside its clip range.
-        // Reciprocal camera distance preserves the same near-to-far ordering as the table projection.
-        return (float) (100 * TableProjection.scale(vertex.z(), vertex.h()));
+    record OrderedFace(Face face, TableProjection.Point[] points, float minX, float minY, float maxX, float maxY,
+                       double minVx, double maxVx, double minVz, double maxVz, double minVh, double maxVh,
+                       double tieDepth, int index) {}
+
+    static List<OrderedFace> orderFaces(List<Face> source,
+                                        java.util.function.Function<Vertex, TableProjection.Point> projection,
+                                        java.util.function.ToDoubleFunction<Face> depth,
+                                        boolean cullBackfaces, boolean perspectiveX) {
+        if (source.isEmpty()) return List.of();
+        var contacts = new ArrayList<OrderedFace>();
+        var solids = new ArrayList<OrderedFace>(source.size());
+        for (int index = 0; index < source.size(); index++) {
+            var face = source.get(index);
+            var points = new TableProjection.Point[4];
+            float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+            double minVx = Double.POSITIVE_INFINITY, maxVx = Double.NEGATIVE_INFINITY;
+            double minVz = Double.POSITIVE_INFINITY, maxVz = Double.NEGATIVE_INFINITY;
+            double minVh = Double.POSITIVE_INFINITY, maxVh = Double.NEGATIVE_INFINITY;
+            for (int i = 0; i < 4; i++) {
+                var v = face.vertices()[i];
+                var p = projection.apply(v);
+                points[i] = p;
+                minX = Math.min(minX, p.x()); minY = Math.min(minY, p.y());
+                maxX = Math.max(maxX, p.x()); maxY = Math.max(maxY, p.y());
+                minVx = Math.min(minVx, v.x()); maxVx = Math.max(maxVx, v.x());
+                minVz = Math.min(minVz, v.z()); maxVz = Math.max(maxVz, v.z());
+                minVh = Math.min(minVh, v.h()); maxVh = Math.max(maxVh, v.h());
+            }
+            if (cullBackfaces && !face.contact() && !frontFacing(points)) continue;
+            var entry = new OrderedFace(face, points, minX, minY, maxX, maxY,
+                minVx, maxVx, minVz, maxVz, minVh, maxVh, depth.applyAsDouble(face), index);
+            if (face.contact()) contacts.add(entry);
+            else solids.add(entry);
+        }
+        var tieOrder = Comparator.comparingDouble(OrderedFace::tieDepth).thenComparingInt(OrderedFace::index);
+        contacts.sort(tieOrder);
+        if (solids.size() <= 1 || (!perspectiveX && !cullBackfaces)) {
+            solids.sort(tieOrder);
+            contacts.addAll(solids);
+            return contacts;
+        }
+        int n = solids.size();
+        @SuppressWarnings("unchecked")
+        List<Integer>[] after = new List[n];
+        int[] indegree = new int[n];
+        for (int i = 0; i < n; i++) {
+            var a = solids.get(i);
+            for (int j = i + 1; j < n; j++) {
+                var b = solids.get(j);
+                if (a.maxX() <= b.minX() || b.maxX() <= a.minX()
+                    || a.maxY() <= b.minY() || b.maxY() <= a.minY()) continue;
+                boolean aBehindB = isBehind(a, b, perspectiveX);
+                boolean bBehindA = isBehind(b, a, perspectiveX);
+                if (aBehindB && !bBehindA) {
+                    if (after[i] == null) after[i] = new ArrayList<>(4);
+                    after[i].add(j);
+                    indegree[j]++;
+                } else if (bBehindA && !aBehindB) {
+                    if (after[j] == null) after[j] = new ArrayList<>(4);
+                    after[j].add(i);
+                    indegree[i]++;
+                }
+            }
+        }
+        var ready = new PriorityQueue<Integer>((i, j) -> tieOrder.compare(solids.get(i), solids.get(j)));
+        for (int i = 0; i < n; i++) if (indegree[i] == 0) ready.add(i);
+        var result = new ArrayList<OrderedFace>(contacts.size() + n);
+        result.addAll(contacts);
+        boolean[] emitted = new boolean[n];
+        while (!ready.isEmpty()) {
+            int current = ready.poll();
+            emitted[current] = true;
+            result.add(solids.get(current));
+            var next = after[current];
+            if (next != null) {
+                for (int neighbor : next) if (--indegree[neighbor] == 0) ready.add(neighbor);
+            }
+        }
+        if (result.size() < contacts.size() + n) {
+            var remaining = new ArrayList<OrderedFace>();
+            for (int i = 0; i < n; i++) if (!emitted[i]) remaining.add(solids.get(i));
+            remaining.sort(tieOrder);
+            result.addAll(remaining);
+        }
+        return result;
+    }
+
+    static boolean frontFacing(TableProjection.Point[] points) {
+        double area = 0;
+        for (int i = 0; i < 4; i++) {
+            var a = points[i];
+            var b = points[(i + 1) & 3];
+            area += (double) a.x() * b.y() - (double) b.x() * a.y();
+        }
+        return area > 0;
+    }
+
+    private static boolean isBehind(OrderedFace a, OrderedFace b, boolean perspectiveX) {
+        if (a.maxVz() <= b.minVz() + ORDER_EPSILON && a.minVz() < b.maxVz() - ORDER_EPSILON) return true;
+        if (a.maxVh() <= b.minVh() + ORDER_EPSILON && a.minVh() < b.maxVh() - ORDER_EPSILON) return true;
+        if (perspectiveX) {
+            if (a.maxVx() <= b.minVx() + ORDER_EPSILON && a.minVx() < b.maxVx() - ORDER_EPSILON
+                && b.minVx() <= ORDER_EPSILON) return true;
+            if (a.minVx() >= b.maxVx() - ORDER_EPSILON && a.maxVx() > b.minVx() + ORDER_EPSILON
+                && b.maxVx() >= -ORDER_EPSILON) return true;
+        }
+        return false;
     }
 
     void tile(int tile, int side, double x, double z, double width, boolean back, boolean sideways, boolean dim, double h) {
