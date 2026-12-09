@@ -1,5 +1,6 @@
 package top.skyeyefast.mchjong.smoke;
 
+import java.util.function.Function;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -8,7 +9,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.Function;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
@@ -30,7 +30,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import top.skyeyefast.mchjong.client.RiichiAudio;
@@ -126,8 +125,8 @@ public final class UiPreview implements ClientModInitializer {
             }
             switch (stage) {
                 case TITLE -> {
-                    if (client.screen instanceof AccessibilityOnboardingScreen onboarding) onboarding.onClose();
-                    else if (client.screen instanceof TitleScreen) {
+                    if (client.gui.screen() instanceof AccessibilityOnboardingScreen onboarding) onboarding.onClose();
+                    else if (client.gui.screen() instanceof TitleScreen) {
                         Files.createDirectories(output);
                         if (!client.options.languageCode.equals(language)) {
                             client.getLanguageManager().setSelected(language);
@@ -189,9 +188,9 @@ public final class UiPreview implements ClientModInitializer {
                 }
                 case SCREENS_READY -> {
                     var target = screenCaptures.get(screenIndex);
-                    if (!target.matches(client.screen)) {
+                    if (!target.matches(client.gui.screen())) {
                         if (ticks - openedAt > 200) throw new IllegalStateException("Expected " + target.type()
-                            + " for " + target.name() + ", found " + client.screen);
+                            + " for " + target.name() + ", found " + client.gui.screen());
                         return;
                     }
                     if (target.name() == null) {
@@ -201,18 +200,18 @@ public final class UiPreview implements ClientModInitializer {
                     }
                     resize(client, sizes.get(size));
                     target.afterResize().run();
-                    openedScreen = client.screen;
+                    openedScreen = client.gui.screen();
                     wait = 12;
                     stage = Stage.SCREENS_CAPTURE;
                 }
                 case SCREENS_CAPTURE -> {
                     var target = screenCaptures.get(screenIndex);
-                    if (client.screen != openedScreen) throw new IllegalStateException(target.name() + " closed before capture");
+                    if (client.gui.screen() != openedScreen) throw new IllegalStateException(target.name() + " closed before capture");
                     save(client, "screens-" + target.name() + "-" + variantPrefix() + guiSize(client) + ".png");
                     if (++size < sizes.size()) {
                         resize(client, sizes.get(size));
                         target.afterResize().run();
-                        openedScreen = client.screen;
+                        openedScreen = client.gui.screen();
                         wait = 12;
                     } else {
                         size = 0;
@@ -287,7 +286,7 @@ public final class UiPreview implements ClientModInitializer {
                     if (!replayMatch.isDone()) return;
                     var match = replayMatch.join();
                     if (match == null) { replayMatch = client.getSingleplayerServer().submit(() -> newestReplay(client.getSingleplayerServer(), client.player.getUUID())); return; }
-                    client.setScreen(new top.skyeyefast.mchjong.client.ReplayScreen(null, match));
+                    client.gui.setScreen(new top.skyeyefast.mchjong.client.ReplayScreen(null, match));
                     wait = 20;
                     stage = Stage.SETTLE;
                 }
@@ -361,7 +360,7 @@ public final class UiPreview implements ClientModInitializer {
 
     private List<ScreenCapture> screens(Minecraft client) {
         var captures = new ArrayList<ScreenCapture>();
-        captures.add(new ScreenCapture("lobby", client.screen.getClass().getSimpleName(), () -> {}));
+        captures.add(new ScreenCapture("lobby", client.gui.screen().getClass().getSimpleName(), () -> {}));
         if (variant.equals("riichi")) {
             captures.add(new ScreenCapture("hand-visibility", "RiichiLobbyScreen", () ->
                 requirePress(client, "lobby.mchjong.match_settings"), () -> requirePress(client, "settings.mchjong.hand_visibility.label")));
@@ -369,7 +368,7 @@ public final class UiPreview implements ClientModInitializer {
         captures.add(new ScreenCapture("help", "TableHelpScreen", () ->
             requirePress(client, room(client).equipmentProblems().getFirst().translationKey())));
         captures.add(new ScreenCapture("table-options", "TableOptionsScreen", () -> {
-            client.screen.onClose();
+            client.gui.screen().onClose();
             requirePress(client, "settings.mchjong.scopes");
         }));
         captures.add(new ScreenCapture("rules", switch (variant) {
@@ -396,17 +395,17 @@ public final class UiPreview implements ClientModInitializer {
         }
         if (List.of("riichi", "mcr", "sichuan", "taiwan").contains(variant)) {
             captures.add(new ScreenCapture("rules-help", "TableHelpScreen", () -> {
-                if (!variant.equals("mcr")) client.screen.onClose();
+                if (!variant.equals("mcr")) client.gui.screen().onClose();
                 requirePress(client, "rules.mchjong.explanation");
             }));
         }
         captures.add(new ScreenCapture("clock", "TableClockScreen", () -> {
-            if (client.screen.getClass().getSimpleName().equals("TableHelpScreen")) client.screen.onClose();
-            client.screen.onClose();
+            if (client.gui.screen().getClass().getSimpleName().equals("TableHelpScreen")) client.gui.screen().onClose();
+            client.gui.screen().onClose();
             requirePress(client, "ui.mchjong.clock_settings");
         }));
         captures.add(new ScreenCapture("settings", "TableSettingsScreen", () -> {
-            client.screen.onClose();
+            client.gui.screen().onClose();
             requirePress(client, "settings.mchjong.scope.personal");
             requirePress(client, "settings.mchjong.title");
         }));
@@ -416,29 +415,29 @@ public final class UiPreview implements ClientModInitializer {
         }, () -> reopenDropdown(client, "settings.mchjong.panel_text")));
         captures.add(new ScreenCapture("presets", "PersonalPresetsScreen", () -> {
             closeDropdown(client);
-            client.screen.onClose();
+            client.gui.screen().onClose();
             requirePress(client, "settings.mchjong.personal_presets");
         }));
         captures.add(new ScreenCapture("invitation", "TableInviteScreen", () -> {
-            client.screen.onClose();
-            client.screen.onClose();
+            client.gui.screen().onClose();
+            client.gui.screen().onClose();
             requirePress(client, "ui.mchjong.invite");
         }));
         captures.add(new ScreenCapture("exit", "TableExitScreen", () -> {
-            client.screen.onClose();
+            client.gui.screen().onClose();
             requirePress(client, "room.mchjong.dissolve");
         }));
         captures.add(new ScreenCapture("replays", "ReplayBrowserScreen", () -> {
-            client.screen.onClose();
+            client.gui.screen().onClose();
             requirePress(client, "replay.mchjong.title");
         }));
         captures.add(new ScreenCapture("profile", "ProfileScreen", () -> {
-            client.screen.onClose();
+            client.gui.screen().onClose();
             requirePress(client, "profile.mchjong.title");
         }));
         captures.add(new ScreenCapture("leaderboard", "LeaderboardScreen", () -> requirePress(client, "leaderboard.mchjong.title")));
         captures.add(new ScreenCapture(null, variant.equals("riichi") ? "RiichiTableScreen" : "ChineseTableScreen", () -> {
-            client.setScreen(null);
+            client.gui.setScreen(null);
             submit(client, player -> {
                 var table = previewTable(player);
                 table.useEquipment(player, new ItemStack(MahjongContent.CLOTH_ITEM));
@@ -456,7 +455,7 @@ public final class UiPreview implements ClientModInitializer {
             return null;
         })));
         captures.add(new ScreenCapture("box", "MahjongBoxScreen", () -> {
-            client.screen.onClose();
+            client.gui.screen().onClose();
             submit(client, player -> {
                 var box = PointStickMenuSmoke.stockedBox(TileMaterial.BONE, DyeColor.GREEN);
                 var contents = MahjongSupplies.contents(box);
@@ -469,12 +468,12 @@ public final class UiPreview implements ClientModInitializer {
         }));
         captures.add(new ScreenCapture("box-face", "MahjongBoxFaceScreen", () -> requirePress(client, "box.mchjong.preset_choice")));
         captures.add(new ScreenCapture("box-back", "MahjongBoxBackScreen", () -> {
-            client.screen.onClose();
+            client.gui.screen().onClose();
             requirePress(client, "box.mchjong.back_choice");
         }));
         captures.add(new ScreenCapture("point-sticks", "PointStickScreen", () -> {
-            client.screen.onClose();
-            client.screen.onClose();
+            client.gui.screen().onClose();
+            client.gui.screen().onClose();
             submit(client, UiPreview::openDrawer);
         }));
         return captures;
@@ -483,7 +482,7 @@ public final class UiPreview implements ClientModInitializer {
     private void selectLobbyVariant(Minecraft client) {
         String key = "variant.mchjong." + variant;
         if (!present(client, key)) {
-            for (var child : client.screen.children()) {
+            for (var child : client.gui.screen().children()) {
                 if (child instanceof RoomVariantList variants) {
                     for (int i = 0; i < variants.children().size() && !present(client, key); i++)
                         variants.mouseScrolled(variants.getX() + 1, variants.getY() + 1, 0, -1);
@@ -619,8 +618,11 @@ public final class UiPreview implements ClientModInitializer {
 
     private static Void command(ServerPlayer player, String command) {
         try {
-            player.level().getServer().getCommands().getDispatcher().execute(command,
-                player.createCommandSourceStack().withPermission(net.minecraft.server.permissions.LevelBasedPermissionSet.OWNER));
+            var commands = player.level().getServer().getCommands();
+            var source = player.createCommandSourceStack().withPermission(net.minecraft.server.permissions.LevelBasedPermissionSet.OWNER);
+            var parsed = commands.parseBox().parse(command, net.minecraft.commands.ParseContext.of(source));
+            parsed.unpack();
+            net.minecraft.commands.Commands.performCommand(source, parsed, command);
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException failure) {
             throw new IllegalStateException("/" + command + ": " + failure.getMessage(), failure);
         }
@@ -628,15 +630,15 @@ public final class UiPreview implements ClientModInitializer {
     }
 
     private static top.skyeyefast.mchjong.client.ReplayScreen replayScreen(Minecraft client) {
-        if (client.screen instanceof top.skyeyefast.mchjong.client.ReplayScreen screen) return screen;
-        throw new IllegalStateException("Expected ReplayScreen, found " + client.screen);
+        if (client.gui.screen() instanceof top.skyeyefast.mchjong.client.ReplayScreen screen) return screen;
+        throw new IllegalStateException("Expected ReplayScreen, found " + client.gui.screen());
     }
 
     private static boolean tableScreen(Minecraft client) {
-        return client.screen instanceof top.skyeyefast.mchjong.client.ChineseTableScreen
-            || client.screen instanceof top.skyeyefast.mchjong.client.RiichiTableScreen
-            || client.screen instanceof top.skyeyefast.mchjong.client.TableResultsScreen
-            || client.screen instanceof top.skyeyefast.mchjong.client.ReplayScreen;
+        return client.gui.screen() instanceof top.skyeyefast.mchjong.client.ChineseTableScreen
+            || client.gui.screen() instanceof top.skyeyefast.mchjong.client.RiichiTableScreen
+            || client.gui.screen() instanceof top.skyeyefast.mchjong.client.TableResultsScreen
+            || client.gui.screen() instanceof top.skyeyefast.mchjong.client.ReplayScreen;
     }
 
     private static TableRoomView room(Minecraft client) {
@@ -645,7 +647,7 @@ public final class UiPreview implements ClientModInitializer {
 
     private static boolean lobbyScreen(Minecraft client) {
         var room = room(client);
-        return room != null && room.lobby() && room.viewerSeat() >= 0 && TableScreens.isOpen(client.screen);
+        return room != null && room.lobby() && room.viewerSeat() >= 0 && TableScreens.isOpen(client.gui.screen());
     }
 
     /** A dropdown opened over its screen closes when the window size changes; open it again from the same button. */
@@ -655,18 +657,16 @@ public final class UiPreview implements ClientModInitializer {
 
     /** Returns to the screen beneath a dropdown, unless a resize has already done so. */
     private static void closeDropdown(Minecraft client) {
-        if (dropdownOpen(client)) client.screen.onClose();
+        if (dropdownOpen(client)) client.gui.screen().onClose();
     }
 
     private static boolean dropdownOpen(Minecraft client) {
-        return client.screen.getClass().getSimpleName().equals("Overlay");
+        return client.gui.screen().getClass().getSimpleName().equals("Overlay");
     }
 
     private static void resize(Minecraft client, Size size) {
-        long window = client.getWindow().handle();
-        GLFW.glfwRestoreWindow(window);
         client.options.guiScale().set(size.guiScale());
-        GLFW.glfwSetWindowSize(window, size.width(), size.height());
+        client.getWindow().setWindowed(size.width(), size.height());
         client.resizeGui();
     }
 
@@ -681,14 +681,14 @@ public final class UiPreview implements ClientModInitializer {
 
     private static void requirePress(Minecraft client, String key) {
         var button = button(client, key);
-        if (button == null || !button.active) throw new IllegalStateException("Cannot press " + key + " on " + client.screen);
+        if (button == null || !button.active) throw new IllegalStateException("Cannot press " + key + " on " + client.gui.screen());
         button.onPress(new net.minecraft.client.input.MouseButtonInfo(0, 0));
     }
 
     private static AbstractButton button(Minecraft client, String key) {
-        if (client.screen == null) return null;
-        for (var child : client.screen.children())
-            if (child instanceof AbstractButton button && button.visible && hasKey(button.getMessage(), key))
+        if (client.gui.screen() == null) return null;
+        for (var child : client.gui.screen().children())
+            if (child instanceof AbstractButton button && button.isVisible() && hasKey(button.getMessage(), key))
                 return button;
         return null;
     }
@@ -724,7 +724,7 @@ public final class UiPreview implements ClientModInitializer {
     private void save(Minecraft client, String name) throws java.io.IOException {
         var window = client.getWindow();
         var done = new CompletableFuture<Void>();
-        Screenshot.takeScreenshot(client.getMainRenderTarget(), image -> {
+        Screenshot.takeScreenshot(client.gameRenderer.mainRenderTarget(), image -> {
             try (image) {
                 image.writeToFile(output.resolve(name));
                 LOG.info("Captured {} from a {}x{} window at GUI scale {}", name, window.getWidth(), window.getHeight(), (int) window.getGuiScale());

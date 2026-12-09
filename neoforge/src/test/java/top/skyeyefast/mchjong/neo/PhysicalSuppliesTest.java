@@ -127,7 +127,7 @@ class PhysicalSuppliesTest {
                 assertEquals(2, stools.getCount());
                 assertEquals(wood, stools.get(MahjongComponents.WOOD));
                 assertEquals(color, stools.get(DataComponents.BASE_COLOR));
-                stoolIngredients.set(0, new ItemStack(color == DyeColor.WHITE ? Items.BLACK_CARPET : Items.WHITE_CARPET));
+                stoolIngredients.set(0, new ItemStack(Items.CARPET.pick(color == DyeColor.WHITE ? DyeColor.BLACK : DyeColor.WHITE)));
                 assertFalse(crafting(server, recipe).matches(CraftingInput.of(2, 3, stoolIngredients), server.overworld()));
             }
             List<ItemStack> upgrade = List.of(new ItemStack(Items.IRON_INGOT), new ItemStack(Items.REDSTONE), new ItemStack(Items.IRON_INGOT),
@@ -143,7 +143,7 @@ class PhysicalSuppliesTest {
             ItemStack cloth = craft(server, "table_cloth_" + color.getName(), 3, 1, List.of(carpet, carpet.copy(), carpet.copy()));
             assertTrue(cloth.is(MahjongContent.CLOTH_ITEM));
             assertEquals(color, cloth.get(DataComponents.BASE_COLOR));
-            var mixed = List.of(carpet, carpet.copy(), new ItemStack(color == DyeColor.WHITE ? Items.BLACK_CARPET : Items.WHITE_CARPET));
+            var mixed = List.of(carpet, carpet.copy(), new ItemStack(Items.CARPET.pick(color == DyeColor.WHITE ? DyeColor.BLACK : DyeColor.WHITE)));
             assertFalse(crafting(server, "table_cloth_" + color.getName()).matches(CraftingInput.of(3, 1, mixed), server.overworld()));
         }
         MahjongComponents.TYPES.forEach((name, component) ->
@@ -190,12 +190,12 @@ class PhysicalSuppliesTest {
         assertTrue(sticks.is(MahjongContent.POINT_STICK));
         assertEquals(24, sticks.getCount());
         assertEquals(0, sticks.getOrDefault(MahjongComponents.POINTS, 0));
-        var dye = craft(server, "mahjong_dye", 3, 2, List.of(new ItemStack(Items.BLUE_DYE), new ItemStack(Items.BLACK_DYE),
-            new ItemStack(Items.GREEN_DYE), new ItemStack(Items.RED_DYE), new ItemStack(Items.WHITE_DYE), ItemStack.EMPTY));
+        var dye = craft(server, "mahjong_dye", 3, 2, List.of(new ItemStack(Items.DYE.pick(DyeColor.BLUE)), new ItemStack(Items.DYE.pick(DyeColor.BLACK)),
+            new ItemStack(Items.DYE.pick(DyeColor.GREEN)), new ItemStack(Items.DYE.pick(DyeColor.RED)), new ItemStack(Items.DYE.pick(DyeColor.WHITE)), ItemStack.EMPTY));
         assertTrue(dye.is(MahjongContent.MAHJONG_DYE));
         assertEquals(1, dye.getCount());
         assertFalse(crafting(server, "mahjong_dye").matches(CraftingInput.of(2, 2, List.of(
-            new ItemStack(Items.BLUE_DYE), new ItemStack(Items.BLACK_DYE), new ItemStack(Items.GREEN_DYE), new ItemStack(Items.RED_DYE))), server.overworld()));
+            new ItemStack(Items.DYE.pick(DyeColor.BLUE)), new ItemStack(Items.DYE.pick(DyeColor.BLACK)), new ItemStack(Items.DYE.pick(DyeColor.GREEN)), new ItemStack(Items.DYE.pick(DyeColor.RED)))), server.overworld()));
         var caseItem = craft(server, "mahjong_box", 3, 3, List.of(new ItemStack(Items.LEATHER), new ItemStack(Items.OAK_SLAB),
             new ItemStack(Items.LEATHER), new ItemStack(Items.BIRCH_SLAB), new ItemStack(Items.CHEST), new ItemStack(Items.SPRUCE_SLAB),
             ItemStack.EMPTY, new ItemStack(Items.IRON_NUGGET), ItemStack.EMPTY));
@@ -206,11 +206,11 @@ class PhysicalSuppliesTest {
     }
 
     @Test void redDyeCraftingPreservesComponentsAndSelectsRuleCompatibleSets(MinecraftServer server) {
-        var dye = craft(server, "red_dora_dye", 1, 1, List.of(new ItemStack(Items.RED_DYE)));
+        var dye = craft(server, "red_dora_dye", 1, 1, List.of(new ItemStack(Items.DYE.pick(DyeColor.RED))));
         assertTrue(dye.is(MahjongContent.RED_DORA_DYE));
         assertEquals(4, dye.getCount());
         assertEquals(64, dye.getMaxStackSize());
-        var undo = craft(server, "undo_dye", 1, 1, List.of(new ItemStack(Items.BLACK_DYE)));
+        var undo = craft(server, "undo_dye", 1, 1, List.of(new ItemStack(Items.DYE.pick(DyeColor.BLACK))));
         assertTrue(undo.is(MahjongContent.UNDO_DYE));
         assertEquals(4, undo.getCount());
         var emptyReds = MahjongSupplies.completeBox(TileMaterial.GLASS, DyeColor.CYAN);
@@ -601,7 +601,7 @@ class PhysicalSuppliesTest {
         }
         var stick = new ItemStack(MahjongContent.POINT_STICK, 16);
         stick.set(DataComponents.CUSTOM_NAME, Component.literal("Workshop sticks"));
-        var marked = MahjongSupplies.markSticks(List.of(stick), new ItemStack(Items.BLUE_DYE), 16);
+        var marked = MahjongSupplies.markSticks(List.of(stick), new ItemStack(Items.DYE.pick(DyeColor.BLUE)), 16);
         assertEquals(1000, marked.get(MahjongComponents.POINTS));
         assertEquals(stick.getHoverName(), marked.getHoverName());
         var packed = MahjongSupplies.pack(printed, List.of(marked, new ItemStack(MahjongContent.DICE, 2)));
@@ -633,8 +633,8 @@ class PhysicalSuppliesTest {
     }
 
     @Test void pointStickMarkingUsesOneReagentForEightBlanks(MinecraftServer server) {
-        for (var marking : Map.of(Items.WHITE_DYE, 100, Items.BLUE_DYE, 1000,
-            Items.YELLOW_DYE, 5000, Items.RED_DYE, 10000, Items.BLACK_DYE, -10000).entrySet()) {
+        for (var marking : Map.of(Items.DYE.pick(DyeColor.WHITE), 100, Items.DYE.pick(DyeColor.BLUE), 1000,
+            Items.DYE.pick(DyeColor.YELLOW), 5000, Items.DYE.pick(DyeColor.RED), 10000, Items.DYE.pick(DyeColor.BLACK), -10000).entrySet()) {
             var input = new ArrayList<ItemStack>();
             input.add(new ItemStack(marking.getKey()));
             for (int i = 0; i < 8; i++) input.add(new ItemStack(MahjongContent.POINT_STICK));
@@ -732,7 +732,7 @@ class PhysicalSuppliesTest {
         assertNull(MahjongSupplies.deck(oversized));
         assertTrue(MahjongSupplies.engrave(oversized, TileFacePreset.KANSAI).isEmpty());
         assertTrue(MahjongSupplies.dye(oversized, DyeColor.RED).isEmpty());
-        assertEquals(MahjongSupplies.BOX_SLOTS + 1, oversized.get(DataComponents.CONTAINER).allItemsCopyStream().count());
+        assertEquals(MahjongSupplies.BOX_SLOTS + 1, oversized.get(DataComponents.CONTAINER).itemCopies().count());
         var stick = new ItemStack(MahjongContent.POINT_STICK, 64);
         stick.set(MahjongComponents.POINTS, 1000);
         assertTrue(top.skyeyefast.mchjong.item.PointStickMenu.validStick(stick));

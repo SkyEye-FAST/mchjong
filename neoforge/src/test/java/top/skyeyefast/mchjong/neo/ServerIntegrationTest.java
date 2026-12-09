@@ -40,12 +40,13 @@ class ServerIntegrationTest {
             assertSame(sound, BuiltInRegistries.SOUND_EVENT.getValue(MahjongContent.id(name))));
         assertTrue(server.getRecipeManager().byKey(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.RECIPE, MahjongContent.id("mahjong_table"))).isPresent());
         assertTrue(server.getRecipeManager().byKey(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.RECIPE, MahjongContent.id("mahjong_stool_white"))).isPresent());
-        var commands = server.getCommands().getDispatcher().getRoot().getChild("mchjong");
-        assertNotNull(commands);
+        var root = server.getCommands().suggestionBox().dumpReport().getAsJsonObject();
+        var commands = root.getAsJsonObject("children").getAsJsonObject("mchjong").getAsJsonObject("children");
         for (String name : java.util.List.of("world", "table", "host", "clock", "invite", "accept", "decline", "replays", "replay"))
-            assertNotNull(commands.getChild(name), "Missing command: " + name);
-        assertNotNull(commands.getChild("table").getChild("close").getChild("pos"));
-        assertNotNull(commands.getChild("table").getChild("kick").getChild("player"));
+            assertNotNull(commands.get(name), "Missing command: " + name);
+        var table = commands.getAsJsonObject("table").getAsJsonObject("children");
+        assertNotNull(table.getAsJsonObject("close").getAsJsonObject("children").get("pos"));
+        assertNotNull(table.getAsJsonObject("kick").getAsJsonObject("children").get("player"));
     }
 
     @Test void lobbyEquipmentRequiresMembershipEvenWithoutASeatedViewer(MinecraftServer server) {

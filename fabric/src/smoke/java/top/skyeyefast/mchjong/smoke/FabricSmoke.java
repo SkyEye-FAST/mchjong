@@ -28,7 +28,6 @@ public final class FabricSmoke implements ClientModInitializer {
     private CompletableFuture<Boolean> checks;
 
     @Override public void onInitializeClient() {
-        if (Boolean.getBoolean("mchjong.handbook")) new HandbookCheck().start();
         if (!Boolean.getBoolean("mchjong.smoke")) return;
         output = Path.of(System.getProperty("mchjong.smoke.output"));
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
@@ -53,9 +52,9 @@ public final class FabricSmoke implements ClientModInitializer {
         if (finished) return;
         try {
             if (++ticks > 2400) throw new IllegalStateException("Inventory checks timed out");
-            if (!started && client.screen instanceof AccessibilityOnboardingScreen onboarding) {
+            if (!started && client.gui.screen() instanceof AccessibilityOnboardingScreen onboarding) {
                 onboarding.onClose();
-            } else if (!started && client.screen instanceof TitleScreen) {
+            } else if (!started && client.gui.screen() instanceof TitleScreen) {
                 Files.createDirectories(output);
                 started = true;
                 createWorld(client, "inventory-smoke-" + System.currentTimeMillis(), "MChjong inventory checks");

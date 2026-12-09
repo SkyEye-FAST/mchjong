@@ -1,7 +1,0 @@
-{
-  "required": true,
-  "package": "top.skyeyefast.mchjong.smoke.mixin",
-  "compatibilityLevel": "JAVA_25",
-  "client": ["SmokeGuiRendererMixin"],
-  "injectors": {"defaultRequire": 1}
-}

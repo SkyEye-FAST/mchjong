@@ -11,8 +11,7 @@
     ]
   },
   "mixins": [
-    "mchjong.smoke.mixins.json",
-    "mchjong.smoke.fabric.mixins.json"
+    "mchjong.smoke.mixins.json"
   ],
   "depends": {
     "mchjong": "*",

@@ -39,7 +39,7 @@ final class SurvivalSmoke {
             table.applyComponentsFromItemStack(furniture);
             table.equipment().boxes().setItem(0, MahjongSupplies.completeBox(TileMaterial.GLASS, DyeColor.CYAN));
             table.equipment().installCloth(new ItemStack(MahjongContent.CLOTH_ITEM));
-            var drops = Block.getDrops(block.defaultBlockState(), level, BlockPos.ZERO, table);
+            var drops = Block.getDrops(block.defaultBlockState(), level, BlockPos.ZERO, table, null, ItemStack.EMPTY);
             check(drops.size() == 1 && drops.getFirst().get(MahjongComponents.WOOD) == FurnitureWood.WARPED, "Table loot lost its wood");
             check(!drops.getFirst().has(DataComponents.CONTAINER) && !drops.getFirst().has(DataComponents.BLOCK_ENTITY_DATA), "Furniture loot duplicated equipment");
         }
@@ -49,7 +49,7 @@ final class SurvivalSmoke {
         stack.set(MahjongComponents.WOOD, FurnitureWood.CHERRY);
         stack.set(DataComponents.BASE_COLOR, DyeColor.MAGENTA);
         stool.applyComponentsFromItemStack(stack);
-        var drops = Block.getDrops(MahjongContent.STOOL.defaultBlockState(), level, BlockPos.ZERO, stool);
+        var drops = Block.getDrops(MahjongContent.STOOL.defaultBlockState(), level, BlockPos.ZERO, stool, null, ItemStack.EMPTY);
         check(drops.size() == 1 && drops.getFirst().get(MahjongComponents.WOOD) == FurnitureWood.CHERRY
             && drops.getFirst().get(DataComponents.BASE_COLOR) == DyeColor.MAGENTA, "Stool loot lost appearance");
         BoxMenuSmoke.verify(player);

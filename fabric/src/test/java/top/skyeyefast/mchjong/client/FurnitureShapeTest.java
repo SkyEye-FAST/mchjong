@@ -1,5 +1,7 @@
 package top.skyeyefast.mchjong.client;
 
+import java.util.function.Function;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -33,6 +35,7 @@ class FurnitureShapeTest {
         @Override public VertexConsumer setUv1(int u, int v) { return this; }
         @Override public VertexConsumer setUv2(int u, int v) { return this; }
         @Override public VertexConsumer setNormal(float x, float y, float z) { vertices.getLast().normal = new Vector3f(x, y, z); return this; }
+        @Override public VertexConsumer setUv3(float u, float v) { return this; }
         @Override public VertexConsumer setLineWidth(float width) { return this; }
     }
 
@@ -119,7 +122,7 @@ class FurnitureShapeTest {
     @Test void bevelsAndTaperedLegsHaveFiniteOutwardNormalsInEveryOrientation() {
         for (int yaw : new int[]{0, 90, 180, 270}) for (boolean bevel : new boolean[]{false, true}) {
             var pose = new PoseStack();
-            pose.mulPose(Axis.YP.rotationDegrees(yaw));
+            pose.rotateDegrees(Axis.YP, yaw);
             var mesh = new Mesh();
             if (bevel) FurnitureShape.bevel(pose, mesh, -.4f, -.2f, -.3f, .4f, .2f, .3f, .04f, -1, 0);
             else FurnitureShape.tapered(pose, mesh, -.4f, -.2f, -.3f, .4f, .2f, .3f, .06f, -1, 0);
@@ -141,7 +144,7 @@ class FurnitureShapeTest {
         var wood = top.skyeyefast.mchjong.item.FurnitureWood.OAK;
         var dye = net.minecraft.world.item.DyeColor.GREEN;
         var mesh = new Mesh();
-        net.minecraft.client.renderer.MultiBufferSource buffers = ignored -> mesh;
+        Function<RenderType, VertexConsumer> buffers = ignored -> mesh;
         FurnitureMesh.stool(new PoseStack(), buffers, 0, wood, dye);
         FurnitureMesh.table(new PoseStack(), buffers, 0, wood, dye, false);
         FurnitureMesh.table(new PoseStack(), buffers, 0, wood, null, true);

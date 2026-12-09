@@ -211,10 +211,10 @@ final class BoxMenuSmoke {
         inventory.clearContent();
         var box = MahjongSupplies.completeBox(top.skyeyefast.mchjong.item.TileMaterial.BONE);
         inventory.setItem(0, box);
-        inventory.setItem(1, new ItemStack(Items.CYAN_DYE, 2));
+        inventory.setItem(1, new ItemStack(Items.DYE.pick(net.minecraft.world.item.DyeColor.CYAN), 2));
         var menu = open(player, 0);
         menu.clicked(HOTBAR + 1, 0, ContainerInput.QUICK_MOVE, player);
-        check(menu.getSlot(MahjongSupplies.DYE_SLOT).getItem().is(Items.CYAN_DYE), "Vanilla dye missed the dye compartment");
+        check(menu.getSlot(MahjongSupplies.DYE_SLOT).getItem().is(Items.DYE.pick(net.minecraft.world.item.DyeColor.CYAN)), "Vanilla dye missed the dye compartment");
         check(menu.canDyeBack() && menu.clickMenuButton(player, MahjongBoxMenu.DYE_BACK_BUTTON), "Back dye action was rejected");
         var dyed = MahjongSupplies.contents(box);
         check(dyed.get(MahjongSupplies.DYE_SLOT).getCount() == 1, "Back dye consumed the wrong quantity");

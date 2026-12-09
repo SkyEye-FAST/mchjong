@@ -35,6 +35,7 @@ class TileMeshTest {
         @Override public VertexConsumer setUv1(int u, int v) { return this; }
         @Override public VertexConsumer setUv2(int u, int v) { return this; }
         @Override public VertexConsumer setNormal(float x, float y, float z) { vertices.getLast().normal = new Vector3f(x, y, z); return this; }
+        @Override public VertexConsumer setUv3(float u, float v) { return this; }
         @Override public VertexConsumer setLineWidth(float width) { return this; }
     }
 
@@ -72,8 +73,8 @@ class TileMeshTest {
         for (int yaw : new int[]{0, 90, 180, 270}) for (int pitch : new int[]{0, -45, -90, 90}) {
             var pose = new PoseStack();
             pose.translate(.2, 1.1, -.4);
-            pose.mulPose(Axis.YP.rotationDegrees(yaw));
-            pose.mulPose(Axis.XP.rotationDegrees(pitch));
+            pose.rotateDegrees(Axis.YP, yaw);
+            pose.rotateDegrees(Axis.XP, pitch);
             RiichiTableScene.DIMENSIONS.apply(pose);
             var transformed = new Mesh();
             TileMesh.drawOutline(pose, transformed, MahjongUi.ACCENT);
@@ -86,8 +87,8 @@ class TileMeshTest {
     @Test void everyQuadWindsOutwardIncludingTheBackAfterRotation() {
         for (int pitch : new int[]{0, -90, 90}) for (boolean hidden : new boolean[]{false, true}) {
             var pose = new PoseStack();
-            pose.mulPose(Axis.YP.rotationDegrees(90));
-            pose.mulPose(Axis.XP.rotationDegrees(pitch));
+            pose.rotateDegrees(Axis.YP, 90);
+            pose.rotateDegrees(Axis.XP, pitch);
             RiichiTableScene.DIMENSIONS.apply(pose);
             var mesh = new Mesh();
             var material = top.skyeyefast.mchjong.item.TileMaterial.BONE;
@@ -160,7 +161,7 @@ class TileMeshTest {
 
     @Test void faceDownBackPatternPointsAwayFromItsOwner() {
         var pose = new PoseStack();
-        pose.mulPose(Axis.XP.rotationDegrees(90));
+        pose.rotateDegrees(Axis.XP, 90);
         var mesh = new Mesh();
         TileMesh.drawBack(pose, mesh, true, 0, top.skyeyefast.mchjong.item.TileMaterial.BONE,
             net.minecraft.world.item.DyeColor.BLUE);

@@ -13,7 +13,7 @@ class RoomVariantListTest {
             new MahjongButton(0, 0, 84, 20, Component.literal("Rule " + index), ignored -> {})).toList();
         int[] saved = {0};
         var exact = new RoomVariantList(16, 44, 84, 102, buttons, 0, value -> saved[0] = value);
-        assertEquals(4, buttons.stream().filter(button -> button.visible).count());
+        assertEquals(4, buttons.stream().filter(MahjongButton::isVisible).count());
         assertEquals(exact.getY() + exact.getHeight(), buttons.get(3).getY() + buttons.get(3).getHeight());
 
         var peek = new RoomVariantList(16, 44, 84, 110, buttons, 0, value -> saved[0] = value);
@@ -21,7 +21,7 @@ class RoomVariantListTest {
         assertFalse(peek.mouseClicked(new MouseButtonEvent(30, 44 + 110, leftButton), false));
         assertTrue(peek.mouseClicked(new MouseButtonEvent(30, 44 + 108, leftButton), false));
         assertEquals(1, saved[0]);
-        assertTrue(buttons.get(4).visible);
+        assertTrue(buttons.get(4).isVisible());
     }
 
     @Test void additionalRulesStayReachableWithoutShrinkingOrOverlappingTheBody() {
@@ -29,29 +29,29 @@ class RoomVariantListTest {
             new MahjongButton(0, 0, 84, 20, Component.literal("Rule " + index), ignored -> {})).toList();
         int[] saved = {0};
         var list = new RoomVariantList(16, 44, 84, 132, buttons, 0, value -> saved[0] = value);
-        assertEquals(5, buttons.stream().filter(button -> button.visible).count());
+        assertEquals(5, buttons.stream().filter(MahjongButton::isVisible).count());
         assertFalse(list.mouseScrolled(110, 50, 0, -1));
         assertTrue(list.mouseScrolled(30, 50, 0, -100));
-        assertTrue(buttons.getLast().visible);
-        assertFalse(buttons.getFirst().visible);
+        assertTrue(buttons.getLast().isVisible());
+        assertFalse(buttons.getFirst().isVisible());
         assertEquals(13, saved[0]);
         for (var button : buttons) {
             assertEquals(84 - RoomVariantList.SCROLLBAR, button.getWidth());
-            if (button.visible) {
+            if (button.isVisible()) {
                 assertTrue(button.getY() >= list.getY() && button.getY() + button.getHeight() <= list.getY() + list.getHeight());
-                assertFalse(button.isMouseOver(110, button.getY() + 4));
+                assertFalse(button.getRectangle().containsPoint(110, button.getY() + 4));
             }
         }
         list.reveal(0);
-        assertTrue(buttons.getFirst().visible);
+        assertTrue(buttons.getFirst().isVisible());
         assertEquals(0, saved[0]);
         assertFalse(list.mouseClicked(new MouseButtonEvent(30, 50, new MouseButtonInfo(0, 0)), false));
         assertTrue(list.mouseClicked(new MouseButtonEvent(97, 50, new MouseButtonInfo(0, 0)), false));
         assertTrue(list.mouseDragged(new MouseButtonEvent(97, 200, new MouseButtonInfo(0, 0)), 0, 150));
-        assertTrue(buttons.getLast().visible);
+        assertTrue(buttons.getLast().isVisible());
         var rebuilt = new RoomVariantList(16, 44, 84, 132, buttons, saved[0], value -> saved[0] = value);
-        assertTrue(buttons.getLast().visible);
+        assertTrue(buttons.getLast().isVisible());
         rebuilt.reveal(6);
-        assertTrue(buttons.get(6).visible);
+        assertTrue(buttons.get(6).isVisible());
     }
 }

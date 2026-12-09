@@ -42,7 +42,7 @@ class CountedTextTest {
                 @Override public String getOrDefault(String key, String fallback) { return translations.has(key) ? translations.get(key).getAsString() : fallback; }
                 @Override public boolean has(String key) { return translations.has(key); }
                 @Override public boolean isDefaultRightToLeft() { return false; }
-                @Override public FormattedCharSequence getVisualOrder(FormattedText text) { return FormattedCharSequence.forward(text.getString(), Style.EMPTY); }
+                @Override public FormattedCharSequence getVisualOrder(FormattedText text) { return FormattedCharSequence.forward(text.getString(Integer.MAX_VALUE), Style.EMPTY); }
             });
         }
     }
