@@ -1241,7 +1241,7 @@
   "mcr.mchjong.responded": "他のプレイヤーの応答を待っています",
   "mcr.mchjong.results": "国際公式麻雀の精算",
   "mcr.mchjong.title": "国際公式麻雀卓",
-  "mcr.mchjong.total_fan": "合計：%s点",
+  "mcr.mchjong.total_fan": "%s点",
   "mcr.mchjong.win_forbidden": "この局は和了禁止",
   "message.mchjong.assigned_seat": "割り当てられた席は%s家（%s, %s, %s）です。着席して準備してください。",
   "message.mchjong.bot_service_reloading": "ボットサービスの設定を再読み込みしています。",

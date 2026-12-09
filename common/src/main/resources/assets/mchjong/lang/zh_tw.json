@@ -1241,7 +1241,7 @@
   "mcr.mchjong.responded": "已回應，等待其他玩家",
   "mcr.mchjong.results": "國標麻將結算",
   "mcr.mchjong.title": "國標麻將桌",
-  "mcr.mchjong.total_fan": "合計：%s 分",
+  "mcr.mchjong.total_fan": "%s 分",
   "mcr.mchjong.win_forbidden": "本盤停和",
   "message.mchjong.assigned_seat": "你的座位為%s家（位於 %s, %s, %s），請入座準備。",
   "message.mchjong.bot_service_reloading": "正在重新載入電腦玩家服務的設定。",

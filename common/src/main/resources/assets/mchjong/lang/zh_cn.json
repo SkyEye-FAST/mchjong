@@ -1241,7 +1241,7 @@
   "mcr.mchjong.responded": "已响应，等待其他玩家",
   "mcr.mchjong.results": "国标麻将结算",
   "mcr.mchjong.title": "国标麻将桌",
-  "mcr.mchjong.total_fan": "合计：%s分",
+  "mcr.mchjong.total_fan": "%s分",
   "mcr.mchjong.win_forbidden": "本盘停和",
   "message.mchjong.assigned_seat": "你的座位为%s家（位于%s, %s, %s），请入座准备。",
   "message.mchjong.bot_service_reloading": "正在重新加载电脑玩家服务配置。",
