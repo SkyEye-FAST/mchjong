@@ -16,9 +16,12 @@ final class TableAnimation implements TableDeal {
     static TableAnimation of(MahjongTableBlockEntity table) {
         var animation = TABLES.computeIfAbsent(table, ignored -> new TableAnimation());
         animation.position = table.getBlockPos();
+        animation.console = table.hasElectronicScorer();
         return animation;
     }
     private net.minecraft.core.BlockPos position;
+    private boolean console;
+    private boolean cachedConsole;
     private ChineseTableModel cachedModel;
     private List<ChineseTableScene.Piece> cachedScene = List.of();
     private TableBoardState previous;
@@ -52,9 +55,10 @@ final class TableAnimation implements TableDeal {
             cachedScene = List.of();
             return List.of();
         }
-        if (model != cachedModel) {
+        if (model != cachedModel || console != cachedConsole) {
             cachedModel = model;
-            cachedScene = ChineseTableScene.build(model);
+            cachedConsole = console;
+            cachedScene = ChineseTableScene.build(model, console);
         }
         return cachedScene;
     }

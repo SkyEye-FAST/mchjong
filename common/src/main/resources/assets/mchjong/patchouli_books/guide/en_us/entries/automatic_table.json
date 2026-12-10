@@ -17,6 +17,16 @@
       "text": "manual.mchjong.entry.automatic_table.intro.continued_2"
     },
     {
+      "type": "patchouli:crafting",
+      "recipe": "mchjong:shuffling_mechanism",
+      "recipe2": "mchjong:tile_elevator"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "mchjong:electronic_scorer",
+      "text": "manual.mchjong.entry.automatic_table.components"
+    },
+    {
       "type": "mchjong:upgrade_recipe",
       "text": "manual.mchjong.entry.automatic_table.upgrade"
     }

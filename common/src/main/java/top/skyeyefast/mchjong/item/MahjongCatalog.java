@@ -24,6 +24,9 @@ public final class MahjongCatalog {
             autoTable.set(MahjongComponents.WOOD, wood);
             entries.add(autoTable);
         }
+        entries.add(new ItemStack(MahjongContent.SHUFFLING_MECHANISM));
+        entries.add(new ItemStack(MahjongContent.TILE_ELEVATOR));
+        entries.add(new ItemStack(MahjongContent.ELECTRONIC_SCORER));
         for (var color : DyeColor.values()) {
             var stool = new ItemStack(MahjongContent.STOOL_ITEM);
             stool.set(DataComponents.BASE_COLOR, color);

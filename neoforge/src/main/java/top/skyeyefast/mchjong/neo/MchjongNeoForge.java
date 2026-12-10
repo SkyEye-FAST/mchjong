@@ -122,6 +122,9 @@ public final class MchjongNeoForge {
         items.register("undo_dye", () -> MahjongContent.UNDO_DYE);
         items.register("creative_mahjong_dye", () -> MahjongContent.CREATIVE_MAHJONG_DYE);
         items.register("mahjong_calculator", () -> MahjongContent.CALCULATOR);
+        items.register("shuffling_mechanism", () -> MahjongContent.SHUFFLING_MECHANISM);
+        items.register("tile_elevator", () -> MahjongContent.TILE_ELEVATOR);
+        items.register("electronic_scorer", () -> MahjongContent.ELECTRONIC_SCORER);
         items.register("mahjong_stool", () -> MahjongContent.STOOL_ITEM);
         items.register(bus);
         DeferredRegister<net.minecraft.world.inventory.MenuType<?>> menus = DeferredRegister.create(Registries.MENU, MahjongContent.MOD_ID);

@@ -83,6 +83,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
 
     public TableEquipment equipment() { return equipment; }
     public boolean automatic() { return getBlockState().is(MahjongContent.AUTO_TABLE); }
+    public boolean hasElectronicScorer() { return automatic() || equipment.hasScorer(); }
 
     public MahjongTableBlockEntity(BlockPos pos, BlockState state) {
         super(MahjongContent.TABLE_ENTITY, pos, state);
@@ -689,11 +690,14 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         var boxes = java.util.stream.IntStream.range(0, TableEquipment.BOX_SLOTS)
             .mapToObj(slot -> equipment.boxes().removeItemNoUpdate(slot)).toList();
         equipment.boxes().setChanged();
+        var scorer = equipment.scorer().removeItemNoUpdate(0);
+        equipment.scorer().setChanged();
         var cloth = equipment.removeCloth();
         var sticks = new java.util.ArrayList<net.minecraft.world.item.ItemStack>();
         for (int side = 0; side < 4; side++) for (int slot = 0; slot < TableEquipment.STICK_SLOTS; slot++)
             sticks.add(equipment.drawer(side).removeItemNoUpdate(slot));
         boxes.forEach(stack -> net.minecraft.world.level.block.Block.popResource(level, worldPosition, stack));
+        net.minecraft.world.level.block.Block.popResource(level, worldPosition, scorer);
         net.minecraft.world.level.block.Block.popResource(level, worldPosition, cloth);
         sticks.forEach(stack -> net.minecraft.world.level.block.Block.popResource(level, worldPosition, stack));
         pot.forEach(stack -> net.minecraft.world.level.block.Block.popResource(level, worldPosition, stack));

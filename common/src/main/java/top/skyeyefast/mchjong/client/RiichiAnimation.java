@@ -52,10 +52,13 @@ public final class RiichiAnimation implements TableDeal {
     private List<Cue> cues = List.of();
 
     private net.minecraft.core.BlockPos table;
+    private boolean console;
+    private boolean builtConsole;
 
     public static RiichiAnimation of(MahjongTableBlockEntity table) {
         var animation = TABLES.computeIfAbsent(table, ignored -> new RiichiAnimation());
         animation.table = table.getBlockPos();
+        animation.console = table.hasElectronicScorer();
         return animation;
     }
 
@@ -138,9 +141,10 @@ public final class RiichiAnimation implements TableDeal {
             && view.openHands() == next.openHands()
             && (view.playerHandVisibility() != top.skyeyefast.mchjong.engine.PlayerHandVisibility.RIICHI || view.viewerSeat() < 0
                 || view.seats().get(view.viewerSeat()).riichi() == next.seats().get(next.viewerSeat()).riichi());
-        if (sameViewer && next.revision() <= view.revision()) return;
+        if (sameViewer && next.revision() <= view.revision() && console == builtConsole) return;
         List<Frame> before = table(now);
-        List<Frame> targets = RiichiTableScene.build(next).stream().map(RiichiAnimation::frame).toList();
+        List<Frame> targets = RiichiTableScene.build(next, console).stream().map(RiichiAnimation::frame).toList();
+        builtConsole = console;
         boolean newHand = sameViewer && next.handNumber() != view.handNumber()
             && next.phase() == RiichiView.Phase.TURN && next.seats().stream().allMatch(seat -> seat.river().isEmpty());
         if (!sameViewer && !openingFromLobby || sameViewer && next.handNumber() != view.handNumber() && !newHand) {

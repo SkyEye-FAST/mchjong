@@ -6,7 +6,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import top.skyeyefast.mchjong.item.MahjongTableMenu;
 
-/** Read-only equipment summary around the two native case slots. */
+/** Read-only equipment summary around the native table equipment slots. */
 public final class MahjongTableScreen extends AbstractContainerScreen<MahjongTableMenu> {
     public net.minecraft.client.gui.navigation.ScreenRectangle browserBounds() {
         return new net.minecraft.client.gui.navigation.ScreenRectangle(leftPos, topPos, imageWidth, imageHeight);
@@ -24,19 +24,30 @@ public final class MahjongTableScreen extends AbstractContainerScreen<MahjongTab
 
     @Override protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         MahjongUi.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
-        for (var slot : menu.slots) MahjongUi.slot(graphics, leftPos + slot.x, topPos + slot.y, false);
+        for (var slot : menu.slots) if (slot.isActive()) MahjongUi.slot(graphics, leftPos + slot.x, topPos + slot.y, false);
+        if (menu.isAutomatic()) {
+            // An automatic table's scorer is part of the machine, so its column shows the item without a usable slot.
+            var scorer = menu.slots.get(MahjongTableMenu.SCORER_SLOT);
+            MahjongUi.slot(graphics, leftPos + scorer.x, topPos + scorer.y, false);
+            graphics.renderItem(new net.minecraft.world.item.ItemStack(top.skyeyefast.mchjong.world.MahjongContent.ELECTRONIC_SCORER),
+                leftPos + scorer.x, topPos + scorer.y);
+        }
     }
 
     @Override protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         MahjongUi.text(graphics, font, title, MahjongUi.INSET, MahjongUi.INSET, 206, MahjongUi.TEXT, true);
         int active = menu.activeBox();
-        for (int slot = 0; slot < 2; slot++) {
-            MahjongUi.text(graphics, font, Component.translatable("storage.mchjong.box", slot + 1),
-                58 + slot * 58, 23, 56, MahjongUi.MUTED, true);
-            String key = active == slot ? "storage.mchjong.active"
-                : menu.slots.get(slot).hasItem() ? "storage.mchjong.stored" : "storage.mchjong.empty";
-            MahjongUi.text(graphics, font, Component.translatable(key), 58 + slot * 58, 57, 56,
-                active == slot ? MahjongUi.POSITIVE : MahjongUi.MUTED, true);
+        for (int slot = 0; slot < MahjongTableMenu.TABLE_SLOTS; slot++) {
+            boolean scorer = slot == MahjongTableMenu.SCORER_SLOT;
+            var target = menu.slots.get(slot);
+            int width = scorer ? 92 : 52, labelX = target.x + 8 - width / 2;
+            MahjongUi.text(graphics, font, scorer ? Component.translatable("item.mchjong.electronic_scorer")
+                : Component.translatable("storage.mchjong.box", slot + 1), labelX, 23, width, MahjongUi.MUTED, true);
+            boolean working = scorer ? menu.isAutomatic() || target.hasItem() : active == slot;
+            String key = scorer && menu.isAutomatic() ? "storage.mchjong.built_in"
+                : working ? "storage.mchjong.active" : target.hasItem() ? "storage.mchjong.stored" : "storage.mchjong.empty";
+            MahjongUi.text(graphics, font, Component.translatable(key), labelX, 57, width,
+                working ? MahjongUi.POSITIVE : MahjongUi.MUTED, true);
         }
         String status = !menu.hasCloth() ? "storage.mchjong.no_cloth" : active < 0 ? "storage.mchjong.no_set" : "storage.mchjong.ready";
         MahjongUi.text(graphics, font, Component.translatable(status), 12, 79, 206,

@@ -77,7 +77,10 @@ three paper, then mark eight cards with one dye: white for 1 point, green for 8
 points, blue for 10 points, yellow for 50 points, red for 100 points or black
 for a -500-point debt card. Put cards in the supply slots of either box; preset
 boxes retain their point sticks, so a second box can hold the cards. The room
-footer identifies any missing equipment before play can begin.
+footer identifies any missing equipment before play can begin. An electronic
+scorer placed in the storage of an ordinary mahjong table shows each player's
+points, the round and the tiles remaining in the wall at the center of the
+table, as on an automatic mahjong table.
 
 ### Starting a match
 

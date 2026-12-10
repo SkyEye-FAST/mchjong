@@ -600,6 +600,10 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         return minecraft.level != null && minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table && table.automatic();
     }
 
+    private boolean hasElectronicScorer() {
+        return minecraft.level != null && minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table && table.hasElectronicScorer();
+    }
+
     void send(RiichiView snapshot, int index) {
         RiichiView current = view();
         refreshDecision(current);
@@ -780,11 +784,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             super.render(graphics, drawMouseX, drawMouseY, partialTick);
             return;
         }
-        var dicePoint = !immersive() ? project(new Vec3(0, TableGeometry.FELT_Y + .075, -.06)) : null;
-        int diceX = dicePoint == null ? -100 : (int) dicePoint.x();
-        int diceY = dicePoint == null ? -100 : (int) dicePoint.y();
-        int diceWidth = dicePoint == null ? 24 : Math.max(24, (int) (dicePoint.scale() * .24));
-        dice.update(view, diceX - diceWidth / 2, diceY - 10, diceWidth, 20, !immersive(), decision.pending());
+        dice.update(view, hasElectronicScorer(), this::project, !immersive(), decision.pending());
         layoutTurnControls(view);
         hoveredTile = transform.contains(mouseX, mouseY) ? pick(drawMouseX, drawMouseY) : Tile.ABSENT;
         renderHandling(graphics, view, drawMouseX, drawMouseY);

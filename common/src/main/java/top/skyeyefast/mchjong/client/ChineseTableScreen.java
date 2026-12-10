@@ -90,6 +90,11 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
         return minecraft != null && minecraft.level != null
             && minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table ? table : null;
     }
+
+    private boolean hasElectronicScorer() {
+        var current = table();
+        return current != null && current.hasElectronicScorer();
+    }
     private ChineseClientDefinition.Snapshot state() { return definition.snapshot(table()); }
     private ChineseHandOrder handOrder() { return ChineseHandOrder.of(table()); }
     private ChineseTableModel orderedModel() {
@@ -407,10 +412,8 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
         tooltipMouseY = my;
         transform.begin(g);
         try {
-            var dicePoint = immersive() ? null : projection().project(new net.minecraft.world.phys.Vec3(0, top.skyeyefast.mchjong.world.TableGeometry.FELT_Y + .075, -.06), .01);
-            int diceWidth = dicePoint == null ? 24 : Math.max(24, (int) (dicePoint.scale() * .24));
-            dice.update(state().model(), dicePoint == null ? -100 : (int) dicePoint.x() - diceWidth / 2,
-                dicePoint == null ? -100 : (int) dicePoint.y() - 10, diceWidth, 20, !immersive(), pending);
+            dice.update(state().model(), hasElectronicScorer(),
+                point -> immersive() ? null : projection().project(point, .01), !immersive(), pending);
             if (!immersive() && handlingDrag.active()) TableHandling.renderTarget(g,
                 projection().project(TableHandling.context(state().model()).destination(), .01), width, mx, my);
             if (immersive()) {

@@ -36,16 +36,25 @@ final class TableStorageSmoke {
                 net.minecraft.world.item.component.ItemContainerContents.fromItems(java.util.List.of(
                     new ItemStack(top.skyeyefast.mchjong.world.MahjongContent.BOX_ITEM))));
             inventory.setItem(4, nested);
+            inventory.setItem(5, new ItemStack(top.skyeyefast.mchjong.world.MahjongContent.ELECTRONIC_SCORER, 2));
             var menu = open(player, table);
             var expected = snapshot(player, table, menu, bounds);
-            check(menu.quickMoveStack(player, 32).isEmpty() && menu.quickMoveStack(player, 33).isEmpty(),
+            int hotbar = MahjongTableMenu.TABLE_SLOTS + 27;
+            check(menu.quickMoveStack(player, hotbar + 3).isEmpty() && menu.quickMoveStack(player, hotbar + 4).isEmpty(),
                 "Table accepted a non-case or nested case");
-            menu.quickMoveStack(player, 29);
-            menu.quickMoveStack(player, 30);
-            check(table.equipment().boxes().getContainerSize() == 2 && menu.quickMoveStack(player, 31).isEmpty(),
+            menu.quickMoveStack(player, hotbar);
+            menu.quickMoveStack(player, hotbar + 1);
+            check(table.equipment().boxes().getContainerSize() == 2 && menu.quickMoveStack(player, hotbar + 2).isEmpty(),
                 "Table storage accepted a third case");
             check(menu.getSlot(0).getItem().getCount() == 1 && menu.getSlot(1).getItem().getCount() == 1,
                 "Case slots stacked cases");
+            check(!menu.quickMoveStack(player, hotbar + 5).isEmpty() && table.hasElectronicScorer()
+                && menu.getSlot(MahjongTableMenu.SCORER_SLOT).getItem().getCount() == 1,
+                "Ordinary table did not accept one electronic scorer");
+            check(menu.quickMoveStack(player, hotbar + 5).isEmpty(),
+                "Ordinary table accepted a second electronic scorer");
+            check(!menu.quickMoveStack(player, MahjongTableMenu.SCORER_SLOT).isEmpty() && !table.hasElectronicScorer(),
+                "Ordinary table did not return the electronic scorer");
             menu.clicked(0, 2, ClickType.SWAP, player);
             menu.clicked(0, 2, ClickType.SWAP, player);
             menu.clicked(0, 0, ClickType.PICKUP, player);
@@ -93,6 +102,7 @@ final class TableStorageSmoke {
         };
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) count.accept(player.getInventory().getItem(slot));
         for (int slot = 0; slot < 2; slot++) count.accept(table.equipment().boxes().getItem(slot));
+        count.accept(table.equipment().scorer().getItem(0));
         count.accept(menu.getCarried());
         for (var drop : player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, bounds)) count.accept(drop.getItem());
         return result;

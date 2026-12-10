@@ -109,9 +109,9 @@ class PhysicalSuppliesTest {
                 stoolIngredients.set(0, new ItemStack(color == DyeColor.WHITE ? Items.BLACK_CARPET : Items.WHITE_CARPET));
                 assertFalse(crafting(server, recipe).matches(CraftingInput.of(2, 3, stoolIngredients), server.overworld()));
             }
-            List<ItemStack> upgrade = List.of(new ItemStack(Items.IRON_INGOT), new ItemStack(Items.REDSTONE), new ItemStack(Items.IRON_INGOT),
-                new ItemStack(Items.REDSTONE), table, new ItemStack(Items.REDSTONE),
-                new ItemStack(Items.COPPER_INGOT), new ItemStack(Items.HOPPER), new ItemStack(Items.COPPER_INGOT));
+            List<ItemStack> upgrade = List.of(new ItemStack(Items.IRON_INGOT), new ItemStack(MahjongContent.ELECTRONIC_SCORER), new ItemStack(Items.IRON_INGOT),
+                new ItemStack(MahjongContent.TILE_ELEVATOR), table, new ItemStack(MahjongContent.TILE_ELEVATOR),
+                new ItemStack(Items.COPPER_INGOT), new ItemStack(MahjongContent.SHUFFLING_MECHANISM), new ItemStack(Items.COPPER_INGOT));
             ItemStack automatic = craft(server, "upgrade_table", 3, 3, upgrade);
             assertTrue(automatic.is(MahjongContent.AUTO_TABLE_ITEM));
             assertEquals(wood, automatic.get(MahjongComponents.WOOD));
@@ -644,7 +644,7 @@ class PhysicalSuppliesTest {
         assertEquals(10, loaded.drawer(2).getContainerSize());
         var publicData = new net.minecraft.nbt.CompoundTag();
         loaded.writeAppearance(publicData);
-        assertEquals(java.util.Set.of("cloth_color", "tile_material", "tile_back", "tile_preset", "tile_back_preset"),
+        assertEquals(java.util.Set.of("electronic_scorer", "cloth_color", "tile_material", "tile_back", "tile_preset", "tile_back_preset"),
             publicData.getAllKeys());
         assertTrue(ItemStack.matches(source, loaded.drawer(2).removeItemNoUpdate(0)));
         assertTrue(loaded.drawer(2).removeItemNoUpdate(0).isEmpty());
@@ -744,9 +744,9 @@ class PhysicalSuppliesTest {
         var table = new ItemStack(MahjongContent.TABLE_ITEM);
         table.set(MahjongComponents.WOOD, FurnitureWood.BAMBOO);
         table.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Home table"));
-        var input = List.of(new ItemStack(Items.IRON_INGOT), new ItemStack(Items.REDSTONE), new ItemStack(Items.IRON_INGOT),
-            new ItemStack(Items.REDSTONE), table, new ItemStack(Items.REDSTONE),
-            new ItemStack(Items.COPPER_INGOT), new ItemStack(Items.HOPPER), new ItemStack(Items.COPPER_INGOT));
+        var input = List.of(new ItemStack(Items.IRON_INGOT), new ItemStack(MahjongContent.ELECTRONIC_SCORER), new ItemStack(Items.IRON_INGOT),
+            new ItemStack(MahjongContent.TILE_ELEVATOR), table, new ItemStack(MahjongContent.TILE_ELEVATOR),
+            new ItemStack(Items.COPPER_INGOT), new ItemStack(MahjongContent.SHUFFLING_MECHANISM), new ItemStack(Items.COPPER_INGOT));
         var upgraded = craft(server, "upgrade_table", 3, 3, input);
         assertEquals(table.get(DataComponents.CUSTOM_NAME), upgraded.get(DataComponents.CUSTOM_NAME));
         assertEquals(FurnitureWood.BAMBOO, upgraded.get(MahjongComponents.WOOD));

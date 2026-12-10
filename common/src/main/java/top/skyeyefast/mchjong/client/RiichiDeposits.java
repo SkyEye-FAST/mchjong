@@ -33,7 +33,7 @@ public final class RiichiDeposits {
         return List.copyOf(result);
     }
 
-    public static void render(RiichiView view, boolean automatic, RiichiAnimation animation, boolean animated, long now,
+    public static void render(RiichiView view, boolean console, RiichiAnimation animation, boolean animated, long now,
                               PoseStack pose, MultiBufferSource buffers, int light) {
         for (var stick : sticks(view)) {
             double progress = animated && stick.declared() ? animation.riichiProgress(stick.seat(), now) : 1;
@@ -52,7 +52,7 @@ public final class RiichiDeposits {
             boolean upright = chain || block != null;
             pose.pushPose();
             pose.mulPose(Axis.YP.rotationDegrees(stick.seat() * 90));
-            pose.translate(0, TableGeometry.FELT_Y + (automatic ? .044 : .002) + stick.layer() * (renderedHeight + .002)
+            pose.translate(0, TableGeometry.FELT_Y + (console ? .044 : .002) + stick.layer() * (renderedHeight + .002)
                 + Math.sin(progress * Math.PI) * .09, RiichiTableScene.HAND_Z + (LANE_Z - RiichiTableScene.HAND_Z) * progress);
             if (upright) {
                 // Block models stand upright. Lay their long axis along the deposit lane.

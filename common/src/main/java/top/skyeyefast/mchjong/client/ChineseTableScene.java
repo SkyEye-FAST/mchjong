@@ -26,6 +26,10 @@ public final class ChineseTableScene {
     }
 
     static List<Piece> build(ChineseTableModel model) {
+        return build(model, false);
+    }
+
+    static List<Piece> build(ChineseTableModel model, boolean console) {
         var dimensions = model.dimensions();
         double width = dimensions.width(), height = dimensions.height(), depth = dimensions.depth();
         var seats = model.board().seats();
@@ -49,7 +53,7 @@ public final class ChineseTableScene {
                 piece.yaw(), true, true, dimensions));
         }
 
-        var loose = looseTiles(model);
+        var loose = looseTiles(model, console);
         // Some openings place the unbuilt tiles over space used by public groups.
         boolean looseBlocks = model.looseTiles().blocksPublicArea();
         if (looseBlocks) result.addAll(loose);
@@ -104,20 +108,28 @@ public final class ChineseTableScene {
         return List.copyOf(result);
     }
 
-    private static List<Piece> looseTiles(ChineseTableModel model) {
+    private static List<Piece> looseTiles(ChineseTableModel model, boolean console) {
         if (!model.handling().hasLooseTiles()) return List.of();
         var result = new ArrayList<Piece>();
         int size = model.wall().slots().size();
         int built = model.handling().state().builtWalls();
         double depth = model.dimensions().depth();
+        var cells = new ArrayList<Vec3>(72);
+        for (int row = 0; row < 6; row++) for (int column = 0; column < 12; column++) {
+            double x = (column - 5.5) * .12, z = (row - 2.5) * .19;
+            if (!console || !TableIndicator.overlapsConsole(x, z, model.dimensions(), 25, 0, .005))
+                cells.add(new Vec3(x, 0, z));
+        }
         for (int index = 0; index < size; index++) {
             int seat = model.wall().slots().get(index).seat();
             if ((built & 1 << seat) != 0) continue;
             int slot = index * 53 % size;
+            var cell = cells.get(slot % cells.size());
+            int layer = slot / cells.size();
             var random = new Random(index * 193L + model.looseTiles().seed());
             result.add(new Piece(Tile.HIDDEN, seat, Area.LOOSE, index,
-                new Vec3((slot % 12 - 5.5) * .12, TableGeometry.FELT_Y + depth / 2 + slot / 72 * depth,
-                    (slot / 12 % 6 - 2.5) * .19), (random.nextFloat() - .5f) * 50, true, true, model.dimensions()));
+                new Vec3(cell.x, TableGeometry.FELT_Y + depth / 2 + layer * depth, cell.z),
+                (random.nextFloat() - .5f) * 50, true, true, model.dimensions()));
         }
         return result;
     }

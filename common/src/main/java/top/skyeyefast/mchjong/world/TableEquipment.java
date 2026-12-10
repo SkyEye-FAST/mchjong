@@ -26,6 +26,7 @@ public final class TableEquipment {
     public static final int STICK_SLOTS = 10;
     public static final int BUST_SLOT = 9;
     private final net.minecraft.world.SimpleContainer boxes = new net.minecraft.world.SimpleContainer(BOX_SLOTS);
+    private final SimpleContainer scorer = new SimpleContainer(1);
     private final SimpleContainer[] drawers = new SimpleContainer[4];
     private ItemStack cloth = ItemStack.EMPTY;
     private MahjongSupplies.Deck deck;
@@ -59,6 +60,7 @@ public final class TableEquipment {
     private java.util.List<ItemStack> matchSticks = java.util.List.of();
     private java.util.List<ItemStack> riichiPot = java.util.List.of();
     private int clothColor = -1;
+    private boolean hasScorer;
     private TileMaterial material = TileMaterial.BONE;
     private DyeColor back;
     private TileFacePreset preset = TileFacePreset.KANSAI;
@@ -68,6 +70,11 @@ public final class TableEquipment {
         boxes.addListener(container -> {
             version++;
             refreshDeck();
+            if (!loading) changed.run();
+        });
+        scorer.addListener(container -> {
+            version++;
+            hasScorer = !scorer.getItem(0).isEmpty();
             if (!loading) changed.run();
         });
         for (int side = 0; side < drawers.length; side++) {
@@ -82,6 +89,8 @@ public final class TableEquipment {
     public long version() { return version; }
 
     public net.minecraft.world.Container boxes() { return boxes; }
+    public net.minecraft.world.Container scorer() { return scorer; }
+    public boolean hasScorer() { return hasScorer; }
     public net.minecraft.world.Container drawer(int side) { return drawers[side]; }
     public boolean hasCloth() { return clothColor >= 0; }
     public DyeColor clothColor() { return DyeColor.byId(clothColor); }
@@ -427,6 +436,7 @@ public final class TableEquipment {
         ListTag storedBoxes = new ListTag();
         for (int slot = 0; slot < BOX_SLOTS; slot++) storedBoxes.add(boxes.getItem(slot).saveOptional(registries));
         tag.put("boxes", storedBoxes);
+        tag.put("electronic_scorer", scorer.getItem(0).saveOptional(registries));
         tag.put("cloth", cloth.saveOptional(registries));
         ListTag storedSticks = new ListTag();
         for (var drawer : drawers) for (int slot = 0; slot < STICK_SLOTS; slot++)
@@ -452,7 +462,7 @@ public final class TableEquipment {
             matchSticks = java.util.stream.IntStream.range(0, stored.size())
                 .mapToObj(index -> ItemStack.parseOptional(registries, stored.getCompound(index))).toList();
         }
-        // Update packets contain only the appearance fields, not either item stack.
+        // Update packets contain only the appearance fields, never an item stack.
         if (tag.contains("boxes")) {
             loading = true;
             try {
@@ -472,6 +482,13 @@ public final class TableEquipment {
                 }
             } finally { loading = false; }
         }
+        // A private save holds the scorer stack, or nothing before scorers existed; an update packet holds a flag.
+        if (tag.contains("boxes")) {
+            loading = true;
+            try {
+                scorer.setItem(0, ItemStack.parseOptional(registries, tag.getCompound("electronic_scorer")));
+            } finally { loading = false; }
+        } else if (tag.contains("electronic_scorer")) hasScorer = tag.getBoolean("electronic_scorer");
         if (tag.contains("cloth")) {
             cloth = ItemStack.parseOptional(registries, tag.getCompound("cloth"));
             clothColor = cloth.isEmpty() ? -1 : MahjongSupplies.color(cloth).getId();
@@ -489,6 +506,7 @@ public final class TableEquipment {
     }
 
     public void writeAppearance(CompoundTag tag) {
+        tag.putBoolean("electronic_scorer", hasScorer);
         tag.putInt("cloth_color", clothColor);
         tag.putString("tile_material", material.getSerializedName());
         tag.putInt("tile_back", back == null ? -1 : back.getId());

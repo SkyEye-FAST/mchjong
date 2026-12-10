@@ -115,6 +115,7 @@ final class EquipmentLifecycleSmoke {
         }
         var table = (MahjongTableBlockEntity) level.getBlockEntity(CENTER);
         check(table.wood() == FurnitureWood.BAMBOO, "Placed table lost its component wood");
+        check(table.hasElectronicScorer() == table.automatic(), "New table started with unexpected electronic scorer state");
         level.setBlock(TableGeometry.stool(CENTER, 0), MahjongContent.STOOL.defaultBlockState(), 3);
         var stool = TableGeometry.stool(CENTER, 0);
         level.getBlockState(stool).useWithoutItem(level, player,
@@ -228,7 +229,18 @@ final class EquipmentLifecycleSmoke {
         TableStorageSmoke.put(player, table, 0, findInventory(player, complete));
         TableStorageSmoke.put(player, table, 1, findInventory(player, firstExpected));
         table.useEquipment(player, findInventory(player, redExpected));
-        if (!table.automatic()) PointStickMenuSmoke.put(player, table, 0, findInventory(player, expectedSticks).split(3));
+        var expectedScorer = new ItemStack(MahjongContent.ELECTRONIC_SCORER);
+        if (!table.automatic()) {
+            TableStorageSmoke.put(player, table, top.skyeyefast.mchjong.item.MahjongTableMenu.SCORER_SLOT, expectedScorer.copy());
+            check(table.hasElectronicScorer(), "Ordinary table did not activate its installed electronic scorer");
+            PointStickMenuSmoke.put(player, table, 0, findInventory(player, expectedSticks).split(3));
+        } else {
+            var menu = TableStorageSmoke.open(player, table);
+            var scorerSlot = menu.getSlot(top.skyeyefast.mchjong.item.MahjongTableMenu.SCORER_SLOT);
+            check(!scorerSlot.isActive() && !scorerSlot.mayPlace(expectedScorer),
+                "Automatic table exposed or accepted an electronic scorer slot");
+            player.closeContainer();
+        }
 
         var saved = table.saveWithoutMetadata(level.registryAccess());
         var loaded = new MahjongTableBlockEntity(CENTER, block.defaultBlockState());
@@ -248,7 +260,10 @@ final class EquipmentLifecycleSmoke {
         loaded.dropEquipment();
         var drops = level.getEntitiesOfClass(ItemEntity.class, AREA);
         var expectedDrops = new ArrayList<>(List.of(expectedFurniture, complete, firstExpected, redExpected));
-        if (!loaded.automatic()) expectedDrops.add(expectedSticks);
+        if (!loaded.automatic()) {
+            expectedDrops.add(expectedScorer);
+            expectedDrops.add(expectedSticks);
+        }
         for (var expected : expectedDrops) {
             int count = drops.stream().map(ItemEntity::getItem).filter(stack -> ItemStack.isSameItemSameComponents(stack, expected))
                 .mapToInt(ItemStack::getCount).sum();
