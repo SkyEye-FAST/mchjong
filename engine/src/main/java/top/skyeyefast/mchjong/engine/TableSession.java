@@ -165,8 +165,12 @@ public abstract class TableSession {
     }
 
     public final boolean botOnlyMatch() {
-        return !lobby() && hostId == null && full()
-            && Arrays.stream(participants).limit(capacity).allMatch(member -> member.bot && !member.entityBot);
+        if (lobby() || hostId != null || !full()) return false;
+        for (int seat = 0; seat < capacity; seat++) {
+            Participant member = participants[seat];
+            if (!member.bot || member.entityBot) return false;
+        }
+        return true;
     }
 
     boolean builtInAction(int seat) {
@@ -264,15 +268,27 @@ public abstract class TableSession {
      * Returns whether presence changed. Lobby presence changes clear the affected participants' readiness.
      */
     public boolean synchronizeSeats(Map<UUID, Integer> mounted, Set<UUID> connected) {
-        var observed = Map.copyOf(mounted);
+        Objects.requireNonNull(mounted);
+        int seenSeats = 0;
+        int duplicateSeats = 0;
+        for (var entry : mounted.entrySet()) {
+            Objects.requireNonNull(entry.getKey());
+            int seat = Objects.requireNonNull(entry.getValue());
+            if (seat >= 0 && seat < capacity) {
+                int bit = 1 << seat;
+                duplicateSeats |= seenSeats & bit;
+                seenSeats |= bit;
+            }
+        }
+        int uniqueSeats = seenSeats & ~duplicateSeats;
         boolean changed = false;
         for (int seat = 0; seat < capacity; seat++) {
             Participant participant = participants[seat];
             if (participant.id == null || participant.bot && !participant.entityBot) continue;
-            int expected = seat;
-            boolean unique = observed.values().stream().filter(value -> value == expected).count() == 1;
+            boolean unique = (uniqueSeats & (1 << seat)) != 0;
             PlayerPresence previous = participant.presence;
-            if (unique && Objects.equals(observed.get(participant.id), seat)) {
+            Integer assigned = unique ? mounted.get(participant.id) : null;
+            if (assigned != null && assigned == seat) {
                 participant.presence = PlayerPresence.SEATED;
                 participant.awayTicks = 0;
             } else if (!participant.entityBot && !connected.contains(participant.id)) {
