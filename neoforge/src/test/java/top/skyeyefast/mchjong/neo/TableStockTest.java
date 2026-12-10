@@ -66,12 +66,12 @@ class TableStockTest {
         table.selectSession(riichi(false));
         var box = stock(15, 4);
         table.boxes().setItem(0, box);
-        assertFalse(table.prepareMatch(), "Extra large sticks cannot replace missing thousand-point sticks");
+        assertFalse(table.prepareMatch(false), "Extra large sticks cannot replace missing thousand-point sticks");
         assertTrue(ItemStack.matches(box, table.boxes().getItem(0)));
         for (int seat = 0; seat < 4; seat++) assertTrue(table.drawer(seat).isEmpty());
         table.boxes().setItem(0, stock(16, 4));
         assertTrue(table.manualSuppliesReady());
-        assertTrue(table.prepareMatch());
+        assertTrue(table.prepareMatch(false));
         for (int seat = 0; seat < 4; seat++) {
             var row = table.drawer(seat);
             for (var entry : PaymentMedium.POINT_STICKS.startingKit(25000, false).entrySet()) {
@@ -109,7 +109,7 @@ class TableStockTest {
         table.drawer(0).setItem(0, drawerStick);
 
         assertFalse(table.manualSuppliesReady());
-        assertFalse(table.prepareMatch());
+        assertFalse(table.prepareMatch(false));
         assertTrue(ItemStack.matches(box, table.boxes().getItem(0)));
         assertTrue(ItemStack.matches(drawerStick, table.drawer(0).getItem(0)));
     }

@@ -184,7 +184,7 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             .forEach(this::addRenderableWidget);
         addRenderableWidget(dice);
         // As at Riichi mahjong tables, seated payments use the results screen's drawer button.
-        if (immersive() && state().model().handling().state() != null)
+        if (immersive() && viewerSeat >= 0 && table().manualPayments())
             addRenderableWidget(TableToolbar.drawer(pos, viewerSeat, 16, 16, 2, handlingDrag::clear));
         automation.build(uiWidth(), immersive() ? uiHeight() - 32 : uiHeight() - 17, immersive()).forEach(this::addRenderableWidget);
         automation.restoreFocus(automationFocus);

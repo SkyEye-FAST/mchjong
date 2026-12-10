@@ -17,7 +17,7 @@ public final class MahjongTableRenderer implements BlockEntityRenderer<MahjongTa
         pose.pushPose();
         pose.translate(.5, 0, .5);
         FurnitureMesh.table(pose, buffers, light, table.wood(), table.equipment().hasCloth() ? table.equipment().clothColor() : null,
-            table.automatic());
+            table.automatic(), table.manualPayments());
         if (table.hasElectronicScorer() && (state == null || state.room().lobby()))
             TableIndicator.renderStandby(pose, buffers, light);
         pose.popPose();

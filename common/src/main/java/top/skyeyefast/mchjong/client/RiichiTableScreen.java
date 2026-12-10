@@ -562,7 +562,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     private void buildToolbar(RiichiView view) {
         TableToolbar.build(this, pos, room(), uiWidth(), immersive(), false, this::toggleView)
             .forEach(this::addRenderableWidget);
-        if (immersive() && view.handling() != null)
+        if (immersive() && view.viewerSeat() >= 0 && manualPayments())
             addRenderableWidget(drawerButton(view.viewerSeat(), TableCanvas.units(8, true), TableCanvas.interfaceScale(true)));
     }
 
@@ -596,8 +596,8 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             sessionControl(view.tableId(), TableSessionControlPayload.Operation.ANSWER_EXIT, vote.id(), false)).bounds(left + (span + Math.round(4 * scale)) / 2, y, (span - Math.round(4 * scale)) / 2, Math.round(20 * scale)).build().textScale(scale));
     }
 
-    boolean automatic() {
-        return minecraft.level != null && minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table && table.automatic();
+    private boolean manualPayments() {
+        return minecraft.level != null && minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table && table.manualPayments();
     }
 
     private boolean hasElectronicScorer() {
@@ -723,7 +723,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
 
     private boolean openDrawer(double mouseX, double mouseY) {
         RiichiView view = view();
-        if (immersive() || view == null || view.handling() == null || view.exitVote() != null
+        if (immersive() || view == null || !manualPayments() || view.exitVote() != null
             || minecraft.gameMode == null) return false;
         SeatedTableProjection.Pointer pointer = pointer(mouseX, mouseY);
         // Use vanilla block interaction: native reach, loaded-block and container checks stay on the server.

@@ -77,10 +77,17 @@ final class TableStorageSmoke {
             check(!(player.containerMenu instanceof MahjongTableMenu), "Spectator obtained an editable table menu");
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             menu = open(player, table);
+            check(!menu.clickMenuButton(player, MahjongTableMenu.PHYSICAL_PAYMENTS_BUTTON) && table.manualPayments(),
+                "Ordinary table accepted the Physical Payments switch");
+            player.closeContainer();
+            menu = open(player, table);
             level.removeBlockEntity(pos);
             check(!menu.stillValid(player) && menu.quickMoveStack(player, 0).isEmpty(), "Detached table retained inventory authority");
             level.setBlockEntity(table);
             check(!menu.stillValid(player), "Reattaching a table revived its invalidated menu");
+            player.closeContainer();
+            level.removeBlock(pos, false);
+            verifyAutomaticPhysicalPayments(player, level, pos, bounds);
         } finally {
             player.closeContainer();
             level.removeBlock(pos, false);
@@ -93,6 +100,60 @@ final class TableStorageSmoke {
         }
     }
 
+    private static void verifyAutomaticPhysicalPayments(ServerPlayer player, net.minecraft.server.level.ServerLevel level,
+            net.minecraft.core.BlockPos pos, net.minecraft.world.phys.AABB bounds) {
+        level.setBlock(pos, top.skyeyefast.mchjong.world.MahjongContent.AUTO_TABLE.defaultBlockState(), 3);
+        var table = (MahjongTableBlockEntity) level.getBlockEntity(pos);
+        var inventory = player.getInventory();
+        inventory.clearContent();
+        table.equipment().installCloth(new ItemStack(top.skyeyefast.mchjong.world.MahjongContent.CLOTH_ITEM));
+        var dicelessBox = top.skyeyefast.mchjong.item.MahjongSupplies.completeBox(
+            top.skyeyefast.mchjong.item.TileMaterial.BONE, net.minecraft.world.item.DyeColor.BLUE);
+        var noDiceContents = top.skyeyefast.mchjong.item.MahjongSupplies.contents(dicelessBox);
+        noDiceContents.set(top.skyeyefast.mchjong.item.MahjongSupplies.DICE_SLOT, ItemStack.EMPTY);
+        top.skyeyefast.mchjong.item.MahjongSupplies.setContents(dicelessBox, noDiceContents);
+        table.equipment().boxes().setItem(0, dicelessBox);
+        var session = new top.skyeyefast.mchjong.engine.RiichiSession(java.util.UUID.randomUUID(),
+            top.skyeyefast.mchjong.engine.RiichiPreset.MAHJONG_SOUL_4.config().with(top.skyeyefast.mchjong.engine.RiichiRuleOption.RED_FIVES, 0), 1);
+        check(!table.manualPayments() && table.equipment().preparationProblems(session, true).isEmpty(),
+            "Automatic table required dice or payment supplies before Physical Payments was enabled");
+        var drawerHit = new net.minecraft.world.phys.BlockHitResult(
+            top.skyeyefast.mchjong.world.TableGeometry.world(pos, top.skyeyefast.mchjong.world.TableGeometry.drawerBounds(0).getCenter()),
+            top.skyeyefast.mchjong.world.TableGeometry.SIDES[0], pos.south(), false);
+        check(table.drawerAt(drawerHit) < 0, "Automatic table exposed drawers before Physical Payments was enabled");
+
+        var menu = open(player, table);
+        check(menu.clickMenuButton(player, MahjongTableMenu.PHYSICAL_PAYMENTS_BUTTON) && table.manualPayments() && menu.manualPayments(),
+            "Automatic table did not enable Physical Payments");
+        player.closeContainer();
+        check(table.drawerAt(drawerHit) == 0 && table.canUseSticks(player, 0),
+            "Automatic table with Physical Payments did not enable side drawers");
+        var problems = table.equipment().preparationProblems(session, true);
+        check(problems.contains(top.skyeyefast.mchjong.engine.PreparationProblem.POINT_STICKS)
+                && !problems.contains(top.skyeyefast.mchjong.engine.PreparationProblem.DICE),
+            "Automatic table with Physical Payments misreported preparation problems: " + problems);
+
+        var stockedDiceless = PointStickMenuSmoke.stockedBox(top.skyeyefast.mchjong.item.TileMaterial.BONE, net.minecraft.world.item.DyeColor.BLUE);
+        var stockedContents = top.skyeyefast.mchjong.item.MahjongSupplies.contents(stockedDiceless);
+        stockedContents.set(top.skyeyefast.mchjong.item.MahjongSupplies.DICE_SLOT, ItemStack.EMPTY);
+        top.skyeyefast.mchjong.item.MahjongSupplies.setContents(stockedDiceless, stockedContents);
+        table.equipment().boxes().setItem(0, stockedDiceless);
+        check(table.equipment().preparationProblems(session, true).isEmpty(),
+            "Automatic table with Physical Payments still required dice");
+
+        var stick = new ItemStack(top.skyeyefast.mchjong.world.MahjongContent.POINT_STICK, 4);
+        stick.set(top.skyeyefast.mchjong.item.MahjongComponents.POINTS, 1000);
+        PointStickMenuSmoke.put(player, table, 0, stick);
+        menu = open(player, table);
+        var expected = snapshot(player, table, menu, bounds);
+        check(menu.clickMenuButton(player, MahjongTableMenu.PHYSICAL_PAYMENTS_BUTTON) && !table.manualPayments() && !menu.manualPayments(),
+            "Automatic table did not turn off Physical Payments");
+        check(table.equipment().drawer(0).isEmpty(), "Turning off Physical Payments left items in the drawer");
+        check(expected.equals(snapshot(player, table, menu, bounds)),
+            "Turning off Physical Payments lost or duplicated drawer contents");
+        player.closeContainer();
+    }
+
     private static java.util.Map<net.minecraft.nbt.CompoundTag, Integer> snapshot(ServerPlayer player, MahjongTableBlockEntity table,
             MahjongTableMenu menu, net.minecraft.world.phys.AABB bounds) {
         var result = new java.util.HashMap<net.minecraft.nbt.CompoundTag, Integer>();
@@ -102,6 +163,8 @@ final class TableStorageSmoke {
         };
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) count.accept(player.getInventory().getItem(slot));
         for (int slot = 0; slot < 2; slot++) count.accept(table.equipment().boxes().getItem(slot));
+        for (int side = 0; side < 4; side++) for (int slot = 0; slot < top.skyeyefast.mchjong.world.TableEquipment.STICK_SLOTS; slot++)
+            count.accept(table.equipment().drawer(side).getItem(slot));
         count.accept(table.equipment().scorer().getItem(0));
         count.accept(menu.getCarried());
         for (var drop : player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, bounds)) count.accept(drop.getItem());

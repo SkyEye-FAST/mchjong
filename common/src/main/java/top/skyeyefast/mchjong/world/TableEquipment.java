@@ -61,12 +61,15 @@ public final class TableEquipment {
     private java.util.List<ItemStack> riichiPot = java.util.List.of();
     private int clothColor = -1;
     private boolean hasScorer;
+    private boolean manualPayments;
+    private final Runnable changed;
     private TileMaterial material = TileMaterial.BONE;
     private DyeColor back;
     private TileFacePreset preset = TileFacePreset.KANSAI;
     private net.minecraft.resources.ResourceLocation backPreset = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mchjong", "default");
 
     public TableEquipment(Runnable changed) {
+        this.changed = changed;
         boxes.addListener(container -> {
             version++;
             refreshDeck();
@@ -91,6 +94,13 @@ public final class TableEquipment {
     public net.minecraft.world.Container boxes() { return boxes; }
     public net.minecraft.world.Container scorer() { return scorer; }
     public boolean hasScorer() { return hasScorer; }
+    public boolean manualPayments() { return manualPayments; }
+    public void setManualPayments(boolean enabled) {
+        if (manualPayments == enabled) return;
+        manualPayments = enabled;
+        version++;
+        if (!loading) changed.run();
+    }
     public net.minecraft.world.Container drawer(int side) { return drawers[side]; }
     public boolean hasCloth() { return clothColor >= 0; }
     public DyeColor clothColor() { return DyeColor.byId(clothColor); }
@@ -238,7 +248,7 @@ public final class TableEquipment {
     }
 
     public boolean manualSuppliesReady() {
-        return preparedSupplies().problems().isEmpty();
+        return preparedSupplies(false).problems().isEmpty();
     }
 
     public List<PreparationProblem> preparationProblems(TableSession session, boolean automatic) {
@@ -254,7 +264,7 @@ public final class TableEquipment {
         var problems = new java.util.ArrayList<PreparationProblem>();
         if (!hasCloth()) problems.add(PreparationProblem.CLOTH);
         problems.addAll(selected.check().problems());
-        if (!automatic) problems.addAll(preparedSupplies().problems());
+        if (!automatic || manualPayments) problems.addAll(preparedSupplies(automatic).problems());
         return new Preparation(List.copyOf(problems), stock);
     }
 
@@ -276,8 +286,8 @@ public final class TableEquipment {
         return best;
     }
 
-    public boolean prepareMatch() {
-        var prepared = preparedSupplies();
+    public boolean prepareMatch(boolean automatic) {
+        var prepared = preparedSupplies(automatic);
         if (!prepared.problems().isEmpty()) return false;
         loading = true;
         try {
@@ -293,7 +303,7 @@ public final class TableEquipment {
         static Supplies rejected(java.util.List<PreparationProblem> problems) { return new Supplies(java.util.List.of(), java.util.List.of(), java.util.List.copyOf(problems)); }
     }
 
-    private Supplies preparedSupplies() {
+    private Supplies preparedSupplies(boolean automatic) {
         var problems = new java.util.ArrayList<PreparationProblem>();
         int dice = 0;
         var boxCopies = new java.util.ArrayList<ItemStack>();
@@ -305,7 +315,7 @@ public final class TableEquipment {
             contents.add(items);
             if (!items.isEmpty()) dice += items.get(MahjongSupplies.DICE_SLOT).getCount();
         }
-        if (dice < diceCount) problems.add(PreparationProblem.DICE);
+        if (!automatic && dice < diceCount) problems.add(PreparationProblem.DICE);
         var copies = new java.util.ArrayList<java.util.List<ItemStack>>();
         for (int seat = 0; seat < 4; seat++) {
             var row = new java.util.ArrayList<ItemStack>();
@@ -437,6 +447,7 @@ public final class TableEquipment {
         for (int slot = 0; slot < BOX_SLOTS; slot++) storedBoxes.add(boxes.getItem(slot).saveOptional(registries));
         tag.put("boxes", storedBoxes);
         tag.put("electronic_scorer", scorer.getItem(0).saveOptional(registries));
+        tag.putBoolean("manual_payments", manualPayments);
         tag.put("cloth", cloth.saveOptional(registries));
         ListTag storedSticks = new ListTag();
         for (var drawer : drawers) for (int slot = 0; slot < STICK_SLOTS; slot++)
@@ -489,6 +500,7 @@ public final class TableEquipment {
                 scorer.setItem(0, ItemStack.parseOptional(registries, tag.getCompound("electronic_scorer")));
             } finally { loading = false; }
         } else if (tag.contains("electronic_scorer")) hasScorer = tag.getBoolean("electronic_scorer");
+        if (tag.contains("boxes") || tag.contains("manual_payments")) manualPayments = tag.getBoolean("manual_payments");
         if (tag.contains("cloth")) {
             cloth = ItemStack.parseOptional(registries, tag.getCompound("cloth"));
             clothColor = cloth.isEmpty() ? -1 : MahjongSupplies.color(cloth).getId();
@@ -507,6 +519,7 @@ public final class TableEquipment {
 
     public void writeAppearance(CompoundTag tag) {
         tag.putBoolean("electronic_scorer", hasScorer);
+        tag.putBoolean("manual_payments", manualPayments);
         tag.putInt("cloth_color", clothColor);
         tag.putString("tile_material", material.getSerializedName());
         tag.putInt("tile_back", back == null ? -1 : back.getId());

@@ -6,15 +6,46 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import top.skyeyefast.mchjong.item.MahjongTableMenu;
 
-/** Read-only equipment summary around the native table equipment slots. */
+/** Equipment summary around the native table equipment slots, with the Physical Payments switch of automatic tables. */
 public final class MahjongTableScreen extends AbstractContainerScreen<MahjongTableMenu> {
+    private static final int AUTOMATIC_HEIGHT = 220;
+    private static final int ORDINARY_HEIGHT = 193;
+    private static final int TOGGLE_Y = 188;
+    private static final Component PHYSICAL_PAYMENTS_LABEL = Component.translatable("storage.mchjong.physical_payments");
+    private static final net.minecraft.client.gui.components.Tooltip PHYSICAL_PAYMENTS_TOOLTIP =
+        net.minecraft.client.gui.components.Tooltip.create(Component.translatable("storage.mchjong.physical_payments.description"));
+    private MahjongButton physicalPayments;
+    private boolean builtAutomatic;
+    private boolean builtManualPayments;
+
     public net.minecraft.client.gui.navigation.ScreenRectangle browserBounds() {
         return new net.minecraft.client.gui.navigation.ScreenRectangle(leftPos, topPos, imageWidth, imageHeight);
     }
     public MahjongTableScreen(MahjongTableMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         imageWidth = 230;
-        imageHeight = 193;
+    }
+
+    private static Component toggleMessage(boolean on) {
+        return Component.translatable("settings.mchjong.toggle", PHYSICAL_PAYMENTS_LABEL,
+            Component.translatable(on ? "options.on" : "options.off"));
+    }
+
+    @Override protected void init() {
+        builtAutomatic = menu.isAutomatic();
+        builtManualPayments = menu.manualPayments();
+        imageHeight = builtAutomatic ? AUTOMATIC_HEIGHT : ORDINARY_HEIGHT;
+        super.init();
+        physicalPayments = null;
+        if (builtAutomatic) {
+            physicalPayments = addRenderableWidget(MahjongButton.create(toggleMessage(builtManualPayments), ignored -> {
+                if (minecraft != null && minecraft.gameMode != null) {
+                    minecraft.gameMode.handleInventoryButtonClick(menu.containerId, MahjongTableMenu.PHYSICAL_PAYMENTS_BUTTON);
+                }
+            }).bounds(leftPos + 34, topPos + TOGGLE_Y, 162, 20)
+                .tooltip(PHYSICAL_PAYMENTS_TOOLTIP)
+                .build().option(PHYSICAL_PAYMENTS_LABEL, Component.empty()).checked(builtManualPayments));
+        }
     }
 
     @Override public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
@@ -56,6 +87,13 @@ public final class MahjongTableScreen extends AbstractContainerScreen<MahjongTab
     }
 
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        // The table type arrives in a data slot after the screen opens; rebuild before drawing the wrong layout.
+        if (menu.isAutomatic() != builtAutomatic) rebuildWidgets();
+        else if (physicalPayments != null && menu.manualPayments() != builtManualPayments) {
+            builtManualPayments = menu.manualPayments();
+            physicalPayments.checked(builtManualPayments);
+            physicalPayments.setMessage(toggleMessage(builtManualPayments));
+        }
         super.render(graphics, mouseX, mouseY, partialTick);
         renderTooltip(graphics, mouseX, mouseY);
     }

@@ -31,7 +31,8 @@ public final class MahjongItemRenderer extends BlockEntityWithoutLevelRenderer {
         else pose.translate(.5, .15, .5);
         var wood = stack.getOrDefault(MahjongComponents.WOOD, FurnitureWood.OAK);
         if (stack.is(MahjongContent.TABLE_ITEM) || stack.is(MahjongContent.AUTO_TABLE_ITEM)) {
-            FurnitureMesh.table(pose, buffers, light, wood, null, stack.is(MahjongContent.AUTO_TABLE_ITEM));
+            boolean automatic = stack.is(MahjongContent.AUTO_TABLE_ITEM);
+            FurnitureMesh.table(pose, buffers, light, wood, null, automatic, !automatic);
         } else if (stack.is(MahjongContent.STOOL_ITEM)) {
             FurnitureMesh.stool(pose, buffers, light, wood, MahjongSupplies.color(stack));
         } else if (stack.is(MahjongContent.BOX_ITEM)) {

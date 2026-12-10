@@ -112,7 +112,7 @@ class ServerIntegrationTest {
         assertEquals(game.view(null).seats(), copy.view(null).seats());
         assertEquals(game.view(null).wall(), copy.view(null).wall());
         CompoundTag appearance = table.getUpdateTag(server.registryAccess());
-        assertEquals(java.util.Set.of("wood", "color", "cloth_color", "tile_material", "tile_back", "tile_preset", "tile_back_preset"), appearance.getAllKeys());
+        assertEquals(java.util.Set.of("wood", "color", "electronic_scorer", "manual_payments", "cloth_color", "tile_material", "tile_back", "tile_preset", "tile_back_preset"), appearance.getAllKeys());
         assertEquals("glass", appearance.getString("tile_material"));
         assertEquals("mchjong:kanto", appearance.getString("tile_preset"));
         assertEquals("mchjong:default", appearance.getString("tile_back_preset"));

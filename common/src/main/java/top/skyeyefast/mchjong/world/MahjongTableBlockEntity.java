@@ -83,6 +83,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
 
     public TableEquipment equipment() { return equipment; }
     public boolean automatic() { return getBlockState().is(MahjongContent.AUTO_TABLE); }
+    public boolean manualPayments() { return !automatic() || equipment.manualPayments(); }
     public boolean hasElectronicScorer() { return automatic() || equipment.hasScorer(); }
 
     public MahjongTableBlockEntity(BlockPos pos, BlockState state) {
@@ -290,16 +291,16 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     }
 
     private void synchronizeEquipment() {
-        boolean active = host != null && !host.session().lobby()
+        boolean active = host != null && !host.session().lobby() && manualPayments()
             && (host.session().lifecycle() != TableSession.Lifecycle.FINISHED
-                || equipment.matchActive() && automaticPayments());
-        if (automatic() || syncingEquipment || equipment.matchActive() == active) return;
+                || equipment.matchActive() && automatedDrawerPayments());
+        if (syncingEquipment || equipment.matchActive() == active) return;
         syncingEquipment = true;
         try {
             for (var player : ((ServerLevel) level).players())
                 if (player.containerMenu instanceof top.skyeyefast.mchjong.item.PointStickMenu menu && menu.belongsTo(this)) player.closeContainer();
             if (active) {
-                if (!equipment.prepareMatch()) throw new IllegalStateException("Starting match without its reserved supplies");
+                if (!equipment.prepareMatch(automatic())) throw new IllegalStateException("Starting match without its reserved supplies");
             }
             else {
                 equipment.endMatch();
@@ -481,13 +482,13 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         sentBotState = botState;
     }
 
-    private boolean automaticPayments() {
-        return !automatic() && (host.session().botOnlyMatch() || TableDebugCommands.settings(level.getServer()).autoplay);
+    private boolean automatedDrawerPayments() {
+        return manualPayments() && (host.session().botOnlyMatch() || TableDebugCommands.settings(level.getServer()).autoplay);
     }
 
     private void updateDebugPayments() {
         var session = host.session();
-        if (!equipment.matchActive() || !automaticPayments() || session.revision() == debugPaymentRevision) return;
+        if (!equipment.matchActive() || !automatedDrawerPayments() || session.revision() == debugPaymentRevision) return;
         debugPaymentRevision = session.revision();
         int baseline = session.startingPaymentBalance();
         int deposits = session.paymentDeposits();
@@ -598,12 +599,36 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             getBlockState().getBlock().getName()));
     }
 
+    /** Switches Physical Payments of an automatic table between matches; turning it off gives the drawer contents and Riichi pot to {@code player}. */
+    public void toggleManualPayments(net.minecraft.world.entity.player.Player player) {
+        if (!automatic() || !equipmentEditable()) return;
+        if (!equipment.manualPayments()) {
+            equipment.setManualPayments(true);
+            return;
+        }
+        if (level instanceof ServerLevel server) {
+            for (var viewer : server.players())
+                if (viewer.containerMenu instanceof top.skyeyefast.mchjong.item.PointStickMenu menu && menu.belongsTo(this)) viewer.closeContainer();
+        }
+        var returned = new java.util.ArrayList<net.minecraft.world.item.ItemStack>();
+        for (int side = 0; side < 4; side++) {
+            for (int slot = 0; slot < TableEquipment.STICK_SLOTS; slot++) {
+                var stack = equipment.drawer(side).removeItemNoUpdate(slot);
+                if (!stack.isEmpty()) returned.add(stack);
+            }
+            equipment.drawer(side).setChanged();
+        }
+        for (var stack : equipment.abandonMatch()) if (!stack.isEmpty()) returned.add(stack);
+        equipment.setManualPayments(false);
+        for (var stack : returned) player.getInventory().placeItemBackInInventory(stack);
+    }
+
     public int drawerAt(net.minecraft.world.phys.BlockHitResult hit) {
-        return automatic() ? -1 : TableGeometry.drawerSide(hit.getLocation().subtract(TableGeometry.world(worldPosition, net.minecraft.world.phys.Vec3.ZERO)));
+        return manualPayments() ? TableGeometry.drawerSide(hit.getLocation().subtract(TableGeometry.world(worldPosition, net.minecraft.world.phys.Vec3.ZERO))) : -1;
     }
 
     public boolean canUseSticks(net.minecraft.world.entity.player.Player player, int side) {
-        return side >= 0 && side < 4 && !automatic() && unreadableSave == null && player.level() == level
+        return side >= 0 && side < 4 && manualPayments() && unreadableSave == null && player.level() == level
             && !isRemoved() && player.isAlive() && !player.isRemoved() && !player.isSpectator()
             && player.distanceToSqr(worldPosition.getCenter()) <= 64 && level.getBlockEntity(worldPosition) == this
             && (equipmentEditable() || player instanceof ServerPlayer server && participantRoom(server) != null);

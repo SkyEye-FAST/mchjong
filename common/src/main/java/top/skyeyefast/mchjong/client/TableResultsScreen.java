@@ -140,7 +140,8 @@ public abstract class TableResultsScreen extends Screen {
         var calculator = framed && !p.result().wins().isEmpty() ? new net.minecraft.client.gui.navigation.ScreenRectangle(
             calculatorX, frame.footer(), Math.min(Math.round((font.width(calculatorLabel) + 20) * s),
                 frame.primary().left() - Math.round(6 * s) - calculatorX), frame.footerHeight()) : null;
-        if (p.room().manual() && p.room().viewerSeat() >= 0) {
+        var table = table();
+        if (table != null && table.manualPayments() && p.room().viewerSeat() >= 0) {
             // The bottom-right corner stays clear of the status panel, results tabs and confirmation button.
             var drawer = TableToolbar.drawer(pos, p.room().viewerSeat(), 0, h - Math.round(48 * s), s, () -> {});
             drawer.setX((framed ? frame.right() : w - Math.round(10 * s)) - drawer.getWidth());

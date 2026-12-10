@@ -106,7 +106,8 @@ tables perform these steps themselves. During play, click a tile in your hand (o
 select one with the left and right arrow keys and press Enter) to discard it, use
 the action buttons (or X to pass) for calls and win declarations, and turn off Auto
 Sort to drag hand tiles into a custom order. At an
-ordinary mahjong table, transfer physical point sticks or scoring cards through
+ordinary mahjong table, or an automatic mahjong table with Physical Payments
+turned on in its storage, transfer physical point sticks or scoring cards through
 the side drawers after each hand, using the result screen's point changes as the
 payment reference (or the drawer's Pay Exact helper when exact denominations are
 available). Each player who pays with scoring cards starts with 500 points

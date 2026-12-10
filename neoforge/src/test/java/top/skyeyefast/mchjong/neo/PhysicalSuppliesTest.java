@@ -644,7 +644,7 @@ class PhysicalSuppliesTest {
         assertEquals(10, loaded.drawer(2).getContainerSize());
         var publicData = new net.minecraft.nbt.CompoundTag();
         loaded.writeAppearance(publicData);
-        assertEquals(java.util.Set.of("electronic_scorer", "cloth_color", "tile_material", "tile_back", "tile_preset", "tile_back_preset"),
+        assertEquals(java.util.Set.of("electronic_scorer", "manual_payments", "cloth_color", "tile_material", "tile_back", "tile_preset", "tile_back_preset"),
             publicData.getAllKeys());
         assertTrue(ItemStack.matches(source, loaded.drawer(2).removeItemNoUpdate(0)));
         assertTrue(loaded.drawer(2).removeItemNoUpdate(0).isEmpty());

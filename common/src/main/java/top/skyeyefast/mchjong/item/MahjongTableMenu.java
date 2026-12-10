@@ -17,11 +17,13 @@ import top.skyeyefast.mchjong.world.TableEquipment;
 public final class MahjongTableMenu extends AbstractContainerMenu {
     public static final int SCORER_SLOT = TableEquipment.BOX_SLOTS;
     public static final int TABLE_SLOTS = TableEquipment.BOX_SLOTS + 1;
+    public static final int PHYSICAL_PAYMENTS_BUTTON = 0;
     private final Inventory inventory;
     private final MahjongTableBlockEntity table;
     private final DataSlot cloth = DataSlot.standalone();
     private final DataSlot selectedBox = DataSlot.standalone();
     private final DataSlot automatic = DataSlot.standalone();
+    private final DataSlot manualPayments = DataSlot.standalone();
     private boolean active = true;
 
     public MahjongTableMenu(int id, Inventory inventory) { this(id, inventory, null); }
@@ -37,6 +39,8 @@ public final class MahjongTableMenu extends AbstractContainerMenu {
         addDataSlot(selectedBox);
         automatic.set(table != null && table.automatic() ? 1 : 0);
         addDataSlot(automatic);
+        manualPayments.set(table != null && table.equipment().manualPayments() ? 1 : 0);
+        addDataSlot(manualPayments);
         for (int slot = 0; slot < TableEquipment.BOX_SLOTS; slot++)
             addSlot(new Slot(contents, slot, 36 + slot * 56, 36) {
                 @Override public int getMaxStackSize() { return 1; }
@@ -59,12 +63,14 @@ public final class MahjongTableMenu extends AbstractContainerMenu {
     public boolean hasCloth() { return cloth.get() != 0; }
     public int activeBox() { return selectedBox.get(); }
     public boolean isAutomatic() { return automatic.get() != 0; }
+    public boolean manualPayments() { return manualPayments.get() != 0; }
 
     @Override public void broadcastChanges() {
         if (table != null) {
             cloth.set(table.equipment().hasCloth() ? 1 : 0);
             selectedBox.set(table.equipment().activeBox());
             automatic.set(table.automatic() ? 1 : 0);
+            manualPayments.set(table.equipment().manualPayments() ? 1 : 0);
         }
         super.broadcastChanges();
     }
@@ -76,6 +82,13 @@ public final class MahjongTableMenu extends AbstractContainerMenu {
             && player.level() == table.getLevel() && !table.isRemoved() && table.equipmentEditable() && table.equipmentMember(player.getUUID())
             && player.level().getBlockEntity(table.getBlockPos()) == table && player.distanceToSqr(table.getBlockPos().getCenter()) <= 64;
         return active;
+    }
+
+    @Override public boolean clickMenuButton(Player player, int id) {
+        if (id != PHYSICAL_PAYMENTS_BUTTON || !stillValid(player) || table == null || !table.automatic()) return false;
+        table.toggleManualPayments(player);
+        broadcastChanges();
+        return true;
     }
 
     @Override public void clicked(int slot, int button, ClickType type, Player player) {
