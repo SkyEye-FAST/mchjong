@@ -177,7 +177,8 @@ public final class SichuanSession extends TableSession {
         int winners = 0;
         for (var win : view.winners()) winners |= 1 << win.seat();
         boolean handEnded = view.phase() == SichuanGame.Phase.HAND_END || view.phase() == SichuanGame.Phase.MATCH_END;
-        return signals(view.dealer(), turn, view.wall().remaining(), winners, handEnded);
+        return signals(view.dealer(), turn, view.wall().remaining(), winners, handEnded,
+            view.scores().stream().map(Integer::longValue).toList());
     }
     private void finishReplay() {
         replay = replay.append(recorder.finish(game), game.phase() == SichuanGame.Phase.MATCH_END);

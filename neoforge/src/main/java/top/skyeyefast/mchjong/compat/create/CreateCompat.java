@@ -25,6 +25,7 @@ public final class CreateCompat {
 
     public static void register(IEventBus bus) {
         ITEMS.register(bus);
+        CreateDisplaySources.register(bus);
         NeoForge.EVENT_BUS.addListener(CreateProcessing::deployerRecipe);
         bus.addListener((net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent event) -> {
             if (event.getTabKey() != MahjongContent.TAB_KEY && event.getTabKey() != CreativeModeTabs.FUNCTIONAL_BLOCKS) return;

@@ -48,10 +48,11 @@ collide with another mod's variant. The lowercase key derived from the name, suc
 as `examplemod_river`, appears in commands and language keys.
 
 The session can override `signals()` to report the dealer, the seat that must
-act, the tiles left in the live wall and the hand's winners, all taken from its
-spectator view. The match monitor turns them into redstone signals. The default
-reports only whether a match is in progress or finished and how many seats are
-occupied.
+act, the tiles left in the live wall, the hand's winners and each seat's public
+points (empty outside a match), all taken from its spectator view. The match
+monitor turns them into redstone signals and exposes them to Create displays.
+The default reports only whether a match is in progress or finished and how many
+seats are occupied.
 
 A session that deals automatically waits for the deal at the start of each
 hand. It calls `beginDeal()` when a hand starts and returns early from `tick()`
@@ -66,6 +67,9 @@ The Minecraft half has two parts:
 
 - a `TablePayloadVariants.Variant` that projects a session into the view each
   player may see and encodes the view and any rules proposal for the network;
+  it can also override `roundCaption(TableSession)` to return the current hand's
+  spectator-visible round label for match monitors and Create displays, or
+  `null` when the variant offers none;
 - on the client, a `ClientVariantDefinition` that opens the lobby, table, rules
   and results screens, renders the table in the world, and presents replays and
   statistics. A variant played like the Chinese variants can implement

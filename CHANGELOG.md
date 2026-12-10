@@ -9,6 +9,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- With Create on NeoForge, a display link attached to a match monitor can show each player's points, the round and the tiles remaining, the point changes of the last hand, the tiles remaining in the wall or the number of seated players.
+- Add each seat's points to `TableSignals` and a round caption to `TablePayloadVariants.Variant` in the Variant API.
 - With Create on NeoForge, assemble shuffling mechanisms and electronic scorers by sequenced assembly, compact tile elevators, box magazines and match monitors in a basin, and make a mahjong calculator by deploying a mahjong tile onto an electronic scorer. Except for the shuffling mechanism, these machine recipes need less copper or iron than crafting.
 - Add the deal duration to the Variant API: `TableSession.configureDeal()`, `TableSession.dealTicks()`, `TableRoomView.dealTicks()`, and the helpers `TableSession.beginDeal()` and `TableSession.tickDeal()`.
 - Add the box magazine, which gives an automatic mahjong table two more box slots, and the Alternate Boxes switch in its storage, which uses the next box with a complete set for the current rules at each new hand and deals it in about 1 second instead of 3.

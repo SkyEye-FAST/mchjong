@@ -66,7 +66,7 @@ class ServerIntegrationTest {
         assertTrue(empty.equipmentMember(outsider));
     }
 
-    private static RiichiSession startedGame() {
+    static RiichiSession startedGame() {
         RiichiSession game = new RiichiSession(UUID.randomUUID(),
             RiichiPreset.MAHJONG_SOUL_4.config().with(top.skyeyefast.mchjong.engine.RiichiRuleOption.RED_FIVES, 0), 1892);
         for (int seat = 0; seat < 4; seat++) {

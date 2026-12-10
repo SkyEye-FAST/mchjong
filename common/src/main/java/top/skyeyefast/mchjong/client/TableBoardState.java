@@ -4,6 +4,7 @@ package top.skyeyefast.mchjong.client;
 import java.util.List;
 import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.*;
+import top.skyeyefast.mchjong.text.RoundCaptions;
 
 /** Presentation primitives copied from an already authorized live view or replay frame. */
 @VariantApi
@@ -16,7 +17,7 @@ public record TableBoardState(int viewerSeat, int players, int dealer, int round
         public Indicator { seats = List.copyOf(seats); }
     }
     public static Component wind(int wind) {
-        return Component.translatable("wind.mchjong." + new String[]{"east", "south", "west", "north"}[wind] + ".short");
+        return RoundCaptions.shortWind(wind);
     }
     public record Seat(long points, List<Integer> hand, int drawn, List<Meld> melds,
                 List<Discard> river, List<Integer> norths, boolean exposed, MahjongVariant variant) {

@@ -75,9 +75,8 @@ final class TaiwanClientDefinition implements ChineseClientDefinition {
     @Override public Component replayTitle(ReplayMatch.Header match) { return Component.translatable("taiwan.mchjong.title"); }
     @Override public Component replayRoundLabel(ReplayMatch match, int index) {
         var hand = match.payload(TaiwanReplay.class).hands().get(index).recording();
-        return Component.translatable("taiwan.mchjong.round", Component.translatable("wind.mchjong."
-            + new String[]{"east", "south", "west", "north"}[hand.roundWind() - Tile.EAST] + ".short"),
-            hand.opening().dealer() + 1, hand.continuation());
+        return TaiwanTablePayloads.roundCaption(
+            hand.roundWind() - Tile.EAST, hand.opening().dealer(), hand.continuation());
     }
     @Override public ReplayPresentation replay(ReplayMatch match, int index) { return TaiwanTableAdapter.replay(match, index); }
     @Override public boolean replayHasNextWallTile(int remaining) { return remaining != 0; }

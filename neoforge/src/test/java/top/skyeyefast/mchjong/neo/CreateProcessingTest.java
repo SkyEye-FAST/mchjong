@@ -1,29 +1,40 @@
 package top.skyeyefast.mchjong.neo;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import com.simibubi.create.AllBlocks;
+import com.simibubi.create.api.behaviour.display.DisplaySource;
 import com.simibubi.create.content.processing.basin.BasinBlockEntity;
 import com.simibubi.create.content.processing.basin.BasinOperatingBlockEntity;
 import com.simibubi.create.content.processing.basin.BasinRecipe;
+import com.simibubi.create.content.redstone.displayLink.DisplayLinkBlock;
+import com.simibubi.create.content.redstone.displayLink.DisplayLinkBlockEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.neoforged.testframework.junit.EphemeralTestServerProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import top.skyeyefast.mchjong.compat.create.CreateCompat;
+import top.skyeyefast.mchjong.compat.create.CreateDisplaySources;
 import top.skyeyefast.mchjong.compat.create.CreateProcessing;
+import top.skyeyefast.mchjong.engine.TableSessionCodec;
 import top.skyeyefast.mchjong.item.MahjongSupplies;
 import top.skyeyefast.mchjong.item.TileData;
 import top.skyeyefast.mchjong.item.TileFacePreset;
 import top.skyeyefast.mchjong.item.TileMaterial;
 import top.skyeyefast.mchjong.world.MahjongContent;
+import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** One installed-Create server case covers native matching, atomic consumption and output rejection. */
@@ -173,6 +184,7 @@ class CreateProcessingTest {
                     server.getRecipeManager().byKey(MahjongContent.id("create/" + id)).orElseThrow()));
             }
             bulkSaw(server, pos.east(3));
+            monitorDisplays(server, pos.west(4));
             var assembled = new ItemStack(Items.CHEST);
             for (var reagent : List.of(Items.LEATHER, Items.IRON_NUGGET)) {
                 var application = com.simibubi.create.content.processing.sequenced.SequencedAssemblyRecipe.getRecipe(level, assembled,
@@ -210,6 +222,58 @@ class CreateProcessingTest {
             assertEquals(64 * 32, total(saw.inventory), "Bulk cutting must not discard the thirty-second output stack");
             assertTrue(stacks(saw.inventory).stream().allMatch(stack -> stack.is(MahjongContent.POINT_STICK)));
         } finally { level.removeBlock(pos, false); }
+    }
+
+    private static void monitorDisplays(MinecraftServer server, BlockPos tablePos) {
+        var level = server.overworld();
+        var monitorPos = tablePos.below();
+        var linkPos = monitorPos.north();
+        var signPos = linkPos.north();
+        level.setBlockAndUpdate(tablePos, MahjongContent.TABLE.defaultBlockState());
+        level.setBlockAndUpdate(monitorPos, MahjongContent.MATCH_MONITOR.defaultBlockState());
+        level.setBlockAndUpdate(linkPos, AllBlocks.DISPLAY_LINK.getDefaultState().setValue(DisplayLinkBlock.FACING, Direction.NORTH));
+        level.setBlockAndUpdate(signPos, Blocks.OAK_SIGN.defaultBlockState());
+        try {
+            var session = ServerIntegrationTest.startedGame();
+            var saved = new CompoundTag();
+            saved.putByteArray("session", TableSessionCodec.save(session).getBytes(StandardCharsets.UTF_8));
+            var table = (MahjongTableBlockEntity) level.getBlockEntity(tablePos);
+            assertNotNull(table);
+            table.loadWithComponents(saved, server.registryAccess());
+
+            var sources = DisplaySource.getAll(level, monitorPos);
+            assertTrue(sources.containsAll(List.of(
+                CreateDisplaySources.MATCH_POINTS.get(),
+                CreateDisplaySources.MATCH_ROUND.get(),
+                CreateDisplaySources.LAST_HAND.get(),
+                CreateDisplaySources.WALL_TILES.get(),
+                CreateDisplaySources.SEATED_PLAYERS.get())));
+
+            var link = (DisplayLinkBlockEntity) level.getBlockEntity(linkPos);
+            var sign = (SignBlockEntity) level.getBlockEntity(signPos);
+            assertNotNull(link);
+            assertNotNull(sign);
+            link.target(signPos);
+
+            link.activeSource = CreateDisplaySources.MATCH_POINTS.get();
+            link.updateGatheredData();
+            var view = session.view(null);
+            var seatedNames = session.roomView(null).seats().stream().map(s -> s.participant().name()).toList();
+            for (int seat = 0; seat < 4; seat++) {
+                String line = sign.getFrontText().getMessage(seat, false).getString();
+                assertTrue(line.contains(seatedNames.get(seat)) && line.contains(Integer.toString(view.seats().get(seat).points())), line);
+            }
+
+            link.activeSource = CreateDisplaySources.MATCH_ROUND.get();
+            link.updateGatheredData();
+            assertEquals("East 1 (0 honba)", sign.getFrontText().getMessage(0, false).getString());
+            assertEquals(view.remaining() + " Tiles Remaining", sign.getFrontText().getMessage(1, false).getString());
+        } finally {
+            level.removeBlock(signPos, false);
+            level.removeBlock(linkPos, false);
+            level.removeBlock(monitorPos, false);
+            level.removeBlock(tablePos, false);
+        }
     }
 
     private static List<ItemStack> stacks(net.neoforged.neoforge.items.IItemHandler handler) {

@@ -84,14 +84,18 @@ public abstract class TableSession {
 
     /** Public spectator-visible match state; variants override this to report hand progress. */
     public TableSignals signals() {
-        return signals(-1, -1, 0, 0, false);
+        return signals(-1, -1, 0, 0, false, List.of());
     }
 
-    protected final TableSignals signals(int dealer, int turn, int remaining, int winners, boolean handEnded) {
+    protected final TableSignals signals(int dealer, int turn, int remaining, int winners, boolean handEnded, List<Long> points) {
+        Objects.requireNonNull(points);
+        if (!points.isEmpty() && points.size() != capacity) {
+            throw new IllegalArgumentException("Invalid points size: " + points.size());
+        }
         int occupied = 0;
         for (int seat = 0; seat < capacity; seat++) if (occupied(seat)) occupied++;
         return new TableSignals(lifecycle == Lifecycle.PLAYING, lifecycle == Lifecycle.FINISHED,
-            occupied, dealer, dealing() ? -1 : turn, remaining, winners, handEnded);
+            occupied, dealer, dealing() ? -1 : turn, remaining, winners, handEnded, points);
     }
     public long revision() { return revision; }
     public long decision() { return decision; }

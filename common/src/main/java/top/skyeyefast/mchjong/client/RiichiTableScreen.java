@@ -302,8 +302,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     }
 
     public static Component roundName(RiichiView view) {
-        Component wind = Component.translatable("wind.mchjong." + WINDS[Math.min(3, view.round() / view.rules().players())]);
-        return Component.translatable("ui.mchjong.round", wind, view.round() % view.rules().players() + 1, view.honba());
+        return top.skyeyefast.mchjong.text.RoundCaptions.riichi(view);
     }
 
     public boolean selected(BlockPos table, RiichiTableScene.Piece piece) {

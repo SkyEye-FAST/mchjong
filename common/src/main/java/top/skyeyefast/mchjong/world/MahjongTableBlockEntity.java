@@ -1,6 +1,7 @@
 package top.skyeyefast.mchjong.world;
 
 import java.security.SecureRandom;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -29,6 +30,7 @@ import top.skyeyefast.mchjong.engine.VariantApi;
 import top.skyeyefast.mchjong.network.NextHandPayload;
 import top.skyeyefast.mchjong.network.RiichiActionPayload;
 import top.skyeyefast.mchjong.network.TableActionPayload;
+import top.skyeyefast.mchjong.network.TablePayloadVariants;
 import top.skyeyefast.mchjong.network.TableRoomActionPayload;
 import top.skyeyefast.mchjong.network.RiichiControlPayload;
 import top.skyeyefast.mchjong.network.TableSessionControlPayload;
@@ -88,8 +90,19 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     private long cachedMonitorRevision = -1;
     private TableSignals cachedMonitorSignals;
     private int handStartingWall;
+    private List<Long> handStartPoints;
+    private List<Long> lastHandChanges = List.of();
+    private MonitorReading cachedMonitorReading;
 
-    public record MonitorReading(TableSignals signals, int startingWall) {}
+    /**
+     * Public table state for match monitors. {@code names} follows seat order and {@code roundCaption} is null
+     * outside a match or for a variant without one. {@code lastHandChanges} holds each seat's point change in the
+     * last hand the table saw from its start, and is empty before such a hand has ended.
+     */
+    public record MonitorReading(TableSignals signals, int startingWall, List<String> names,
+                                 Component roundCaption, List<Long> lastHandChanges) {
+        private static final MonitorReading EMPTY = new MonitorReading(TableSignals.EMPTY, 0, List.of(), null, List.of());
+    }
 
     private final AABB seatSearchBounds;
 
@@ -107,14 +120,15 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             cachedMonitorIncarnation = null;
             cachedMonitorRevision = -1;
             cachedMonitorSignals = null;
+            cachedMonitorReading = null;
             handStartingWall = 0;
-            return new MonitorReading(TableSignals.EMPTY, 0);
+            return MonitorReading.EMPTY;
         }
         var session = host.session();
         var incarnation = session.incarnation();
         long revision = session.revision();
         if (cachedMonitorSession != session || !incarnation.equals(cachedMonitorIncarnation)
-            || cachedMonitorRevision != revision || cachedMonitorSignals == null) {
+            || cachedMonitorRevision != revision || cachedMonitorReading == null) {
             var previous = cachedMonitorSignals;
             var current = session.signals();
             boolean newHand = previous == null || cachedMonitorSession != session
@@ -125,12 +139,23 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             } else if (!current.playing() && !current.handEnded()) {
                 handStartingWall = 0;
             }
+            // A settling hand's changes follow the payments; the observer keeps the final ones once the next hand starts.
+            var changes = current.handEnded() || current.finished()
+                ? pointChanges(current.points(), handStartPoints) : lastHandChanges;
+            var names = session.roomView(null).seats().stream().map(seat -> seat.participant().name()).toList();
+            var caption = current.playing() || current.finished() ? TablePayloadVariants.roundCaption(session) : null;
             cachedMonitorSession = session;
             cachedMonitorIncarnation = incarnation;
             cachedMonitorRevision = revision;
             cachedMonitorSignals = current;
+            cachedMonitorReading = new MonitorReading(current, handStartingWall, names, caption, changes);
         }
-        return new MonitorReading(cachedMonitorSignals, handStartingWall);
+        return cachedMonitorReading;
+    }
+
+    private static List<Long> pointChanges(List<Long> points, List<Long> start) {
+        if (start == null || points.size() != start.size()) return List.of();
+        return java.util.stream.IntStream.range(0, points.size()).mapToObj(seat -> points.get(seat) - start.get(seat)).toList();
     }
 
     public MahjongTableBlockEntity(BlockPos pos, BlockState state) {
@@ -262,6 +287,8 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     private void installDebugMatch(TableHost replacement) {
         host = replacement;
         observeHandTransition(replacement.session());
+        // The debug match deals its first hand here, so the table saw that hand begin.
+        if (replacement.session().handInPlay()) handStartPoints = replacement.session().signals().points();
         invalidatePreparation();
         invalidateViews();
         synchronizeEquipment();
@@ -639,19 +666,28 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         }
         boolean playing = session.lifecycle() == TableSession.Lifecycle.PLAYING;
         boolean handInPlay = session.handInPlay();
-        if (lastObservedSession != session || !session.incarnation().equals(lastObservedIncarnation)) {
+        boolean sameSession = lastObservedSession == session;
+        if (!sameSession || !session.incarnation().equals(lastObservedIncarnation)) {
             lastObservedSession = session;
             lastObservedIncarnation = session.incarnation();
             lastPlaying = playing;
             lastHandInPlay = handInPlay;
+            // A session renews its incarnation when its match starts, so the table saw that first hand begin.
+            handStartPoints = sameSession && handInPlay ? session.signals().points() : null;
+            lastHandChanges = List.of();
+            cachedMonitorReading = null;
             return;
         }
         boolean newHand = lastPlaying && playing && !lastHandInPlay && handInPlay;
         lastPlaying = playing;
         lastHandInPlay = handInPlay;
-        if (newHand && automatic() && equipment.alternateBoxes()) {
-            equipment.advanceActiveBox();
-        }
+        if (!newHand) return;
+        // Points rest between a settlement and the next deal, so the new starting points close the previous hand.
+        var points = session.signals().points();
+        lastHandChanges = pointChanges(points, handStartPoints);
+        handStartPoints = points;
+        cachedMonitorReading = null;
+        if (automatic() && equipment.alternateBoxes()) equipment.advanceActiveBox();
     }
 
     private void equipmentChanged() {

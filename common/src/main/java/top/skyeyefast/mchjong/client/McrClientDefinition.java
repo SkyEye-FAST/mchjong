@@ -48,8 +48,7 @@ final class McrClientDefinition implements ChineseClientDefinition {
 
     @Override public Component replayTitle(ReplayMatch.Header match) { return Component.translatable("mcr.mchjong.title"); }
     @Override public Component replayRoundLabel(ReplayMatch match, int index) {
-        return Component.translatable("mcr.mchjong.indicator_round", Component.translatable("wind.mchjong."
-            + new String[]{"east", "south", "west", "north"}[index / 4] + ".short"), index + 1);
+        return McrTablePayloads.roundCaption(index / 4, index + 1);
     }
     @Override public ReplayPresentation replay(ReplayMatch match, int index) { return McrTableAdapter.replay(match, index); }
 

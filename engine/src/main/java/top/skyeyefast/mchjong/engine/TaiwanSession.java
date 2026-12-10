@@ -330,7 +330,7 @@ public final class TaiwanSession extends TableSession {
         };
         int winners = view.result() != null && view.result().winner() != null ? 1 << view.result().winner() : 0;
         boolean handEnded = view.phase() == TaiwanGame.Phase.FINISHED;
-        return signals(view.dealer(), turn, view.drawable(), winners, handEnded);
+        return signals(view.dealer(), turn, view.drawable(), winners, handEnded, snapshot.scores());
     }
     public record View(UUID tableId, UUID incarnation, long revision, long roomDecision, Lifecycle lifecycle, int recipient, int host,
                        List<TableParticipant> participants, int seated, TaiwanGameState.Rules rules, TimeControl control,

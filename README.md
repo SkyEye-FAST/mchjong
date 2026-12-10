@@ -88,7 +88,9 @@ which shortens the deal from about 3 seconds to about 1.
 Craft a match monitor to turn a table's public state into redstone signals.
 Place it directly below the center of the table, or sneak and right-click the
 table with it and place it within 32 blocks. Right-click the monitor to choose
-its redstone signal and comparator output.
+its redstone signal and comparator output. With Create on NeoForge, a display
+link attached to the monitor can show each player's points, the round and the
+tiles remaining, or the point changes of the last hand.
 
 ### Starting a match
 

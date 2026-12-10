@@ -223,7 +223,8 @@ public final class ZungJungSession extends TableSession {
         };
         int winners = view.result() != null && view.result().win() != null ? 1 << view.result().win().winner() : 0;
         boolean handEnded = view.phase() == ZungJungGame.Phase.HAND_END || view.phase() == ZungJungGame.Phase.MATCH_END;
-        return signals(view.dealer(), turn, view.remaining(), winners, handEnded);
+        return signals(view.dealer(), turn, view.remaining(), winners, handEnded,
+            view.seats().stream().map(seat -> (long) seat.points()).toList());
     }
 
     public State save() {

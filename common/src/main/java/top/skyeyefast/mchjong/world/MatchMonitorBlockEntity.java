@@ -149,16 +149,20 @@ public final class MatchMonitorBlockEntity extends BlockEntity {
         status = resolveTarget(level, worldPosition, linkedPos).status();
     }
 
+    /** Current reading from the table above or linked table, or {@code null} when unlinked or missing. */
+    public MahjongTableBlockEntity.MonitorReading reading() {
+        if (level == null || level.isClientSide) return null;
+        return resolveReading(level, worldPosition, linkedPos).reading();
+    }
+
     public static void serverTick(Level level, BlockPos pos, BlockState state, MatchMonitorBlockEntity monitor) {
         monitor.tickServer(level, pos, state);
     }
 
     private void tickServer(Level level, BlockPos pos, BlockState state) {
-        Target target = resolveTarget(level, pos, linkedPos);
-        MahjongTableBlockEntity.MonitorReading reading = target.table() == null ? null : target.table().monitorReading();
-        if (target.table() != null && reading == null) {
-            target = new Target(null, null, Status.MISSING);
-        }
+        Resolved resolved = resolveReading(level, pos, linkedPos);
+        Target target = resolved.target();
+        MahjongTableBlockEntity.MonitorReading reading = resolved.reading();
         status = target.status();
         if (reading == null) {
             previousSignals = null;
@@ -218,6 +222,17 @@ public final class MatchMonitorBlockEntity extends BlockEntity {
     }
 
     private record Target(MahjongTableBlockEntity table, BlockPos pos, Status status) {}
+
+    private record Resolved(Target target, MahjongTableBlockEntity.MonitorReading reading) {}
+
+    private static Resolved resolveReading(Level level, BlockPos pos, BlockPos linkedPos) {
+        Target target = resolveTarget(level, pos, linkedPos);
+        MahjongTableBlockEntity.MonitorReading reading = target.table() == null ? null : target.table().monitorReading();
+        if (target.table() != null && reading == null) {
+            target = new Target(null, null, Status.MISSING);
+        }
+        return new Resolved(target, reading);
+    }
 
     private static Target resolveTarget(Level level, BlockPos pos, BlockPos linkedPos) {
         BlockPos above = pos.above();

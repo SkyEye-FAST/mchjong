@@ -58,7 +58,7 @@ final class HongKongClientDefinition implements ChineseClientDefinition {
     }
 
     @Override public Component replayTitle(ReplayMatch.Header match) { return Component.translatable("hong_kong.mchjong.title"); }
-    @Override public Component replayRoundLabel(ReplayMatch match, int index) { return HongKongTableAdapter.round(index + 1); }
+    @Override public Component replayRoundLabel(ReplayMatch match, int index) { return HongKongTablePayloads.roundCaption(index + 1); }
     @Override public ReplayPresentation replay(ReplayMatch match, int index) { return HongKongTableAdapter.replay(match, index); }
     @Override public boolean replayHasNextWallTile(int remaining) { return remaining > 0; }
 

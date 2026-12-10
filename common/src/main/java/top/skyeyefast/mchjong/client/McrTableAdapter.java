@@ -15,6 +15,7 @@ import top.skyeyefast.mchjong.client.TableResultState.Row;
 import top.skyeyefast.mchjong.client.TableResultState.Seat;
 import top.skyeyefast.mchjong.client.TableResultState.Win;
 import top.skyeyefast.mchjong.engine.*;
+import top.skyeyefast.mchjong.network.McrTablePayloads;
 import top.skyeyefast.mchjong.text.CountedText;
 
 /** Adapts MCR views and replay frames to shared table presentation. */
@@ -54,7 +55,7 @@ final class McrTableAdapter {
         return new TableBoardState(viewer, 4, view.dealer(), view.handNumber() - 1, -1, -1, view.turn(), view.remaining(), seats,
             view.focus() == null ? null : new Focus(view.focus().tile()), false, false, view.result() != null,
             CountedText.of("mcr.mchjong.hand", 1, view.handNumber(), view.remaining()),
-            new Indicator(Component.translatable("mcr.mchjong.indicator_round", wind(view.roundWind() - Tile.EAST), view.handNumber()),
+            new Indicator(McrTablePayloads.roundCaption(view),
                 IntStream.range(0, 4).mapToObj(i -> wind(Math.floorMod(i - view.dealer(), 4))).toList()));
     }
 

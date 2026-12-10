@@ -727,23 +727,25 @@ class GameLifecycleTest {
 
     @Test void signalsFollowSpectatorViewAcrossLobbyPlayAndWin() {
         var session = new RiichiSession(UUID.randomUUID(), RiichiPreset.MAHJONG_SOUL_4, 42);
-        assertEquals(new TableSignals(false, false, 0, -1, -1, 0, 0, false), session.signals());
+        assertEquals(new TableSignals(false, false, 0, -1, -1, 0, 0, false, List.of()), session.signals());
         for (int seat = 0; seat < 4; seat++) session.join(new UUID(41, seat), "Player " + seat, seat);
-        assertEquals(new TableSignals(false, false, 4, -1, -1, 0, 0, false), session.signals());
+        assertEquals(new TableSignals(false, false, 4, -1, -1, 0, 0, false, List.of()), session.signals());
         session.startMatch();
         var view = session.view(null);
-        assertEquals(new TableSignals(true, false, 4, view.dealer(), -1, view.remaining(), 0, false),
+        var startingPoints = view.seats().stream().map(seat -> (long) seat.points()).toList();
+        assertEquals(new TableSignals(true, false, 4, view.dealer(), -1, view.remaining(), 0, false, startingPoints),
             session.signals());
         RiichiGame game = session.game();
         for (int tick = 0; tick < TableSession.DEAL_TICKS; tick++) game.tick();
-        assertEquals(new TableSignals(true, false, 4, view.dealer(), view.turn(), view.remaining(), 0, false),
+        assertEquals(new TableSignals(true, false, 4, view.dealer(), view.turn(), view.remaining(), 0, false, startingPoints),
             session.signals());
         game.players[1].hand.clear();
         game.players[1].hand.addAll(TestHands.tiles("234m456p234s567s2p"));
         int winningTile = TestHands.tiles("2p").get(0);
         RiichiSettlement.win(game, List.of(1), 0, winningTile);
         var endedView = session.view(null);
-        assertEquals(new TableSignals(true, false, 4, endedView.dealer(), -1, endedView.remaining(), 1 << 1, true),
+        var endedPoints = endedView.seats().stream().map(seat -> (long) seat.points()).toList();
+        assertEquals(new TableSignals(true, false, 4, endedView.dealer(), -1, endedView.remaining(), 1 << 1, true, endedPoints),
             session.signals());
     }
 

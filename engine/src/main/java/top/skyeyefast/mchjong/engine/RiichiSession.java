@@ -93,7 +93,8 @@ public final class RiichiSession extends TableSession {
         int winners = 0;
         for (var win : view.wins()) winners |= 1 << win.seat();
         boolean handEnded = view.phase() == RiichiView.Phase.HAND_END || view.phase() == RiichiView.Phase.MATCH_END;
-        return signals(view.dealer(), turn, view.remaining(), winners, handEnded);
+        return signals(view.dealer(), turn, view.remaining(), winners, handEnded,
+            view.seats().stream().map(seat -> (long) seat.points()).toList());
     }
 
     public RiichiView spectatorView(SpectatorHandVisibility visibility) {

@@ -242,7 +242,8 @@ public final class McrSession extends TableSession {
         };
         int winners = view.result() instanceof McrSettlement.Win win ? 1 << win.winner() : 0;
         boolean handEnded = view.phase() == McrGame.Phase.HAND_END || view.phase() == McrGame.Phase.MATCH_END;
-        return signals(view.dealer(), turn, view.remaining(), winners, handEnded);
+        return signals(view.dealer(), turn, view.remaining(), winners, handEnded,
+            view.seats().stream().map(seat -> (long) seat.points()).toList());
     }
 
     public State save() {

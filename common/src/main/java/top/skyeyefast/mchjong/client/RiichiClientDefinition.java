@@ -116,10 +116,7 @@ final class RiichiClientDefinition implements ClientVariantDefinition {
     }
     @Override public Component replayRoundLabel(ReplayMatch match, int index) {
         var hand = match.payload(RiichiReplay.class).hands().get(index);
-        int players = match.participants().size();
-        return Component.translatable("ui.mchjong.round", Component.translatable("wind.mchjong."
-            + new String[]{"east", "south", "west", "north"}[Math.min(3, hand.round() / players)]),
-            hand.round() % players + 1, hand.honba());
+        return top.skyeyefast.mchjong.text.RoundCaptions.riichi(hand.round(), match.participants().size(), hand.honba());
     }
     @Override public ReplayPresentation replay(ReplayMatch match, int index) { return ReplayPresentation.riichi(match, index); }
     @Override public int replayArtwork(int tile) { return TileMesh.face(tile); }

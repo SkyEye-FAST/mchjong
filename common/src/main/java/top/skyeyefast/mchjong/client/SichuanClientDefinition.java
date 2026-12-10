@@ -74,7 +74,7 @@ final class SichuanClientDefinition implements ChineseClientDefinition {
 
     @Override public Component replayTitle(ReplayMatch.Header match) { return Component.translatable("sichuan.mchjong.title"); }
     @Override public Component replayRoundLabel(ReplayMatch match, int index) {
-        return Component.translatable("sichuan.mchjong.indicator_round", index + 1,
+        return SichuanTablePayloads.roundCaption(index + 1,
             match.payload(SichuanReplay.class).rules().matchHands());
     }
     @Override public ReplayPresentation replay(ReplayMatch match, int index) { return SichuanTableAdapter.replay(match, index); }

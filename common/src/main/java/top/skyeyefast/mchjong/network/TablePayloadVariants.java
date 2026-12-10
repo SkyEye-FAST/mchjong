@@ -5,10 +5,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.client.ClientVariantDefinitions;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
+import top.skyeyefast.mchjong.engine.RiichiSession;
 import top.skyeyefast.mchjong.engine.TableSession;
 import top.skyeyefast.mchjong.engine.VariantApi;
+import top.skyeyefast.mchjong.text.RoundCaptions;
 
 /** Registers each variant that uses the shared table view and rules packets. */
 public final class TablePayloadVariants {
@@ -57,6 +60,14 @@ public final class TablePayloadVariants {
         return get(session.variant()).project(session, viewer);
     }
 
+    public static Component roundCaption(TableSession session) {
+        if (session instanceof RiichiSession riichi) {
+            var view = riichi.view(null);
+            return view == null ? null : RoundCaptions.riichi(view);
+        }
+        return get(session.variant()).roundCaption(session);
+    }
+
     /** Called by the client receiver on the game thread. */
     public static void receive(TableViewPayload payload) {
         if (!payload.ignored()) ClientVariantDefinitions.receive(payload);
@@ -67,6 +78,11 @@ public final class TablePayloadVariants {
         TableViewPayload.Body project(TableSession session, UUID viewer);
         TableViewPayload.Body readView(RegistryFriendlyByteBuf buffer);
         void writeView(RegistryFriendlyByteBuf buffer, TableViewPayload.Body body);
+
+        /** Spectator-visible round caption for the session's current hand, or {@code null} when none applies. */
+        default Component roundCaption(TableSession session) {
+            return null;
+        }
 
         default TableRulesPayload.Proposal readRules(RegistryFriendlyByteBuf buffer) {
             throw new IllegalArgumentException("This variant has no table rules payload");
