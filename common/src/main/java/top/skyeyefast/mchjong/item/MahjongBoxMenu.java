@@ -1,5 +1,6 @@
 package top.skyeyefast.mchjong.item;
 
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -8,6 +9,8 @@ import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import top.skyeyefast.mchjong.advancement.MahjongAdvancements;
+import top.skyeyefast.mchjong.world.MahjongContent;
 
 /** Server-owned carrier inventory with native slot synchronization and a dedicated client screen. */
 public final class MahjongBoxMenu extends AbstractContainerMenu {
@@ -127,8 +130,11 @@ public final class MahjongBoxMenu extends AbstractContainerMenu {
         if (player.level().isClientSide || !stillValid(player)) return false;
         var dye = contents.getItem(MahjongSupplies.DYE_SLOT);
         if (!MahjongSupplies.mahjongDye(dye)) return false;
-        var output = MahjongSupplies.appearanceContents(items(), face, back);
+        var input = items();
+        var output = MahjongSupplies.appearanceContents(input, face, back);
         if (output.isEmpty()) return false;
+        boolean printed = input.stream().anyMatch(stack -> stack.is(MahjongContent.TILE_ITEM)
+            && (MahjongSupplies.tile(stack).blank() || !MahjongSupplies.facePreset(stack).equals(face)));
         if (dye.is(top.skyeyefast.mchjong.world.MahjongContent.MAHJONG_DYE)) output.get(MahjongSupplies.DYE_SLOT).shrink(1);
         updating = true;
         try {
@@ -136,6 +142,13 @@ public final class MahjongBoxMenu extends AbstractContainerMenu {
         } finally { updating = false; }
         save();
         broadcastChanges();
+        if (printed && player instanceof ServerPlayer server) {
+            // The printing transaction already checks every tile and requires a uniform complete set.
+            var tile = output.subList(0, MahjongSupplies.TILE_SLOTS).stream().filter(stack -> !stack.isEmpty()).findFirst().orElseThrow();
+            var material = MahjongSupplies.tile(tile).material();
+            MahjongAdvancements.supply(server, "basics/print_deck");
+            MahjongAdvancements.supply(server, "basics/material_collector/" + material.texture());
+        }
         return true;
     }
 

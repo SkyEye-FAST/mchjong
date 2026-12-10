@@ -11,6 +11,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import top.skyeyefast.mchjong.advancement.MahjongAdvancements;
 import top.skyeyefast.mchjong.engine.CalculatorImports;
 import top.skyeyefast.mchjong.engine.CalculatorStandings;
 import top.skyeyefast.mchjong.engine.HandCalculator.FixedRules;
@@ -37,6 +38,7 @@ final class MahjongCalculatorItem extends Item {
             var room = table == null ? null : table.memberRoom(id);
             if (room != null && room.handInPlay() && !room.convenienceHints()) {
                 server.displayClientMessage(Component.translatable("calculator.mchjong.unavailable_in_match"), true);
+                MahjongAdvancements.supply(server, "basics/closed_book");
                 return InteractionResultHolder.fail(stack);
             }
             server.connection.send(PayloadPackets.clientbound(new CalculatorOpenPayload(new CalculatorContext(context(room, id)))));

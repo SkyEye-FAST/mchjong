@@ -33,7 +33,7 @@ import top.skyeyefast.mchjong.network.RiichiControlPayload;
 import top.skyeyefast.mchjong.network.TableSessionControlPayload;
 import top.skyeyefast.mchjong.network.TableVariantPayload;
 import top.skyeyefast.mchjong.network.TableSeatPayload;
-import top.skyeyefast.mchjong.stats.StatisticsServer;
+import top.skyeyefast.mchjong.advancement.MahjongAdvancements;
 
 public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     private static final Logger LOGGER = LoggerFactory.getLogger("mchjong");
@@ -246,7 +246,8 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             cachedProblems = prepared.problems();
             cachedStock = prepared.stock();
             cachedRedOptions = equipment.redOptions();
-            preparedSession = host.session();
+            if (preparedSession != session) MahjongAdvancements.observe(level.getServer(), session);
+            preparedSession = session;
             preparedLobby = preparedSession.lobby();
             preparedRevision = preparedSession.revision();
             preparedEquipmentVersion = equipment.version();

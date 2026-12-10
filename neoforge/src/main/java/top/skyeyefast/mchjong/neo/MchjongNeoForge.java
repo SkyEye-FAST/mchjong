@@ -88,6 +88,10 @@ public final class MchjongNeoForge {
         DeferredRegister<net.minecraft.core.component.DataComponentType<?>> components = DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, MahjongContent.MOD_ID);
         top.skyeyefast.mchjong.item.MahjongComponents.TYPES.forEach((name, type) -> components.register(name, () -> type));
         components.register(bus);
+        var triggers = DeferredRegister.create(Registries.TRIGGER_TYPE, MahjongContent.MOD_ID);
+        top.skyeyefast.mchjong.advancement.MahjongAdvancements.register((name, trigger) ->
+            triggers.register(name, () -> trigger));
+        triggers.register(bus);
         DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> recipes = DeferredRegister.create(Registries.RECIPE_SERIALIZER, MahjongContent.MOD_ID);
         top.skyeyefast.mchjong.recipe.MahjongRecipes.SERIALIZERS.forEach((name, serializer) -> recipes.register(name, () -> serializer));
         recipes.register(bus);

@@ -83,6 +83,8 @@ public class Mchjong implements ModInitializer {
             top.skyeyefast.mchjong.config.ServerPresets.leave(handler.player));
         top.skyeyefast.mchjong.item.MahjongComponents.TYPES.forEach((name, type) ->
             Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, MahjongContent.id(name), type));
+        top.skyeyefast.mchjong.advancement.MahjongAdvancements.register((name, trigger) ->
+            Registry.register(BuiltInRegistries.TRIGGER_TYPES, MahjongContent.id(name), trigger));
         top.skyeyefast.mchjong.recipe.MahjongRecipes.SERIALIZERS.forEach((name, serializer) ->
             Registry.register(BuiltInRegistries.RECIPE_SERIALIZER, MahjongContent.id(name), serializer));
         top.skyeyefast.mchjong.world.MahjongSounds.EVENTS.forEach((name, event) ->
