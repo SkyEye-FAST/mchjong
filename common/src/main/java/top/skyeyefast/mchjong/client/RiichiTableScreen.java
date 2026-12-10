@@ -79,7 +79,11 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     private record ImmersiveDiscardMotion(int tile, int seat, boolean tsumogiri, boolean riichi,
                                           long started, long duration, TableHand.Point source, int sourceWidth, double opponentX) {}
     private record ImmersiveDrawMotion(int tile, long started, long duration, TableHand.Point target, int targetWidth) {}
-    private final RiichiHints hints = new RiichiHints();
+    private final WaitHints hints = new WaitHints();
+    private final top.skyeyefast.mchjong.engine.TenpaiHints tenpai = new top.skyeyefast.mchjong.engine.TenpaiHints();
+    private final TableCalculatorButton calculator = new TableCalculatorButton(input -> CalculatorScreen.open(this, input,
+        () -> { var current = view(); return current == null ? null : top.skyeyefast.mchjong.engine.CalculatorImports.fromHand(current); },
+        () -> { var current = view(); return current == null ? null : top.skyeyefast.mchjong.engine.CalculatorImports.points(current); }));
     private final TableDice dice = new TableDice(() -> {
         var current = view();
         if (current != null) {
@@ -349,7 +353,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     }
 
     private void rebuild() {
-        boolean hintFocus = getFocused() == hints;
+        boolean hintFocus = getFocused() == hints, calculatorFocus = getFocused() == calculator;
         boolean adviceFocus = adviceButton != null && getFocused() == adviceButton;
         int automationFocus = automation.focusedIndex(getFocused());
         clearWidgets();
@@ -466,11 +470,13 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         }
         addRenderableWidget(turnClock);
         addRenderableWidget(hints);
+        addRenderableWidget(calculator);
         addRenderableWidget(dice);
         // Immersive, every caption is drawn in interface units like the controls around it.
         if (immersive()) for (var child : children())
             if (child instanceof MahjongButton button) button.textScale(TableCanvas.interfaceScale(true));
         if (hintFocus && hints.isVisible()) setFocused(hints);
+        if (calculatorFocus && calculator.isVisible()) setFocused(calculator);
         if (adviceFocus && adviceButton != null) setFocused(adviceButton);
     }
 
@@ -953,11 +959,16 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     }
 
     private void updateHints(RiichiView view) {
+        int layoutWidth = uiWidth(), layoutHeight = uiHeight();
+        float hintScale = TableCanvas.interfaceScale(immersive());
+        int buttonTop = board == null ? Math.max(information.bottom() + 4, actionTop - 22) : layoutHeight - Math.round(16 * hintScale);
+        // The calculator takes the outer end of the hint row; the wait display's button stands to its left.
+        calculator.update(room(), dealing() ? null : view, top.skyeyefast.mchjong.engine.CalculatorImports::fromHand,
+            layoutWidth - Math.round(10 * hintScale), buttonTop + Math.round(16 * hintScale), hintScale);
         if (room() == null || !room().convenienceHints() || dealing() || decision.pending()) {
             hints.clear();
             return;
         }
-        int layoutWidth = uiWidth(), layoutHeight = uiHeight();
         int hintBottom = privateHandBounds == null ? layoutHeight - 52 : privateHandBounds.top();
         int hintCenter = hand == null ? layoutWidth / 2 : hand.centerX();
         double handLeft = Double.POSITIVE_INFINITY, handRight = Double.NEGATIVE_INFINITY;
@@ -974,7 +985,6 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             }
         }
         if (handLeft != Double.POSITIVE_INFINITY) hintCenter = (int) Math.round((handLeft + handRight) / 2);
-        float hintScale = TableCanvas.interfaceScale(immersive());
         int halfWidth = information.hintHalfWidth(hintCenter, hintBottom, Math.min(hintCenter - 8, layoutWidth - 8 - hintCenter), Math.round(57 * hintScale));
         for (var child : children()) if (child instanceof AbstractWidget widget && widget != hints && widget != dice
             && widget.isVisible() && widget.getY() < hintBottom && widget.getBottom() > hintBottom - Math.round(57 * hintScale)) {
@@ -982,9 +992,9 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             else if (widget.getRight() < hintCenter) halfWidth = Math.min(halfWidth, hintCenter - widget.getRight() - 4);
         }
         int hintLeft = hintCenter - halfWidth, hintRight = hintCenter + halfWidth;
-        hints.update(view, layoutWidth, board == null ? Math.max(information.bottom() + 4, actionTop - 22)
-            : layoutHeight - Math.round(16 * hintScale), hintLeft, hintRight,
+        hints.update(tenpai.waits(view), layoutWidth, buttonTop, hintLeft, hintRight,
             hintBottom, board == null ? information.bottom() + 4 : 38, hintScale);
+        if (calculator.isVisible()) hints.setX(calculator.getX() - Math.round(4 * hintScale) - hints.getWidth());
     }
 
     private void renderHandling(GuiGraphicsExtractor graphics, RiichiView view, int mouseX, int mouseY) {

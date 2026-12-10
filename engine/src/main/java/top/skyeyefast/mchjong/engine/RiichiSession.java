@@ -54,6 +54,7 @@ public final class RiichiSession extends TableSession {
         if (rules.preset() != RiichiPreset.MAHJONG_SOUL_4) { nextRig = null; return; }
         int target = host() >= 0 ? host() : dealer;
         nextRig.arrange(wall, Math.floorMod(target - dealer, capacity));
+        debugTainted = true;
         nextRig = null;
     }
 
@@ -68,14 +69,6 @@ public final class RiichiSession extends TableSession {
     public TimeControl timeControl() { return timeControl; }
     public PlayerHandVisibility playerHandVisibility() { return playerHandVisibility; }
     public boolean openHands() { return openHands; }
-    @Override protected boolean allowsConvenienceHints() { return worldPolicy.allowConvenienceHints(); }
-    @Override public boolean configureConvenienceHints(UUID actor, long expectedDecision, boolean enabled) {
-        if (convenienceHints == enabled || enabled && !allowsConvenienceHints() || !lobby() || exitVote != null
-            || !isHost(actor) || expectedDecision != decision) return false;
-        convenienceHints = enabled;
-        changed(false);
-        return true;
-    }
     public List<ExternalBot> externalBots() { return externalBots == null ? List.of() : externalBots; }
 
     public RiichiRoomSettings roomSettings() {

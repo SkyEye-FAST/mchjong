@@ -34,6 +34,13 @@ See [CHANGELOG.md](CHANGELOG.md) for changes in published and upcoming versions.
 
 ## Playing
 
+The Minecraft Advancements screen has four MChjong tabs covering supplies and
+career milestones, table moments, scoring patterns across all six built-in
+variants, and high-scoring miracle hands. Career milestones count qualifying
+play as it happens rather than retroactively from saved statistics. Debug
+matches and Riichi mahjong rooms that expose other players' hands do not count
+toward the hand, match or career advancements.
+
 ### Preparing a mahjong table
 
 The variant determines which tile set you need:

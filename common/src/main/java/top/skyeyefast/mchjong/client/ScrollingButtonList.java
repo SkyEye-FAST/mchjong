@@ -12,27 +12,29 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /**
- * Scrolls whole rows while keeping each rule a native, independently focusable button. The list takes the height it is
- * given rather than the height of its rules: when more rules exist than fit, the next one peeks out cut off below the
- * last whole row, beside a thin brass scroll thumb.
+ * Scrolls whole rows while keeping each entry a native, independently focusable button. The list takes the height it
+ * is given rather than the height of its entries: when more entries exist than fit, the next one peeks out cut off
+ * below the last whole row, beside a thin brass scroll thumb.
  */
-public final class RoomVariantList extends AbstractWidget {
-    static final int ROW = 26;
-    /** Width kept free at the right for the scroll thumb when the rules do not all fit. */
+public final class ScrollingButtonList extends AbstractWidget {
+    /** Width kept free at the right for the scroll thumb when the entries do not all fit. */
     static final int SCROLLBAR = 6;
-    private static final int TILE = 22;
     private final List<MahjongButton> buttons;
     private final IntConsumer changed;
-    private final int rows;
+    private final int row, buttonHeight, rows;
     private int first;
     private boolean scrolling;
 
-    RoomVariantList(int x, int y, int width, int height, List<MahjongButton> buttons, int first, IntConsumer changed) {
-        super(x, y, width, Math.max(ROW, height), Component.empty());
+    /** Rows are {@code row} pixels apart; each button is {@code buttonHeight} tall with the rest of the row below it. */
+    ScrollingButtonList(int x, int y, int width, int height, int row, int buttonHeight, List<MahjongButton> buttons,
+                        int first, IntConsumer changed) {
+        super(x, y, width, Math.max(row, height), Component.empty());
         this.buttons = buttons;
         this.changed = changed;
-        // Row n ends at y + 2 + (n - 1) * ROW + TILE = y + n * ROW - 2, so the bottom gap is not required for the last whole row.
-        rows = Math.max(1, (this.height + 2) / ROW);
+        this.row = row;
+        this.buttonHeight = buttonHeight;
+        // Row n ends at y + gap / 2 + (n - 1) * row + buttonHeight, so the bottom gap is not required for the last whole row.
+        rows = Math.max(1, (this.height + (row - buttonHeight) / 2) / row);
         scrollTo(first);
     }
 
@@ -46,21 +48,21 @@ public final class RoomVariantList extends AbstractWidget {
     private int maximum() { return Math.max(0, buttons.size() - rows); }
     private int thumbHeight() { return Math.max(12, height * rows / buttons.size()); }
 
-    /** The next rule peeking out below the last whole row, or {@code null} when no clipped row is visible. */
+    /** The next entry peeking out below the last whole row, or {@code null} when no clipped row is visible. */
     private MahjongButton peek() {
-        int peekTop = getY() + rows * ROW;
+        int peekTop = getY() + rows * row;
         return maximum() > 0 && first + rows < buttons.size() && peekTop < getY() + height ? buttons.get(first + rows) : null;
     }
 
-    private void scrollTo(int row) {
-        first = Math.clamp(row, 0, maximum());
+    private void scrollTo(int target) {
+        first = Math.clamp(target, 0, maximum());
         for (int index = 0; index < buttons.size(); index++) {
             var button = buttons.get(index);
             button.setVisible(index >= first && index < first + rows);
             button.setX(getX());
-            button.setY(getY() + 2 + (index - first) * ROW);
+            button.setY(getY() + (row - buttonHeight) / 2 + (index - first) * row);
             button.setWidth(width - (maximum() > 0 ? SCROLLBAR : 0));
-            button.setHeight(TILE);
+            button.setHeight(buttonHeight);
             if (!button.isVisible()) button.setFocused(false);
         }
         changed.accept(first);
@@ -70,7 +72,7 @@ public final class RoomVariantList extends AbstractWidget {
         int mouseX = graphics.mouseX();
         int mouseY = graphics.mouseY();
         if (maximum() == 0) return;
-        // The next rule peeks out below the last whole row, cut at the list's lower edge.
+        // The next entry peeks out below the last whole row, cut at the list's lower edge.
         var peek = peek();
         if (peek != null) {
             MahjongUi.scissor(graphics, getX() - 2, getY(), getX() + width - 2, getY() + height);

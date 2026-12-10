@@ -22,12 +22,15 @@ public record ZungJungSettlement(Win win) {
 
     public List<Integer> deltas() {
         if (draw()) return List.of(0, 0, 0, 0);
-        int points = win.score().points();
+        return winDeltas(win.winner(), win.responsibleSeat(), win.score().points());
+    }
+
+    static List<Integer> winDeltas(int winner, int responsibleSeat, int points) {
         var deltas = new Integer[4];
         for (int seat = 0; seat < 4; seat++) {
-            if (seat == win.winner()) deltas[seat] = 3 * points;
-            else if (win.responsibleSeat() < 0 || points <= 25) deltas[seat] = -points;
-            else deltas[seat] = seat == win.responsibleSeat() ? 50 - 3 * points : -25;
+            if (seat == winner) deltas[seat] = 3 * points;
+            else if (responsibleSeat < 0 || points <= 25) deltas[seat] = -points;
+            else deltas[seat] = seat == responsibleSeat ? 50 - 3 * points : -25;
         }
         return List.of(deltas);
     }

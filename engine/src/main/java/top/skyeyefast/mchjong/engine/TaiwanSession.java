@@ -122,6 +122,7 @@ public final class TaiwanSession extends TableSession {
     private void finishReplay() {
         replay = replay.append(recorder.finish(game),matchEnded()); recorder = null;
         queueReplay();
+        AdvancementFacts.settled(this, replay, game);
     }
     private void queueReplay() {
         archiveQueue.removeIf(match -> match.id().equals(replay.id()));

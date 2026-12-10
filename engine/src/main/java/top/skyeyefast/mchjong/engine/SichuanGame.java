@@ -347,7 +347,9 @@ public final class SichuanGame {
             case WIN -> {
                 var score = Objects.requireNonNull(winScore(seat, players[seat].drawn, false));
                 wins.add(new SichuanSettlement.Win(seat, seat, players[seat].drawn, true, false, score));
-                payActive(SichuanSettlement.Type.SELF_DRAW_WIN, seat, score.value() + rules.selfDrawBonus());
+                int activeSeats = 0;
+                for (int other = 0; other < 4; other++) if (!players[other].won) activeSeats |= 1 << other;
+                ledger.addAll(SichuanSettlement.winPayments(rules, seat, seat, activeSeats, score, ledger.size()));
                 players[seat].won = true;
                 if (wins.size() == 3) finish(false);
                 else advance(seat);
@@ -394,7 +396,7 @@ public final class SichuanGame {
             var score = Objects.requireNonNull(winScore(seat, focus, true));
             wins.add(new SichuanSettlement.Win(seat, supplier, focus, false,
                 pendingKong >= 0 && !(afterKong && rules.addedKongAfterKongIsShoot()), score));
-            transfer(SichuanSettlement.Type.DISCARD_WIN, supplier, seat, score.value(), -1);
+            ledger.addAll(SichuanSettlement.winPayments(rules, seat, supplier, 0, score, ledger.size()));
             players[seat].won = true;
             claimants.add(seat);
             lastWinner = seat;
@@ -479,7 +481,7 @@ public final class SichuanGame {
         throw new IllegalStateException("No pung to supplement");
     }
     private void payActive(SichuanSettlement.Type type, int recipient, int amount) {
-        if (type != SichuanSettlement.Type.SELF_DRAW_WIN && activeFlowerPig(recipient)) return;
+        if (activeFlowerPig(recipient)) return;
         for (int seat = 0; seat < 4; seat++) if (seat != recipient && !players[seat].won) transfer(type, seat, recipient, amount, -1);
     }
     private void transfer(SichuanSettlement.Type type, int payer, int recipient, int amount, int related) {

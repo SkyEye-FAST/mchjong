@@ -77,6 +77,10 @@ class HongKongGameTest {
         play(game, 2, WIN);
         assertEquals(3, game.result().win().score().faan());
         assertEquals(List.of(-16, -16, 48, -16), game.result().deltas());
+        var input = CalculatorImports.fromLive(game.view(-1)).getFirst();
+        var calculated = assertInstanceOf(CalculatorResult.Complete.class, HandCalculators.get(input.variant()).orElseThrow().evaluate(input));
+        assertEquals(game.result().win().score(), calculated.score().nativeScore());
+        assertEquals(game.result().deltas().stream().map(Integer::longValue).toList(), calculated.score().deltas());
         assertConserved(game);
     }
 

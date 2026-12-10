@@ -70,7 +70,7 @@ public final class ReplayScreen extends Screen {
         playback = ReplayPresentation.of(match, 0);
     }
 
-    private static TileFacePreset defaultPreset(MahjongVariant variant) {
+    static TileFacePreset defaultPreset(MahjongVariant variant) {
         String key = variant.key();
         return switch (key) {
             case "mcr", "hong_kong", "zung_jung" -> TileFacePreset.HONG_KONG;
@@ -221,6 +221,17 @@ public final class ReplayScreen extends Screen {
         }).bounds(tableButton.left(), tableButton.top(), tableButton.width(), tableButton.height()).build());
         viewTable.setTooltip(Tooltip.create(TableKeyMappings.withKeyText(Component.translatable("ui.mchjong.view_table"), "H")));
         resultControls.add(viewTable);
+        if (!playback.result().wins().isEmpty()) {
+            var calculatorLabel = Component.translatable("calculator.mchjong.open");
+            int calculatorX = tableButton.right() + 6;
+            int calculatorWidth = Math.min(font.width(calculatorLabel) + 20, frame.primary().left() - 6 - calculatorX);
+            resultControls.add(addRenderableWidget(MahjongButton.create(calculatorLabel, ignored -> {
+                var inputs = top.skyeyefast.mchjong.engine.CalculatorImports.fromReplay(match, handIndex);
+                if (inputs.isEmpty()) return;
+                int index = result.selectedWinner();
+                CalculatorScreen.open(this, inputs.get(index < inputs.size() ? index : 0));
+            }).bounds(calculatorX, tableButton.top(), calculatorWidth, tableButton.height()).build()));
+        }
         var primary = frame.primary();
         boolean last = handIndex + 1 >= match.handCount();
         resultControls.add(addRenderableWidget(MahjongButton.create(Component.translatable(last ? "gui.back" : "replay.mchjong.next_hand"),

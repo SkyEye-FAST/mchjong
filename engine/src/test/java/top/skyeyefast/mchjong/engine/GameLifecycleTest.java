@@ -19,6 +19,106 @@ class GameLifecycleTest {
         return started(rules, seed, false);
     }
 
+    @Test void calculatorReproducesRiichiSettlementAndReplay() {
+        var session = new RiichiSession(new UUID(75, 76), RiichiPreset.MAHJONG_SOUL_4, 75);
+        for (int seat = 0; seat < 4; seat++) assertTrue(session.join(new UUID(75, seat), "Player " + seat, seat));
+        assertTrue(session.queueRig(RiichiRig.RIICHI_TSUMO));
+        startPositioned(session);
+        var game = session.game();
+        int winner = session.host();
+        for (int i = 0; i < 20 && game.wins.isEmpty(); i++) {
+            if (game.phase() == RiichiGame.Phase.REACTION) {
+                for (int seat = 0; seat < 4 && game.phase() == RiichiGame.Phase.REACTION; seat++) {
+                    var actions = game.actions(seat);
+                    int pass = actions.indexOf(new RiichiAction(RiichiAction.Type.PASS));
+                    if (pass >= 0) assertTrue(game.act(game.players[seat].member.id, game.decision(), pass));
+                }
+            } else {
+                int seat = game.turn;
+                var actions = game.actions(seat);
+                int index = actions.indexOf(new RiichiAction(RiichiAction.Type.DISCARD, game.players[seat].drawn));
+                if (seat == winner) {
+                    var preferred = actions.stream().filter(action -> action.type() == RiichiAction.Type.TSUMO
+                        || action.type() == RiichiAction.Type.RIICHI && Tile.kind(action.tiles().getFirst()) == Tile.NORTH).findFirst();
+                    if (preferred.isPresent()) index = actions.indexOf(preferred.get());
+                }
+                assertTrue(game.act(game.players[seat].member.id, game.decision(), index));
+            }
+        }
+        var view = game.view(null);
+        var win = view.wins().getFirst();
+        assertEquals(winner, win.seat());
+        var live = CalculatorImports.fromLive(view).getFirst();
+        var replay = CalculatorImports.fromReplay(game.replay, 0).getFirst();
+        for (var input : List.of(live, replay)) {
+            var result = assertInstanceOf(CalculatorResult.Complete.class, HandCalculators.get(input.variant()).orElseThrow().evaluate(input));
+            assertEquals(win.score(), result.score().nativeScore());
+            assertEquals(java.util.stream.IntStream.range(0, 4).mapToObj(wind -> view.deltas().get((view.dealer() + wind) % 4).longValue()).toList(),
+                result.score().deltas());
+        }
+    }
+
+    @Test void debugTaintSurvivesReloadAndSuppressesSettledAdvancementFacts() {
+        var clean = reloadMounted(started(RiichiPreset.MAHJONG_SOUL_4, 817));
+        var events = new ArrayList<AdvancementFacts.Event>();
+        AdvancementFacts.observe(clean.session, events::add);
+        RiichiSettlement.abort(clean, "four_winds");
+        assertEquals(4, events.size());
+        assertTrue(events.stream().allMatch(event -> event.facts().contains("tales/root") && event.facts().contains("tales/four_winds")));
+
+        var debugged = started(RiichiPreset.MAHJONG_SOUL_4, 818, true);
+        assertTrue(debugged.session.debugTainted);
+        var restored = reloadMounted(debugged);
+        assertTrue(restored.session.debugTainted);
+        events.clear();
+        AdvancementFacts.observe(restored.session, events::add);
+        RiichiSettlement.abort(restored, "four_winds");
+        assertTrue(events.isEmpty());
+        assertEquals(1, restored.replay.handCount());
+    }
+
+    @Test void calculatorEvaluatesRiichiNotReadySeenCountsAndDiscardOrdering() {
+        var calculator = HandCalculators.get(MahjongVariant.RIICHI).orElseThrow();
+        var rules = RiichiPreset.TENHOU_4.config();
+        var hand = TestHands.tiles("123456m78p23s115z");
+        var seen = List.of(Tile.id(14, 0, false), Tile.id(14, 1, false),
+            Tile.id(17, 0, false), Tile.id(17, 1, false), Tile.id(17, 2, false), Tile.id(17, 3, false));
+        var notReady = assertInstanceOf(CalculatorResult.NotReady.class, calculator.evaluate(
+            new CalculatorInput(MahjongVariant.RIICHI, rules, hand, List.of(), null,
+                List.of(), List.of(), List.of(), List.of(), Map.of(), seen)));
+        assertEquals(1, notReady.shanten());
+        assertEquals(List.of(
+            new CalculatorResult.Effective(Tile.parseKind("6p"), 2),
+            new CalculatorResult.Effective(Tile.parseKind("9p"), 0),
+            new CalculatorResult.Effective(Tile.parseKind("1s"), 4),
+            new CalculatorResult.Effective(Tile.parseKind("4s"), 4)
+        ), notReady.effective());
+
+        var repeated = new CalculatorInput(MahjongVariant.RIICHI, rules, hand, List.of(), null,
+            List.of(), List.of(), List.of(), List.of(), Map.of(), List.of(hand.getFirst()));
+        assertEquals(new CalculatorResult.Invalid("copies"), calculator.evaluate(repeated));
+
+        var discardHand = TestHands.tiles("123456m789p2345s");
+        int winning = Tile.id(Tile.EAST, 0, false);
+        var seenForDiscards = List.of(
+            Tile.id(19, 1, false), Tile.id(19, 2, false), Tile.id(19, 3, false),
+            Tile.id(22, 2, false), Tile.id(22, 3, false));
+        var notWinning = assertInstanceOf(CalculatorResult.NotWinning.class, calculator.evaluate(
+            new CalculatorInput(MahjongVariant.RIICHI, rules, discardHand, List.of(), winning,
+                List.of(), List.of(), List.of(), List.of(), Map.of(), seenForDiscards)));
+        assertEquals(Tile.parseKind("2s"), notWinning.discards().get(0).kind());
+        assertEquals(0, notWinning.discards().get(0).shanten());
+        assertEquals(Tile.parseKind("5s"), notWinning.discards().get(1).kind());
+        assertEquals(0, notWinning.discards().get(1).shanten());
+        assertEquals(Tile.parseKind("1z"), notWinning.discards().get(2).kind());
+        assertEquals(0, notWinning.discards().get(2).shanten());
+        assertEquals(List.of(
+            new CalculatorResult.Effective(Tile.parseKind("2s"), 0),
+            new CalculatorResult.Effective(Tile.parseKind("5s"), 1)
+        ), notWinning.discards().get(2).effective());
+        assertTrue(notWinning.discards().get(3).shanten() > 0);
+    }
+
     static RiichiGame started(RiichiPreset rules, long seed, boolean debugSeed) {
         RiichiSession session = new RiichiSession(new UUID(seed, seed + 1), rules, seed);
         if (debugSeed) {

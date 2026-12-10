@@ -47,7 +47,6 @@ public final class RuleHelp {
             alias(nextAwards, "yaku.mchjong." + honor, yakuhai);
         for (String bonus : List.of("dora", "ura_dora", "red_dora", "nuki_dora"))
             alias(nextAwards, "yaku.mchjong." + bonus, nextPages.get("manual.mchjong.entry.riichi_dora.dora"));
-        alias(nextAwards, "ui.mchjong.dora", nextPages.get("manual.mchjong.entry.riichi_dora.dora"));
         pages = Map.copyOf(nextPages); awards = Map.copyOf(nextAwards);
     }
 

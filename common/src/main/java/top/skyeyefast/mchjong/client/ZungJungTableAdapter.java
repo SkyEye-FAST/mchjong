@@ -50,6 +50,12 @@ final class ZungJungTableAdapter {
         return Component.translatable("zung_jung.mchjong.indicator_round", handNumber);
     }
 
+    static List<Row> rows(ZungJungHandScore score) {
+        var rows = score.awards().stream().map(award -> new Row(Component.translatable("zung_jung.mchjong.pattern." + award.id()),
+            points(award.points()), null)).toList();
+        return rows.isEmpty() ? List.of(new Row(Component.translatable("zung_jung.mchjong.chicken_hand"), points(score.points()), null)) : rows;
+    }
+
     static Component points(int points) {
         return CountedText.of("zung_jung.mchjong.points", 0, points);
     }
@@ -77,9 +83,7 @@ final class ZungJungTableAdapter {
         var win = game.result().win();
         if (win != null) {
             var score = win.score();
-            var rows = score.awards().stream().map(award -> new Row(Component.translatable("zung_jung.mchjong.pattern." + award.id()),
-                points(award.points()), null)).toList();
-            if (rows.isEmpty()) rows = List.of(new Row(Component.translatable("zung_jung.mchjong.chicken_hand"), points(score.points()), null));
+            var rows = rows(score);
             var source = switch (win.context().method()) {
                 case SELF_DRAW -> Component.translatable("zung_jung.mchjong.action.self_drawn");
                 case DISCARD -> Component.translatable("zung_jung.mchjong.win_from_discard", seats.get(win.fromSeat()).name());

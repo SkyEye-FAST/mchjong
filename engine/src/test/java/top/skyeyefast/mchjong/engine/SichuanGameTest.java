@@ -559,6 +559,11 @@ class SichuanGameTest {
         assertEquals(SichuanSettlement.DrawStatus.NOT_READY, transferred.result().drawStatus().get(0));
         assertEquals(3, transferred.result().ledger().stream().filter(entry -> entry.type() == SichuanSettlement.Type.KONG_TRANSFER).count());
         assertTrue(transferred.result().ledger().stream().noneMatch(entry -> entry.type() == SichuanSettlement.Type.KONG_REFUND));
+        var input = CalculatorImports.fromLive(transferred.view(-1)).getFirst();
+        var calculated = assertInstanceOf(CalculatorResult.Complete.class, HandCalculators.get(input.variant()).orElseThrow().evaluate(input));
+        var winPayments = transferred.result().ledger().stream().filter(entry -> entry.type() == SichuanSettlement.Type.DISCARD_WIN
+            || entry.kongTransfer()).toList();
+        assertEquals(SichuanSettlement.points(winPayments).stream().map(Integer::longValue).toList(), calculated.score().deltas());
         transferred.validate();
     }
 
@@ -750,6 +755,20 @@ class SichuanGameTest {
         var game = position(new int[]{2, 2, 2, 2}, false, "9p", WAIT, WAIT, WAIT);
         choose(game, 0, DISCARD, Tile.parseKind("9p"));
         choose(game, 1, WIN, -1); choose(game, 2, WIN, -1); choose(game, 3, WIN, -1);
+        var inputs = CalculatorImports.fromLive(game.view(-1));
+        assertEquals(3, inputs.size());
+        int dealer = game.dealer();
+        for (var input : inputs) {
+            int winner = List.of("east", "south", "west", "north").indexOf(input.situation().get("seat_wind"));
+            int seat = (dealer + winner) % 4;
+            var win = game.result().wins().stream().filter(item -> item.seat() == seat).findFirst().orElseThrow();
+            var calculated = assertInstanceOf(CalculatorResult.Complete.class, HandCalculators.get(input.variant()).orElseThrow().evaluate(input));
+            assertEquals(win.score(), calculated.score().nativeScore());
+            var ledger = game.result().ledger().stream().filter(entry -> entry.recipient() == seat).toList();
+            var deltas = SichuanSettlement.points(ledger);
+            assertEquals(java.util.stream.IntStream.range(0, 4).mapToObj(wind -> deltas.get((dealer + wind) % 4).longValue()).toList(),
+                calculated.score().deltas());
+        }
         var session = session(game);
         var view = session.view(id(0));
         for (int seat = 0; seat < 4; seat++)
@@ -964,5 +983,44 @@ class SichuanGameTest {
         return SichuanGame.restore(new SichuanGame.State(state.format(), rules, state.nextWallSeed(), state.handNumber(), state.completedHands(),
             state.phase(), state.revision(), state.decision(), state.turn(), wall, state.players(), state.focus(), state.supplier(),
             state.pendingKong(), state.replacementDraw(), state.afterKong(), state.kongLedgerStart(), state.responses(), state.wins(), state.ledger(), state.result(), state.manual(), state.handling()));
+    }
+
+    @Test void calculatorSupportsVoidSuitTilesInConcealedHandAndRejectsVoidMeldsOrWins() {
+        var calculator = HandCalculators.get(MahjongVariant.SICHUAN).orElseThrow();
+        var rules = SichuanPreset.SBR_2025.config();
+        var concealed = TestHands.tiles("123456789m123p5s");
+        var notReady = assertInstanceOf(CalculatorResult.NotReady.class, calculator.evaluate(
+            new CalculatorInput(MahjongVariant.SICHUAN, rules, concealed, List.of(), null,
+                List.of(), List.of(), List.of(), List.of(), Map.of("void_suit", "bamboo"), List.of())));
+        assertEquals(1, notReady.shanten());
+        assertTrue(notReady.effective().stream().noneMatch(e -> e.kind() / 9 == 2));
+
+        int winning = Tile.id(Tile.parseKind("1p"), 1, false);
+        var notWinning = assertInstanceOf(CalculatorResult.NotWinning.class, calculator.evaluate(
+            new CalculatorInput(MahjongVariant.SICHUAN, rules, concealed, List.of(), winning,
+                List.of(), List.of(), List.of(), List.of(), Map.of("void_suit", "bamboo"), List.of())));
+        var best = notWinning.discards().getFirst();
+        assertEquals(Tile.parseKind("5s"), best.kind());
+        assertEquals(0, best.shanten());
+        assertEquals(List.of(
+            new CalculatorResult.Effective(Tile.parseKind("1p"), 2),
+            new CalculatorResult.Effective(Tile.parseKind("4p"), 4)
+        ), best.effective());
+
+        var voidWin = new CalculatorInput(MahjongVariant.SICHUAN, rules, TestHands.tiles("123456789m1234p"),
+            List.of(), Tile.id(Tile.parseKind("1s"), 0, false),
+            List.of(), List.of(), List.of(), List.of(), Map.of("void_suit", "bamboo"), List.of());
+        assertEquals(new CalculatorResult.Invalid("void_suit"), calculator.evaluate(voidWin));
+    }
+
+    @Test void standingsLeaveOutPlayersWhoHaveAlreadyWon() {
+        var rules = SichuanPreset.SBR_2025.config();
+        var situation = Map.of("seat_wind", "south", "active_east", "false");
+        var east = CalculatorStandings.overtakes(MahjongVariant.SICHUAN, rules, List.of(5L, 0L, 0L, 0L), situation).getFirst();
+        assertNull(east.direct());
+        assertNotNull(east.other());
+        var drawn = CalculatorStandings.overtakes(MahjongVariant.SICHUAN, rules, List.of(5L, 0L, 0L, 0L),
+            Map.of("seat_wind", "south")).getFirst().selfDraw();
+        assertTrue(east.selfDraw().units() > drawn.units());
     }
 }

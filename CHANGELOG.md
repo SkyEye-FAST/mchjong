@@ -7,12 +7,44 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- Add 111 Minecraft advancements across four tabs (Getting Started, Table Tales, Hand Collection and Miracle Hands) covering supplies, career milestones, table moments, scoring patterns across all six built-in variants, and top-tier limit hands. Debug matches and Riichi mahjong rooms that reveal other players' hands do not count toward hand, match or career advancements.
+- Add the mahjong calculator, a craftable item that shows the waits or the full score of a hand entered for any of the six built-in variants, including every player's point change. A hand that is not ready shows its distance from a ready hand and its improving tiles, a hand holding one tile too many compares every discard, and Riichi mahjong scores also list their fu and what one more han would pay. A point-difference table lists the smallest win that overtakes each player ahead, on that player's discard, on another player's discard or by self-draw, from points entered or loaded from the table. Settlement screens and the replay viewer open a winning hand in it. During a hand it opens only in rooms with Convenience Hints enabled, where a table button loads the player's current hand and leaves the tiles they can see out of every remaining count.
+- Offer the Convenience Hints room setting at MCR, Sichuan mahjong, Taiwanese mahjong, Hong Kong mahjong and Zung Jung mahjong tables, showing the waits of the player's ready hand and their unseen copies as at Riichi mahjong tables.
+- Add `TableSession.handInPlay()` to the Variant API, and implement the Convenience Hints room setting in the base session for variants whose definition supports it.
+
+### Fixed
+
+- List the scoring of a Riichi mahjong replay as the live settlement does, in the same yaku order and with separate Dora, Red Dora, North Dora and Ura Dora rows that show their han.
+- Show an MCR hand's points without a second "Total" label on the settlement receipt and the profile's best win.
+- Count the unseen copies in the Chinese waits hint with the tile counter 张/張 instead of 枚.
+- Keep the room's Convenience Hints setting when `/mchjong debug start` starts a match from the lobby.
+
 ## [0.13.1] - 2026-12-09
 
 ### Fixed
 
-- Scale the immersive table's center console text to fit within the inner panel without overlapping side seat labels, position widget and HUD tooltips in screen coordinates over scaled table canvases, and tile material surface textures directly to remove atlas seams on buttons.
-- Make exact-change drawer payments atomic and prune unreceivable stacks before solving, keep 0.12.0 Sichuan exhaustive-draw replay compatibility, enforce the 8 MB session save limit per state rather than across archived replay histories, preserve colliding custom presets, isolate per-category preset hot reloads, enforce reader bundle limits on the server, guard rule template saves against discarding or merging entries, preserve shared, evicted and table-removal replays alongside deletion markers, scan all local native replays off the client thread with distinct Tenhou export filenames, accept long companion names in replay rosters, handle view and mouse shortcuts reliably across table and result screens, preserve manual MCR opening seeds, and fix integer-keyed `StrictJson` maps, null dropdown callbacks and Sichuan multi-winner voice attribution.
+- Scale the immersive table's center console text and side seat labels to fit inside the inner panel without overlapping.
+- Position widget and HUD tooltips in screen coordinates over scaled table, settlement and replay canvases.
+- Tile seamless material surface textures directly instead of through the GUI sprite atlas, removing vertical atlas seams on buttons.
+- Handle mouse-bound shortcuts on live tables, allow unconsumed clicks over Riichi mahjong widgets to trigger mouse shortcuts, and handle the view-toggle shortcut on settlement screens.
+- Guard dropdown menus without an unavailability callback so clicking a read-only entry does not crash the client.
+- Play the winning voice callout for every new winner in Sichuan mahjong when multiple players win on the same discard.
+- Verify full destination drawer capacity before moving point sticks or scoring cards in exact-change payments, and prune unreceivable source stacks before solving so valid combinations are not missed.
+- Keep playing back 0.12.0 Sichuan mahjong replays recorded under the older active-flower-pig exhaustive-draw ruling.
+- Truncate long companion names consistently when creating replay participants and validating saved rosters so matches with names longer than 128 characters can start and reload.
+- Persist the pending opening seed of a manual MCR hand across saves made before the dice are rolled.
+- Enforce the 8 MB table save limit per serialized session state instead of across queued replay histories.
+- Support numeric and boolean map keys when decoding with `StrictJson`.
+- Write replay indexes for all human participants before enforcing per-player retention, remove unreferenced replay archives when the last visible copy is deleted, and keep deletion markers intact when ongoing matches are evicted.
+- Journal pending completed replays to world storage when a table is removed, and flush replays immediately after Chinese-family table actions.
+- Scan all local native replay headers off the client thread and keep active scans running while filter dropdowns are open.
+- Export Tenhou replays to `.tenhou.json` files so exporting a locally opened native replay does not overwrite it.
+- Abort rule template saves and deletions when the saved template file is unreadable or would drop or merge entries, instead of overwriting the file.
+- Allow custom tile-back and riichi-stick preset archives to override built-in IDs added after 0.12.0, keeping custom labels, textures and stick models ahead of those built-ins without duplicating dropdown entries.
+- Retry transient preset archive read failures and isolate client hot reloads and directory monitors per preset category so an invalid archive does not interrupt unrelated voice playback.
+- Enforce the client's entry-count and uncompressed-size limits when building server preset bundles.
 
 ## [0.13.0] - 2026-12-08
 

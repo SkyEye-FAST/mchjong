@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import top.skyeyefast.mchjong.advancement.MahjongAdvancements;
 import top.skyeyefast.mchjong.client.ClientTableState;
 import top.skyeyefast.mchjong.engine.RiichiGame;
 import top.skyeyefast.mchjong.engine.RiichiSession;
@@ -245,7 +246,8 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             cachedProblems = prepared.problems();
             cachedStock = prepared.stock();
             cachedRedOptions = equipment.redOptions();
-            preparedSession = host.session();
+            if (preparedSession != session) MahjongAdvancements.observe(level.getServer(), session);
+            preparedSession = session;
             preparedLobby = preparedSession.lobby();
             preparedRevision = preparedSession.revision();
             preparedEquipmentVersion = equipment.version();
