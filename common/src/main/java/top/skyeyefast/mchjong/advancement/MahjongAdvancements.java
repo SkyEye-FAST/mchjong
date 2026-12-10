@@ -18,11 +18,14 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import top.skyeyefast.mchjong.engine.AdvancementFacts;
 import top.skyeyefast.mchjong.engine.TableSession;
 
 /** Adapts certified engine facts and server-side supply actions to Minecraft criteria. */
 public final class MahjongAdvancements {
+    private static final Logger LOGGER = LoggerFactory.getLogger("mchjong");
     private static final FactTrigger SUPPLY_ACTION = new FactTrigger();
     private static final FactTrigger HAND_SETTLED = new FactTrigger();
     private static final FactTrigger MATCH_COMPLETED = new FactTrigger();
@@ -41,7 +44,8 @@ public final class MahjongAdvancements {
 
     public static void observe(MinecraftServer server, TableSession session) {
         // Vanilla advancement rewards can run datapack commands. Finish the table action before running them.
-        AdvancementFacts.observe(session, event -> server.tell(new TickTask(server.getTickCount(), () -> award(server, event))));
+        AdvancementFacts.observe(session, event -> server.tell(new TickTask(server.getTickCount(), () -> award(server, event))),
+            failure -> LOGGER.error("Cannot evaluate mahjong advancements for a settled hand", failure));
     }
 
     private static void award(MinecraftServer server, AdvancementFacts.Event event) {

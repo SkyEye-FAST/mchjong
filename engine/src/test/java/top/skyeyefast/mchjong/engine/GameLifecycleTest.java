@@ -61,7 +61,7 @@ class GameLifecycleTest {
     @Test void debugTaintSurvivesReloadAndSuppressesSettledAdvancementFacts() {
         var clean = reloadMounted(started(RiichiPreset.MAHJONG_SOUL_4, 817));
         var events = new ArrayList<AdvancementFacts.Event>();
-        AdvancementFacts.observe(clean.session, events::add);
+        AdvancementFacts.observe(clean.session, events::add, failure -> { throw failure; });
         RiichiSettlement.abort(clean, "four_winds");
         assertEquals(4, events.size());
         assertTrue(events.stream().allMatch(event -> event.facts().contains("tales/root") && event.facts().contains("tales/four_winds")));
@@ -71,10 +71,19 @@ class GameLifecycleTest {
         var restored = reloadMounted(debugged);
         assertTrue(restored.session.debugTainted);
         events.clear();
-        AdvancementFacts.observe(restored.session, events::add);
+        AdvancementFacts.observe(restored.session, events::add, failure -> { throw failure; });
         RiichiSettlement.abort(restored, "four_winds");
         assertTrue(events.isEmpty());
         assertEquals(1, restored.replay.handCount());
+    }
+
+    @Test void advancementFailuresDoNotInterruptSettlement() {
+        var game = reloadMounted(started(RiichiPreset.MAHJONG_SOUL_4, 819));
+        var failures = new ArrayList<RuntimeException>();
+        AdvancementFacts.observe(game.session, event -> { throw new IllegalStateException("Observer failed"); }, failures::add);
+        RiichiSettlement.abort(game, "four_winds");
+        assertEquals(1, failures.size());
+        assertEquals(1, game.replay.handCount());
     }
 
     @Test void calculatorEvaluatesRiichiNotReadySeenCountsAndDiscardOrdering() {

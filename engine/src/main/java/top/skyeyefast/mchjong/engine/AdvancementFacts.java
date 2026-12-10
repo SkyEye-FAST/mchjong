@@ -15,10 +15,13 @@ public final class AdvancementFacts {
         public Event { facts = List.copyOf(facts); }
     }
 
+    record Observer(Consumer<Event> events, Consumer<RuntimeException> failures) {}
+
     private AdvancementFacts() {}
 
-    public static void observe(TableSession session, Consumer<Event> observer) {
-        session.advancementObserver = Objects.requireNonNull(observer);
+    /** Delivers facts to {@code events}; a failure to extract or deliver them goes to {@code failures} instead. */
+    public static void observe(TableSession session, Consumer<Event> events, Consumer<RuntimeException> failures) {
+        session.advancementObserver = new Observer(Objects.requireNonNull(events), Objects.requireNonNull(failures));
     }
 
     private static boolean eligible(TableSession session) {
@@ -31,12 +34,22 @@ public final class AdvancementFacts {
         if (!eligible(session)) return;
         for (var player : session.participants()) {
             if (!player.bot())
-                session.advancementObserver.accept(new Event(Stage.START, player.id(), List.of("basics/table_ready"), false, false));
+                session.advancementObserver.events().accept(new Event(Stage.START, player.id(), List.of("basics/table_ready"), false, false));
         }
     }
 
     static void settled(TableSession session, ReplayMatch match, Object game) {
         if (!eligible(session) || match.participants().stream().allMatch(ReplayMatch.Participant::bot)) return;
+        // The hand is already settled. Bots and timeouts settle hands during the table tick, where an exception crashes the server.
+        try {
+            events(session, match, game).forEach(session.advancementObserver.events());
+        } catch (RuntimeException failure) {
+            session.advancementObserver.failures().accept(failure);
+        }
+    }
+
+    private static List<Event> events(TableSession session, ReplayMatch match, Object game) {
+        var events = new ArrayList<Event>();
         var facts = new HandFacts(match.participants().size());
         if (game instanceof RiichiGame riichi) riichi(facts, match.payload(RiichiReplay.class), riichi, match.complete());
         else if (game instanceof McrGame mcr) mcr(facts, last(match.payload(McrReplay.class).hands()), mcr);
@@ -51,7 +64,7 @@ public final class AdvancementFacts {
             if (player.bot()) continue;
             facts.add(seat, "tales/root");
             if (session.manual()) facts.add(seat, "basics/manual_hand");
-            session.advancementObserver.accept(new Event(Stage.HAND, player.id(), facts.seats.get(seat), facts.won[seat], false));
+            events.add(new Event(Stage.HAND, player.id(), facts.seats.get(seat), facts.won[seat], false));
             if (!match.complete()) continue;
             var summary = MatchSummary.of(match, player.id());
             var completed = new ArrayList<String>();
@@ -72,8 +85,9 @@ public final class AdvancementFacts {
                 completed.add("tales/dominate_60k");
             if ((match.variant() != MahjongVariant.RIICHI || !match.payload(RiichiReplay.class).rules().bankruptcy())
                 && session.paymentBalance(seat) < 0) completed.add("tales/got_busted");
-            session.advancementObserver.accept(new Event(Stage.MATCH, player.id(), completed, false, first));
+            events.add(new Event(Stage.MATCH, player.id(), completed, false, first));
         }
+        return events;
     }
 
     private static int initialRank(List<Long> points, int seat, ReplayPayload payload) {

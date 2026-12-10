@@ -51,7 +51,7 @@ public abstract class TableSession {
     private int lobbyTicks;
     protected transient TableDebugSettings debug = new TableDebugSettings();
     boolean debugTainted;
-    transient java.util.function.Consumer<AdvancementFacts.Event> advancementObserver;
+    transient AdvancementFacts.Observer advancementObserver;
     private long roomTicks;
     private long lastPacedActionTick;
     // Room-local exclusions survive variant changes, but end with the last human or a closed room, not a save.
