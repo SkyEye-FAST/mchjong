@@ -19,7 +19,11 @@ import top.skyeyefast.mchjong.world.MahjongContent;
 /** Recipe browsers use examples produced by the same adapters as the machines. */
 public final class CreateWorkshopDisplays {
     public record Display(ResourceLocation id, String operation, List<ItemStack> inputs, List<ItemStack> outputs, ItemStack machine) {
-        public Component title() { return Component.translatable("browser.mchjong.create." + operation); }
+        public Component title() {
+            return operation.equals("assemble") && !outputs.isEmpty()
+                ? Component.translatable("browser.mchjong.create.assemble", outputs.getFirst().getHoverName())
+                : Component.translatable("browser.mchjong.create." + operation);
+        }
         public boolean requiresBasin() { return machine.is(AllBlocks.MECHANICAL_PRESS.asItem()) || machine.is(AllBlocks.MECHANICAL_MIXER.asItem()); }
     }
     private CreateWorkshopDisplays() {}
@@ -79,21 +83,36 @@ public final class CreateWorkshopDisplays {
                 var inputs = new ArrayList<ItemStack>();
                 for (int i = 0; i < ingredients.size(); i++)
                     inputs.add(ingredients.get(i).getItems()[0].copyWithCount(i == 0 ? 1 : assembly.getLoops()));
-                displays.add(new Display(holder.id(), "sequenced_assembly", List.copyOf(inputs),
+                displays.add(new Display(holder.id(), "assemble", merge(inputs),
                     assembly.resultPool.stream().map(result -> result.getStack().copy()).toList(), new ItemStack(AllBlocks.DEPLOYER.get())));
                 continue;
             }
             if (!(holder.value() instanceof ProcessingRecipe<?, ?> recipe)) continue;
             if (recipe.getIngredients().stream().anyMatch(ingredient -> ingredient.getItems().length == 0)) continue;
-            var operation = recipe.getTypeInfo().getId().getPath();
-            var machine = switch (operation) {
+            var type = recipe.getTypeInfo().getId().getPath();
+            var operation = switch (type) {
+                case "cutting", "mixing" -> type;
+                default -> "assemble";
+            };
+            var machine = switch (type) {
                 case "cutting" -> AllBlocks.MECHANICAL_SAW.get();
                 case "pressing", "compacting" -> AllBlocks.MECHANICAL_PRESS.get();
+                case "deploying" -> AllBlocks.DEPLOYER.get();
                 default -> AllBlocks.MECHANICAL_MIXER.get();
             };
-            var inputs = recipe.getIngredients().stream().map(ingredient -> ingredient.getItems()[0].copy()).toList();
+            var inputs = merge(recipe.getIngredients().stream().map(ingredient -> ingredient.getItems()[0].copy()).toList());
             displays.add(new Display(holder.id(), operation, inputs, recipe.getRollableResultsAsItemStacks(), new ItemStack(machine)));
         }
         return List.copyOf(displays);
+    }
+
+    private static List<ItemStack> merge(List<ItemStack> stacks) {
+        var merged = new ArrayList<ItemStack>();
+        for (var stack : stacks) {
+            var match = merged.stream().filter(existing -> ItemStack.isSameItemSameComponents(existing, stack)).findFirst();
+            if (match.isPresent()) match.get().grow(stack.getCount());
+            else merged.add(stack.copy());
+        }
+        return List.copyOf(merged);
     }
 }

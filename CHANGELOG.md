@@ -9,6 +9,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- With Create on NeoForge, assemble shuffling mechanisms and electronic scorers by sequenced assembly, compact tile elevators, box magazines and match monitors in a basin, and make a mahjong calculator by deploying a mahjong tile onto an electronic scorer. Except for the shuffling mechanism, these machine recipes need less copper or iron than crafting.
 - Add the deal duration to the Variant API: `TableSession.configureDeal()`, `TableSession.dealTicks()`, `TableRoomView.dealTicks()`, and the helpers `TableSession.beginDeal()` and `TableSession.tickDeal()`.
 - Add the box magazine, which gives an automatic mahjong table two more box slots, and the Alternate Boxes switch in its storage, which uses the next box with a complete set for the current rules at each new hand and deals it in about 1 second instead of 3.
 - Add the match monitor, which reads the public state of the mahjong table above it or of a table linked within 32 blocks. It powers redstone while a match is in progress, while a chosen seat must act or is the dealer, or as a pulse when a seat wins, a hand is drawn or the match ends, and gives comparators the tiles remaining in the wall or the number of seated players.
@@ -27,6 +28,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- Long recipe titles in the Mahjong Workshop category of recipe viewers are no longer cut off.
 - Mark the box that the table actually uses as In Use in the table storage when the table is set to a game other than Riichi mahjong.
 - List the scoring of a Riichi mahjong replay as the live settlement does, in the same yaku order and with separate Dora, Red Dora, North Dora and Ura Dora rows that show their han.
 - Show an MCR hand's points without a second "Total" label on the settlement receipt and the profile's best win.

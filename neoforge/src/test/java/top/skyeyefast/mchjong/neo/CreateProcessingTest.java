@@ -154,8 +154,15 @@ class CreateProcessingTest {
                 new ItemStack(Items.WHITE_DYE))).outputs().getFirst().getCount());
 
             for (String id : List.of("blanks_bone", "blank_point_sticks", "mahjong_dye", "red_dora_dye", "undo_dye",
-                    "printing_plate", "mahjong_box"))
+                    "printing_plate", "mahjong_box", "tile_elevator", "shuffling_mechanism", "electronic_scorer",
+                    "mahjong_calculator", "box_magazine", "match_monitor"))
                 assertTrue(server.getRecipeManager().byKey(MahjongContent.id("create/" + id)).isPresent(), id);
+            // The red-five hook must leave the static calculator recipe to Create's own deployer search.
+            var faced = MahjongSupplies.tile(new TileData(4, TileMaterial.BONE, false), 1);
+            var scorer = new ItemStack(MahjongContent.ELECTRONIC_SCORER);
+            assertNull(CreateProcessing.deploying(scorer, faced));
+            var calculator = server.getRecipeManager().byKey(MahjongContent.id("create/mahjong_calculator")).orElseThrow().value();
+            assertTrue(calculator.getIngredients().get(0).test(scorer) && calculator.getIngredients().get(1).test(faced));
             assertTrue(server.getRecipeManager().byKey(MahjongContent.id("create/printing_plate_kanto")).isEmpty());
             var plateRecipe = server.getRecipeManager().byKey(MahjongContent.id("create/printing_plate")).orElseThrow();
             assertFalse(plateRecipe.value().getResultItem(server.registryAccess()).has(top.skyeyefast.mchjong.item.MahjongComponents.FACE_PRESET));

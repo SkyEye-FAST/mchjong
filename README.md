@@ -295,9 +295,10 @@ Minecraft version and loader shown below:
 | Touhou Little Maid | Fabric, NeoForge | Fabric, Forge | Fabric, NeoForge |
 
 JEI, EMI and REI display recipes for mahjong supplies. Create adds machine-based
-production, printing, dyeing and packing; Fabric installations use Create Fabric.
-Ponder provides animated equipment and operation tutorials: hover over a
-supported item and hold the key shown in its tooltip.
+production of supplies and table components, printing, dyeing and packing;
+Fabric installations use Create Fabric. Ponder provides animated equipment and
+operation tutorials: hover over a supported item and hold the key shown in its
+tooltip.
 
 Touhou Little Maid adds maid participants to all six built-in variants when the
 server allows companion players. Fabric installations use Touhou Little Maid:

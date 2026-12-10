@@ -16,6 +16,10 @@ public final class CreateCompat {
         new Item(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<SequencedAssemblyItem> INCOMPLETE_BOX = ITEMS.register("incomplete_mahjong_box", () ->
         new SequencedAssemblyItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<SequencedAssemblyItem> INCOMPLETE_SHUFFLING_MECHANISM = ITEMS.register("incomplete_shuffling_mechanism", () ->
+        new SequencedAssemblyItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<SequencedAssemblyItem> INCOMPLETE_ELECTRONIC_SCORER = ITEMS.register("incomplete_electronic_scorer", () ->
+        new SequencedAssemblyItem(new Item.Properties().stacksTo(1)));
 
     private CreateCompat() {}
 
