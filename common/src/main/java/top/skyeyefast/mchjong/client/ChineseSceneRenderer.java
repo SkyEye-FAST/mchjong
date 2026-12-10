@@ -24,8 +24,11 @@ final class ChineseSceneRenderer {
         pose.pushPose();
         pose.translate(.5, 0, .5);
         var animation = TableAnimation.of(table);
+        long now = Util.getMillis();
+        if (table.automatic() && model.handling().state() == null && !model.wall().slots().isEmpty())
+            WallLift.renderChinese(model, animation.lifting(now), pose, buffers, light);
         renderPieces(animation.scene(model), deck, pose, buffers, light, highlight, selected,
-            animation, Util.getMillis(), offset);
+            animation, now, offset);
         if (table.hasElectronicScorer()) TableIndicator.render(model, table.getBlockPos(), pose, buffers, light);
         TableDice.renderWorld(model, table.hasElectronicScorer(), pose, buffers, light);
         pose.popPose();

@@ -232,6 +232,27 @@ class TablePresentationTest {
             + noteAmount(tsumoWin.notes().get(1), "ui.mchjong.result_deposits"));
     }
 
+    @Test void chineseAutomaticWallTilesRiseAtTheDealWhileOrdinaryWallsStayInPlace() {
+        var model = McrTableAdapter.model(new top.skyeyefast.mchjong.engine.McrGame(711).view(0));
+        var tableId = java.util.UUID.randomUUID();
+        var incarnation = java.util.UUID.randomUUID();
+        var wall = ChineseTableScene.build(model).stream()
+            .filter(piece -> piece.area() == ChineseTableScene.Area.WALL).findFirst().orElseThrow();
+
+        var automatic = new TableAnimation();
+        automatic.accept(model.board(), automatic.world(model), tableId, incarnation, 1, 1, true, true, 100);
+        assertTrue(automatic.lifting(100));
+        assertEquals(wall.position().y - WallLift.DEPTH, automatic.worldPose(wall, 100).position().y, 1e-6);
+        long finished = WallLift.finish(100);
+        assertFalse(automatic.lifting(finished));
+        assertEquals(wall.position().y, automatic.worldPose(wall, finished).position().y, 1e-6);
+
+        var ordinary = new TableAnimation();
+        ordinary.accept(model.board(), ordinary.world(model), tableId, incarnation, 1, 1, true, false, 100);
+        assertFalse(ordinary.lifting(100));
+        assertEquals(wall.position().y, ordinary.worldPose(wall, 100).position().y, 1e-6);
+    }
+
     private static long noteAmount(Component component, String expectedKey) {
         var translated = assertInstanceOf(TranslatableContents.class, component.getContents());
         assertEquals(expectedKey, translated.getKey());

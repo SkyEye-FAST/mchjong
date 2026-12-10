@@ -88,8 +88,24 @@ public final class FurnitureMesh {
         FurnitureShape.bevel(pose, metal, -.75f, .025f, -.75f, .75f, .14f, .75f, .05f, WHITE, light);
         FurnitureShape.tapered(pose, metal, -.34375f, .125f, -.34375f, .34375f, .6875f, .34375f, .03125f, WHITE, light);
         FurnitureShape.bevel(pose, metal, -.453125f, .640625f, -.453125f, .453125f, .8125f, .453125f, .03125f, WHITE, light);
+        for (int side = 0; side < 4; side++) {
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(side * 90));
+            pose.pushPose();
+            pose.translate(0, .49f, .31f);
+            pose.mulPose(Axis.XP.rotationDegrees(63.435f));
+            FurnitureShape.tapered(pose, metal, -.036f, 0, -.016f, .036f, .60f, .016f, -.012f, SHADE, light);
+            pose.popPose();
+            pose.popPose();
+        }
         var brass = buffers.getBuffer(texture("brass"));
         FurnitureShape.box(pose, brass, -.35f, .4375f, -.35f, .35f, .4765625f, .35f, WHITE, light);
+        for (int side = 0; side < 4; side++) {
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(side * 90));
+            FurnitureShape.tapered(pose, brass, -.11f, .735f, .78f, .11f, .78125f, .92f, .015f, WHITE, light);
+            pose.popPose();
+        }
         var edge = buffers.getBuffer(texture("edge"));
         FurnitureShape.box(pose, edge, -.703125f, 0, -.703125f, .703125f, .03125f, .703125f, WHITE, light);
         for (int side = 0; side < 4; side++) {

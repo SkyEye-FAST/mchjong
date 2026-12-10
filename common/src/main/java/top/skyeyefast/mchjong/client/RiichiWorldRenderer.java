@@ -20,6 +20,8 @@ final class RiichiWorldRenderer {
         var frames = animated ? animation.sample(now) : animation.settled();
         pose.pushPose();
         pose.translate(0.5, 0, 0.5);
+        if (table.automatic() && view.handling() == null && !view.wall().isEmpty())
+            WallLift.renderRiichi(view, animated && animation.lifting(now), pose, buffers, light);
         // Opaque shells and furniture first; glass shells are sorted and blended with the glass body pass.
         boolean glass = table.equipment().material() == top.skyeyefast.mchjong.item.TileMaterial.GLASS;
         if (!glass) {

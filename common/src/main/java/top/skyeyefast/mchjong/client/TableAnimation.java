@@ -26,7 +26,7 @@ final class TableAnimation implements TableDeal {
     private List<ChineseTableScene.Piece> cachedScene = List.of();
     private TableBoardState previous;
     private UUID table, incarnation;
-    private long revision = -1, dealStarted = -10000;
+    private long revision = -1, dealStarted = -10000, liftUntil = -10000;
     private int handNumber;
     private Discard discard;
     private Draw draw;
@@ -87,7 +87,7 @@ final class TableAnimation implements TableDeal {
     private record Discard(int tile, int seat, boolean tsumogiri, long started, TableBoardState before) {}
     private record Draw(int tile, long started) {}
 
-    void accept(TableBoardState next, List<WorldTile> pieces, UUID table, UUID incarnation, long revision, int handNumber, boolean opening, long now) {
+    void accept(TableBoardState next, List<WorldTile> pieces, UUID table, UUID incarnation, long revision, int handNumber, boolean opening, boolean automatic, long now) {
         boolean same = table.equals(this.table) && incarnation.equals(this.incarnation)
             && previous != null && next != null && previous.viewerSeat() == next.viewerSeat();
         if (same && revision <= this.revision) return;
@@ -109,6 +109,9 @@ final class TableAnimation implements TableDeal {
                 int packet = tile.index() < packets * 4 ? tile.index() / 4 * next.players() + offset : packets * next.players() + offset;
                 start += 480 + packet * 110L; duration = 300; arc = .16;
                 from = new Pose(top.skyeyefast.mchjong.world.TableGeometry.orient(.2, top.skyeyefast.mchjong.world.TableGeometry.FELT_Y, .76, tile.seat()), tile.yaw(), 90, Tile.HIDDEN, true);
+            } else if (newHand && automatic && tile.area().equals("WALL")) {
+                from = new Pose(tile.position().add(0, -WallLift.DEPTH, 0), tile.yaw(), tile.pitch(), tile.tile(), tile.back());
+                start = now + WallLift.delay(tile.index()); duration = WallLift.DURATION;
             } else if (same && source == null && tile.area().equals("HAND") && !removedWalls.isEmpty()) {
                 from = pose(removedWalls.getFirst()); duration = 340; arc = .12;
             } else if (same && source == null && tile.area().equals("RIVER")) {
@@ -120,8 +123,11 @@ final class TableAnimation implements TableDeal {
             motions.put(key(tile), new Motion(from, pose(tile), start, duration, arc));
         }
         world = Map.copyOf(targets); worldMotions = Map.copyOf(motions);
-        if (next == null || !same || this.handNumber != handNumber) { discard = null; draw = null; dealStarted = -10000; }
-        if (next != null && (opening || same && this.handNumber != handNumber)) dealStarted = now;
+        if (next == null || !same || this.handNumber != handNumber) { discard = null; draw = null; dealStarted = -10000; liftUntil = -10000; }
+        if (next != null && (opening || same && this.handNumber != handNumber)) {
+            dealStarted = now;
+            if (automatic) liftUntil = WallLift.finish(now);
+        }
         if (same && this.handNumber == handNumber) {
             int viewer = next.viewerSeat();
             if (viewer >= 0) {
@@ -155,6 +161,7 @@ final class TableAnimation implements TableDeal {
         previous = next;
     }
     @Override public boolean dealing(long now) { return TableSettings.get().animations && previous != null && now < dealStarted + RiichiAnimation.DEAL_MILLIS; }
+    boolean lifting(long now) { return TableSettings.get().animations && previous != null && now < liftUntil; }
     @Override public double dealProgress(int seat, int index, long now) {
         if (!dealing(now)) return 1;
         int players = previous.players(), offset = Math.floorMod(seat - previous.dealer(), players);

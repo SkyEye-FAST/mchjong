@@ -26,12 +26,11 @@ public final class RiichiAnimation implements TableDeal {
             if (now >= start + duration) return to;
             if (now <= start) {
                 if (staged < 0) return moved(to, from.piece().position(), from.piece().yaw(), from.pitch(), from.piece().tile(), from.piece().back());
-                double rise = ease((now - staged) / 360.0);
-                return moved(to, from.piece().position().add(0, -0.32 * (1 - rise), 0), from.piece().yaw(),
+                return moved(to, from.piece().position().add(0, WallLift.offset(staged, now), 0), from.piece().yaw(),
                     from.pitch(), Tile.HIDDEN, true);
             }
             double fraction = Math.clamp((now - start) / (double) duration, 0, 1);
-            double progress = ease(fraction);
+            double progress = ImmersiveMotion.smooth(fraction);
             Vec3 position = from.piece().position().lerp(to.piece().position(), progress).add(0, Math.sin(Math.PI * fraction) * arc, 0);
             float yaw = from.piece().yaw() + (float) (angle(to.piece().yaw() - from.piece().yaw()) * progress);
             float pitch = from.pitch() + (float) ((to.pitch() - from.pitch()) * progress);
@@ -48,6 +47,7 @@ public final class RiichiAnimation implements TableDeal {
     private List<Frame> settled = List.of();
     private long ending;
     private long openingUntil;
+    private long liftUntil;
     private final long[] riichiStarted = new long[4];
     private List<Cue> cues = List.of();
 
@@ -77,6 +77,7 @@ public final class RiichiAnimation implements TableDeal {
         }).toList();
     }
     public boolean dealing(long now) { return now < openingUntil; }
+    boolean lifting(long now) { return now < liftUntil; }
 
     @Override public double dealProgress(int seat, int index, long now) {
         if (!dealing(now)) return 1;
@@ -91,7 +92,7 @@ public final class RiichiAnimation implements TableDeal {
     }
     public boolean moving(long now) { return now < ending; }
     public List<Cue> cues(long now) { return cues.stream().filter(cue -> now - cue.started() < 1100).toList(); }
-    public double riichiProgress(int seat, long now) { return ease((now - riichiStarted[seat]) / 450.0); }
+    public double riichiProgress(int seat, long now) { return ImmersiveMotion.smooth((now - riichiStarted[seat]) / 450.0); }
 
     private static Frame frame(RiichiTableScene.Piece piece) {
         // Face-down tiles are physically flipped; repainting the face leaves the colored shell underneath.
@@ -100,10 +101,6 @@ public final class RiichiAnimation implements TableDeal {
     private static Frame moved(Frame target, Vec3 position, float yaw, float pitch, int tile, boolean back) {
         var piece = target.piece();
         return new Frame(new RiichiTableScene.Piece(tile, piece.seat(), piece.area(), piece.index(), position, yaw, piece.flat(), back), pitch);
-    }
-    private static double ease(double value) {
-        double t = Math.clamp(value, 0, 1);
-        return t * t * (3 - 2 * t);
     }
     private static double angle(double degrees) { return degrees - Math.floor((degrees + 180) / 360) * 360; }
     private static Key key(RiichiTableScene.Piece piece) {
@@ -127,7 +124,7 @@ public final class RiichiAnimation implements TableDeal {
             settled = List.of();
             motions = Map.of();
             cues = List.of();
-            ending = openingUntil = now;
+            ending = openingUntil = liftUntil = now;
             return;
         }
         boolean openingFromLobby = next.tableId().equals(lobbyTable) && next.viewerSeat() == lobbyViewer
@@ -151,7 +148,7 @@ public final class RiichiAnimation implements TableDeal {
             // Rejoining or changing viewing permission must not replay or expose the old private hand.
             settled = targets;
             motions = Map.of();
-            ending = openingUntil = now;
+            ending = openingUntil = liftUntil = now;
             cues = List.of();
             java.util.Arrays.fill(riichiStarted, now - 1000);
         } else if (newHand || openingFromLobby) {
@@ -184,14 +181,15 @@ public final class RiichiAnimation implements TableDeal {
                 Frame source = frame(RiichiTableScene.wallPiece(next, slot, true));
                 motion = new Motion(source, target, now + 480 + packet * 110L + (index < 12 ? index % 4 * 12 : 0), 300, 0.16, now);
             } else {
-                Frame source = moved(target, piece.position().add(0, -0.32, 0), piece.yaw(), target.pitch(), piece.tile(), piece.back());
-                motion = new Motion(source, target, now + piece.index() % 18 * 8L, 360, 0, -1);
+                Frame source = moved(target, piece.position().add(0, -WallLift.DEPTH, 0), piece.yaw(), target.pitch(), piece.tile(), piece.back());
+                motion = new Motion(source, target, now + WallLift.delay(piece.index()), WallLift.DURATION, 0, -1);
             }
             updates.put(key(piece), motion);
         }
         settled = targets;
         motions = updates;
         ending = openingUntil = now + DEAL_MILLIS;
+        liftUntil = WallLift.finish(now);
         cues = List.of();
         java.util.Arrays.fill(riichiStarted, now - 1000);
     }
@@ -273,7 +271,7 @@ public final class RiichiAnimation implements TableDeal {
         settled = targets;
         motions = updates;
         ending = Math.max(finish, openingUntil);
-        if (next.phase() == RiichiView.Phase.HAND_END || next.phase() == RiichiView.Phase.MATCH_END) openingUntil = now;
+        if (next.phase() == RiichiView.Phase.HAND_END || next.phase() == RiichiView.Phase.MATCH_END) openingUntil = liftUntil = now;
     }
 
     private void announce(RiichiView next, long now) {
