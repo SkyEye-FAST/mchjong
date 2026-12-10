@@ -13,6 +13,7 @@ public final class ZungJungDefinition implements VariantDefinition {
 
     @Override public MahjongVariant variant() { return ZUNG_JUNG; }
     @Override public TableSession createSession(UUID tableId, long seed) { return new ZungJungSession(tableId, seed); }
+    @Override public boolean supportsConvenienceHints() { return true; }
 
     @Override public JsonObject saveTable(TableSession session, Gson json) {
         return json.toJsonTree(((ZungJungSession) session).save()).getAsJsonObject();

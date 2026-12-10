@@ -10,7 +10,7 @@ final class ForgeNetworking {
 
     static void register() {
         var channel = NetworkRegistry.ChannelBuilder.named(ResourceIds.of("mchjong", "play"))
-            .networkProtocolVersion(() -> "27").clientAcceptedVersions("27"::equals).serverAcceptedVersions("27"::equals).simpleChannel();
+            .networkProtocolVersion(() -> "28").clientAcceptedVersions("28"::equals).serverAcceptedVersions("28"::equals).simpleChannel();
         channel.messageBuilder(VoiceChoicePayload.class, 0, NetworkDirection.PLAY_TO_SERVER)
             .encoder(VoiceChoicePayload::write).decoder(VoiceChoicePayload::decode).consumerMainThread((payload, context) -> {
                 if (context.get().getSender() != null) payload.handle(context.get().getSender());
@@ -121,6 +121,9 @@ final class ForgeNetworking {
             .encoder(PresetRequestPayload::write).decoder(PresetRequestPayload::decode).consumerMainThread((payload, context) -> {
                 if (context.get().getSender() != null) top.skyeyefast.mchjong.config.ServerPresets.request(context.get().getSender(), payload);
             }).add();
+        channel.messageBuilder(CalculatorOpenPayload.class, 37, NetworkDirection.PLAY_TO_CLIENT)
+            .encoder(CalculatorOpenPayload::write).decoder(CalculatorOpenPayload::decode)
+            .consumerMainThread((payload, context) -> top.skyeyefast.mchjong.client.CalculatorScreen.open(payload.context())).add();
         PayloadPackets.initialize(payload -> channel.toVanillaPacket(payload, NetworkDirection.PLAY_TO_SERVER),
             payload -> channel.toVanillaPacket(payload, NetworkDirection.PLAY_TO_CLIENT));
     }

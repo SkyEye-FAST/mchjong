@@ -1,0 +1,32 @@
+{
+  "name": "manual.mchjong.entry.calculator.name",
+  "category": "mchjong:equipment",
+  "icon": "mchjong:mahjong_calculator",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.calculator.intro"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "mchjong:mahjong_calculator"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.calculator.results"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.calculator.progress"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.calculator.standings"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.calculator.availability"
+    }
+  ]
+}

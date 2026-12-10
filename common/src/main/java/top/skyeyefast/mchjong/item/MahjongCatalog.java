@@ -39,6 +39,7 @@ public final class MahjongCatalog {
             entries.add(MahjongSupplies.tile(new TileData(-1, material, false), 1));
         }
         entries.add(new ItemStack(MahjongContent.DICE));
+        entries.add(new ItemStack(MahjongContent.CALCULATOR));
         entries.add(new ItemStack(MahjongContent.MAHJONG_DYE));
         entries.add(new ItemStack(MahjongContent.CREATIVE_MAHJONG_DYE));
         entries.add(new ItemStack(MahjongContent.RED_DORA_DYE));

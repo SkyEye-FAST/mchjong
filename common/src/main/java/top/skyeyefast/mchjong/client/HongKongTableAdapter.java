@@ -12,6 +12,7 @@ import top.skyeyefast.mchjong.client.ChineseTableModel.Wall;
 import top.skyeyefast.mchjong.client.ChineseTableModel.WallSlot;
 import top.skyeyefast.mchjong.engine.FlowerTile;
 import top.skyeyefast.mchjong.engine.HongKongGame;
+import top.skyeyefast.mchjong.engine.HongKongHandScore;
 import top.skyeyefast.mchjong.engine.HongKongReplay;
 import top.skyeyefast.mchjong.engine.HongKongReplayPlayback;
 import top.skyeyefast.mchjong.engine.HongKongView;
@@ -57,6 +58,9 @@ final class HongKongTableAdapter {
         return Component.translatable("hong_kong.mchjong.round", Component.translatable("wind.mchjong." + wind), (hand - 1) % 4 + 1);
     }
 
+    static List<TableResultState.Row> rows(HongKongHandScore score) {
+        return score.awards().stream().map(award -> new TableResultState.Row(pattern(award.id()), faan(award.faan()), null)).toList();
+    }
     static Component pattern(String id) { return Component.translatable("hong_kong.mchjong.pattern." + id); }
     static Component faan(int faan) { return Component.translatable("hong_kong.mchjong.faan", faan); }
 
@@ -91,8 +95,7 @@ final class HongKongTableAdapter {
         if (win != null) {
             var score = win.score();
             var method = win.context().method();
-            var rows = score.awards().stream()
-                .map(award -> new TableResultState.Row(pattern(award.id()), faan(award.faan()), null)).toList();
+            var rows = rows(score);
             var source = switch (method) {
                 case SELF_DRAW -> Component.translatable(score.shape() == null
                     ? "hong_kong.mchjong.action.flower_win" : "hong_kong.mchjong.action.self_drawn");

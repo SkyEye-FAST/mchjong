@@ -87,6 +87,7 @@ public final class MchjongForge {
         DeferredRegister<Item> items = DeferredRegister.create(Registries.ITEM, MahjongContent.MOD_ID);
         items.register("mahjong_table", () -> MahjongContent.TABLE_ITEM);
         items.register("automatic_mahjong_table", () -> MahjongContent.AUTO_TABLE_ITEM);
+        items.register("mahjong_calculator", () -> MahjongContent.CALCULATOR);
         items.register("mahjong_stool", () -> MahjongContent.STOOL_ITEM);
         for (String name : new String[] {"table_cloth", "mahjong_tile", "point_stick", "scoring_card", "mahjong_box",
             "mahjong_dye", "creative_mahjong_dye", "red_dora_dye", "undo_dye", "dice"}) {
@@ -118,6 +119,9 @@ public final class MchjongForge {
             if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) MahjongCatalog.entries().forEach(event::accept);
         });
         bus.addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent event) ->
-            event.enqueueWork(ForgeNetworking::register));
+            event.enqueueWork(() -> {
+                top.skyeyefast.mchjong.advancement.MahjongAdvancements.register();
+                ForgeNetworking.register();
+            }));
     }
 }

@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class TablePresentationTest {
     @Test void thirteenWaitPopupClearsCardsAutomationAndDecisionsAtMinimumSizes() {
         for (int[] bounds : new int[][]{{320, 116, 108, 165}, {640, 148, 108, 310}, {480, 8, 38, 176}}) {
-            var box = RiichiHints.layout(bounds[0] - 10, bounds[1], bounds[2], bounds[3], 13, 1);
+            var box = WaitHints.layout(bounds[0] - 10, bounds[1], bounds[2], bounds[3], 13, 1);
             assertNotNull(box);
             assertTrue(box.x() >= bounds[1]);
             assertTrue(box.y() >= bounds[2]);
@@ -24,14 +24,14 @@ class TablePresentationTest {
             assertTrue(box.tileWidth() >= 5);
             assertTrue(12 * box.step() + box.tileWidth() + 12 <= box.width());
         }
-        assertNull(RiichiHints.layout(320, 116, 108, 165, 0, 1));
-        assertNull(RiichiHints.layout(320, 116, 108, 130, 13, 1));
-        var wrapped = RiichiHints.layout(208, 112, 80, 165, 13, 1);
+        assertNull(WaitHints.layout(320, 116, 108, 165, 0, 1));
+        assertNull(WaitHints.layout(320, 116, 108, 130, 13, 1));
+        var wrapped = WaitHints.layout(208, 112, 80, 165, 13, 1);
         assertNotNull(wrapped);
         assertTrue(wrapped.columns() < 13);
         assertEquals(160, wrapped.x() + wrapped.width() / 2);
         assertEquals(165, wrapped.y() + wrapped.height());
-        var immersive = RiichiHints.layout(1050, 230, 38, 620, 13, 2);
+        var immersive = WaitHints.layout(1050, 230, 38, 620, 13, 2);
         assertNotNull(immersive);
         assertEquals(16, immersive.tileWidth());
         assertEquals(13, immersive.columns());

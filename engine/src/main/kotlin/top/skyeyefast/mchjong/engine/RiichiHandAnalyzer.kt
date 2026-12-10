@@ -26,7 +26,7 @@ object RiichiHandAnalyzer {
 
     private fun tiles(ids: List<Int>) = ids.map { LibraryTile[Tile.notation(Tile.kind(it))] }
     private fun furo(melds: List<Meld>) = melds.map { Furo(MahjongUtilsInterop.meldNotation(it)) }
-    private fun kind(tile: LibraryTile) = Tile.parseKind(tile.toString())
+    internal fun kind(tile: LibraryTile) = Tile.parseKind(tile.toString())
 
     // Shanten concerns only the concealed remainder. Passing declared quads to
     // mahjong-utils 0.7.7's move-suggestion API incorrectly suggests declaring those
@@ -157,7 +157,14 @@ object RiichiHandAnalyzer {
 
     internal fun score(hand: List<Int>, melds: List<Meld>, winningTile: Int, tsumo: Boolean,
                        selfWind: Int, roundWind: Int, dora: Int, extra: List<String>, rules: RiichiRules,
-                       context: CalcContext?): HandScore? {
+                       context: CalcContext?): HandScore? =
+        scorePattern(hand, melds, winningTile, tsumo, selfWind, roundWind, dora, extra, rules, context)?.score
+
+    internal data class ScoredPattern(val pattern: HoraHandPattern?, val score: HandScore)
+
+    internal fun scorePattern(hand: List<Int>, melds: List<Meld>, winningTile: Int, tsumo: Boolean,
+                              selfWind: Int, roundWind: Int, dora: Int, extra: List<String>, rules: RiichiRules,
+                              context: CalcContext? = null): ScoredPattern? {
         val complete = if (hand.size + melds.size * 3 == 13) hand + winningTile else hand
         val analysis = analyze(complete, melds, true, context = context)
         if (analysis.shantenInfo.shantenNum != -1) return null
@@ -194,30 +201,37 @@ object RiichiHandAnalyzer {
             val han = awardHan + if (hasYakuman) 0 else dora
             val excludedIppatsu = if (!rules.ippatsuCountsTowardMinimum() && awards.any { it.name() == "Ippatsu" }) 1 else 0
             if (awards.isEmpty() || !hasYakuman && awardHan - excludedIppatsu < rules.minHan()) return@mapNotNull null
-            // mahjong-utils 0.7.7 omits 3-han 60-fu kiriage and applies the kazoe switch to natural
-            // yakuman payments. Correct the point-table inputs until upstream handles both cases;
-            // ScoringBridgeTest covers these corrections.
             val yakuman = if (hasYakuman) han / 13 else 0
-            val pointHan = if (yakuman > 0) 13 else if (rules.kiriageMangan() && han == 3 && result.hu == 60) 5 else han
-            val pointOptions = HanHuOptions(hasKiriageMangan = rules.kiriageMangan(),
-                hasKazoeYakuman = yakuman > 0 || rules.kazoeYakuman())
-            val parent = getParentPointByHanHu(pointHan, result.hu.coerceAtLeast(20), pointOptions)
-            val child = getChildPointByHanHu(pointHan, result.hu.coerceAtLeast(20), pointOptions)
-            val multiplier = yakuman.coerceAtLeast(1).toULong()
-            val dealer = selfWind == 0
-            HandScore(han, result.hu, yakuman,
-                if (tsumo) 0 else Math.toIntExact(((if (dealer) parent.ron else child.ron) * multiplier).toLong()),
-                if (!tsumo) 0 else Math.toIntExact(((if (dealer) parent.tsumo else child.tsumoParent) * multiplier).toLong()),
-                if (!tsumo) 0 else Math.toIntExact(((if (dealer) parent.tsumo else child.tsumoChild) * multiplier).toLong()),
-                awards, if (yakuman > 0) 0 else dora)
+            ScoredPattern(pattern, paid(han, result.hu, yakuman, tsumo, selfWind == 0, awards,
+                if (yakuman > 0) 0 else dora, rules))
         }
         val result = candidates.maxWithOrNull(compareBy({
-            if (!tsumo) it.ron() else if (selfWind == 0) it.tsumoDealer() * (rules.players() - 1)
-            else it.tsumoDealer() + it.tsumoChild() * (rules.players() - 2)
-        }, { it.han() }, { it.fu() }))
+            val s = it.score
+            if (!tsumo) s.ron() else if (selfWind == 0) s.tsumoDealer() * (rules.players() - 1)
+            else s.tsumoDealer() + s.tsumoChild() * (rules.players() - 2)
+        }, { it.score.han() }, { it.score.fu() }))
         // WRC renhou is an alternative mangan, never five han added to the regular hand.
-        if (renhou && (result == null || result.ron() <= 8000))
-            return HandScore(5, 0, 0, 8000, 0, 0, listOf(HandScore.Yaku("Renhou", 5, false)), 0)
+        if (renhou && (result == null || result.score.ron() <= 8000))
+            return ScoredPattern(null, HandScore(5, 0, 0, 8000, 0, 0, listOf(HandScore.Yaku("Renhou", 5, false)), 0))
         return result
+    }
+
+    /** Prices a han and fu total under the rules' kiriage and kazoe settings; [yakuman] is the yakuman multiple. */
+    internal fun paid(han: Int, fu: Int, yakuman: Int, tsumo: Boolean, dealer: Boolean,
+                      awards: List<HandScore.Yaku>, dora: Int, rules: RiichiRules): HandScore {
+        // mahjong-utils 0.7.7 omits 3-han 60-fu kiriage and applies the kazoe switch to natural
+        // yakuman payments. Correct the point-table inputs until upstream handles both cases;
+        // ScoringBridgeTest covers these corrections.
+        val pointHan = if (yakuman > 0) 13 else if (rules.kiriageMangan() && han == 3 && fu == 60) 5 else han
+        val pointOptions = HanHuOptions(hasKiriageMangan = rules.kiriageMangan(),
+            hasKazoeYakuman = yakuman > 0 || rules.kazoeYakuman())
+        val parent = getParentPointByHanHu(pointHan, fu.coerceAtLeast(20), pointOptions)
+        val child = getChildPointByHanHu(pointHan, fu.coerceAtLeast(20), pointOptions)
+        val multiplier = yakuman.coerceAtLeast(1).toULong()
+        return HandScore(han, fu, yakuman,
+            if (tsumo) 0 else Math.toIntExact(((if (dealer) parent.ron else child.ron) * multiplier).toLong()),
+            if (!tsumo) 0 else Math.toIntExact(((if (dealer) parent.tsumo else child.tsumoParent) * multiplier).toLong()),
+            if (!tsumo) 0 else Math.toIntExact(((if (dealer) parent.tsumo else child.tsumoChild) * multiplier).toLong()),
+            awards, dora)
     }
 }

@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import top.skyeyefast.mchjong.engine.RiichiAction;
 import top.skyeyefast.mchjong.engine.RiichiPreset;
 import static org.junit.jupiter.api.Assertions.*;
@@ -84,6 +85,42 @@ class AssetContractTest {
                 assertTrue(translated.has("sichuan.mchjong.action." + action.name().toLowerCase(Locale.ROOT)), language + ": " + action);
             for (var variant : top.skyeyefast.mchjong.engine.MahjongVariant.values())
                 assertTrue(translated.has("variant.mchjong." + variant.name().toLowerCase(Locale.ROOT)), language + ": " + variant);
+        }
+    }
+
+    @Test
+    void advancementDisplaysHaveTranslationsAndValidParents(@TempDir Path output) throws Exception {
+        GenerateData.main(new String[]{output.toString()});
+        Path data = output.resolve("data/mchjong/advancements");
+        var keys = new HashSet<String>();
+        for (String id : List.of("basics/material_collector", "basics/all_variants")) {
+            var node = JsonParser.parseString(Files.readString(data.resolve(id + ".json"))).getAsJsonObject();
+            var requirements = node.getAsJsonArray("requirements");
+            assertEquals(6, requirements.size(), id);
+            for (var criterion : requirements) assertEquals(1, criterion.getAsJsonArray().size(), id);
+        }
+        try (var files = Files.walk(data)) {
+            for (Path file : files.filter(Files::isRegularFile).toList()) {
+                var node = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+                var display = node.getAsJsonObject("display");
+                for (String field : List.of("title", "description"))
+                    assertTrue(keys.add(display.getAsJsonObject(field).get("translate").getAsString()), file.toString());
+                if (file.getFileName().toString().equals("root.json")) {
+                    assertFalse(node.has("parent"), file.toString());
+                    String background = display.get("background").getAsString();
+                    assertTrue(Files.isRegularFile(languages.getParent().resolve(background.substring("mchjong:".length()))), background);
+                } else {
+                    String parent = node.get("parent").getAsString();
+                    assertTrue(parent.startsWith("mchjong:" + file.getParent().getFileName() + "/"), parent);
+                    assertTrue(Files.isRegularFile(data.resolve(parent.substring("mchjong:".length()) + ".json")), parent);
+                }
+            }
+        }
+        for (String language : List.of("en_us", "ja_jp", "zh_cn", "zh_tw")) {
+            var translations = JsonParser.parseString(Files.readString(languages.resolve(language + ".json"))).getAsJsonObject();
+            var localized = translations.keySet().stream().filter(key -> key.startsWith("advancement.mchjong."))
+                .collect(java.util.stream.Collectors.toSet());
+            assertEquals(keys, localized, language);
         }
     }
 

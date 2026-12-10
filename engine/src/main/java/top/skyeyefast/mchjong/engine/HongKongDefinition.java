@@ -30,6 +30,7 @@ public final class HongKongDefinition implements VariantDefinition {
     @Override public TableSession restoreTable(JsonObject state) { return HongKongCodec.restoreTable(state); }
 
     @Override public int diceCount() { return 3; }
+    @Override public boolean supportsConvenienceHints() { return true; }
     @Override public Class<HongKongRules> replayRulesType() { return HongKongRules.class; }
     @Override public Class<HongKongReplay> replayType() { return HongKongReplay.class; }
     @Override public void validateReplayHeader(ReplayMatch.Header header) {

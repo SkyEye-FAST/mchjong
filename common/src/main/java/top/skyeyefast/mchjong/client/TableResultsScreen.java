@@ -52,6 +52,8 @@ public abstract class TableResultsScreen extends Screen {
     protected ResultReadout createReadout(Presentation p, long now) { return new ResultReadout(p.result(), now); }
     protected void tickReadout(Presentation p, long now) { settlement.readout().tick(now, false); }
     protected long initialRevealUntil(Presentation p, long now) { return 0; }
+    /** Winning positions of the shown hand for the calculator, in the order of the result's wins. */
+    protected List<top.skyeyefast.mchjong.engine.CalculatorInput> calculatorInputs() { return List.of(); }
     protected boolean useReturnToLobby(Presentation p) { return p.room().settlement() != null && p.room().settlement().standings(); }
     protected boolean canSkipSettlement(Presentation p) { return true; }
     protected void sendAcknowledge(Presentation p, boolean presented) {
@@ -133,13 +135,19 @@ public abstract class TableResultsScreen extends Screen {
         boolean framed = shown && expanded;
         TableToolbar.build(this, pos, p.room(), w, immersive(), framed, this::toggleView).forEach(this::addRenderableWidget);
         var frame = new ResultFrame(w, h, s, TableToolbar.left(w, immersive(), framed));
+        // Beside the button back to the table, a winning hand can be opened in the calculator.
+        var calculatorLabel = Component.translatable("calculator.mchjong.open");
+        int calculatorX = frame.tableButton().right() + Math.round(6 * s);
+        var calculator = framed && !p.result().wins().isEmpty() ? new net.minecraft.client.gui.navigation.ScreenRectangle(
+            calculatorX, frame.footer(), Math.min(Math.round((font.width(calculatorLabel) + 20) * s),
+                frame.primary().left() - Math.round(6 * s) - calculatorX), frame.footerHeight()) : null;
         if (p.room().manual() && p.room().viewerSeat() >= 0) {
             // The bottom-right corner stays clear of the status panel, results tabs and confirmation button.
             var drawer = TableToolbar.drawer(pos, p.room().viewerSeat(), 0, h - Math.round(48 * s), s, () -> {});
             drawer.setX((framed ? frame.right() : w - Math.round(10 * s)) - drawer.getWidth());
             if (framed) {
                 // An expanded settlement fills that corner, so the drawer joins its foot between the two buttons.
-                int from = frame.tableButton().right(), to = frame.primary().left();
+                int from = calculator != null ? calculator.right() : frame.tableButton().right(), to = frame.primary().left();
                 if (drawer.getWidth() <= to - from - Math.round(12 * s)) drawer.setPosition((from + to - drawer.getWidth()) / 2, frame.footer());
             }
             addRenderableWidget(drawer);
@@ -153,6 +161,13 @@ public abstract class TableResultsScreen extends Screen {
                         settlement.showDraw(Util.getMillis());
                     }
                     expanded = !expanded; rebuild();
+                }).textScale(s));
+            if (calculator != null) addRenderableWidget(new MahjongButton(calculator.left(), calculator.top(), calculator.width(),
+                calculator.height(), calculatorLabel, ignored -> {
+                    var inputs = calculatorInputs();
+                    if (inputs.isEmpty()) return;
+                    int index = results == null ? 0 : results.selectedWinner();
+                    CalculatorScreen.open(this, inputs.get(index < inputs.size() ? index : 0));
                 }).textScale(s));
             if (expanded) {
                 var pages = new java.util.ArrayList<TableResults.Page>();

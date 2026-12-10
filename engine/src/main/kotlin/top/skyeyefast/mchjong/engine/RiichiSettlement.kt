@@ -17,7 +17,10 @@ internal object RiichiSettlement {
             game.exposed[seat] = true
             val receiveHonba = index == 0
             val winBefore = ReplayRecorder.points(game)
-            payWin(game, seat, from, score, if (receiveHonba) game.honba else 0)
+            val liable = pao(game.rules, score, game.players[seat].dragonPao, game.players[seat].windPao, game.players[seat].kanPao)
+            for (payment in winPayments(game.rules, game.dealer, seat, from, score, if (receiveHonba) game.honba else 0, liable)) {
+                transfer(game, payment.payer(), payment.receiver(), payment.points().toInt())
+            }
             game.recorder?.win(
                 game,
                 seat,
@@ -25,73 +28,77 @@ internal object RiichiSettlement {
                 tile,
                 score,
                 winBefore,
-                pao(game, seat, score).keys.firstOrNull() ?: -1,
+                liable.keys.firstOrNull() ?: -1,
                 if (receiveHonba) game.honba else 0,
             )
         }
-        game.players[winners.first()].points += game.riichiSticks * 1000
+        game.players[winners.first()].points += depositPoints(game.riichiSticks)
         game.recorder?.awardDeposit(game.riichiSticks)
         game.riichiSticks = 0
         finish(game, game.dealer in winners, false, false, if (from < 0) "tsumo" else "ron", before)
     }
 
-    private fun payWin(game: RiichiGame, winner: Int, from: Int, score: HandScore, honba: Int) {
-        val liable = pao(game, winner, score)
+    fun depositPoints(sticks: Int): Int = sticks * 1000
+
+    fun winPayments(rules: RiichiRules, dealer: Int, winner: Int, from: Int, score: HandScore, honba: Int,
+                    liable: Map<Int, Int>): List<PointTransfer> = buildList {
+        fun transfer(payer: Int, recipient: Int, points: Int) {
+            if (points != 0) add(PointTransfer(payer, recipient, points.toLong()))
+        }
         val liableUnits = liable.values.sum()
         val normalUnits = score.yakuman() - liableUnits
         if (score.yakuman() == 0 || normalUnits > 0) {
-            val ron = if (score.yakuman() == 0) score.ron() else normalUnits * if (winner == game.dealer) 48000 else 32000
+            val ron = if (score.yakuman() == 0) score.ron() else normalUnits * if (winner == dealer) 48000 else 32000
             val dealerPay = if (score.yakuman() == 0) score.tsumoDealer() else normalUnits * 16000
-            val childPay = if (score.yakuman() == 0) score.tsumoChild() else normalUnits * if (winner == game.dealer) 16000 else 8000
+            val childPay = if (score.yakuman() == 0) score.tsumoChild() else normalUnits * if (winner == dealer) 16000 else 8000
             if (from >= 0) {
-                transfer(game, from, winner, ron)
+                transfer(from, winner, ron)
             } else {
-                for (payer in 0 until game.rules.players()) if (payer != winner) {
-                    transfer(game, payer, winner, tsumoPayment(payer, game.dealer, dealerPay, childPay))
+                for (payer in 0 until rules.players()) if (payer != winner) {
+                    transfer(payer, winner, tsumoPayment(payer, dealer, dealerPay, childPay))
                 }
             }
         }
         for ((payer, units) in liable) {
-            var total = units * if (winner == game.dealer) 48000 else 32000
+            var total = units * if (winner == dealer) 48000 else 32000
             if (from < 0) {
-                if (game.rules.sanma()) total -= units * if (winner == game.dealer) 16000 else 8000
-                transfer(game, payer, winner, total)
+                if (rules.sanma()) total -= units * if (winner == dealer) 16000 else 8000
+                transfer(payer, winner, total)
             } else if (payer == from) {
-                transfer(game, from, winner, total)
+                transfer(from, winner, total)
             } else {
-                transfer(game, payer, winner, total / 2)
-                transfer(game, from, winner, total / 2)
+                transfer(payer, winner, total / 2)
+                transfer(from, winner, total / 2)
             }
         }
-        val honbaTotal = honba * 100 * (game.rules.players() - 1)
+        val honbaTotal = honba * 100 * (rules.players() - 1)
         if (
-            liable.isNotEmpty() && !(from >= 0 && game.rules.paoRonHonbaByDiscarder()) &&
-            !(from < 0 && game.rules.paoTsumoHonbaShared() && normalUnits > 0)
+            liable.isNotEmpty() && !(from >= 0 && rules.paoRonHonbaByDiscarder()) &&
+            !(from < 0 && rules.paoTsumoHonbaShared() && normalUnits > 0)
         ) {
-            transfer(game, liable.keys.first(), winner, honbaTotal)
+            transfer(liable.keys.first(), winner, honbaTotal)
         } else if (from >= 0) {
-            transfer(game, from, winner, honbaTotal)
+            transfer(from, winner, honbaTotal)
         } else {
-            for (payer in 0 until game.rules.players()) if (payer != winner) {
-                transfer(game, payer, winner, honba * 100)
+            for (payer in 0 until rules.players()) if (payer != winner) {
+                transfer(payer, winner, honba * 100)
             }
         }
     }
 
-    private fun pao(game: RiichiGame, seat: Int, score: HandScore): LinkedHashMap<Int, Int> {
+    fun pao(rules: RiichiRules, score: HandScore, dragon: Int, wind: Int, kan: Int): Map<Int, Int> {
         val liable = LinkedHashMap<Int, Int>()
         if (score.yakuman() == 0) return liable
-        val player = game.players[seat]
-        if (player.dragonPao >= 0 && score.hasYaku("Daisangen")) merge(liable, player.dragonPao, 1)
-        if (player.windPao >= 0 && score.hasYaku("Daisushi")) {
-            merge(liable, player.windPao, if (game.rules.doubleYakuman()) 2 else 1)
+        if (dragon >= 0 && score.hasYaku("Daisangen")) merge(liable, dragon, 1)
+        if (wind >= 0 && score.hasYaku("Daisushi")) {
+            merge(liable, wind, if (rules.doubleYakuman()) 2 else 1)
         }
-        if (player.kanPao >= 0 && score.hasYaku("Sukantsu")) merge(liable, player.kanPao, 1)
-        if (game.rules.wholeHandPao() && liable.isNotEmpty()) {
+        if (kan >= 0 && score.hasYaku("Sukantsu")) merge(liable, kan, 1)
+        if (rules.wholeHandPao() && liable.isNotEmpty()) {
             val payer = liable.keys.first()
             liable.clear()
             liable[payer] = score.yakuman()
-        } else if (!game.rules.compoundYakuman()) {
+        } else if (!rules.compoundYakuman()) {
             var remaining = score.yakuman()
             val entries = liable.entries.iterator()
             while (entries.hasNext()) {
@@ -133,7 +140,9 @@ internal object RiichiSettlement {
                 val score = nagashiScore(seat == game.dealer)
                 game.wins.add(RiichiView.Win(seat, -1, Tile.ABSENT, score))
                 // Nagashi replaces noten payments. It does not take the riichi pot or honba.
-                payWin(game, seat, -1, score, 0)
+                for (payment in winPayments(game.rules, game.dealer, seat, -1, score, 0, emptyMap())) {
+                    transfer(game, payment.payer(), payment.receiver(), payment.points().toInt())
+                }
             }
         } else if (count > 0 && count < game.rules.players()) {
             val pool = if (game.rules.sanma()) 2000 else 3000

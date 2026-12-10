@@ -80,6 +80,12 @@ final class TaiwanTableAdapter {
             new Indicator(label,IntStream.range(0,4).mapToObj(i -> wind(Math.floorMod(i-dealer,4))).toList()));
     }
 
+    static List<Row> rows(List<TaiwanHandAnalyzer.Award> awards, YakuSelection yakuSelection) {
+        return awards.stream().map(a -> new Row(a.nativePattern() == null ? ClientYakuSets.awardName(yakuSelection, a.id(), null)
+            : Component.translatable("taiwan.mchjong.pattern." + a.nativePattern().name().toLowerCase(Locale.ROOT)),
+            Component.translatable("taiwan.mchjong.tai", a.tai()), null)).toList();
+    }
+
     static TableResultState result(TaiwanSession.View view) {
         return result(board(view), view.game().result(), view.participants(), view.rules().yakuSelection());
     }
@@ -94,12 +100,9 @@ final class TaiwanTableAdapter {
         if (result.winner() != null) {
             var awards = new ArrayList<>(result.awards());
             if (result.flowerAward() != null) awards.add(result.flowerAward());
-            var rows = awards.stream().map(a -> new Row(a.nativePattern() == null ? ClientYakuSets.awardName(yakuSelection, a.id(), null)
-                : Component.translatable("taiwan.mchjong.pattern." + a.nativePattern().name().toLowerCase(Locale.ROOT)),
-                Component.translatable("taiwan.mchjong.tai", a.tai()), null)).toList();
             wins.add(new Win(result.winner(), Tile.ABSENT, result.supplier() == null ? Component.translatable("taiwan.mchjong.action.self_drawn")
                 : Component.translatable("ui.mchjong.ron_from", seats.get(result.supplier()).name()),
-                Component.translatable("taiwan.mchjong.tai", result.tai()), rows, Component.empty(), null, List.of(), List.of()));
+                Component.translatable("taiwan.mchjong.tai", result.tai()), rows(awards, yakuSelection), Component.empty(), null, List.of(), List.of()));
         }
         var payments = result.transfers().stream().<Component>map(t -> Component.translatable("taiwan.mchjong.payment",
             seats.get(t.from()).name(), seats.get(t.to()).name(), t.amount(), t.base(), t.handTai(), t.dealerTai())).toList();
@@ -168,7 +171,7 @@ final class TaiwanTableAdapter {
         var result = hand.settlement(); var score = result.score(); var flower = result.flowerScore();
         var publicResult = new TaiwanView.Result(result.winner(),result.supplier(),score == null ? List.of() : score.awards(),
             flower == null ? null : flower.award(),flower != null ? flower.rawTai() : score == null ? 0 : score.rawTai(),
-            flower != null ? flower.tai() : score == null ? 0 : score.tai(),result.transfers(),result.deltas(),result.nextDealer(),result.nextContinuation());
+            flower != null ? flower.tai() : score == null ? 0 : score.tai(),result.transfers(),result.deltas(),result.nextDealer(),result.nextContinuation(),null);
         return new ReplayPresentation(frames,List.copyOf(decisions),result(frames.get(frames.size() - 1).board(),publicResult,participants(match),match.payload(TaiwanReplay.class).rules().yakuSelection()),
             initial.wall(),List.copyOf(sides),size,List.of(),List.of(),IntStream.range(0,size)
                 .mapToObj(i -> TaiwanWallLayout.drawSlot(size,initial.opening().restore(),i)).toList());

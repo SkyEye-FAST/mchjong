@@ -50,6 +50,8 @@ public abstract class TableSession {
     private int idleMatchTicks;
     private int lobbyTicks;
     protected transient TableDebugSettings debug = new TableDebugSettings();
+    boolean debugTainted;
+    transient java.util.function.Consumer<AdvancementFacts.Event> advancementObserver;
     private long roomTicks;
     private long lastPacedActionTick;
     // Room-local exclusions survive variant changes, but end with the last human or a closed room, not a save.
@@ -72,12 +74,25 @@ public abstract class TableSession {
     public MahjongVariant variant() { return variant; }
     public int capacity() { return capacity; }
     public Lifecycle lifecycle() { return lifecycle; }
+    public boolean handInPlay() { return lifecycle == Lifecycle.PLAYING && settlementPresentationTicks() < 0; }
     public long revision() { return revision; }
     public long decision() { return decision; }
     public RoomSeating.Stage seatingStage() { return seating.stage; }
     public boolean lobby() { return lifecycle == Lifecycle.LOBBY; }
     public boolean manual() { return manual; }
-    public final void configureDebug(TableDebugSettings settings) { debug = Objects.requireNonNull(settings); }
+    public final void configureDebug(TableDebugSettings settings) {
+        debug = Objects.requireNonNull(settings);
+        if (lifecycle == Lifecycle.PLAYING || lobby() && seating.stage != RoomSeating.Stage.GATHERING)
+            checkDebugTaint();
+    }
+
+    private void checkDebugTaint() {
+        if (!debugTainted && (debug.autoplay || debug.unattended || debug.seed != null
+            || !debug.clock || debug.paceMillis != 0 || debug.resultDelayMillis != 0)) {
+            debugTainted = true;
+            changed(false);
+        }
+    }
     public boolean permitsDebugPreset(WorldPolicy policy) { return true; }
     public boolean queueDebugRig(String scenario) { return false; }
     public void inheritDebugRig(TableSession previous) {}
@@ -85,6 +100,7 @@ public abstract class TableSession {
     /** Starts a fully equipped empty room using the ordinary wind lottery and start checks. */
     public final boolean startBotMatch() {
         if (!canStartBotMatch()) return false;
+        debugTainted = true;
         for (int seat = 0; seat < capacity; seat++) setBot(seat, BotDifficulty.EASY);
         beginSeating();
         if (manual) {
@@ -101,7 +117,10 @@ public abstract class TableSession {
             && Arrays.stream(participants).noneMatch(member -> member.id != null);
     }
 
-    /** Starts a prepared debug room with the previous lobby's physically seated participants in place. */
+    /**
+     * Starts a prepared debug room with the previous lobby's physically seated participants in place and its hint
+     * setting where the variant and world allow hints.
+     */
     public final boolean startSeatedMatch(TableSession previous) {
         if (!previous.lobby() || !lobby() || !tableId.equals(previous.tableId)
             || !equipped() || !canStartMatch()) return false;
@@ -114,6 +133,7 @@ public abstract class TableSession {
         }
         if (seated < capacity && !allowsBots()) return false;
         followRoom(previous);
+        convenienceHints = previous.convenienceHints && allowsConvenienceHints();
         for (int seat = 0; seat < capacity; seat++) {
             var member = previous.participants[seat];
             if (seat < previous.capacity && seatedEntity(member)) {
@@ -127,6 +147,7 @@ public abstract class TableSession {
         seating.positioned(capacity);
         rosterChanged();
         if (!allReady()) throw new IllegalStateException("Seated participants cannot start the prepared room");
+        debugTainted = true;
         startMatch();
         return true;
     }
@@ -180,8 +201,18 @@ public abstract class TableSession {
     protected final void resetAutomation() {
         java.util.Collections.fill(automation, MatchAutomation.DEFAULT);
     }
-    public boolean configureConvenienceHints(UUID actor, long expectedDecision, boolean enabled) { return false; }
-    protected boolean allowsConvenienceHints() { return false; }
+    protected boolean allowsConvenienceHints() {
+        return VariantDefinitions.get(variant).supportsConvenienceHints() && worldPolicy.allowConvenienceHints();
+    }
+
+    public boolean configureConvenienceHints(UUID actor, long expectedDecision, boolean enabled) {
+        if (!VariantDefinitions.get(variant).supportsConvenienceHints()
+            || convenienceHints == enabled || enabled && !allowsConvenienceHints() || !lobby() || exitVote != null
+            || !isHost(actor) || expectedDecision != decision) return false;
+        convenienceHints = enabled;
+        changed(false);
+        return true;
+    }
     public int host() { return seatOf(hostId); }
     public boolean isHost(UUID actor) { return actor != null && actor.equals(hostId) && seatOf(actor) >= 0; }
 
@@ -371,6 +402,8 @@ public abstract class TableSession {
             || seating.stage != RoomSeating.Stage.GATHERING) return null;
         TableSession replacement = VariantDefinitions.get(selected).createSession(tableId, seed);
         replacement.worldPolicy = worldPolicy;
+        if (VariantDefinitions.get(selected).supportsConvenienceHints() && worldPolicy.allowConvenienceHints())
+            replacement.convenienceHints = convenienceHints;
         for (int seat = 0; seat < Math.min(capacity, replacement.capacity); seat++) {
             var member = participants[seat];
             if (member.id == null || member.entityBot) continue;
@@ -503,7 +536,10 @@ public abstract class TableSession {
     protected final boolean isBot(int seat) { return participants[seat].bot; }
     protected final PlayerPresence presence(int seat) { return participants[seat].presence; }
     protected final MatchAutomation automation(int seat) { return automation.get(seat); }
-    protected final void resetSeating() { seating = new RoomSeating(); }
+    protected final void resetSeating() {
+        seating = new RoomSeating();
+        if (lobby()) debugTainted = false;
+    }
     protected boolean allowsBots() { return false; }
     protected void addBotChoices(List<RoomAction> actions, int target, Participant member) {}
     protected boolean canReturnToLobby(int seat) { return false; }
@@ -727,6 +763,7 @@ public abstract class TableSession {
         resetReadiness();
         seating = new RoomSeating();
         lifecycle = Lifecycle.LOBBY;
+        debugTainted = false;
         seed = randomSeed();
         settlement.clear();
         clearMatch();
@@ -758,6 +795,8 @@ public abstract class TableSession {
 
     /** Advances presence and exit timers and checks whether the rule tick can run. */
     protected final boolean tickRoom() {
+        if (lifecycle == Lifecycle.PLAYING || lobby() && seating.stage != RoomSeating.Stage.GATHERING)
+            checkDebugTaint();
         for (int seat = 0; seat < capacity; seat++) {
             var participant = participants[seat];
             if (participant.id == null || participant.bot && !participant.entityBot) continue;
@@ -953,11 +992,16 @@ public abstract class TableSession {
             case RETURN_TO_LOBBY -> returnToLobby(true);
         }
         changed(true);
-        if (allReady()) startMatch();
+        if (allReady()) {
+            checkDebugTaint();
+            startMatch();
+            AdvancementFacts.started(this);
+        }
         return true;
     }
 
     private void beginSeating() {
+        checkDebugTaint();
         seating.begin(capacity, manual, debug.wallSeed(randomSeed(), 0));
         resetReadiness();
         if (!manual) assignSeats();

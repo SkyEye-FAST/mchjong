@@ -25,6 +25,7 @@ final class TaiwanDefinition implements VariantDefinition {
         return Arrays.stream(TaiwanPreset.values()).map(Enum::name).toList();
     }
     @Override public int diceCount() { return 3; }
+    @Override public boolean supportsConvenienceHints() { return true; }
 
     @Override public JsonObject saveTable(TableSession session, Gson json) {
         var state = json.toJsonTree(((TaiwanSession) session).save()).getAsJsonObject();

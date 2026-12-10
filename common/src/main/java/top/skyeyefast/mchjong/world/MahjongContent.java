@@ -25,6 +25,7 @@ public final class MahjongContent {
     public static final MahjongStoolBlock STOOL = new MahjongStoolBlock(properties().noOcclusion());
     public static final Item TABLE_ITEM = new MahjongTableItem(TABLE, furniture());
     public static final Item AUTO_TABLE_ITEM = new MahjongTableItem(AUTO_TABLE, furniture());
+    public static final Item CALCULATOR = new MahjongCalculatorItem(new Item.Properties().stacksTo(1));
     public static final Item STOOL_ITEM = new MahjongStoolItem(STOOL, furniture());
     public static final Item CLOTH_ITEM = new MahjongSupplyItem(new Item.Properties());
     public static final Item TILE_ITEM = new MahjongSupplyItem(new Item.Properties());

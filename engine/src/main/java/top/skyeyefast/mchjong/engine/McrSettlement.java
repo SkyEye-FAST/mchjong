@@ -33,24 +33,31 @@ public final class McrSettlement {
     }
 
     static Win win(int winner, int fromSeat, int tile, McrWinContext context, McrHandScore score) {
-        seat(winner);
         Objects.requireNonNull(context);
         Objects.requireNonNull(score);
         if (!score.meetsMinimum() || score.nonFlowerFan() < 8 || score.totalFan() < score.nonFlowerFan())
             throw new IllegalArgumentException("A normal MCR win requires eight non-flower points");
         if (context.method() == McrWinContext.Method.SELF_DRAW) {
             if (fromSeat != -1) throw new IllegalArgumentException("Self-draw has no discarder");
-        } else {
+        } else if (fromSeat < 0) {
+            throw new IllegalArgumentException("A discard win needs another player");
+        }
+        return new Win(winner, fromSeat, tile, context, score, winDeltas(winner, fromSeat, score.totalFan()));
+    }
+
+    static List<Integer> winDeltas(int winner, int fromSeat, int fan) {
+        seat(winner);
+        if (fromSeat != -1) {
             seat(fromSeat);
             if (fromSeat == winner) throw new IllegalArgumentException("A discard win needs another player");
         }
         var deltas = new ArrayList<>(Collections.nCopies(4, 0));
         for (int payer = 0; payer < 4; payer++) if (payer != winner) {
-            int payment = fromSeat == -1 || payer == fromSeat ? Math.addExact(8, score.totalFan()) : 8;
+            int payment = fromSeat == -1 || payer == fromSeat ? Math.addExact(8, fan) : 8;
             deltas.set(payer, -payment);
             deltas.set(winner, Math.addExact(deltas.get(winner), payment));
         }
-        return new Win(winner, fromSeat, tile, context, score, deltas);
+        return deltas;
     }
 
     static Penalty wrongWin(int handNumber, int offender, int tile) {

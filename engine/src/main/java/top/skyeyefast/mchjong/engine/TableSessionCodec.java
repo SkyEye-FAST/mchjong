@@ -41,6 +41,7 @@ public final class TableSessionCodec {
         var replays = new JsonObject();
         histories.forEach((id, match) -> replays.add(id.toString(), full.toJsonTree(match)));
         envelope.add("replays", replays);
+        if (session.debugTainted) envelope.addProperty("debugTainted", true);
         return JSON.toJson(envelope);
     }
 
@@ -55,6 +56,9 @@ public final class TableSessionCodec {
     }
 
     private static TableSession restoreEnvelope(JsonObject envelope) {
+        var taint = envelope.remove("debugTainted");
+        if (taint != null && (!taint.isJsonPrimitive() || !taint.getAsJsonPrimitive().isBoolean()))
+            throw new IllegalArgumentException("Invalid table debug taint");
         if (!envelope.keySet().equals(Set.of("format", "variant", "state", "replays"))
             || !envelope.get("format").toString().equals(Integer.toString(FORMAT))
             || !envelope.get("state").isJsonObject() || !envelope.get("replays").isJsonObject())
@@ -65,7 +69,9 @@ public final class TableSessionCodec {
         var state = envelope.getAsJsonObject("state");
         checkStateSize(state);
         MahjongVariant variant = MahjongVariant.valueOf(name.getAsString());
-        return restoreState(envelope, state, variant);
+        var session = restoreState(envelope, state, variant);
+        session.debugTainted = taint != null && taint.getAsBoolean();
+        return session;
     }
 
     private static void checkStateSize(JsonObject state) {

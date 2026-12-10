@@ -236,6 +236,7 @@ public final class McrSession extends TableSession {
         archiveQueue.removeIf(match -> match.id().equals(replay.id()));
         archiveQueue.add(replay);
         recorder = null;
+        AdvancementFacts.settled(this, replay, game);
     }
 
     public List<ReplayMatch> pendingReplays() { return List.copyOf(archiveQueue); }
