@@ -95,6 +95,11 @@ public final class TableSessionCodec {
         MahjongVariant variant = MahjongVariant.valueOf(name.getAsString());
         var session = restoreState(envelope, state, variant);
         session.debugTainted = taint != null && taint.getAsBoolean();
+        if (dealWait == null && session instanceof RiichiSession riichi && riichi.game() != null && riichi.game().age < 0) {
+            if (!session.manual())
+                dealWaitTicks = riichi.game().age <= -TableSession.DEAL_TICKS ? TableSession.DEAL_TICKS : -riichi.game().age;
+            riichi.game().age = 0;
+        }
         if (dealWaitTicks > 0 && (session.lobby() || session.manual()))
             throw new IllegalArgumentException("Invalid deal wait ticks");
         session.dealWaitTicks = dealWaitTicks;

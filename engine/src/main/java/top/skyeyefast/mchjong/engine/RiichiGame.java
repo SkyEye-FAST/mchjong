@@ -560,7 +560,6 @@ public final class RiichiGame {
         if (session.tickSettlement()) return;
         if (session.tickDeal()) return;
         age++;
-        if (age <= 0) return;
         long token = session.decision;
         // Charge every eligible seat before processing any response, including bot responses.
         // Otherwise a bot acting first would grant all humans a free tick.
@@ -619,7 +618,7 @@ public final class RiichiGame {
         }
     }
     boolean clockActive(int seat) {
-        return age >= 0 && session.humanClockActive(seat) && session.hasSeatedHuman()
+        return session.humanClockActive(seat) && session.hasSeatedHuman()
             && players[seat].member.presence != PlayerPresence.DISCONNECTED
             && (phase == Phase.TURN || phase == Phase.REACTION || session.manualTimeout() && ManualHandling.active(phase))
             && !actions(seat).isEmpty();

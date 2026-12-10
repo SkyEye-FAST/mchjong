@@ -131,6 +131,38 @@ class TimeControlTest {
         assertTrue(reloaded.game().decision() > reactionDecision);
     }
 
+    @Test void legacyNegativeRiichiAgeMigratesToDealWaitAndCompletionChangesRevision() {
+        var session = new RiichiSession(UUID.randomUUID(), RiichiPreset.TENHOU_4, 31);
+        for (int seat = 0; seat < 4; seat++) session.join(new UUID(13, seat), "Player " + seat, seat);
+        GameLifecycleTest.startPositioned(session);
+        RiichiGame game = session.game();
+        game.session.dealWaitTicks = 0;
+        game.age = -15;
+        var envelope = com.google.gson.JsonParser.parseString(TableSessionCodec.save(session)).getAsJsonObject();
+        assertFalse(envelope.has("dealWaitTicks"));
+
+        var restored = (RiichiSession) TableSessionCodec.restore(envelope.toString());
+        restored.synchronizeSeats(
+            java.util.Map.of(new UUID(13, 0), 0, new UUID(13, 1), 1, new UUID(13, 2), 2, new UUID(13, 3), 3),
+            java.util.Set.of(new UUID(13, 0), new UUID(13, 1), new UUID(13, 2), new UUID(13, 3)));
+        assertEquals(0, restored.game().age);
+        assertTrue(restored.dealing());
+        assertEquals(-1, restored.signals().turn());
+
+        long revision = restored.revision();
+        for (int ticks = 0; ticks < 14; ticks++) {
+            restored.tick();
+            assertTrue(restored.dealing());
+            assertEquals(revision, restored.revision());
+        }
+        restored.tick();
+        assertFalse(restored.dealing());
+        assertTrue(restored.revision() > revision);
+        assertEquals(restored.game().turn, restored.signals().turn());
+        restored.tick();
+        assertEquals(1, restored.game().age);
+    }
+
     @Test void chineseVariantsDiscardTheDrawnTileOnTimeoutAndSichuanPausesForExitVotes() {
         var debug = new TableDebugSettings();
         debug.seed = 31L;

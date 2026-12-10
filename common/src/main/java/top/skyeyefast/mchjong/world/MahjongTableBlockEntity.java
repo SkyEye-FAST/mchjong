@@ -75,6 +75,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     private int clientRedOptions;
     private long nextArchiveRetry;
     private final TableEquipment equipment = new TableEquipment(this::equipmentChanged, this::automatic);
+    private TableSession observedAdvancements;
     private TableSession lastObservedSession;
     private UUID lastObservedIncarnation;
     private long lastObservedRevision = -1;
@@ -88,6 +89,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     private final java.util.Map<UUID, Integer> hintedSeats = new java.util.HashMap<>();
     private final java.util.Map<UUID, Integer> seatHintEnds = new java.util.HashMap<>();
     private int handStartingWall;
+    private int loadedStartingWall;
     private List<Long> handStartPoints;
     private List<Long> lastHandChanges = List.of();
     private MonitorReading cachedMonitorReading;
@@ -118,6 +120,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             return MonitorReading.EMPTY;
         }
         var session = host.session();
+        observeAdvancements(session);
         observeHandTransition(session);
         if (cachedMonitorReading == null) {
             var current = lastObservedSignals;
@@ -143,7 +146,10 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
 
     @Override public void setLevel(Level level) {
         super.setLevel(level);
-        if (!level.isClientSide) TABLES.add(this);
+        if (!level.isClientSide) {
+            TABLES.add(this);
+            if (host != null) observeAdvancements(host.session());
+        }
     }
 
     static MahjongTableBlockEntity memberTable(net.minecraft.server.MinecraftServer server, UUID player) {
@@ -187,6 +193,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
 
     boolean closeRoomMatch() {
         if (host == null || host.session().lobby()) return false;
+        observeAdvancements(host.session());
         host.session().closeMatch();
         observeHandTransition(host.session());
         synchronizeEquipment();
@@ -199,7 +206,9 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
 
     boolean removeLobbyPlayer(UUID player) {
         var session = memberRoom(player);
-        if (session == null || !session.removeLobbyPlayer(player)) return false;
+        if (session == null) return false;
+        observeAdvancements(session);
+        if (!session.removeLobbyPlayer(player)) return false;
         refreshParticipants(false);
         setChanged();
         invalidateViews();
@@ -265,6 +274,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
 
     private void installDebugMatch(TableHost replacement) {
         host = replacement;
+        observeAdvancements(replacement.session());
         observeHandTransition(replacement.session());
         // The debug match deals its first hand here, so the table saw that hand begin.
         if (replacement.session().handInPlay()) handStartPoints = replacement.session().signals().points();
@@ -285,6 +295,14 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     private void invalidateViews() {
         sentRevision = -1;
         nearbyViews.clear();
+    }
+
+    private void observeAdvancements(TableSession session) {
+        if (session == null || observedAdvancements == session
+            || !(level instanceof ServerLevel serverLevel) || serverLevel.getServer() == null) return;
+        session.configureDebug(TableDebugCommands.settings(serverLevel.getServer()));
+        MahjongAdvancements.observe(serverLevel.getServer(), session);
+        observedAdvancements = session;
     }
 
     private TableHost serverHost() {
@@ -308,7 +326,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             cachedProblems = prepared.problems();
             cachedStock = prepared.stock();
             cachedRedOptions = equipment.redOptions();
-            if (preparedSession != session) MahjongAdvancements.observe(level.getServer(), session);
+            if (preparedSession != session) observeAdvancements(session);
             preparedSession = session;
             preparedLobby = preparedSession.lobby();
             preparedRevision = preparedSession.revision();
@@ -501,7 +519,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         table.flushReplays();
         var worldPolicy = WorldSettings.of(level.getServer()).policy();
         long revision = host.session().revision();
-        if (revision != table.savedRevision) {
+        if (revision != table.savedRevision || host.session().dealing()) {
             table.setChanged();
             table.savedRevision = revision;
         }
@@ -646,6 +664,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             lastHandInPlay = false;
             lastObservedSignals = null;
             handStartingWall = 0;
+            loadedStartingWall = 0;
             handStartPoints = null;
             lastHandChanges = List.of();
             cachedMonitorReading = null;
@@ -663,11 +682,14 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         boolean newMonitorHand = previousSignals == null || !sameIncarnation
             || !previousSignals.playing() || previousSignals.handEnded();
         if (currentSignals.playing() && !currentSignals.handEnded()) {
-            handStartingWall = newMonitorHand ? currentSignals.remaining()
+            int fallback = loadedStartingWall >= currentSignals.remaining()
+                ? loadedStartingWall : currentSignals.remaining();
+            handStartingWall = newMonitorHand ? fallback
                 : Math.max(handStartingWall, currentSignals.remaining());
         } else if (!currentSignals.playing() && !currentSignals.handEnded()) {
             handStartingWall = 0;
         }
+        loadedStartingWall = 0;
         lastObservedSignals = currentSignals;
         lastObservedRevision = revision;
         cachedMonitorReading = null;
@@ -1277,6 +1299,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         if (unreadableSave != null) tag.putByteArray("session", unreadableSave);
         else if (host != null) {
             tag.putByteArray("session", host.save().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            if (handStartingWall > 0) tag.putInt("starting_wall", handStartingWall);
             savedRevision = host.session().revision();
         }
     }
@@ -1288,12 +1311,14 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         seatsSyncedOnce = false;
         if (tag.contains("boxes")) {
             host = null;
+            observedAdvancements = null;
             observeHandTransition(null);
             unreadableSave = null;
             invalidateViews();
             savedRevision = -1;
         }
         if (tag.contains("session")) {
+            observedAdvancements = null;
             observeHandTransition(null);
             byte[] saved = tag.getByteArray("session");
             try {
@@ -1301,6 +1326,8 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
                     .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
                     .decode(java.nio.ByteBuffer.wrap(saved)).toString();
                 host = TableHost.restore(encoded);
+                loadedStartingWall = tag.contains("starting_wall", net.minecraft.nbt.Tag.TAG_ANY_NUMERIC)
+                    ? Math.max(0, tag.getInt("starting_wall")) : 0;
                 unreadableSave = null;
                 invalidateViews();
                 savedRevision = host.session().revision();
@@ -1321,6 +1348,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         if (tag.contains("boxes") || tag.contains("session")) {
             if (host != null) {
                 equipment.selectSession(host.session());
+                observeAdvancements(host.session());
                 observeHandTransition(host.session());
             } else {
                 equipment.reconcileLoadedSelection();

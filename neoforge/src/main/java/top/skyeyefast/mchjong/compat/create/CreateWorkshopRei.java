@@ -20,6 +20,7 @@ import top.skyeyefast.mchjong.client.MahjongUi;
 /** NeoForge's REI view of the shared Create workshop displays. */
 public final class CreateWorkshopRei {
     public static final CategoryIdentifier<Display> CATEGORY = CategoryIdentifier.of("mchjong", "create_workshop");
+    private static int categoryHeight = 80;
 
     private CreateWorkshopRei() {}
 
@@ -29,6 +30,7 @@ public final class CreateWorkshopRei {
         var examples = new ArrayList<>(CreateWorkshopDisplays.dynamic());
         var level = Minecraft.getInstance().level;
         if (level != null) examples.addAll(CreateWorkshopDisplays.staticRecipes(level));
+        categoryHeight = Math.max(80, examples.stream().mapToInt(CreateWorkshopDisplays.Display::displayHeight).max().orElse(80));
         return examples.stream().map(Display::new).toList();
     }
 
@@ -49,7 +51,7 @@ public final class CreateWorkshopRei {
         @Override public Component getTitle() { return Component.translatable("browser.mchjong.create"); }
         @Override public Renderer getIcon() { return EntryStacks.of(CreateCompat.PRINTING_PLATE.get()); }
         @Override public int getDisplayWidth(Display display) { return 178; }
-        @Override public int getDisplayHeight() { return 80; }
+        @Override public int getDisplayHeight() { return categoryHeight; }
 
         @Override public List<Widget> setupDisplay(Display display, Rectangle bounds) {
             var recipe = display.recipe;
@@ -76,8 +78,13 @@ public final class CreateWorkshopRei {
                 for (int i = 0; i < recipe.steps().size(); i++) {
                     var step = recipe.steps().get(i);
                     var point = new Point(bounds.x + recipe.stepX(i + 1) + 1, bounds.y + recipe.stepY(i + 1) + 1);
-                    if (step.hasInput()) widgets.add(Widgets.createSlot(point).entries(EntryIngredients.ofItemStacks(step.items())).markInput());
-                    else widgets.add(Widgets.createSlot(point).entry(EntryStacks.of(step.machine())).disableBackground());
+                    if (step.hasInput()) {
+                        var machine = step.machine().getHoverName();
+                        widgets.add(Widgets.createSlot(point)
+                            .entries(EntryIngredients.ofItemStacks(step.items()).stream()
+                                .map(entry -> entry.tooltip(machine)).toList())
+                            .markInput());
+                    } else widgets.add(Widgets.createSlot(point).entry(EntryStacks.of(step.machine())).disableBackground());
                 }
             } else {
                 for (int i = 0; i < display.getInputEntries().size(); i++)

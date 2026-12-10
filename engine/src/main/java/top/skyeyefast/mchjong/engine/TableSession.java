@@ -109,10 +109,10 @@ public abstract class TableSession {
     /** Consumes one tick of the deal wait and returns true while the wait is still running. */
     protected final boolean tickDeal() {
         if (dealWaitTicks <= 0) return false;
-        dealWaitTicks--;
+        if (--dealWaitTicks == 0) changed(false);
         return true;
     }
-    protected boolean dealing() { return dealWaitTicks > 0; }
+    public boolean dealing() { return dealWaitTicks > 0; }
     public final void configureDebug(TableDebugSettings settings) {
         debug = Objects.requireNonNull(settings);
         if (lifecycle == Lifecycle.PLAYING || lobby() && seating.stage != RoomSeating.Stage.GATHERING)

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import com.simibubi.create.AllBlocks;
+import com.simibubi.create.AllRecipeTypes;
 import com.simibubi.create.content.processing.recipe.ProcessingRecipe;
 import com.simibubi.create.content.processing.sequenced.SequencedAssemblyRecipe;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -120,9 +121,19 @@ public final class CreateWorkshopDisplays {
                 boolean valid = true;
                 for (var seq : assembly.getSequence()) {
                     var stepRecipe = seq.getRecipe();
-                    var stepMachine = machineFor(stepRecipe.getTypeInfo().getId().getPath());
+                    var typeId = stepRecipe.getTypeInfo().getId();
+                    boolean deploying = AllRecipeTypes.DEPLOYING.getId().equals(typeId);
+                    boolean pressing = AllRecipeTypes.PRESSING.getId().equals(typeId);
+                    if (!deploying && !pressing || !stepRecipe.getFluidIngredients().isEmpty()) {
+                        valid = false;
+                        break;
+                    }
+                    var stepMachine = machineFor(typeId.getPath());
                     var extra = stepRecipe.getIngredients().stream().skip(1).toList();
-                    if (extra.stream().anyMatch(ing -> ing.getItems().length == 0)) { valid = false; break; }
+                    if (deploying && extra.isEmpty() || extra.stream().anyMatch(ing -> ing.getItems().length == 0)) {
+                        valid = false;
+                        break;
+                    }
                     if (extra.isEmpty()) steps.add(new Step(List.of(), stepMachine));
                     else for (var ing : extra) {
                         var alts = alternatives(ing, 1);

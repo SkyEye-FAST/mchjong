@@ -72,7 +72,8 @@ public final class CreateWorkshopEmi implements EmiPlugin {
                 for (int i = 0; i < display.steps().size(); i++) {
                     var step = display.steps().get(i);
                     int sx = display.stepX(i + 1), sy = display.stepY(i + 1);
-                    if (step.hasInput()) widgets.addSlot(ingredient(step.items()), sx, sy);
+                    if (step.hasInput()) widgets.addSlot(ingredient(step.items()), sx, sy)
+                        .appendTooltip(step.machine().getHoverName());
                     else widgets.addSlot(EmiStack.of(step.machine()), sx, sy).drawBack(false);
                 }
             } else {
