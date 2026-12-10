@@ -66,6 +66,28 @@ class GameLifecycleTest {
         assertEquals(4, events.size());
         assertTrue(events.stream().allMatch(event -> event.facts().contains("tales/root") && event.facts().contains("tales/four_winds")));
 
+        var won = reloadMounted(started(RiichiPreset.MAHJONG_SOUL_4, 820));
+        events.clear();
+        AdvancementFacts.observe(won.session, events::add, failure -> { throw failure; });
+        var winner = won.players[won.dealer];
+        winner.hand.clear();
+        winner.hand.addAll(TestHands.tiles("123m456m789p234s11z"));
+        winner.drawn = winner.hand.getLast();
+        RiichiSettlement.win(won, List.of(won.dealer), -1, winner.drawn);
+        assertEquals(SettlementTiming.Stage.PRESENTATION, won.session.settlementView().stage());
+        assertTrue(events.isEmpty());
+        won.tick();
+        assertTrue(events.isEmpty());
+        for (int seat = 0; seat < 4; seat++) {
+            assertTrue(won.session.acknowledgeSettlement(won.players[seat].member.id, won.session.tableId(),
+                won.session.incarnation(), won.session.decision()));
+        }
+        won.tick();
+        assertEquals(SettlementTiming.Stage.POINTS, won.session.settlementView().stage());
+        assertEquals(4, events.size());
+        assertTrue(events.stream().allMatch(event -> event.stage() == AdvancementFacts.Stage.HAND));
+        assertTrue(events.stream().anyMatch(event -> event.player().equals(winner.member.id) && event.won()));
+
         var debugged = started(RiichiPreset.MAHJONG_SOUL_4, 818, true);
         assertTrue(debugged.session.debugTainted);
         var restored = reloadMounted(debugged);
@@ -73,6 +95,7 @@ class GameLifecycleTest {
         events.clear();
         AdvancementFacts.observe(restored.session, events::add, failure -> { throw failure; });
         RiichiSettlement.abort(restored, "four_winds");
+        restored.tick();
         assertTrue(events.isEmpty());
         assertEquals(1, restored.replay.handCount());
     }
@@ -81,7 +104,15 @@ class GameLifecycleTest {
         var game = reloadMounted(started(RiichiPreset.MAHJONG_SOUL_4, 819));
         var failures = new ArrayList<RuntimeException>();
         AdvancementFacts.observe(game.session, event -> { throw new IllegalStateException("Observer failed"); }, failures::add);
-        RiichiSettlement.abort(game, "four_winds");
+        RiichiSettlement.exhaustive(game);
+        assertEquals(SettlementTiming.Stage.PRESENTATION, game.session.settlementView().stage());
+        assertTrue(failures.isEmpty());
+        for (int seat = 0; seat < 4; seat++) {
+            assertTrue(game.session.acknowledgeSettlement(game.players[seat].member.id, game.session.tableId(),
+                game.session.incarnation(), game.session.decision()));
+        }
+        game.tick();
+        assertEquals(SettlementTiming.Stage.POINTS, game.session.settlementView().stage());
         assertEquals(1, failures.size());
         assertEquals(1, game.replay.handCount());
     }

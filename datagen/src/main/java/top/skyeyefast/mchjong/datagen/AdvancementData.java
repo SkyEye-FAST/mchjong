@@ -112,12 +112,12 @@ final class AdvancementData {
         hand("four_kongs", "draw_ready", Frame.SECRET_GOAL, vanilla("piston"));
         hand("nagashi_mangan", "draw_ready", Frame.SECRET_CHALLENGE, vanilla("water_bucket"));
         hand("riichi_dealin", "root", Frame.SECRET_TASK, vanilla("redstone_torch"));
-        hand("haitei_dealin", "riichi_dealin", Frame.SECRET_TASK, vanilla("fishing_rod"));
-        hand("feed_baiman", "riichi_dealin", Frame.SECRET_GOAL, vanilla("cake"));
-        hand("feed_yakuman", "feed_baiman", Frame.SECRET_GOAL, vanilla("golden_apple"));
-        node("got_busted", "riichi_dealin", Frame.SECRET_TASK, marked("point_stick", -10000),
+        hand("haitei_dealin", "root", Frame.SECRET_TASK, vanilla("fishing_rod"));
+        hand("feed_big_hand", "root", Frame.SECRET_GOAL, vanilla("cake"));
+        hand("feed_top_hand", "feed_big_hand", Frame.SECRET_GOAL, vanilla("golden_apple"));
+        node("got_busted", "root", Frame.SECRET_TASK, marked("point_stick", -10000),
             Map.of("bust", fact(HAND, "tales/got_busted"), "debt", fact(MATCH, "tales/got_busted")), false);
-        hand("liability", "riichi_dealin", Frame.SECRET_GOAL, vanilla("lead"));
+        hand("liability", "root", Frame.SECRET_GOAL, vanilla("lead"));
         hand("dora_hoarder", "root", Frame.SECRET_GOAL, tile(4, "bone", true));
     }
 
@@ -136,7 +136,7 @@ final class AdvancementData {
         hand("toitoi_triplets", "riichi_win_any", Frame.TASK, tile(33, "bone", false));
         hand("shousangen", "toitoi_triplets", Frame.GOAL, vanilla("dragon_breath"));
         hand("chitoi", "riichi_win_any", Frame.TASK, vanilla("rabbit_hide"));
-        hand("honitsu_chinitsu", "riichi_win_any", Frame.GOAL, vanilla("lapis_block"));
+        hand("chinitsu", "riichi_win_any", Frame.GOAL, vanilla("lapis_block"));
         hand("terminals_family", "riichi_win_any", Frame.GOAL, tile(0, "bone", false));
         hand("mcr_win", "root", Frame.TASK, marked("scoring_card", 8));
         hand("mcr_24", "mcr_win", Frame.GOAL, vanilla("copper_ingot"));
@@ -144,7 +144,7 @@ final class AdvancementData {
         hand("mcr_knitted", "mcr_win", Frame.GOAL, vanilla("loom"));
         hand("mcr_reversible", "mcr_win", Frame.SECRET_GOAL, vanilla("glass"));
         hand("sichuan_win", "root", Frame.TASK, tile(19, "oak", false));
-        hand("sichuan_cap", "sichuan_win", Frame.GOAL, vanilla("magma_cream"));
+        hand("sichuan_4_fan", "sichuan_win", Frame.GOAL, vanilla("magma_cream"));
         hand("sichuan_wind_rain", "sichuan_win", Frame.GOAL, vanilla("water_bucket"));
         hand("sichuan_transfer", "sichuan_wind_rain", Frame.SECRET_GOAL, vanilla("hopper"));
         hand("sichuan_flower_pig", "sichuan_win", Frame.SECRET_TASK, vanilla("poppy"));
@@ -178,6 +178,7 @@ final class AdvancementData {
         hand("chuuren", "yakuman_any", Frame.SECRET_CHALLENGE, vanilla("glowstone"));
         hand("suukantsu", "yakuman_any", Frame.SECRET_CHALLENGE, vanilla("netherite_block"));
         hand("mcr_88", "root", Frame.SECRET_CHALLENGE, vanilla("diamond_block"));
+        hand("sichuan_6_fan", "root", Frame.CHALLENGE, vanilla("blaze_powder"));
         hand("sichuan_dragon_seven", "root", Frame.CHALLENGE, vanilla("dragon_breath"));
         hand("taiwan_16_tai", "root", Frame.CHALLENGE, vanilla("amethyst_cluster"));
         hand("taiwan_flower_win", "root", Frame.SECRET_CHALLENGE, vanilla("pink_petals"));

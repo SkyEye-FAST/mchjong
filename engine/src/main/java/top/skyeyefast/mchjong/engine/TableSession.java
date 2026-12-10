@@ -52,6 +52,8 @@ public abstract class TableSession {
     protected transient TableDebugSettings debug = new TableDebugSettings();
     boolean debugTainted;
     transient AdvancementFacts.Observer advancementObserver;
+    // Pending events are transient; a server stop during the presentation drops them.
+    private final transient List<AdvancementFacts.Event> pendingAdvancements = new ArrayList<>();
     private long roomTicks;
     private long lastPacedActionTick;
     // Room-local exclusions survive variant changes, but end with the last human or a closed room, not a save.
@@ -461,8 +463,31 @@ public abstract class TableSession {
             int presentation = settlementPresentationTicks();
             if (presentation < 0) return null;
             settlement.begin(presentation, pointsTicks());
+            releasePendingAdvancements();
         }
         return settlement.view();
+    }
+
+    final void queueAdvancements(List<AdvancementFacts.Event> events) {
+        pendingAdvancements.addAll(events);
+        if (settlement.save() != null) releasePendingAdvancements();
+    }
+
+    private void releasePendingAdvancements() {
+        if (pendingAdvancements.isEmpty()) return;
+        var current = settlement.save();
+        if (current != null && current.stage() == SettlementTiming.Stage.PRESENTATION) return;
+        boolean releaseMatch = current == null || current.stage() == SettlementTiming.Stage.STANDINGS;
+        var released = new ArrayList<AdvancementFacts.Event>();
+        var iterator = pendingAdvancements.iterator();
+        while (iterator.hasNext()) {
+            var event = iterator.next();
+            if (releaseMatch || event.stage() == AdvancementFacts.Stage.HAND) {
+                released.add(event);
+                iterator.remove();
+            }
+        }
+        AdvancementFacts.deliver(this, released);
     }
 
     private int pointsTicks() { return debug.resultTicks(SettlementTiming.POINTS_TICKS); }
@@ -500,11 +525,13 @@ public abstract class TableSession {
     private void advanceSettlement() {
         if (lifecycle != Lifecycle.FINISHED) {
             settlement.clear();
+            releasePendingAdvancements();
             nextHand();
         } else if (settlement.view().standings()) {
             returnToLobby(!botOnlyMatch());
         } else {
             settlement.standings(pointsTicks());
+            releasePendingAdvancements();
             changed(true);
         }
     }
@@ -517,6 +544,7 @@ public abstract class TableSession {
         if (settlement.tick(settlementVoters(), pointsTicks())) advanceSettlement();
         else {
             var after = settlement.view();
+            if (before.stage() != after.stage()) releasePendingAdvancements();
             if (before.stage() != after.stage() || after.ticks() > 0 && after.ticks() % 20 == 0) changed(false);
         }
         return true;
@@ -782,6 +810,7 @@ public abstract class TableSession {
         debugTainted = false;
         seed = randomSeed();
         settlement.clear();
+        releasePendingAdvancements();
         clearMatch();
         rosterChanged();
         renewIncarnation();
@@ -1166,6 +1195,7 @@ public abstract class TableSession {
         exitVoteSequence = state.exitVoteSequence();
         exitCooldown = state.exitCooldown();
         settlement.restore(state.settlement());
+        pendingAdvancements.clear();
         restored();
     }
 
