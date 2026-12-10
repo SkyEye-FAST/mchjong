@@ -29,6 +29,7 @@ import top.skyeyefast.mchjong.engine.FuBreakdown;
 import top.skyeyefast.mchjong.engine.HandCalculator;
 import top.skyeyefast.mchjong.engine.HandCalculators;
 import top.skyeyefast.mchjong.engine.HandScore;
+import top.skyeyefast.mchjong.engine.HongKongDefinition;
 import top.skyeyefast.mchjong.engine.HongKongHandScore;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.McrHandScore;
@@ -68,8 +69,8 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         Target(Meld.Type meld, int tiles) { this.meld = meld; this.tiles = tiles; }
         String key() { return name().toLowerCase(java.util.Locale.ROOT); }
     }
-    /** A meld as entered; its supplier follows the seat wind chosen when the hand is scored. */
-    private record MeldEntry(Meld.Type type, List<Integer> tiles, int called) {}
+    /** A meld as entered; an open meld's supplier is stored relative to the owner (-1 for the player on the left). */
+    private record MeldEntry(Meld.Type type, List<Integer> tiles, int called, int supplier) {}
     private record Draft(MahjongVariant variant, Object rules, Object matchRules, List<Integer> concealed, List<MeldEntry> melds,
                          Integer winning, List<Integer> dora, List<Integer> ura, List<Integer> norths, List<Integer> flowers,
                          Map<String, String> situation, Target target, List<Long> points) {}
@@ -94,6 +95,8 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
     private Supplier<CalculatorInput> current;
     /** Seat points at the table the calculator was opened from, offered by the standings screen; null elsewhere. */
     private Supplier<List<Long>> tablePoints;
+    /** Variant of the table supplying {@link #tablePoints}, so switching variants hides stale points. */
+    private MahjongVariant tableVariant;
     /** Every seat's points in wind order as edited on the standings screen; null until it first opens. */
     private List<Long> points;
     private HandCalculator calculator;
@@ -116,7 +119,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
     private int generation, situationFirst;
     private final List<Hit> hits = new ArrayList<>();
 
-    private int panelX, panelY, panelWidth, panelHeight, left, span, handTop, handHeight, handTile, middleTop, middleHeight,
+    private int panelX, panelY, panelWidth, panelHeight, left, span, titleRoom, handTop, handHeight, handTile, middleTop, middleHeight,
         paletteWidth, paletteTile, summaryTop;
     private boolean bigTitle;
 
@@ -136,6 +139,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
             screen.situation.put("honba", Integer.toString(table.honba()));
             screen.situation.put("deposits", Integer.toString(table.deposits()));
             screen.tablePoints = table::points;
+            screen.tableVariant = table.variant();
         } else if (last != null) screen.restore(last);
         else {
             var riichi = HandCalculators.get(MahjongVariant.RIICHI).orElseThrow();
@@ -157,6 +161,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         var screen = new CalculatorScreen(parent);
         screen.current = current;
         screen.tablePoints = points;
+        screen.tableVariant = points == null ? null : input.variant();
         screen.load(input);
         screen.evaluate();
         Minecraft.getInstance().setScreen(screen);
@@ -169,15 +174,23 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         concealed.clear(); melds.clear(); dora.clear(); ura.clear(); norths.clear(); flowers.clear(); seen.clear();
         situation.clear();
         select(input.variant(), input.rules(), true);
+        situation.putAll(input.situation());
+        int seats = seats(), owner = owner();
         concealed.addAll(input.concealed());
-        for (var meld : input.melds()) melds.add(new MeldEntry(meld.type(), meld.tiles(), meld.closed() ? Tile.ABSENT : meld.calledTile()));
+        for (var meld : input.melds()) {
+            int supplier = 0;
+            if (!meld.closed()) {
+                int rel = Math.floorMod(meld.fromSeat() - owner, seats);
+                supplier = rel == 0 || rel == seats - 1 ? -1 : rel;
+            }
+            melds.add(new MeldEntry(meld.type(), meld.tiles(), meld.closed() ? Tile.ABSENT : meld.calledTile(), supplier));
+        }
         winning = input.winningTile();
         dora.addAll(input.doraIndicators());
         ura.addAll(input.uraIndicators());
         norths.addAll(input.norths());
         flowers.addAll(input.flowers());
         seen.addAll(input.seen());
-        situation.putAll(input.situation());
         target = Target.HAND;
         fit();
     }
@@ -192,7 +205,8 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
     private String variantKey() { return variant().key(); }
     int seats() { return rules instanceof RiichiRules riichi ? riichi.players() : 4; }
     List<Long> livePoints() {
-        var live = tablePoints == null ? null : tablePoints.get();
+        if (tableVariant != variant() || tablePoints == null) return null;
+        var live = tablePoints.get();
         return live != null && live.size() == seats() ? live : null;
     }
     private TileFacePreset preset() { return ReplayScreen.defaultPreset(variant()); }
@@ -241,12 +255,14 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         var pool = new HashSet<>(setup.tiles());
         concealed.removeIf(tile -> !pool.contains(tile) || Tile.isFlower(tile));
         melds.removeIf(meld -> !setup.meldTypes().contains(meld.type()) || !pool.containsAll(meld.tiles()));
-        if (winning != null && (!pool.contains(winning) || Tile.isFlower(winning))) winning = null;
         dora.removeIf(tile -> !pool.contains(tile));
         ura.removeIf(tile -> !pool.contains(tile));
         norths.removeIf(tile -> !pool.contains(tile));
         if (!setup.flowersAsTiles()) flowers.clear();
         flowers.removeIf(tile -> !pool.contains(tile));
+        boolean hongKongFlowerWin = variant() == HongKongDefinition.HONG_KONG
+            && winning != null && Tile.isFlower(winning) && flowers.contains(winning);
+        if (winning != null && (!pool.contains(winning) || Tile.isFlower(winning) && !hongKongFlowerWin)) winning = null;
         seen.removeIf(tile -> !pool.contains(tile) || Tile.isFlower(tile));
         while (dora.size() > setup.maxDoraIndicators()) dora.removeLast();
         while (ura.size() > Math.min(setup.maxUraIndicators(), dora.size())) ura.removeLast();
@@ -346,7 +362,8 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
             case URA -> ura.add(tiles.getFirst());
             case NORTH -> norths.add(tiles.getFirst());
             default -> melds.add(new MeldEntry(target.meld, List.copyOf(tiles),
-                target.meld == Meld.Type.CONCEALED_QUAD ? Tile.ABSENT : tiles.getFirst()));
+                target.meld == Meld.Type.CONCEALED_QUAD ? Tile.ABSENT : tiles.getFirst(),
+                target.meld == Meld.Type.CONCEALED_QUAD ? 0 : -1));
         }
         changed();
     }
@@ -366,7 +383,9 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         int seats = seats(), left = (owner + seats - 1) % seats;
         return melds.stream().map(meld -> meld.type() == Meld.Type.CONCEALED_QUAD
             ? new Meld(meld.type(), meld.tiles(), owner, Tile.ABSENT)
-            : new Meld(meld.type(), meld.tiles(), left, meld.called())).toList();
+            : new Meld(meld.type(), meld.tiles(),
+                meld.supplier() <= 0 || meld.supplier() >= seats ? left : (owner + meld.supplier()) % seats,
+                meld.called())).toList();
     }
 
     int owner() { return Math.max(0, WINDS.indexOf(setup.constrain(situation).values().get("seat_wind"))); }
@@ -410,7 +429,8 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         panelY = (height - panelHeight) / 2;
         left = panelX + MahjongUi.INSET;
         span = panelWidth - 2 * MahjongUi.INSET;
-        int contentTop = panelY + MahjongUi.INSET + 24, bottom = panelY + panelHeight - MahjongUi.INSET;
+        int headerHeight = titleControls();
+        int contentTop = panelY + MahjongUi.INSET + headerHeight, bottom = panelY + panelHeight - MahjongUi.INSET;
 
         handTile = Math.clamp(span / 28, 16, 24);
         handHeight = Math.round(handTile * ratio()) + Math.max(2, handTile / 8) + 2 * PAD;
@@ -420,7 +440,6 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         middleHeight = summaryTop - GAP - middleTop;
         layoutPalette();
 
-        titleControls();
         int columnX = left + paletteWidth + GAP, columnWidth = span - paletteWidth - GAP;
         targetControl(columnX, columnWidth);
         int listTop = middleTop + OPTION + 4, listBottom = middleTop + middleHeight - OPTION - 4;
@@ -440,8 +459,8 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         minecraft.setScreen(new CalculatorStandingsScreen(this));
     }
 
-    private void titleControls() {
-        int top = panelY + MahjongUi.INSET - 3, height = 18;
+    private int titleControls() {
+        int row0 = panelY + MahjongUi.INSET - 3, row1 = row0 + 21, height = 18;
         var clear = Component.translatable("calculator.mchjong.clear");
         int clearWidth = font.width(clear) + 16;
         var calculators = HandCalculators.all();
@@ -450,20 +469,57 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         var ruleLabels = ruleLabels();
         int rulesWidth = ruleLabels.stream().mapToInt(font::width).max().orElse(60) + 26;
         var load = Component.translatable("calculator.mchjong.import_hand");
-        int loadWidth = current == null ? 0 : font.width(load) + 16 + 4;
-        int controls = loadWidth + clearWidth + variantWidth + rulesWidth + 8;
-        bigTitle = font.width(title) * 2 + 12 + controls <= span;
-        int room = span - (bigTitle ? font.width(title) * 2 : font.width(title)) - 12 - loadWidth - clearWidth - variantWidth - 8;
-        rulesWidth = Math.max(40, Math.min(rulesWidth, room));
-        int x = left + span - clearWidth;
-        addRenderableWidget(MahjongButton.create(clear, ignored -> clearHand()).bounds(x, top, clearWidth, height).build());
-        x -= 4 + rulesWidth;
+        int loadWidth = current == null ? 0 : font.width(load) + 16;
+        int loadSpan = loadWidth == 0 ? 0 : loadWidth + 4;
+        int controls = loadSpan + variantWidth + 4 + rulesWidth + 4 + clearWidth;
+        int singleRoom = span - controls - 12;
+        if (singleRoom >= font.width(title)) {
+            bigTitle = singleRoom >= font.width(title) * 2;
+            titleRoom = singleRoom;
+            placeHeaderControls(row0, height, clear, clearWidth, calculators, variantLabels, variantWidth,
+                ruleLabels, rulesWidth, load, loadWidth, true, true, true, true, row0);
+            return 24;
+        }
+        if (controls <= span) {
+            bigTitle = font.width(title) * 2 <= span;
+            titleRoom = span;
+            placeHeaderControls(row1, height, clear, clearWidth, calculators, variantLabels, variantWidth,
+                ruleLabels, rulesWidth, load, loadWidth, false, false, false, false, row1);
+            return 45;
+        }
+        bigTitle = false;
+        int row0Room = span - font.width(title) - 12;
+        boolean variantTop = variantWidth + 4 + clearWidth <= row0Room;
+        boolean clearTop = variantTop || clearWidth <= row0Room;
+        int row0Used = (variantTop ? variantWidth + 4 : 0) + (clearTop ? clearWidth : 0);
+        titleRoom = Math.max(0, span - (row0Used > 0 ? row0Used + 12 : 0));
+        int row1Used = loadSpan + (variantTop ? 0 : variantWidth + 4) + (clearTop ? 0 : 4 + clearWidth);
+        rulesWidth = Math.max(40, Math.min(rulesWidth, span - row1Used));
+        placeHeaderControls(row0, height, clear, clearWidth, calculators, variantLabels, variantWidth,
+            ruleLabels, rulesWidth, load, loadWidth, false, variantTop, false, clearTop, row1);
+        return 45;
+    }
+
+    private void placeHeaderControls(int row0, int height, Component clear, int clearWidth, List<HandCalculator> calculators,
+                                     List<Component> variantLabels, int variantWidth, List<Component> ruleLabels, int rulesWidth,
+                                     Component load, int loadWidth, boolean loadTop, boolean variantTop, boolean rulesTop,
+                                     boolean clearTop, int row1) {
+        int[] xs = { left + span, left + span };
+        int clearX = (xs[clearTop ? 0 : 1] -= clearWidth);
+        addRenderableWidget(MahjongButton.create(clear, ignored -> clearHand())
+            .bounds(clearX, clearTop ? row0 : row1, clearWidth, height).build());
+        xs[clearTop ? 0 : 1] -= 4;
+        int rulesRow = rulesTop ? 0 : 1;
+        int rulesX = xs[rulesRow] - rulesWidth;
+        xs[rulesRow] = rulesX - 4;
         int ruleIndex = ruleIndex();
         addRenderableWidget(MahjongButton.create(ruleLabels.get(ruleIndex), pressed -> MahjongDropdown.open(this,
                 (MahjongButton) pressed, Component.translatable("calculator.mchjong.rules"), ruleLabels, ruleIndex, this::chooseRules,
                 index -> null))
-            .bounds(x, top, rulesWidth, height).build().dropdown());
-        x -= 4 + variantWidth;
+            .bounds(rulesX, rulesTop ? row0 : row1, rulesWidth, height).build().dropdown());
+        int variantRow = variantTop ? 0 : 1;
+        int variantX = xs[variantRow] - variantWidth;
+        xs[variantRow] = variantX - 4;
         int variantIndex = calculators.indexOf(calculator);
         addRenderableWidget(MahjongButton.create(variantLabels.get(variantIndex), pressed -> MahjongDropdown.open(this,
                 (MahjongButton) pressed, Component.translatable("calculator.mchjong.variant"), variantLabels, variantIndex, index -> {
@@ -474,15 +530,16 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
                     select(chosen.variant(), chosen.presets().getFirst().rules(), false);
                     evaluate();
                 }, index -> null))
-            .bounds(x, top, variantWidth, height).build().dropdown());
+            .bounds(variantX, variantTop ? row0 : row1, variantWidth, height).build().dropdown());
         if (current != null) {
-            x -= loadWidth;
+            int loadRow = loadTop ? 0 : 1;
+            int loadX = xs[loadRow] - loadWidth;
             addRenderableWidget(MahjongButton.create(load, ignored -> {
                 var hand = current.get();
                 if (hand == null) return;
                 load(hand);
                 changed();
-            }).bounds(x, top, loadWidth - 4, height).build());
+            }).bounds(loadX, loadTop ? row0 : row1, loadWidth, height).build());
         }
     }
 
@@ -643,7 +700,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         MahjongUi.panel(graphics, panelX, panelY, panelWidth, panelHeight);
         int titleTop = panelY + MahjongUi.INSET - 2;
         if (bigTitle) MahjongUi.big(graphics, font, title, left, titleTop, MahjongUi.TEXT, 2, -1);
-        else graphics.drawString(font, title, left, titleTop + 4, MahjongUi.TEXT, true);
+        else MahjongUi.text(graphics, font, title, left, titleTop + 4, titleRoom, MahjongUi.TEXT, false, true);
         renderHand(graphics, mouseX, mouseY);
         renderPalette(graphics, mouseX, mouseY);
         renderSummary(graphics, mouseX, mouseY);
@@ -761,6 +818,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
     private void remove(List<Integer> tiles, int tile) {
         tiles.remove(Integer.valueOf(tile));
         if (tiles == dora) while (ura.size() > dora.size()) ura.removeLast();
+        if (tiles == flowers && winning != null && winning == tile) winning = null;
         changed();
     }
 
@@ -1031,7 +1089,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
             case ZungJungHandScore zungJung -> rows = ZungJungTableAdapter.rows(zungJung);
             case null, default -> rows = List.of();
         }
-        var win = new TableResultState.Win(winner, tile >= 0 && !Tile.isFlower(tile) ? tile : Tile.ABSENT, source,
+        var win = new TableResultState.Win(winner, tile >= 0 ? tile : Tile.ABSENT, source,
             Objects.requireNonNullElse(headline(score.nativeScore()), Component.empty()), rows, grade, null, indicators, uraIndicators,
             score.winnerGain(), notes);
         return new TableResultState(Component.translatable("calculator.mchjong.details"), winner, seatList, List.of(win), List.of(),

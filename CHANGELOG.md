@@ -30,6 +30,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- The Mahjong Workshop category in EMI and REI shows each step, machine and repeat count of a sequenced assembly, and lists a recipe under every item its ingredient accepts.
 - Taiwanese mahjong scores above about 2.1 billion points no longer crash the server when a table settles its drawers automatically or reports a seat's points.
 - Long recipe titles in the Mahjong Workshop category of recipe viewers are no longer cut off.
 - Mark the box that the table actually uses as In Use in the table storage when the table is set to a game other than Riichi mahjong.

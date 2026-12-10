@@ -45,6 +45,15 @@ class HandScoreTest {
         assertNotNull(targets.get(2).direct());
     }
 
+    @Test void zungJungStandingsApplyDiscardResponsibilityAboveTwentyFivePoints() {
+        var targets = CalculatorStandings.overtakes(ZungJungDefinition.ZUNG_JUNG, HandCalculator.FixedRules.ZUNG_JUNG,
+            List.of(160L, 0L, 0L, 0L), Map.of("seat_wind", "south"));
+        var east = targets.getFirst();
+        assertEquals(new Requirement(40, 0, null, 120, List.of(70L, 0L, 25L, 25L)), east.direct());
+        assertEquals(new Requirement(50, 0, null, 150, List.of(25L, 0L, 100L, 25L)), east.other());
+        assertEquals(new Requirement(45, 0, null, 135, List.of(45L, 0L, 45L, 45L)), east.selfDraw());
+    }
+
     @Test void scoreOwnsImmutableValuesWithoutLookingUpYakuNames() {
         var awards = new ArrayList<>(List.of(new HandScore.Yaku("house:five_gates", 2, false)));
         var score = new HandScore(2, 30, 0, 2000, 0, 0, awards, 0);

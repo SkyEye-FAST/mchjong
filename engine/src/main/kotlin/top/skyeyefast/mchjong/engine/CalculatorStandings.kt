@@ -56,7 +56,7 @@ object CalculatorStandings {
                     rules as TaiwanRules, 0, facts.number("continuation"), winner, supplier.takeIf { it >= 0 }, value))
                 HongKongDefinition.HONG_KONG ->
                     HongKongSettlement.winDeltas(winner, supplier, if (supplier < 0) SELF_DRAW else DISCARD, value).map(Int::toLong)
-                ZungJungDefinition.ZUNG_JUNG -> ZungJungSettlement.winDeltas(winner, -1, value).map(Int::toLong)
+                ZungJungDefinition.ZUNG_JUNG -> ZungJungSettlement.winDeltas(winner, supplier, value).map(Int::toLong)
                 else -> error("Unknown calculator variant")
             }
         }

@@ -198,6 +198,16 @@ class CreateProcessingTest {
                 com.simibubi.create.AllRecipeTypes.PRESSING.getType(),
                 com.simibubi.create.content.kinetics.press.PressingRecipe.class).orElseThrow().value();
             assertTrue(MahjongSupplies.validBox(finishing.rollResults(level.random).getFirst()), "Native sequence must finish a usable empty box");
+
+            var staticDisplays = top.skyeyefast.mchjong.compat.create.CreateWorkshopDisplays.staticRecipes(level);
+            var shuffling = staticDisplays.stream().filter(d -> d.id().equals(MahjongContent.id("create/shuffling_mechanism"))).findFirst().orElseThrow();
+            assertTrue(shuffling.isSequenced());
+            assertEquals(2, shuffling.loops());
+            assertEquals(4, shuffling.steps().size());
+            assertFalse(shuffling.steps().getLast().hasInput());
+            assertEquals(2, shuffling.catalysts().size());
+            var magazine = staticDisplays.stream().filter(d -> d.id().equals(MahjongContent.id("create/box_magazine"))).findFirst().orElseThrow();
+            assertTrue(magazine.inputs().stream().anyMatch(alts -> alts.size() > 1 && alts.getFirst().getCount() == 3));
         } finally {
             level.removeBlock(pos.above(2), false);
             level.removeBlock(pos, false);

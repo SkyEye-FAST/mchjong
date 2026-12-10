@@ -1,6 +1,5 @@
 package top.skyeyefast.mchjong.compat.create;
 
-import com.simibubi.create.AllBlocks;
 import java.util.ArrayList;
 import java.util.List;
 import dev.emi.emi.api.EmiEntrypoint;
@@ -12,8 +11,9 @@ import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.WidgetHolder;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
 import top.skyeyefast.mchjong.client.MahjongUi;
 
@@ -34,25 +34,54 @@ public final class CreateWorkshopEmi implements EmiPlugin {
         for (var display : displays) registry.addRecipe(new WorkshopRecipe(category, display));
     }
 
+    private static EmiIngredient ingredient(List<ItemStack> stacks) {
+        return EmiIngredient.of(stacks.stream().map(EmiStack::of).toList());
+    }
+
     private record WorkshopRecipe(EmiRecipeCategory category, CreateWorkshopDisplays.Display display) implements EmiRecipe {
         @Override public EmiRecipeCategory getCategory() { return category; }
         @Override public ResourceLocation getId() { return display.id(); }
-        @Override public List<EmiIngredient> getInputs() { return display.inputs().stream().<EmiIngredient>map(EmiStack::of).toList(); }
+        @Override public List<EmiIngredient> getInputs() {
+            return display.inputs().stream().map(CreateWorkshopEmi::ingredient).toList();
+        }
         @Override public List<EmiStack> getOutputs() { return display.outputs().stream().map(EmiStack::of).toList(); }
-        @Override public List<EmiIngredient> getCatalysts() { return display.requiresBasin()
-            ? List.of(EmiStack.of(display.machine()), EmiStack.of(AllBlocks.BASIN.get())) : List.of(EmiStack.of(display.machine())); }
+        @Override public List<EmiIngredient> getCatalysts() {
+            return display.catalysts().stream().<EmiIngredient>map(EmiStack::of).toList();
+        }
         @Override public int getDisplayWidth() { return 178; }
-        @Override public int getDisplayHeight() { return 80; }
+        @Override public int getDisplayHeight() { return display.displayHeight(); }
         @Override public boolean supportsRecipeTree() { return false; }
         @Override public void addWidgets(WidgetHolder widgets) {
-            widgets.addDrawable(0, 0, 178, 80, (graphics, mouseX, mouseY, delta) -> {
-                MahjongUi.panel(graphics, 0, 0, 178, 80);
-                MahjongUi.text(graphics, Minecraft.getInstance().font, display.title(), 4, 5, 170, MahjongUi.TEXT, false);
-                CreateWorkshopAnimation.render(graphics, display, 0, 0);
-                graphics.drawString(Minecraft.getInstance().font, "→", 105, 49, MahjongUi.ACCENT, false);
+            int height = getDisplayHeight();
+            widgets.addDrawable(0, 0, 178, height, (graphics, mouseX, mouseY, delta) -> {
+                var font = Minecraft.getInstance().font;
+                MahjongUi.panel(graphics, 0, 0, 178, height);
+                MahjongUi.text(graphics, font, display.title(), 4, 5, 170, MahjongUi.TEXT, false);
+                if (display.isSequenced()) {
+                    if (display.loops() > 1) {
+                        MahjongUi.text(graphics, font, Component.translatable("browser.mchjong.create.loops", display.loops()),
+                            6, display.loopsY(), 166, MahjongUi.TEXT, false);
+                    }
+                } else {
+                    CreateWorkshopAnimation.render(graphics, display, 0, 0);
+                }
+                graphics.drawString(font, "→", display.arrowX(), display.arrowY(), MahjongUi.ACCENT, false);
             });
-            for (int i = 0; i < display.inputs().size(); i++) widgets.addSlot(EmiStack.of(display.inputs().get(i)), 4 + i % 3 * 18, 23 + i / 3 * 18);
-            for (int i = 0; i < display.outputs().size(); i++) widgets.addSlot(EmiStack.of(display.outputs().get(i)), 125 + i % 2 * 18, 32 + i / 2 * 18).recipeContext(this);
+            if (display.isSequenced()) {
+                widgets.addSlot(ingredient(display.base()), display.stepX(0), display.stepY(0));
+                for (int i = 0; i < display.steps().size(); i++) {
+                    var step = display.steps().get(i);
+                    int sx = display.stepX(i + 1), sy = display.stepY(i + 1);
+                    if (step.hasInput()) widgets.addSlot(ingredient(step.items()), sx, sy);
+                    else widgets.addSlot(EmiStack.of(step.machine()), sx, sy).drawBack(false);
+                }
+            } else {
+                for (int i = 0; i < display.inputs().size(); i++)
+                    widgets.addSlot(ingredient(display.inputs().get(i)), 4 + i % 3 * 18, 23 + i / 3 * 18);
+            }
+            for (int i = 0; i < display.outputs().size(); i++)
+                widgets.addSlot(EmiStack.of(display.outputs().get(i)),
+                    display.outputBaseX() + i % 2 * 18, display.outputBaseY() + i / 2 * 18).recipeContext(this);
         }
     }
 }
