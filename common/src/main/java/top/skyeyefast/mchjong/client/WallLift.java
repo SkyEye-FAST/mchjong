@@ -5,14 +5,20 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.MultiBufferSource;
 import top.skyeyefast.mchjong.engine.RiichiView;
+import top.skyeyefast.mchjong.engine.TableSession;
 import top.skyeyefast.mchjong.world.TableGeometry;
 
 /** Shared automatic-table wall rise timing and cloth lift-opening geometry. */
 final class WallLift {
     static final double DEPTH = .32;
     static final long DURATION = 360;
+    static final long FLIGHT_DURATION = 300;
     private static final long STAGGER_STEP = 8;
     private static final int STAGGER_SLOTS = 18;
+    private static final long STANDARD_FIRST_FLIGHT = 480;
+    private static final long STANDARD_PACKET_STEP = 110;
+    private static final long QUICK_PACKET_STEP = 30;
+    private static final long TILE_STEP = 12;
     private static final double INFLATE = .01;
     private static final double SEAM = .008;
     private static final float LIFT_Y = (float) (TableGeometry.FELT_Y + .002);
@@ -20,6 +26,25 @@ final class WallLift {
     private static final int SHAFT_COLOR = 0xff383838;
 
     private WallLift() {}
+
+    record DealSchedule(long durationMillis, long firstFlightMillis, long packetStepMillis) {}
+
+    static DealSchedule dealSchedule(int dealTicks) {
+        long duration = Math.max(0L, dealTicks * 50L);
+        if (duration <= 0) return new DealSchedule(0, 0, 0);
+        if (duration <= TableSession.QUICK_DEAL_TICKS * 50L)
+            return new DealSchedule(duration, DURATION, QUICK_PACKET_STEP);
+        return new DealSchedule(duration, STANDARD_FIRST_FLIGHT, STANDARD_PACKET_STEP);
+    }
+
+    static long dealFlightStart(DealSchedule schedule, long started, int packets, int players, int offset, int index) {
+        int count = packets * 4, last = (packets + 1) * players;
+        int packet = index < count ? index / 4 * players + offset : index == count ? packets * players + offset : last;
+        // Sixteen-tile hands need more packets; tighter spacing keeps the last flight inside the deal.
+        long step = Math.min(schedule.packetStepMillis(),
+            Math.max(0, schedule.durationMillis() - schedule.firstFlightMillis() - FLIGHT_DURATION) / last);
+        return started + schedule.firstFlightMillis() + packet * step + (index < count ? index % 4 * TILE_STEP : 0);
+    }
 
     static long delay(int index) {
         return index % STAGGER_SLOTS * STAGGER_STEP;

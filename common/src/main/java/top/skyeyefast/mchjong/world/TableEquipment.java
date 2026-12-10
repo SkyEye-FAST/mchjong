@@ -463,25 +463,34 @@ public final class TableEquipment {
         return mask;
     }
 
-    /** Advances to the next qualifying usable box cyclically when Alternate Boxes is on at an automatic table. */
-    public boolean advanceActiveBox() {
-        if (!automatic.getAsBoolean() || !alternateBoxes) return false;
+    private CaseCheck nextQualifyingBox() {
+        if (!automatic.getAsBoolean() || !alternateBoxes) return null;
         int usable = usableSlots();
         int[] required = requirementCounts(requiredTiles);
         int start = activeBox >= 0 && activeBox < usable ? activeBox : -1;
         for (int offset = 1; offset <= usable; offset++) {
             int candidate = (start + offset) % usable;
             var check = DeckAdmission.inspect(boxes.getItem(candidate), required);
-            if (check.appearance() != null) {
-                if (candidate == activeBox) return false;
-                activeBox = candidate;
-                applyAppearance(check.appearance());
-                version++;
-                if (!loading) changed.run();
-                return true;
-            }
+            if (check.appearance() != null) return new CaseCheck(candidate, check);
         }
-        return false;
+        return null;
+    }
+
+    /** Whether Alternate Boxes has another qualifying usable box pre-shuffled for a quick deal. */
+    public boolean quickDeal() {
+        var next = nextQualifyingBox();
+        return activeBox >= 0 && next != null && next.slot() != activeBox;
+    }
+
+    /** Advances to the next qualifying usable box cyclically when Alternate Boxes is on at an automatic table. */
+    public boolean advanceActiveBox() {
+        var next = nextQualifyingBox();
+        if (next == null || next.slot() == activeBox) return false;
+        activeBox = next.slot();
+        applyAppearance(next.check().appearance());
+        version++;
+        if (!loading) changed.run();
+        return true;
     }
 
     void reconcileLoadedSelection() {

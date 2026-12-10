@@ -37,7 +37,7 @@ public final class ClientRiichiNetworking {
         requestAssignedSeat(client, payload, room, assigned);
         RiichiAudio.accept(table, view);
         if (view == null) RiichiAnimation.of(table).acceptLobby(room.tableId(), room.viewerSeat(), Util.getMillis());
-        else RiichiAnimation.of(table).accept(view, Util.getMillis());
+        else RiichiAnimation.of(table).accept(view, room.dealTicks(), Util.getMillis());
         if (payload.leaveDecision()) {
             if (!(client.screen instanceof TableLeaveScreen leave && leave.matches(payload.pos(), room.tableId())))
                 client.setScreen(new TableLeaveScreen(payload.pos(), room.tableId(), room.decision()));

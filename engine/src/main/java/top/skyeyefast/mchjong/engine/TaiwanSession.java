@@ -181,7 +181,10 @@ public final class TaiwanSession extends TableSession {
     }
     private void resetClock(boolean newHand) {
         age = 0;
-        if (newHand) resetAutomation();
+        if (newHand) {
+            resetAutomation();
+            beginDeal();
+        }
         for (int s = 0; s < 4; s++) {
             int reserve = newHand ? control.reserveSeconds()*20 : clocks.get(s).reserveTicks();
             var clock = new TimeControl.Clock(control.moveSeconds()*20,reserve,false);
@@ -212,6 +215,7 @@ public final class TaiwanSession extends TableSession {
         if (!tickRoom()) return;
         if (game == null) { tickLobbyBots(); return; }
         if (tickSettlement()) return;
+        if (tickDeal()) return;
         age = Math.min(14_400,age + 1);
         tickTurns(game.decisions().stream().map(TaiwanDecision::getSeat).toList(), clocks, () -> age,
             seat -> game.decisions().stream().filter(d -> d.getSeat() == seat).findFirst()

@@ -54,6 +54,7 @@ final class TableHost {
                     }
         }
         boolean appearanceChanged = equipment.selectSession(session);
+        session.configureDeal(automatic && equipment.quickDeal());
         if (!session.lobby()) return new Prepared(appearanceChanged, List.of(), equipment.stock(session));
         var summary = equipment.prepareSummary(session, automatic);
         session.configureEquipment(!automatic,

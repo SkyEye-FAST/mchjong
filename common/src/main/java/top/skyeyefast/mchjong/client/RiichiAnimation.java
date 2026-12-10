@@ -8,15 +8,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import net.minecraft.world.phys.Vec3;
-import top.skyeyefast.mchjong.engine.RiichiGame;
 import top.skyeyefast.mchjong.engine.RiichiDiscard;
 import top.skyeyefast.mchjong.engine.RiichiView;
+import top.skyeyefast.mchjong.engine.TableSession;
 import top.skyeyefast.mchjong.engine.Tile;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 /** Recipient-safe, interruptible presentation. Sampling never advances the game or sends a packet. */
 public final class RiichiAnimation implements TableDeal {
-    public static final long DEAL_MILLIS = RiichiGame.DEAL_TICKS * 50L;
     private static final Map<MahjongTableBlockEntity, RiichiAnimation> TABLES = new WeakHashMap<>();
     public record Frame(RiichiTableScene.Piece piece, float pitch) {}
     public record Cue(int seat, String key, long started) {}
@@ -60,6 +59,11 @@ public final class RiichiAnimation implements TableDeal {
         animation.table = table.getBlockPos();
         animation.console = table.hasElectronicScorer();
         return animation;
+    }
+
+    static int dealTicks(MahjongTableBlockEntity table) {
+        var room = table == null ? null : table.clientRoom();
+        return room == null ? TableSession.DEAL_TICKS : room.dealTicks();
     }
 
     public List<Frame> settled() { return facingCamera(settled); }
@@ -118,7 +122,7 @@ public final class RiichiAnimation implements TableDeal {
         return settled.stream().map(target -> motions.get(key(target.piece())).at(now)).toList();
     }
 
-    public void accept(RiichiView next, long now) {
+    public void accept(RiichiView next, int dealTicks, long now) {
         if (next == null) {
             view = null;
             settled = List.of();
@@ -152,7 +156,7 @@ public final class RiichiAnimation implements TableDeal {
             cues = List.of();
             java.util.Arrays.fill(riichiStarted, now - 1000);
         } else if (newHand || openingFromLobby) {
-            deal(next, targets, now);
+            deal(next, targets, dealTicks, now);
         } else {
             transition(next, before, targets, now);
             announce(next, now);
@@ -161,12 +165,13 @@ public final class RiichiAnimation implements TableDeal {
     }
 
     public void acceptLobby(java.util.UUID tableId, int viewerSeat, long now) {
-        accept(null, now);
+        accept(null, 0, now);
         lobbyTable = tableId;
         lobbyViewer = viewerSeat;
     }
 
-    private void deal(RiichiView next, List<Frame> targets, long now) {
+    private void deal(RiichiView next, List<Frame> targets, int dealTicks, long now) {
+        var schedule = WallLift.dealSchedule(dealTicks);
         var updates = new HashMap<Key, Motion>();
         int players = next.rules().players();
         for (Frame target : targets) {
@@ -177,9 +182,9 @@ public final class RiichiAnimation implements TableDeal {
                 int index = piece.index();
                 int slot = index < 12 ? index / 4 * players * 4 + offset * 4 + index % 4
                     : index == 12 ? 12 * players + offset : 13 * players;
-                int packet = index < 12 ? index / 4 * players + offset : index == 12 ? 3 * players + offset : 4 * players;
                 Frame source = frame(RiichiTableScene.wallPiece(next, slot, true));
-                motion = new Motion(source, target, now + 480 + packet * 110L + (index < 12 ? index % 4 * 12 : 0), 300, 0.16, now);
+                motion = new Motion(source, target, WallLift.dealFlightStart(schedule, now, 3, players, offset, index),
+                    WallLift.FLIGHT_DURATION, 0.16, now);
             } else {
                 Frame source = moved(target, piece.position().add(0, -WallLift.DEPTH, 0), piece.yaw(), target.pitch(), piece.tile(), piece.back());
                 motion = new Motion(source, target, now + WallLift.delay(piece.index()), WallLift.DURATION, 0, -1);
@@ -188,7 +193,7 @@ public final class RiichiAnimation implements TableDeal {
         }
         settled = targets;
         motions = updates;
-        ending = openingUntil = now + DEAL_MILLIS;
+        ending = openingUntil = now + schedule.durationMillis();
         liftUntil = WallLift.finish(now);
         cues = List.of();
         java.util.Arrays.fill(riichiStarted, now - 1000);

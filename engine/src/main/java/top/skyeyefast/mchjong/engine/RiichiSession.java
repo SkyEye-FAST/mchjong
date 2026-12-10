@@ -78,6 +78,8 @@ public final class RiichiSession extends TableSession {
 
     public RiichiView view(UUID recipient) { return game == null ? null : game.view(recipient); }
 
+    @Override protected boolean dealing() { return game != null && game.age < 0; }
+
     @Override public TableSignals signals() {
         RiichiView view = view(null);
         if (view == null) return super.signals();

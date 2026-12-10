@@ -184,7 +184,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     private RiichiAnimation animation() {
         if (minecraft == null || minecraft.level == null || !(minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table)) return null;
         RiichiAnimation animation = RiichiAnimation.of(table);
-        animation.accept(RiichiClientDefinition.view(table), Util.getMillis());
+        animation.accept(RiichiClientDefinition.view(table), RiichiAnimation.dealTicks(table), Util.getMillis());
         return animation;
     }
 

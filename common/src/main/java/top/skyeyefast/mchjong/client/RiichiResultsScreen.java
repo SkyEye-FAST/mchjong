@@ -121,7 +121,7 @@ final class RiichiResultsScreen extends TableResultsScreen {
         int viewer = view.viewerSeat();
         boolean immersive = immersive();
         var animation = RiichiAnimation.of(table);
-        animation.accept(view, Util.getMillis());
+        animation.accept(view, RiichiAnimation.dealTicks(table), Util.getMillis());
         var frames = TableSettings.get().animations ? animation.sample(Util.getMillis()) : animation.settled();
         var projection = immersive ? null : SeatedTableProjection.capture(tablePos(), width, height, framePartial);
         var own = immersive ? new ScreenRectangle(0, layoutHeight - 24, layoutWidth, 0)

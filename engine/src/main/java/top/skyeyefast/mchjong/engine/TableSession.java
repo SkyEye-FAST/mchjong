@@ -26,6 +26,8 @@ public abstract class TableSession {
     public enum Lifecycle { LOBBY, PLAYING, FINISHED }
     public static final int AWAY_GRACE_TICKS = 5 * 20;
     public static final int IDLE_MATCH_TICKS = 15 * 60 * 20;
+    public static final int DEAL_TICKS = 56;
+    public static final int QUICK_DEAL_TICKS = 24;
     private static final SecureRandom RANDOM = new SecureRandom();
     protected static final int AUTO_ACTION_TICKS = 12;
 
@@ -60,6 +62,8 @@ public abstract class TableSession {
     private final Set<UUID> removedPlayers = new HashSet<>();
     protected transient WorldPolicy worldPolicy = WorldPolicy.DEFAULT;
     transient UUID incarnation = UUID.randomUUID();
+    private transient boolean quickDeal;
+    private transient int dealWaitTicks;
 
     protected TableSession(UUID tableId, MahjongVariant variant, int capacity, long seed) {
         this.tableId = Objects.requireNonNull(tableId);
@@ -87,13 +91,25 @@ public abstract class TableSession {
         int occupied = 0;
         for (int seat = 0; seat < capacity; seat++) if (occupied(seat)) occupied++;
         return new TableSignals(lifecycle == Lifecycle.PLAYING, lifecycle == Lifecycle.FINISHED,
-            occupied, dealer, turn, remaining, winners, handEnded);
+            occupied, dealer, dealing() ? -1 : turn, remaining, winners, handEnded);
     }
     public long revision() { return revision; }
     public long decision() { return decision; }
     public RoomSeating.Stage seatingStage() { return seating.stage; }
     public boolean lobby() { return lifecycle == Lifecycle.LOBBY; }
     public boolean manual() { return manual; }
+    /** Configures whether automatic deals use the quick duration; manual handling always uses {@code 0}. */
+    public final void configureDeal(boolean quick) { quickDeal = quick; }
+    /** Configured deal duration in server ticks, or {@code 0} with manual handling. */
+    public final int dealTicks() { return manual ? 0 : quickDeal ? QUICK_DEAL_TICKS : DEAL_TICKS; }
+    protected final void beginDeal() { dealWaitTicks = dealTicks(); }
+    /** Consumes one tick of the deal wait and returns true while the wait is still running. */
+    protected final boolean tickDeal() {
+        if (dealWaitTicks <= 0) return false;
+        dealWaitTicks--;
+        return true;
+    }
+    protected boolean dealing() { return dealWaitTicks > 0; }
     public final void configureDebug(TableDebugSettings settings) {
         debug = Objects.requireNonNull(settings);
         if (lifecycle == Lifecycle.PLAYING || lobby() && seating.stage != RoomSeating.Stage.GATHERING)
@@ -821,6 +837,7 @@ public abstract class TableSession {
         lifecycle = Lifecycle.LOBBY;
         debugTainted = false;
         seed = randomSeed();
+        dealWaitTicks = 0;
         settlement.clear();
         releasePendingAdvancements();
         clearMatch();
@@ -895,7 +912,7 @@ public abstract class TableSession {
 
     protected final boolean humanClockActive(int seat) {
         // Away and disconnected humans keep their clocks, so their turns still time out while someone is seated.
-        return debug.clock && !paused() && exitVote == null && occupied(seat)
+        return debug.clock && !paused() && exitVote == null && !dealing() && occupied(seat)
             && !participants[seat].bot && !debug.autoplay;
     }
 
@@ -984,7 +1001,7 @@ public abstract class TableSession {
             viewer < 0 ? List.of() : roomActions(viewer), exitVote, leaveDecision(recipient),
             convenienceHints, allowsConvenienceHints(),
             viewer < 0 || manual || lobby() || participants[viewer].bot ? null : automation.get(viewer),
-            List.of(), manualTimeout(), settlementView());
+            List.of(), manualTimeout(), settlementView(), dealTicks());
     }
 
     protected final List<RoomAction> roomActions(int seat) {
@@ -1207,6 +1224,7 @@ public abstract class TableSession {
         exitVoteSequence = state.exitVoteSequence();
         exitCooldown = state.exitCooldown();
         settlement.restore(state.settlement());
+        dealWaitTicks = 0;
         pendingAdvancements.clear();
         restored();
     }

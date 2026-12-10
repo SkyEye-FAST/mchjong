@@ -119,6 +119,7 @@ public final class HongKongSession extends TableSession {
         if (!tickRoom()) return;
         if (game == null) { tickLobbyBots(); return; }
         if (tickSettlement()) return;
+        if (tickDeal()) return;
         age = Math.min(MAX_AGE, age + 1);
         tickTurns(List.of(0, 1, 2, 3), clocks, () -> age, game::actions, this::clockActive,
             action -> action.type() == PASS || action.type() == DRAW || manual && game.physicalPhase() && action.type() != FLOWER_WIN,
@@ -165,7 +166,10 @@ public final class HongKongSession extends TableSession {
     }
 
     private void resetDecision(boolean newHand) {
-        if (newHand) resetAutomation();
+        if (newHand) {
+            resetAutomation();
+            beginDeal();
+        }
         age = 0;
         for (int seat = 0; seat < 4; seat++) {
             int reserve = newHand ? timeControl.reserveSeconds() * 20 : clocks.get(seat).reserveTicks();

@@ -15,7 +15,7 @@ final class RiichiWorldRenderer {
     static void render(MahjongTableBlockEntity table, RiichiView view, PoseStack pose, MultiBufferSource buffers, int light) {
         long now = Util.getMillis();
         RiichiAnimation animation = RiichiAnimation.of(table);
-        animation.accept(view, now);
+        animation.accept(view, RiichiAnimation.dealTicks(table), now);
         boolean animated = TableSettings.get().animations;
         var frames = animated ? animation.sample(now) : animation.settled();
         pose.pushPose();

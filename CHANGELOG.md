@@ -9,7 +9,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
-- Add the box magazine, which gives an automatic mahjong table two more box slots, and the Alternate Boxes switch in its storage, which uses the next box with a complete set for the current rules at each new hand.
+- Add the deal duration to the Variant API: `TableSession.configureDeal()`, `TableSession.dealTicks()`, `TableRoomView.dealTicks()`, and the helpers `TableSession.beginDeal()` and `TableSession.tickDeal()`.
+- Add the box magazine, which gives an automatic mahjong table two more box slots, and the Alternate Boxes switch in its storage, which uses the next box with a complete set for the current rules at each new hand and deals it in about 1 second instead of 3.
 - Add the match monitor, which reads the public state of the mahjong table above it or of a table linked within 32 blocks. It powers redstone while a match is in progress, while a chosen seat must act or is the dealer, or as a pulse when a seat wins, a hand is drawn or the match ends, and gives comparators the tiles remaining in the wall or the number of seated players.
 - Add `TableSession.signals()` and `TableSignals` to the Variant API.
 - Add Physical Payments to the storage of automatic mahjong tables. With it on, players settle each hand with point sticks or scoring cards from the table's drawers, as at an ordinary mahjong table, while the table still handles the tiles.
@@ -21,6 +22,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed
 
+- At automatic mahjong tables of every variant, computer players and move clocks now wait for the deal at the start of each hand, as at Riichi mahjong tables.
 - Automatic mahjong tables now raise the walls of every variant out of lift openings in the cloth at the start of each hand, and their base shows the four lift arms.
 
 ### Fixed

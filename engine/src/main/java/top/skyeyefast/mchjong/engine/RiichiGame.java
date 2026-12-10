@@ -12,7 +12,6 @@ import static top.skyeyefast.mchjong.engine.RiichiAction.Type.*;
 
 /** One already-started Riichi match. The owning session provides room authority. */
 public final class RiichiGame {
-    public static final int DEAL_TICKS = 56;
     public static final int AUTO_ACTION_TICKS = 12;
     public enum Phase { SHUFFLE, BUILD_WALL, DEAL, DRAW, TURN, REACTION, HAND_END, MATCH_END }
 
@@ -299,7 +298,7 @@ public final class RiichiGame {
         draw(dealer, false, false);
         // Give the initial wall/deal presentation time before a training opponent acts.
         // This is not an animation-driven game state: explicit legal actions still work.
-        age = -DEAL_TICKS;
+        age = -session.dealTicks();
     }
 
     void createWall() {

@@ -14,7 +14,7 @@ class BotServicePositionTest {
         RiichiGame game = room.game();
         assertFalse(game.advicePositionReady());
         assertNull(game.advicePosition(host));
-        for (int tick = 0; tick <= RiichiGame.DEAL_TICKS; tick++) game.tick();
+        for (int tick = 0; tick <= TableSession.DEAL_TICKS; tick++) game.tick();
 
         assertTrue(game.advicePositionReady());
         BotPosition first = game.advicePosition(host);
@@ -96,7 +96,7 @@ class BotServicePositionTest {
 
         UUID session = UUID.randomUUID();
         assertNull(game.botPosition(0, session));
-        for (int tick = 0; tick <= RiichiGame.DEAL_TICKS; tick++) game.tick();
+        for (int tick = 0; tick <= TableSession.DEAL_TICKS; tick++) game.tick();
         BotPosition position = game.botPosition(0, session);
         assertNotNull(position);
         assertEquals(13, position.opening().hand().size());

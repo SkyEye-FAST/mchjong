@@ -53,6 +53,15 @@ spectator view. The match monitor turns them into redstone signals. The default
 reports only whether a match is in progress or finished and how many seats are
 occupied.
 
+A session that deals automatically waits for the deal at the start of each
+hand. It calls `beginDeal()` when a hand starts and returns early from `tick()`
+while `tickDeal()` returns true, so computer players, automation and move clocks
+wait and `signals()` reports no seat to act. Explicit legal actions are still
+accepted. The table chooses the standard or quick duration with
+`configureDeal(boolean)`; `dealTicks()` returns it, or `0` with manual handling,
+and `TableRoomView` carries it to clients, which play the deal over the same
+time.
+
 The Minecraft half has two parts:
 
 - a `TablePayloadVariants.Variant` that projects a session into the view each

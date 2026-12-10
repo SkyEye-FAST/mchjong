@@ -732,9 +732,12 @@ class GameLifecycleTest {
         assertEquals(new TableSignals(false, false, 4, -1, -1, 0, 0, false), session.signals());
         session.startMatch();
         var view = session.view(null);
-        assertEquals(new TableSignals(true, false, 4, view.dealer(), view.turn(), view.remaining(), 0, false),
+        assertEquals(new TableSignals(true, false, 4, view.dealer(), -1, view.remaining(), 0, false),
             session.signals());
         RiichiGame game = session.game();
+        for (int tick = 0; tick < TableSession.DEAL_TICKS; tick++) game.tick();
+        assertEquals(new TableSignals(true, false, 4, view.dealer(), view.turn(), view.remaining(), 0, false),
+            session.signals());
         game.players[1].hand.clear();
         game.players[1].hand.addAll(TestHands.tiles("234m456p234s567s2p"));
         int winningTile = TestHands.tiles("2p").get(0);

@@ -27,6 +27,7 @@ final class TableAnimation implements TableDeal {
     private TableBoardState previous;
     private UUID table, incarnation;
     private long revision = -1, dealStarted = -10000, liftUntil = -10000;
+    private WallLift.DealSchedule dealSchedule = WallLift.dealSchedule(0);
     private int handNumber;
     private Discard discard;
     private Draw draw;
@@ -87,11 +88,12 @@ final class TableAnimation implements TableDeal {
     private record Discard(int tile, int seat, boolean tsumogiri, long started, TableBoardState before) {}
     private record Draw(int tile, long started) {}
 
-    void accept(TableBoardState next, List<WorldTile> pieces, UUID table, UUID incarnation, long revision, int handNumber, boolean opening, boolean automatic, long now) {
+    void accept(TableBoardState next, List<WorldTile> pieces, UUID table, UUID incarnation, long revision, int handNumber, boolean opening, boolean automatic, int dealTicks, long now) {
         boolean same = table.equals(this.table) && incarnation.equals(this.incarnation)
             && previous != null && next != null && previous.viewerSeat() == next.viewerSeat();
         if (same && revision <= this.revision) return;
         boolean newHand = next != null && (opening || same && this.handNumber != handNumber);
+        WallLift.DealSchedule schedule = newHand ? WallLift.dealSchedule(dealTicks) : dealSchedule;
         var targets = new HashMap<Key, WorldTile>(); pieces.forEach(tile -> targets.put(key(tile), tile));
         var motions = new HashMap<Key, Motion>();
         var removedWalls = world.entrySet().stream().filter(entry -> entry.getValue().area().equals("WALL") && !targets.containsKey(entry.getKey()))
@@ -106,8 +108,8 @@ final class TableAnimation implements TableDeal {
             if (newHand && tile.area().equals("HAND")) {
                 int offset = Math.floorMod(tile.seat() - next.dealer(), next.players());
                 int packets = ClientVariantDefinitions.get(next.seats().get(tile.seat()).variant()).concealedHandSize() / 4;
-                int packet = tile.index() < packets * 4 ? tile.index() / 4 * next.players() + offset : packets * next.players() + offset;
-                start += 480 + packet * 110L; duration = 300; arc = .16;
+                start = WallLift.dealFlightStart(schedule, now, packets, next.players(), offset, tile.index());
+                duration = WallLift.FLIGHT_DURATION; arc = .16;
                 from = new Pose(top.skyeyefast.mchjong.world.TableGeometry.orient(.2, top.skyeyefast.mchjong.world.TableGeometry.FELT_Y, .76, tile.seat()), tile.yaw(), 90, Tile.HIDDEN, true);
             } else if (newHand && automatic && tile.area().equals("WALL")) {
                 from = new Pose(tile.position().add(0, -WallLift.DEPTH, 0), tile.yaw(), tile.pitch(), tile.tile(), tile.back());
@@ -123,9 +125,10 @@ final class TableAnimation implements TableDeal {
             motions.put(key(tile), new Motion(from, pose(tile), start, duration, arc));
         }
         world = Map.copyOf(targets); worldMotions = Map.copyOf(motions);
-        if (next == null || !same || this.handNumber != handNumber) { discard = null; draw = null; dealStarted = -10000; liftUntil = -10000; }
+        if (next == null || !same || this.handNumber != handNumber) { discard = null; draw = null; dealStarted = -10000; liftUntil = -10000; dealSchedule = WallLift.dealSchedule(0); }
         if (next != null && (opening || same && this.handNumber != handNumber)) {
             dealStarted = now;
+            dealSchedule = schedule;
             if (automatic) liftUntil = WallLift.finish(now);
         }
         if (same && this.handNumber == handNumber) {
@@ -160,16 +163,14 @@ final class TableAnimation implements TableDeal {
         world = Map.copyOf(targets); worldMotions = Map.copyOf(motions);
         previous = next;
     }
-    @Override public boolean dealing(long now) { return TableSettings.get().animations && previous != null && now < dealStarted + RiichiAnimation.DEAL_MILLIS; }
+    @Override public boolean dealing(long now) { return TableSettings.get().animations && previous != null && now < dealStarted + dealSchedule.durationMillis(); }
     boolean lifting(long now) { return TableSettings.get().animations && previous != null && now < liftUntil; }
     @Override public double dealProgress(int seat, int index, long now) {
         if (!dealing(now)) return 1;
         int players = previous.players(), offset = Math.floorMod(seat - previous.dealer(), players);
         int packets = ClientVariantDefinitions.get(previous.seats().get(seat).variant()).concealedHandSize() / 4;
-        int count = packets * 4;
-        int packet = index < count ? index / 4 * players + offset : index == count ? packets * players + offset : (packets + 1) * players;
-        long start = dealStarted + 480 + packet * 110L + (index < count ? index % 4 * 12L : 0);
-        return Math.clamp((now - start) / 300.0, 0, 1);
+        long start = WallLift.dealFlightStart(dealSchedule, dealStarted, packets, players, offset, index);
+        return Math.clamp((now - start) / (double) WallLift.FLIGHT_DURATION, 0, 1);
     }
     private boolean discardActive(long now) { return TableSettings.get().animations && discard != null && now < discard.started() + ImmersiveMotion.duration(discard.tsumogiri()); }
     private boolean drawActive(long now) { return TableSettings.get().animations && draw != null && now < draw.started() + 340; }

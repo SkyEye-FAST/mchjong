@@ -139,6 +139,7 @@ public final class McrSession extends TableSession {
         if (!tickRoom()) return;
         if (game == null) { tickLobbyBots(); return; }
         if (tickSettlement()) return;
+        if (tickDeal()) return;
         age = Math.min(14_400, age + 1);
         tickTurns(List.of(0, 1, 2, 3), clocks, () -> age, game::actions, this::clockActive,
             action -> action.type() == McrAction.Type.PASS || manual && game.physicalPhase(),
@@ -180,7 +181,10 @@ public final class McrSession extends TableSession {
     }
 
     private void resetDecision(boolean newHand) {
-        if (newHand) resetAutomation();
+        if (newHand) {
+            resetAutomation();
+            beginDeal();
+        }
         age = 0;
         for (int seat = 0; seat < 4; seat++) {
             int reserve = newHand ? timeControl.reserveSeconds() * 20 : clocks.get(seat).reserveTicks();

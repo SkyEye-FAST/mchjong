@@ -23,7 +23,7 @@ class TimeControlTest {
         RiichiGame game = game(2, 1);
         int seat = game.turn;
         assertFalse(game.view(game.players[seat].member.id).clocks().get(seat).active());
-        tick(game, RiichiGame.DEAL_TICKS);
+        tick(game, TableSession.DEAL_TICKS);
         assertEquals(20, game.moveTicks[seat]);
         assertEquals(40, game.reserveTicks[seat]);
         tick(game, 20);
@@ -38,12 +38,42 @@ class TimeControlTest {
         RiichiGame game = game(1, 1);
         int seat = game.turn, drawn = game.players[seat].drawn;
         long decision = game.decision();
-        tick(game, RiichiGame.DEAL_TICKS + 39);
+        tick(game, TableSession.DEAL_TICKS + 39);
         assertEquals(decision, game.decision());
         game.tick();
         assertEquals(drawn, game.players[seat].river.getLast().tile());
         assertTrue(game.players[seat].river.getLast().tsumogiri());
         assertTrue(game.wins.isEmpty());
+    }
+
+    @Test void automaticDealHoldsComputerPlayersAndQuickDealShortensTheWait() {
+        var botMcr = new McrSession(UUID.randomUUID(), 31);
+        assertTrue(botMcr.configureEquipment(false, Tile.standard144Set()));
+        assertTrue(botMcr.startBotMatch());
+        long botDecision = botMcr.save().game().decision();
+        assertEquals(TableSession.DEAL_TICKS, botMcr.roomView(null).dealTicks());
+        assertEquals(-1, botMcr.signals().turn());
+        for (int ticks = 0; ticks < TableSession.DEAL_TICKS; ticks++) {
+            botMcr.tick();
+            assertEquals(botDecision, botMcr.save().game().decision());
+        }
+        for (int ticks = 0; ticks < TableSession.AUTO_ACTION_TICKS; ticks++) botMcr.tick();
+        assertTrue(botMcr.save().game().decision() > botDecision);
+
+        var riichi = new RiichiSession(UUID.randomUUID(), RiichiPreset.TENHOU_4, 31);
+        for (int seat = 0; seat < 4; seat++) riichi.join(new UUID(10, seat), "Player " + seat, seat);
+        assertTrue(riichi.configureClock(riichi.participants[0].id, new TimeControl(2, 1)));
+        riichi.configureDeal(true);
+        GameLifecycleTest.startPositioned(riichi);
+        RiichiGame riichiGame = riichi.game();
+        int riichiSeat = riichiGame.turn;
+        assertEquals(TableSession.QUICK_DEAL_TICKS, riichi.roomView(riichi.participants[0].id).dealTicks());
+        assertEquals(-1, riichi.signals().turn());
+        tick(riichiGame, TableSession.QUICK_DEAL_TICKS);
+        assertEquals(20, riichiGame.moveTicks[riichiSeat]);
+        assertEquals(riichiSeat, riichi.signals().turn());
+        riichiGame.tick();
+        assertEquals(19, riichiGame.moveTicks[riichiSeat]);
     }
 
     @Test void chineseVariantsDiscardTheDrawnTileOnTimeoutAndSichuanPausesForExitVotes() {
@@ -78,6 +108,9 @@ class TimeControlTest {
                 var discards = sichuan.game().actions(0).stream()
                     .filter(action -> action.type() == SichuanAction.Type.DISCARD).toList();
                 assertNotEquals(drawn, discards.getFirst().tiles().getFirst());
+                var dealClocks = sichuan.save().clocks();
+                for (int ticks = 0; ticks < TableSession.DEAL_TICKS; ticks++) sichuan.tick();
+                assertEquals(dealClocks, sichuan.save().clocks());
                 sichuan.tick();
                 var clocks = sichuan.save().clocks();
                 long token = sichuan.game().decision();
@@ -90,7 +123,11 @@ class TimeControlTest {
                 // Complete the same 20-tick decision allowance as the other variants.
                 for (int ticks = 0; ticks < 18; ticks++) sichuan.tick();
             } else {
-                drawn = ((TaiwanSession) session).view(host).game().seats().get(0).drawn();
+                var taiwan = (TaiwanSession) session;
+                drawn = taiwan.view(host).game().seats().get(0).drawn();
+                var dealClocks = taiwan.save().clocks();
+                for (int ticks = 0; ticks < TableSession.DEAL_TICKS; ticks++) taiwan.tick();
+                assertEquals(dealClocks, taiwan.save().clocks());
             }
             if (!(session instanceof SichuanSession)) for (int ticks = 0; ticks < 19; ticks++) session.tick();
             session.tick();
@@ -132,7 +169,7 @@ class TimeControlTest {
 
     @Test void settlementCountsDownWithoutChargingClocksAndReloadPreservesTime() {
         RiichiGame game = game(2, 1);
-        tick(game, RiichiGame.DEAL_TICKS + 27);
+        tick(game, TableSession.DEAL_TICKS + 27);
         RiichiGame restored = GameLifecycleTest.reloadMounted(game);
         assertArrayEquals(game.reserveTicks, restored.reserveTicks);
         assertArrayEquals(game.moveTicks, restored.moveTicks);

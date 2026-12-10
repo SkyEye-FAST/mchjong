@@ -240,7 +240,8 @@ class TablePresentationTest {
             .filter(piece -> piece.area() == ChineseTableScene.Area.WALL).findFirst().orElseThrow();
 
         var automatic = new TableAnimation();
-        automatic.accept(model.board(), automatic.world(model), tableId, incarnation, 1, 1, true, true, 100);
+        automatic.accept(model.board(), automatic.world(model), tableId, incarnation, 1, 1, true, true,
+            top.skyeyefast.mchjong.engine.TableSession.DEAL_TICKS, 100);
         assertTrue(automatic.lifting(100));
         assertEquals(wall.position().y - WallLift.DEPTH, automatic.worldPose(wall, 100).position().y, 1e-6);
         long finished = WallLift.finish(100);
@@ -248,9 +249,20 @@ class TablePresentationTest {
         assertEquals(wall.position().y, automatic.worldPose(wall, finished).position().y, 1e-6);
 
         var ordinary = new TableAnimation();
-        ordinary.accept(model.board(), ordinary.world(model), tableId, incarnation, 1, 1, true, false, 100);
+        ordinary.accept(model.board(), ordinary.world(model), tableId, incarnation, 1, 1, true, false, 0, 100);
         assertFalse(ordinary.lifting(100));
         assertEquals(wall.position().y, ordinary.worldPose(wall, 100).position().y, 1e-6);
+
+        var quick = new TableAnimation();
+        quick.accept(model.board(), quick.world(model), tableId, incarnation, 1, 1, true, true,
+            top.skyeyefast.mchjong.engine.TableSession.QUICK_DEAL_TICKS, 100);
+        assertTrue(quick.dealing(100));
+        assertEquals(0, quick.dealProgress(0, 0, 460), 1e-9);
+        assertTrue(quick.dealProgress(0, 0, 610) > 0);
+        assertEquals(1, quick.dealProgress(0, 13, 1299), 1e-9);
+        assertTrue(quick.dealing(1299));
+        assertFalse(quick.dealing(1300));
+        assertEquals(1, quick.dealProgress(0, 0, 1300), 1e-9);
     }
 
     private static long noteAmount(Component component, String expectedKey) {
