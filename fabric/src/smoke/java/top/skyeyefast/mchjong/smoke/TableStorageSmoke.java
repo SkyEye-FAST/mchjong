@@ -44,7 +44,8 @@ final class TableStorageSmoke {
                 "Table accepted a non-case or nested case");
             menu.quickMoveStack(player, hotbar);
             menu.quickMoveStack(player, hotbar + 1);
-            check(table.equipment().boxes().getContainerSize() == 2 && menu.quickMoveStack(player, hotbar + 2).isEmpty(),
+            check(table.equipment().boxes().getContainerSize() == top.skyeyefast.mchjong.world.TableEquipment.BOX_SLOTS
+                    && menu.quickMoveStack(player, hotbar + 2).isEmpty(),
                 "Table storage accepted a third case");
             check(menu.getSlot(0).getItem().getCount() == 1 && menu.getSlot(1).getItem().getCount() == 1,
                 "Case slots stacked cases");
@@ -79,6 +80,8 @@ final class TableStorageSmoke {
             menu = open(player, table);
             check(!menu.clickMenuButton(player, MahjongTableMenu.PHYSICAL_PAYMENTS_BUTTON) && table.manualPayments(),
                 "Ordinary table accepted the Physical Payments switch");
+            check(!menu.clickMenuButton(player, MahjongTableMenu.ALTERNATE_BOXES_BUTTON) && !table.equipment().alternateBoxes(),
+                "Ordinary table accepted the Alternate Boxes switch");
             player.closeContainer();
             menu = open(player, table);
             level.removeBlockEntity(pos);
@@ -88,6 +91,8 @@ final class TableStorageSmoke {
             player.closeContainer();
             level.removeBlock(pos, false);
             verifyAutomaticPhysicalPayments(player, level, pos, bounds);
+            level.removeBlock(pos, false);
+            verifyAutomaticMagazineAndAlternation(player, level, pos, bounds);
         } finally {
             player.closeContainer();
             level.removeBlock(pos, false);
@@ -154,6 +159,59 @@ final class TableStorageSmoke {
         player.closeContainer();
     }
 
+    private static void verifyAutomaticMagazineAndAlternation(ServerPlayer player, net.minecraft.server.level.ServerLevel level,
+            net.minecraft.core.BlockPos pos, net.minecraft.world.phys.AABB bounds) {
+        level.setBlock(pos, top.skyeyefast.mchjong.world.MahjongContent.AUTO_TABLE.defaultBlockState(), 3);
+        var table = (MahjongTableBlockEntity) level.getBlockEntity(pos);
+        var inventory = player.getInventory();
+        inventory.clearContent();
+        for (int i = 0; i < 4; i++) {
+            inventory.setItem(i, top.skyeyefast.mchjong.item.MahjongSupplies.completeBox(
+                top.skyeyefast.mchjong.item.TileMaterial.values()[i], net.minecraft.world.item.DyeColor.BLUE));
+        }
+        inventory.setItem(4, new ItemStack(top.skyeyefast.mchjong.world.MahjongContent.BOX_MAGAZINE, 2));
+        var menu = open(player, table);
+        var expected = snapshot(player, table, menu, bounds);
+        int hotbar = MahjongTableMenu.TABLE_SLOTS + 27;
+        check(!menu.getSlot(MahjongTableMenu.ORDINARY_BOX_START).isActive()
+                && !menu.getSlot(MahjongTableMenu.SCORER_SLOT).isActive()
+                && menu.getSlot(MahjongTableMenu.MAGAZINE_SLOT).isActive(),
+            "Automatic table activated ordinary-table slots");
+        menu.quickMoveStack(player, hotbar);
+        menu.quickMoveStack(player, hotbar + 1);
+        check(menu.quickMoveStack(player, hotbar + 2).isEmpty(),
+            "Automatic table accepted a third box without a box magazine");
+        check(!menu.getSlot(MahjongTableMenu.AUTO_BOX_START + 2).mayPlace(inventory.getItem(2)),
+            "Box 3 allowed placement without a box magazine");
+        check(!menu.quickMoveStack(player, hotbar + 4).isEmpty() && table.equipment().hasMagazine()
+                && menu.getSlot(MahjongTableMenu.MAGAZINE_SLOT).getItem().getCount() == 1,
+            "Automatic table did not accept one box magazine");
+        check(menu.quickMoveStack(player, hotbar + 4).isEmpty(),
+            "Automatic table accepted a second box magazine");
+        check(!menu.quickMoveStack(player, hotbar + 2).isEmpty() && !menu.quickMoveStack(player, hotbar + 3).isEmpty(),
+            "Automatic table did not accept Box 3 and Box 4 with a magazine installed");
+        check(!menu.getSlot(MahjongTableMenu.MAGAZINE_SLOT).mayPickup(player)
+                && menu.quickMoveStack(player, MahjongTableMenu.MAGAZINE_SLOT).isEmpty(),
+            "Box magazine was removable while Box 3 or Box 4 held a box");
+        check(!menu.quickMoveStack(player, MahjongTableMenu.AUTO_BOX_START + 2).isEmpty()
+                && !menu.quickMoveStack(player, MahjongTableMenu.AUTO_BOX_START + 3).isEmpty(),
+            "Could not empty Box 3 and Box 4");
+        check(!menu.quickMoveStack(player, MahjongTableMenu.MAGAZINE_SLOT).isEmpty() && !table.equipment().hasMagazine(),
+            "Box magazine remained locked after emptying Box 3 and Box 4");
+        check(!menu.quickMoveStack(player, MahjongTableMenu.AUTO_BOX_START).isEmpty()
+                && !menu.quickMoveStack(player, MahjongTableMenu.AUTO_BOX_START + 1).isEmpty(),
+            "Could not empty Box 1 and Box 2");
+        check(menu.clickMenuButton(player, MahjongTableMenu.ALTERNATE_BOXES_BUTTON)
+                && table.equipment().alternateBoxes() && menu.alternateBoxes(),
+            "Automatic table did not turn on Alternate Boxes");
+        check(menu.clickMenuButton(player, MahjongTableMenu.ALTERNATE_BOXES_BUTTON)
+                && !table.equipment().alternateBoxes() && !menu.alternateBoxes(),
+            "Automatic table did not turn off Alternate Boxes");
+        check(expected.equals(snapshot(player, table, menu, bounds)),
+            "Automatic table magazine transfers changed the item/component multiset");
+        player.closeContainer();
+    }
+
     private static java.util.Map<net.minecraft.nbt.CompoundTag, Integer> snapshot(ServerPlayer player, MahjongTableBlockEntity table,
             MahjongTableMenu menu, net.minecraft.world.phys.AABB bounds) {
         var result = new java.util.HashMap<net.minecraft.nbt.CompoundTag, Integer>();
@@ -162,10 +220,11 @@ final class TableStorageSmoke {
                 stack.getCount(), Integer::sum);
         };
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) count.accept(player.getInventory().getItem(slot));
-        for (int slot = 0; slot < 2; slot++) count.accept(table.equipment().boxes().getItem(slot));
+        for (int slot = 0; slot < top.skyeyefast.mchjong.world.TableEquipment.BOX_SLOTS; slot++) count.accept(table.equipment().boxes().getItem(slot));
         for (int side = 0; side < 4; side++) for (int slot = 0; slot < top.skyeyefast.mchjong.world.TableEquipment.STICK_SLOTS; slot++)
             count.accept(table.equipment().drawer(side).getItem(slot));
         count.accept(table.equipment().scorer().getItem(0));
+        count.accept(table.equipment().magazine().getItem(0));
         count.accept(menu.getCarried());
         for (var drop : player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, bounds)) count.accept(drop.getItem());
         return result;

@@ -1,9 +1,12 @@
 package top.skyeyefast.mchjong.world;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.function.BooleanSupplier;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
@@ -22,26 +25,39 @@ import top.skyeyefast.mchjong.engine.Tile;
 
 /** Removable physical equipment and a strictly public appearance projection. Never holds game state. */
 public final class TableEquipment {
-    public static final int BOX_SLOTS = 2;
+    public static final int BOX_SLOTS = 4;
+    public static final int BASE_BOX_SLOTS = 2;
     public static final int STICK_SLOTS = 10;
     public static final int BUST_SLOT = 9;
+    private static final ResourceLocation DEFAULT_BACK_PRESET = ResourceLocation.fromNamespaceAndPath("mchjong", "default");
     private final net.minecraft.world.SimpleContainer boxes = new net.minecraft.world.SimpleContainer(BOX_SLOTS);
     private final SimpleContainer scorer = new SimpleContainer(1);
+    private final SimpleContainer magazine = new SimpleContainer(1);
     private final SimpleContainer[] drawers = new SimpleContainer[4];
     private ItemStack cloth = ItemStack.EMPTY;
-    private MahjongSupplies.Deck deck;
-    private RiichiRules rules = RiichiSession.initialRules();
+    private List<Integer> requiredTiles;
+    private boolean sessionSelected;
+    private boolean matchInProgress;
     private int activeBox = -1;
     private PaymentMedium paymentMedium = PaymentMedium.POINT_STICKS;
-    private int startingBalance = rules.startingPoints();
-    private boolean paymentReserve = !rules.bankruptcy();
-    private int paymentSeats = rules.players();
+    private int startingBalance;
+    private boolean paymentReserve;
+    private int paymentSeats;
     private int diceCount = 2;
 
-    /** Selects equipment requirements and reports changes to the public Riichi appearance. */
+    /** Selects equipment requirements and reports changes to the public appearance. */
     public boolean selectSession(TableSession session) {
         selectSupplies(session);
-        return session instanceof RiichiSession riichi && selectRules(riichi.rules());
+        var previousMaterial = material;
+        var previousBack = back;
+        var previousPreset = preset;
+        var previousBackPreset = backPreset;
+        sessionSelected = true;
+        matchInProgress = !session.lobby();
+        requiredTiles = List.copyOf(session.requiredTiles());
+        refreshSelection();
+        return previousMaterial != material || previousBack != back
+            || !Objects.equals(previousPreset, preset) || !Objects.equals(previousBackPreset, backPreset);
     }
 
     private void selectSupplies(TableSession session) {
@@ -61,23 +77,38 @@ public final class TableEquipment {
     private java.util.List<ItemStack> riichiPot = java.util.List.of();
     private int clothColor = -1;
     private boolean hasScorer;
+    private boolean hasMagazine;
     private boolean manualPayments;
+    private boolean alternateBoxes;
     private final Runnable changed;
+    private final BooleanSupplier automatic;
     private TileMaterial material = TileMaterial.BONE;
     private DyeColor back;
     private TileFacePreset preset = TileFacePreset.KANSAI;
-    private net.minecraft.resources.ResourceLocation backPreset = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mchjong", "default");
+    private ResourceLocation backPreset = DEFAULT_BACK_PRESET;
 
-    public TableEquipment(Runnable changed) {
+    public TableEquipment(Runnable changed, BooleanSupplier automatic) {
         this.changed = changed;
+        this.automatic = automatic;
+        RiichiRules initial = RiichiSession.initialRules();
+        this.requiredTiles = Tile.set(initial.sanma(), initial.redFives());
+        this.startingBalance = initial.startingPoints();
+        this.paymentReserve = !initial.bankruptcy();
+        this.paymentSeats = initial.players();
         boxes.addListener(container -> {
             version++;
-            refreshDeck();
+            refreshSelection();
             if (!loading) changed.run();
         });
         scorer.addListener(container -> {
             version++;
             hasScorer = !scorer.getItem(0).isEmpty();
+            if (!loading) changed.run();
+        });
+        magazine.addListener(container -> {
+            version++;
+            hasMagazine = !magazine.getItem(0).isEmpty();
+            refreshSelection();
             if (!loading) changed.run();
         });
         for (int side = 0; side < drawers.length; side++) {
@@ -93,11 +124,21 @@ public final class TableEquipment {
 
     public net.minecraft.world.Container boxes() { return boxes; }
     public net.minecraft.world.Container scorer() { return scorer; }
+    public net.minecraft.world.Container magazine() { return magazine; }
     public boolean hasScorer() { return hasScorer; }
+    public boolean hasMagazine() { return hasMagazine; }
+    public int usableSlots() { return automatic.getAsBoolean() && hasMagazine ? BOX_SLOTS : BASE_BOX_SLOTS; }
     public boolean manualPayments() { return manualPayments; }
     public void setManualPayments(boolean enabled) {
         if (manualPayments == enabled) return;
         manualPayments = enabled;
+        version++;
+        if (!loading) changed.run();
+    }
+    public boolean alternateBoxes() { return alternateBoxes; }
+    public void setAlternateBoxes(boolean enabled) {
+        if (alternateBoxes == enabled) return;
+        alternateBoxes = enabled;
         version++;
         if (!loading) changed.run();
     }
@@ -107,8 +148,7 @@ public final class TableEquipment {
     public TileMaterial material() { return material; }
     public DyeColor back() { return back; }
     public TileFacePreset preset() { return preset; }
-    public net.minecraft.resources.ResourceLocation backPreset() { return backPreset; }
-    public MahjongSupplies.Deck deck() { return deck; }
+    public ResourceLocation backPreset() { return backPreset; }
     public int activeBox() { return activeBox; }
 
     public record Stock(int boxSlot, List<Integer> tiles, DeckAdmission.Appearance appearance) {}
@@ -118,6 +158,11 @@ public final class TableEquipment {
     /** Selects the required uniform set from one case without changing either case. */
     public Stock stock(TableSession session) {
         var tiles = session.requiredTiles();
+        if (tiles.equals(requiredTiles)) {
+            if (activeBox < 0 || activeBox >= usableSlots()) return null;
+            var check = DeckAdmission.inspect(boxes.getItem(activeBox), requirementCounts(tiles));
+            return check.appearance() == null ? null : new Stock(activeBox, List.copyOf(tiles), check.appearance());
+        }
         var selected = inspectCases(tiles);
         return selected.check().appearance() == null ? null
             : new Stock(selected.slot(), List.copyOf(tiles), selected.check().appearance());
@@ -258,7 +303,13 @@ public final class TableEquipment {
     public Preparation prepareSummary(TableSession session, boolean automatic) {
         selectSupplies(session);
         var tiles = session.requiredTiles();
-        var selected = inspectCases(tiles);
+        CaseCheck selected;
+        if (tiles.equals(requiredTiles) && activeBox >= 0 && activeBox < usableSlots()) {
+            var check = DeckAdmission.inspect(boxes.getItem(activeBox), requirementCounts(tiles));
+            selected = check.appearance() != null ? new CaseCheck(activeBox, check) : inspectCases(tiles);
+        } else {
+            selected = inspectCases(tiles);
+        }
         var stock = selected.check().appearance() == null ? null
             : new Stock(selected.slot(), List.copyOf(tiles), selected.check().appearance());
         var problems = new java.util.ArrayList<PreparationProblem>();
@@ -268,15 +319,21 @@ public final class TableEquipment {
         return new Preparation(List.copyOf(problems), stock);
     }
 
-    private CaseCheck inspectCases(List<Integer> tiles) {
+    private static int[] requirementCounts(List<Integer> tiles) {
         var required = new int[2 * (TileData.FIRST_FLOWER + TileData.FLOWER_COUNT)];
         for (int tile : tiles) {
             var flower = FlowerTile.of(tile);
             int face = flower == null ? Tile.kind(tile) : TileData.FIRST_FLOWER + flower.ordinal();
             required[2 * face + (Tile.red(tile) ? 1 : 0)]++;
         }
+        return required;
+    }
+
+    private CaseCheck inspectCases(List<Integer> tiles) {
+        var required = requirementCounts(tiles);
         CaseCheck best = null;
-        for (int slot = 0; slot < BOX_SLOTS; slot++) {
+        int usable = usableSlots();
+        for (int slot = 0; slot < usable; slot++) {
             var box = boxes.getItem(slot);
             var check = DeckAdmission.inspect(box, required);
             if (check.appearance() != null) return new CaseCheck(slot, check);
@@ -291,7 +348,8 @@ public final class TableEquipment {
         if (!prepared.problems().isEmpty()) return false;
         loading = true;
         try {
-            for (int slot = 0; slot < BOX_SLOTS; slot++) boxes.setItem(slot, prepared.boxes().get(slot));
+            int usable = usableSlots();
+            for (int slot = 0; slot < usable; slot++) boxes.setItem(slot, prepared.boxes().get(slot));
             for (int seat = 0; seat < 4; seat++) for (int slot = 0; slot < STICK_SLOTS; slot++)
                 drawers[seat].setItem(slot, prepared.drawers().get(seat).get(slot));
         } finally { loading = false; }
@@ -308,7 +366,8 @@ public final class TableEquipment {
         int dice = 0;
         var boxCopies = new java.util.ArrayList<ItemStack>();
         var contents = new java.util.ArrayList<java.util.List<ItemStack>>();
-        for (int slot = 0; slot < BOX_SLOTS; slot++) {
+        int usable = usableSlots();
+        for (int slot = 0; slot < usable; slot++) {
             var box = boxes.getItem(slot).copy();
             boxCopies.add(box);
             var items = MahjongSupplies.validBox(box) ? MahjongSupplies.contents(box).stream().map(ItemStack::copy).toList() : java.util.List.<ItemStack>of();
@@ -372,7 +431,7 @@ public final class TableEquipment {
                 if (missing > 0) return Supplies.rejected(java.util.List.of(PreparationProblem.DRAWER_SPACE));
             }
         }
-        for (int slot = 0; slot < BOX_SLOTS; slot++) if (!contents.get(slot).isEmpty())
+        for (int slot = 0; slot < usable; slot++) if (!contents.get(slot).isEmpty())
             MahjongSupplies.setContents(boxCopies.get(slot), contents.get(slot));
         return new Supplies(boxCopies, copies, java.util.List.of());
     }
@@ -390,7 +449,8 @@ public final class TableEquipment {
     }
 
     public boolean canSupplyReds(boolean sanma, top.skyeyefast.mchjong.engine.RedFives reds) {
-        for (int slot = 0; slot < BOX_SLOTS; slot++)
+        int usable = usableSlots();
+        for (int slot = 0; slot < usable; slot++)
             if (MahjongSupplies.canSupplyReds(boxes.getItem(slot), sanma, reds)) return true;
         return false;
     }
@@ -403,25 +463,65 @@ public final class TableEquipment {
         return mask;
     }
 
-    private boolean selectRules(RiichiRules rules) {
-        if (this.rules.equals(rules)) return false;
-        this.rules = rules;
-        var previous = deck;
-        refreshDeck();
-        return !java.util.Objects.equals(previous, deck);
+    /** Advances to the next qualifying usable box cyclically when Alternate Boxes is on at an automatic table. */
+    public boolean advanceActiveBox() {
+        if (!automatic.getAsBoolean() || !alternateBoxes) return false;
+        int usable = usableSlots();
+        int[] required = requirementCounts(requiredTiles);
+        int start = activeBox >= 0 && activeBox < usable ? activeBox : -1;
+        for (int offset = 1; offset <= usable; offset++) {
+            int candidate = (start + offset) % usable;
+            var check = DeckAdmission.inspect(boxes.getItem(candidate), required);
+            if (check.appearance() != null) {
+                if (candidate == activeBox) return false;
+                activeBox = candidate;
+                applyAppearance(check.appearance());
+                version++;
+                if (!loading) changed.run();
+                return true;
+            }
+        }
+        return false;
     }
 
-    private void refreshDeck() {
-        deck = null;
-        activeBox = -1;
-        for (int slot = 0; slot < BOX_SLOTS && deck == null; slot++) {
-            var candidate = MahjongSupplies.deck(boxes.getItem(slot), rules.sanma(), rules.redFives());
-            if (candidate != null) { deck = candidate; activeBox = slot; }
+    void reconcileLoadedSelection() {
+        refreshSelection();
+    }
+
+    private void refreshSelection() {
+        int[] required = requirementCounts(requiredTiles);
+        int usable = usableSlots();
+        if (matchInProgress && activeBox >= 0 && activeBox < usable) {
+            var current = DeckAdmission.inspect(boxes.getItem(activeBox), required);
+            if (current.appearance() != null) {
+                applyAppearance(current.appearance());
+                return;
+            }
         }
-        material = deck == null ? TileMaterial.BONE : deck.material();
-        back = deck == null ? null : deck.back();
-        preset = deck == null ? TileFacePreset.KANSAI : deck.preset();
-        backPreset = deck == null ? net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mchjong", "default") : deck.backPreset();
+        for (int slot = 0; slot < usable; slot++) {
+            var check = DeckAdmission.inspect(boxes.getItem(slot), required);
+            if (check.appearance() != null) {
+                activeBox = slot;
+                applyAppearance(check.appearance());
+                return;
+            }
+        }
+        activeBox = -1;
+        resetAppearance();
+    }
+
+    private void applyAppearance(DeckAdmission.Appearance appearance) {
+        material = appearance.material();
+        back = appearance.back();
+        preset = appearance.face();
+        backPreset = appearance.backPreset();
+    }
+
+    private void resetAppearance() {
+        material = TileMaterial.BONE;
+        back = null;
+        preset = TileFacePreset.KANSAI;
+        backPreset = DEFAULT_BACK_PRESET;
     }
 
     public ItemStack installCloth(ItemStack source) {
@@ -447,7 +547,10 @@ public final class TableEquipment {
         for (int slot = 0; slot < BOX_SLOTS; slot++) storedBoxes.add(boxes.getItem(slot).saveOptional(registries));
         tag.put("boxes", storedBoxes);
         tag.put("electronic_scorer", scorer.getItem(0).saveOptional(registries));
+        tag.put("box_magazine", magazine.getItem(0).saveOptional(registries));
         tag.putBoolean("manual_payments", manualPayments);
+        tag.putBoolean("alternate_boxes", alternateBoxes);
+        tag.putInt("active_box", activeBox);
         tag.put("cloth", cloth.saveOptional(registries));
         ListTag storedSticks = new ListTag();
         for (var drawer : drawers) for (int slot = 0; slot < STICK_SLOTS; slot++)
@@ -493,11 +596,26 @@ public final class TableEquipment {
                 }
             } finally { loading = false; }
         }
-        // A private save holds the scorer stack, or nothing before scorers existed; an update packet holds a flag.
+        // A private save holds the equipment stacks, or nothing before newer slots existed; an update packet holds only flags.
         if (tag.contains("boxes")) {
             loading = true;
             try {
                 scorer.setItem(0, ItemStack.parseOptional(registries, tag.getCompound("electronic_scorer")));
+                magazine.setItem(0, tag.contains("box_magazine")
+                    ? ItemStack.parseOptional(registries, tag.getCompound("box_magazine")) : ItemStack.EMPTY);
+                hasScorer = !scorer.getItem(0).isEmpty();
+                hasMagazine = !magazine.getItem(0).isEmpty();
+                alternateBoxes = tag.getBoolean("alternate_boxes");
+                boolean hasSavedActive = tag.contains("active_box");
+                activeBox = hasSavedActive ? tag.getInt("active_box") : -1;
+                if (!hasSavedActive || sessionSelected) {
+                    refreshSelection();
+                } else if (activeBox >= 0 && activeBox < usableSlots()) {
+                    var check = DeckAdmission.inspect(boxes.getItem(activeBox), requirementCounts(requiredTiles));
+                    if (check.appearance() != null) applyAppearance(check.appearance());
+                } else {
+                    refreshSelection();
+                }
             } finally { loading = false; }
         } else if (tag.contains("electronic_scorer")) hasScorer = tag.getBoolean("electronic_scorer");
         if (tag.contains("boxes") || tag.contains("manual_payments")) manualPayments = tag.getBoolean("manual_payments");

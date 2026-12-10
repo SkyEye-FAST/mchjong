@@ -94,7 +94,7 @@ public final class MchjongForge {
         items.register("mahjong_stool", () -> MahjongContent.STOOL_ITEM);
         for (String name : new String[] {"table_cloth", "mahjong_tile", "point_stick", "scoring_card", "mahjong_box",
             "mahjong_dye", "creative_mahjong_dye", "red_dora_dye", "undo_dye", "dice",
-            "shuffling_mechanism", "tile_elevator", "electronic_scorer"}) {
+            "shuffling_mechanism", "tile_elevator", "electronic_scorer", "box_magazine"}) {
             items.register(name, () -> MahjongContent.SUPPLIES.get(name));
         }
         items.register(bus);

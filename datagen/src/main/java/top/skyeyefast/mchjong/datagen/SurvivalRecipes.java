@@ -38,6 +38,10 @@ final class SurvivalRecipes {
             Map.of("G", item("glass_pane"), "T", item("redstone_torch"), "C", item("copper_ingot"),
                 "I", item("iron_ingot"), "R", item("redstone")),
             stack("electronic_scorer", 1, Map.of()));
+        shaped(output, "box_magazine", List.of("CHC", "IPI", "WWW"),
+            Map.of("C", item("copper_ingot"), "H", item("hopper"), "I", item("iron_ingot"),
+                "P", item("piston"), "W", Map.of("tag", "minecraft:planks")),
+            stack("box_magazine", 1, Map.of()));
         shaped(output, "match_monitor", List.of("CQC", "RSR", "CCC"),
             Map.of("C", item("copper_ingot"), "Q", item("comparator"), "R", item("redstone"),
                 "S", Map.of("item", "mchjong:electronic_scorer")),

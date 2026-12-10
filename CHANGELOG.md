@@ -9,6 +9,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- Add the box magazine, which gives an automatic mahjong table two more box slots, and the Alternate Boxes switch in its storage, which uses the next box with a complete set for the current rules at each new hand.
 - Add the match monitor, which reads the public state of the mahjong table above it or of a table linked within 32 blocks. It powers redstone while a match is in progress, while a chosen seat must act or is the dealer, or as a pulse when a seat wins, a hand is drawn or the match ends, and gives comparators the tiles remaining in the wall or the number of seated players.
 - Add `TableSession.signals()` and `TableSignals` to the Variant API.
 - Add Physical Payments to the storage of automatic mahjong tables. With it on, players settle each hand with point sticks or scoring cards from the table's drawers, as at an ordinary mahjong table, while the table still handles the tiles.
@@ -24,6 +25,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- Mark the box that the table actually uses as In Use in the table storage when the table is set to a game other than Riichi mahjong.
 - List the scoring of a Riichi mahjong replay as the live settlement does, in the same yaku order and with separate Dora, Red Dora, North Dora and Ura Dora rows that show their han.
 - Show an MCR hand's points without a second "Total" label on the settlement receipt and the profile's best win.
 - Count the unseen copies in the Chinese waits hint with the tile counter 张/張 instead of 枚.

@@ -49,6 +49,7 @@ public final class MahjongContent {
     public static final Item SHUFFLING_MECHANISM = new Item(new Item.Properties().stacksTo(64));
     public static final Item TILE_ELEVATOR = new Item(new Item.Properties().stacksTo(64));
     public static final Item ELECTRONIC_SCORER = new Item(new Item.Properties().stacksTo(64));
+    public static final Item BOX_MAGAZINE = new Item(new Item.Properties().stacksTo(64));
     public static final java.util.Map<String, Item> SUPPLIES = java.util.Map.ofEntries(
         java.util.Map.entry("table_cloth", CLOTH_ITEM),
         java.util.Map.entry("mahjong_tile", TILE_ITEM),
@@ -62,7 +63,8 @@ public final class MahjongContent {
         java.util.Map.entry("dice", DICE),
         java.util.Map.entry("shuffling_mechanism", SHUFFLING_MECHANISM),
         java.util.Map.entry("tile_elevator", TILE_ELEVATOR),
-        java.util.Map.entry("electronic_scorer", ELECTRONIC_SCORER));
+        java.util.Map.entry("electronic_scorer", ELECTRONIC_SCORER),
+        java.util.Map.entry("box_magazine", BOX_MAGAZINE));
     public static BlockEntityType<MahjongTableBlockEntity> TABLE_ENTITY;
     public static BlockEntityType<FurnitureBlockEntity> STOOL_ENTITY;
     public static BlockEntityType<MatchMonitorBlockEntity> MONITOR_ENTITY;

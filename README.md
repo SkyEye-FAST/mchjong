@@ -80,7 +80,9 @@ boxes retain their point sticks, so a second box can hold the cards. The room
 footer identifies any missing equipment before play can begin. An electronic
 scorer placed in the storage of an ordinary mahjong table shows each player's
 points, the round and the tiles remaining in the wall at the center of the
-table, as on an automatic mahjong table.
+table, as on an automatic mahjong table. A box magazine in the storage of an
+automatic mahjong table adds Box 3 and Box 4, and its Alternate Boxes switch
+uses the next box with a complete set for the current rules at each new hand.
 
 Craft a match monitor to turn a table's public state into redstone signals.
 Place it directly below the center of the table, or sneak and right-click the

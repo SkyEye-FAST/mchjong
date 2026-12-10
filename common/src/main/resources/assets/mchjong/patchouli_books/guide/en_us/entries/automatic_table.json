@@ -33,6 +33,15 @@
     {
       "type": "patchouli:text",
       "text": "manual.mchjong.entry.automatic_table.payments"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "mchjong:box_magazine",
+      "text": "manual.mchjong.entry.automatic_table.magazine"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.automatic_table.alternation"
     }
   ]
 }

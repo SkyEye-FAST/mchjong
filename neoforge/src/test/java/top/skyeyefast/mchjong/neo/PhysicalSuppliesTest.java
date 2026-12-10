@@ -77,7 +77,7 @@ class PhysicalSuppliesTest {
         var colored = MahjongSupplies.dyedContents(MahjongSupplies.contents(box), DyeColor.BLUE);
         assertEquals(id, MahjongSupplies.backPreset(colored.getFirst()));
         assertEquals(DyeColor.BLUE, MahjongSupplies.back(colored.getFirst()));
-        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
         equipment.boxes().setItem(0, box);
         assertEquals(id, equipment.backPreset());
         assertEquals(net.minecraft.resources.ResourceLocation.parse("mchjong:default"),
@@ -196,7 +196,7 @@ class PhysicalSuppliesTest {
         var contents = MahjongSupplies.contents(emptyReds);
         assertEquals(top.skyeyefast.mchjong.engine.RedFives.NONE, MahjongSupplies.deck(emptyReds).redFives());
         assertTrue(MahjongSupplies.engrave(emptyReds, TileFacePreset.KANSAI).isEmpty());
-        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
         equipment.boxes().setItem(0, emptyReds.copy());
         int converted = 0;
         for (int face : new int[]{4, 13, 22, 13}) {
@@ -313,7 +313,7 @@ class PhysicalSuppliesTest {
         }
         MahjongSupplies.setContents(source, contents);
         assertNull(top.skyeyefast.mchjong.item.ChineseDeck.select(source, top.skyeyefast.mchjong.item.ChineseDeck.Composition.SUITED_ONLY));
-        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
         equipment.boxes().setItem(0, source);
         var complement = MahjongSupplies.contents(original);
         for (int slot = 0; slot < MahjongSupplies.TILE_SLOTS; slot++)
@@ -330,12 +330,15 @@ class PhysicalSuppliesTest {
         var complete = MahjongSupplies.stockedBox(top.skyeyefast.mchjong.engine.RedFives.NONE);
         complete.set(DataComponents.CUSTOM_NAME, Component.literal("MCR stock"));
         var original = complete.copy();
-        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
         var ordinary = MahjongSupplies.completeBox(TileMaterial.BONE);
         equipment.boxes().setItem(0, ordinary);
         equipment.boxes().setItem(1, complete);
         int riichiBox = equipment.activeBox();
-        var riichiDeck = equipment.deck();
+        var riichiMaterial = equipment.material();
+        var riichiBack = equipment.back();
+        var riichiPreset = equipment.preset();
+        var riichiBackPreset = equipment.backPreset();
         var session = new McrSession(UUID.randomUUID(), 1);
         var selected = equipment.stock(session);
         assertNotNull(selected);
@@ -344,7 +347,10 @@ class PhysicalSuppliesTest {
         assertTrue(top.skyeyefast.mchjong.engine.Tile.validStandard144Set(selected.tiles()));
         assertTrue(ItemStack.matches(original, complete));
         assertEquals(riichiBox, equipment.activeBox());
-        assertEquals(riichiDeck, equipment.deck(), "Inspecting MCR stock cannot change the selected Riichi appearance");
+        assertEquals(riichiMaterial, equipment.material(), "Inspecting MCR stock cannot change the selected Riichi appearance");
+        assertEquals(riichiBack, equipment.back());
+        assertEquals(riichiPreset, equipment.preset());
+        assertEquals(riichiBackPreset, equipment.backPreset());
         assertFalse(equipment.matchActive(), "MCR selection cannot reserve Riichi point-stick kits");
 
         var marked = MahjongSupplies.stockedBox(top.skyeyefast.mchjong.engine.RedFives.THREE);
@@ -378,7 +384,7 @@ class PhysicalSuppliesTest {
         for (int face = 34; face < 42; face++) flowers.add(MahjongSupplies.tile(new TileData(face, TileMaterial.BONE, false), 1));
         equipment.boxes().setItem(1, box(flowers));
         assertNull(equipment.stock(session), "Ordinary tiles in one box cannot be pooled with flowers from the other");
-        assertNotNull(equipment.deck());
+        assertEquals(0, equipment.activeBox());
         assertTrue(ItemStack.matches(original, complete));
     }
 
@@ -446,7 +452,7 @@ class PhysicalSuppliesTest {
             var incomplete = box(items);
             assertFalse(MahjongSupplies.canSupplyReds(incomplete, false, reds));
             assertEquals(suit == 0, MahjongSupplies.canSupplyReds(incomplete, true, reds));
-            var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+            var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
             equipment.boxes().setItem(0, incomplete);
             assertEquals(0, equipment.redOptions() & 1);
         }
@@ -482,7 +488,7 @@ class PhysicalSuppliesTest {
         assertNull(MahjongSupplies.deck(sanmaBox, false, top.skyeyefast.mchjong.engine.RedFives.FOUR));
         assertFalse(MahjongSupplies.canSupplyReds(sanmaBox, false, top.skyeyefast.mchjong.engine.RedFives.THREE));
         assertTrue(MahjongSupplies.canSupplyReds(sanmaBox, true, top.skyeyefast.mchjong.engine.RedFives.FOUR));
-        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
         equipment.boxes().setItem(0, sanmaBox);
         equipment.boxes().setItem(1, box(List.of(MahjongSupplies.tile(new TileData(4, TileMaterial.BONE, true), DyeColor.BLUE, 1))));
         assertFalse(equipment.canSupplyReds(false, top.skyeyefast.mchjong.engine.RedFives.THREE), "Separate boxes cannot pool red suits");
@@ -496,11 +502,11 @@ class PhysicalSuppliesTest {
         var restored = ItemStack.parseOptional(server.registryAccess(), (net.minecraft.nbt.CompoundTag) printed.save(server.registryAccess()));
         assertTrue(ItemStack.matches(printed, restored));
         assertTrue(MahjongSupplies.engrave(restored, new TileFacePreset(preset.id())).isEmpty());
-        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
         equipment.boxes().setItem(0, restored);
         var tag = new net.minecraft.nbt.CompoundTag();
         equipment.writeAppearance(tag);
-        var copy = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+        var copy = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
         copy.load(tag, server.registryAccess());
         assertEquals(preset, copy.preset());
     }
@@ -628,7 +634,7 @@ class PhysicalSuppliesTest {
     }
 
     @Test void pointDrawersPersistMultipleDenominationsPrivately(MinecraftServer server) {
-        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
         var source = new ItemStack(MahjongContent.POINT_STICK, 64);
         source.set(MahjongComponents.POINTS, 5000);
         equipment.drawer(2).setItem(0, source.copy());
@@ -637,7 +643,7 @@ class PhysicalSuppliesTest {
         equipment.drawer(2).setItem(1, small.copy());
         var saved = new net.minecraft.nbt.CompoundTag();
         equipment.save(saved, server.registryAccess());
-        var loaded = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+        var loaded = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
         loaded.load(saved, server.registryAccess());
         assertTrue(ItemStack.matches(source, loaded.drawer(2).getItem(0)));
         assertTrue(ItemStack.matches(small, loaded.drawer(2).getItem(1)));
@@ -652,7 +658,7 @@ class PhysicalSuppliesTest {
     }
 
     @Test void equipmentSnapshotsOwnTheirDrawerStacks(MinecraftServer server) {
-        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
         var source = new ItemStack(MahjongContent.POINT_STICK);
         source.set(MahjongComponents.POINTS, 1000);
         var saved = new net.minecraft.nbt.CompoundTag();
@@ -662,7 +668,7 @@ class PhysicalSuppliesTest {
         equipment.drawer(0).setItem(0, source.copy());
         assertEquals(snapshot, saved, "Later equipment changes must not mutate an earlier snapshot");
 
-        var restored = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+        var restored = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
         restored.load(saved, server.registryAccess());
         restored.drawer(0).setItem(0, source.copy());
         assertEquals(snapshot, saved, "Restored equipment must not mutate its source NBT");
@@ -723,7 +729,7 @@ class PhysicalSuppliesTest {
     }
 
     @Test void publicAppearanceKeepsPrivateEquipmentButEmptySavesActuallyClearIt(MinecraftServer server) {
-        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
         var box = MahjongSupplies.completeBox(TileMaterial.GLASS, DyeColor.BLUE);
         equipment.boxes().setItem(0, box.copy());
         equipment.installCloth(new ItemStack(MahjongContent.CLOTH_ITEM));
@@ -731,12 +737,12 @@ class PhysicalSuppliesTest {
         equipment.writeAppearance(appearance);
         equipment.load(appearance, server.registryAccess());
         assertTrue(ItemStack.matches(box, equipment.boxes().getItem(0)));
-        assertNotNull(equipment.deck());
+        assertEquals(0, equipment.activeBox());
         var empty = new net.minecraft.nbt.CompoundTag();
-        new top.skyeyefast.mchjong.world.TableEquipment(() -> {}).save(empty, server.registryAccess());
+        new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false).save(empty, server.registryAccess());
         equipment.load(empty, server.registryAccess());
         assertTrue(equipment.boxes().isEmpty());
-        assertNull(equipment.deck());
+        assertEquals(-1, equipment.activeBox());
         assertFalse(equipment.hasCloth());
     }
 
