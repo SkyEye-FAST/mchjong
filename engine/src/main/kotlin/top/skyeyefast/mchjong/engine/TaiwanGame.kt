@@ -264,14 +264,14 @@ class TaiwanGame private constructor(
         publishManual()
     }
 
-    private fun context(s: Int, method: TaiwanWinContext.Method): TaiwanWinContext {
+    private fun context(s: Int, method: TaiwanWinContext.Method, supplier: Int? = offered?.seat): TaiwanWinContext {
         val p = players[s]
         val wind = Tile.EAST + (s - opening.dealer + 4) % 4
         val openingWin = if (calls != 0 || p.ready != TaiwanWinContext.Ready.NONE) TaiwanWinContext.Opening.NONE else when {
             method == TaiwanWinContext.Method.SELF_DRAW && s == opening.dealer && draws == 0 -> TaiwanWinContext.Opening.HEAVENLY
             method == TaiwanWinContext.Method.SELF_DRAW && s != opening.dealer && p.discards == 0 -> TaiwanWinContext.Opening.EARTHLY
             method == TaiwanWinContext.Method.DISCARD && s != opening.dealer &&
-                players[opening.dealer].discards == 1 && players[checkNotNull(offered).seat].discards == 1 -> TaiwanWinContext.Opening.HUMAN
+                players[opening.dealer].discards == 1 && players[checkNotNull(supplier)].discards == 1 -> TaiwanWinContext.Opening.HUMAN
             else -> TaiwanWinContext.Opening.NONE
         }
         return TaiwanWinContext(method, wind, roundWind, wind - 26, p.flowers.toSet(),
@@ -504,20 +504,7 @@ class TaiwanGame private constructor(
             else if (method == TaiwanWinContext.Method.SELF_DRAW) drawn else checkNotNull(offered).tile
         outcome = TaiwanGameState.Outcome(winner, supplier, tile, method, flowerEvent, flowerPayer,
             if (flowers == null && supplier != null) offered?.let { TaiwanGameState.Offer(it.seat, it.tile, it.addedMeld) } else null)
-        val transfers = mutableListOf<TaiwanSettlement.Transfer>()
-        if (winner != null) {
-            val ordinaryTai = if (flowers == null) score?.tai ?: 0 else minOf(score?.rawTai ?: 0, maxOf(0, flowers.tai - minOf(flowers.award.tai, flowers.tai)))
-            val flowerTai = flowers?.let { minOf(it.award.tai, it.tai) } ?: 0
-            for (payer in 0..3) if (payer != winner) {
-                val ordinaryPays = score != null && (flowers != null || supplier == null || supplier == payer)
-                val flowerPays = flowers != null && (flowerPayer == null || flowerPayer == payer)
-                if (!ordinaryPays && !flowerPays) continue
-                val tai = (if (ordinaryPays) ordinaryTai else 0) + (if (flowerPays) flowerTai else 0)
-                val dealerTai = if (payer == opening.dealer || winner == opening.dealer) rules.payment.dealerTai + continuation * rules.payment.repeatTai else 0
-                val amount = Math.addExact(rules.payment.base, Math.multiplyExact(rules.payment.perTai, (tai.toLong() + dealerTai)))
-                transfers += TaiwanSettlement.Transfer(payer, winner, rules.payment.base, tai, dealerTai, amount)
-            }
-        }
+        val transfers = TaiwanSettlement.winPayments(rules, opening.dealer, continuation, winner, supplier, score, flowers, flowerPayer)
         val retain = winner == null || winner == opening.dealer
         settlement = TaiwanSettlement(winner, supplier, score, flowers, transfers,
             if (retain) opening.dealer else (opening.dealer + 1) % 4, if (retain) continuation + 1 else 0)
@@ -538,6 +525,15 @@ class TaiwanGame private constructor(
         if (manual) TaiwanGameState.Manual(handling.save(), stage, flowerOffset, flowerPending, flowerChanged) else null)
 
     fun view(recipient: Int): TaiwanView = view(recipient, true)
+
+    private fun winFacts(recipient: Int): TaiwanView.WinFacts? {
+        val win = outcome?.takeIf { it.winner() == recipient } ?: return null
+        val context = context(recipient, win.method(), win.supplier())
+        val origin = if (win.flowerEvent() != null && win.flowerEvent() != TaiwanHandAnalyzer.FlowerEvent.SEVEN_ON_OPPONENT_FLOWER)
+            TaiwanWinContext.DrawOrigin.FLOWER_REPLACEMENT else context.drawOrigin
+        return TaiwanView.WinFacts(win.tile(), win.method(), origin, context.lastTile, context.opening, win.flowerEvent())
+    }
+
     fun view(recipient: Int, allowActions: Boolean): TaiwanView {
         require(recipient in -1..3)
         val rolled = phase != Phase.SHUFFLE && phase != Phase.BUILD_WALL
@@ -552,7 +548,7 @@ class TaiwanGame private constructor(
                 p.flowers, p.river, p.ready) },
             offered?.let { TaiwanView.Focus(it.seat, it.tile, it.addedMeld != null) },
             if (allowActions) decisions().singleOrNull { it.seat == recipient }?.actions?.map(TaiwanGameState.Action::of).orEmpty() else emptyList(),
-            recipient in responses, if (recipient >= 0) players[recipient].passed else null, TaiwanView.Result.of(settlement),
+            recipient in responses, if (recipient >= 0) players[recipient].passed else null, TaiwanView.Result.of(settlement, winFacts(recipient)),
             if (manual) handlingView(rolled) else null)
     }
 

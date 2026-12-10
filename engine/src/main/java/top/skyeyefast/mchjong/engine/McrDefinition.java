@@ -9,6 +9,7 @@ import top.skyeyefast.mchjong.engine.stats.McrStatistics;
 final class McrDefinition implements VariantDefinition {
     @Override public MahjongVariant variant() { return MahjongVariant.MCR; }
     @Override public TableSession createSession(UUID tableId, long seed) { return new McrSession(tableId, seed); }
+    @Override public boolean supportsConvenienceHints() { return true; }
 
     @Override public Gson tableJson(Gson standard) { return McrCodec.tableJson(); }
     @Override public JsonObject saveTable(TableSession session, Gson json) {

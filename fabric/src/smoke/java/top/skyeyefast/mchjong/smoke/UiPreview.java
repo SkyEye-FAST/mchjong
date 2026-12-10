@@ -33,10 +33,14 @@ import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import top.skyeyefast.mchjong.client.CalculatorScreen;
 import top.skyeyefast.mchjong.client.RiichiAudio;
-import top.skyeyefast.mchjong.client.RoomVariantList;
+import top.skyeyefast.mchjong.client.ScrollingButtonList;
 import top.skyeyefast.mchjong.client.TableResults;
 import top.skyeyefast.mchjong.client.TableScreens;
+import top.skyeyefast.mchjong.engine.CalculatorInput;
+import top.skyeyefast.mchjong.engine.HandCalculators;
+import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.RiichiSession;
 import top.skyeyefast.mchjong.engine.RiichiView;
 import top.skyeyefast.mchjong.engine.TableRoomView;
@@ -477,14 +481,46 @@ public final class UiPreview implements ClientModInitializer {
             client.screen.onClose();
             submit(client, UiPreview::openDrawer);
         }));
+        captures.add(new ScreenCapture("calculator-waits", "CalculatorScreen", () -> {
+            client.setScreen(null);
+            CalculatorScreen.open(null, calculatorHand(room(client).variant(), false));
+        }));
+        captures.add(new ScreenCapture("calculator-score", "CalculatorScreen", () -> {
+            client.setScreen(null);
+            CalculatorScreen.open(null, calculatorHand(room(client).variant(), true));
+        }));
+        captures.add(new ScreenCapture("calculator-details", "Details", () -> requirePress(client, "calculator.mchjong.details")));
+        captures.add(new ScreenCapture("calculator-standings", "CalculatorStandingsScreen", () -> {
+            client.setScreen(null);
+            var variant = room(client).variant();
+            // East trails two players, one of them by more than any Sichuan hand can make up on a third player's discard.
+            var points = variant == MahjongVariant.RIICHI ? List.of(18_000L, 35_300L, 24_000L, 22_700L) : List.of(-12L, 30L, 4L, -22L);
+            CalculatorScreen.open(null, calculatorHand(variant, true), null, () -> points);
+            requirePress(client, "calculator.mchjong.standings");
+        }));
         return captures;
+    }
+
+    /** A pure-characters hand waiting on the one and four of characters, which every variant scores. */
+    private static CalculatorInput calculatorHand(MahjongVariant variant, boolean won) {
+        var calculator = HandCalculators.get(variant).orElseThrow();
+        var rules = calculator.presets().getFirst().rules();
+        var setup = calculator.setup(rules);
+        var tiles = new ArrayList<>(List.of(0, 4, 8, 12, 17, 20, 24, 28, 32, 5, 9, 18, 19));
+        if (setup.handSize() == 16) tiles.addAll(List.of(40, 44, 48));
+        var situation = new java.util.HashMap<String, String>();
+        situation.put("method", "self_draw");
+        situation.put("void_suit", "bamboo");
+        return new CalculatorInput(variant, rules, tiles, List.of(), won ? 13 : null,
+            setup.maxDoraIndicators() > 0 ? List.of(36) : List.of(), List.of(),
+            setup.flowersAsTiles() ? List.of(136, 141) : List.of(), List.of(), situation, List.of());
     }
 
     private void selectLobbyVariant(Minecraft client) {
         String key = "variant.mchjong." + variant;
         if (!present(client, key)) {
             for (var child : client.screen.children()) {
-                if (child instanceof RoomVariantList variants) {
+                if (child instanceof ScrollingButtonList variants) {
                     for (int i = 0; i < variants.children().size() && !present(client, key); i++)
                         variants.mouseScrolled(variants.getX() + 1, variants.getY() + 1, 0, -1);
                     break;

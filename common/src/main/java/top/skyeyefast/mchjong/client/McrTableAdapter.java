@@ -77,11 +77,9 @@ final class McrTableAdapter {
         var deltas = new ArrayList<>(game.result().deltas());
         if (game.result() instanceof McrSettlement.Win w) {
             transfers.addAll(TableResultState.singleWinnerTransfers(w.winner(), w.deltas()));
-            var rows = w.score().fans().stream().map(f -> new Row(Component.translatable("mcr.mchjong.fan." + (f.mixedKongPair() ? "mixed_kong_pair" : f.id().toLowerCase(Locale.ROOT)))
-                .append(" ×" + f.count()), Component.literal(Integer.toString(f.points())), null)).toList();
             wins.add(new Win(w.winner(), w.tile(), w.fromSeat() < 0 ? Component.translatable("mcr.mchjong.action.self_drawn")
                 : Component.translatable("ui.mchjong.ron_from", seats.get(w.fromSeat()).name()),
-                Component.translatable("mcr.mchjong.total_fan", w.score().totalFan()), rows, Component.empty(), null, List.of(), List.of()));
+                total(w.score()), rows(w.score()), Component.empty(), null, List.of(), List.of()));
         }
         var handPenalties = game.penalties().stream().filter(p -> p.handNumber() == game.handNumber()).toList();
         for (var penalty : handPenalties) for (int seat = 0; seat < deltas.size(); seat++) {
@@ -94,6 +92,14 @@ final class McrTableAdapter {
         return new TableResultState(Component.translatable(wins.isEmpty() ? "mcr.mchjong.draw_result" : "mcr.mchjong.results"),
             viewer, seats, wins, List.of(), deltas, ranks(seats), List.of(), List.of(), penalties, transfers, game.dealer(), 0, true);
     }
+
+    static List<Row> rows(McrHandScore score) {
+        return score.fans().stream().map(f -> new Row(Component.translatable("mcr.mchjong.fan." + (f.mixedKongPair() ? "mixed_kong_pair" : f.id().toLowerCase(Locale.ROOT)))
+            .append(" ×" + f.count()), Component.literal(Integer.toString(f.points())), null)).toList();
+    }
+
+    static Component total(McrHandScore score) { return total(score.totalFan()); }
+    static Component total(int fan) { return Component.translatable("mcr.mchjong.total_fan", fan); }
 
     static List<String> between(McrView before, McrView after) {
         if (before == null || after == null || after.revision() <= before.revision()

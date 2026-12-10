@@ -19,6 +19,7 @@ public final class GenerateData {
         GenerateData output = new GenerateData(Path.of(args[0]));
         SurvivalRecipes.generate(output);
         FurnitureData.generate(output);
+        AdvancementData.generate(output);
     }
 
     void write(String relative, Object value) throws IOException {

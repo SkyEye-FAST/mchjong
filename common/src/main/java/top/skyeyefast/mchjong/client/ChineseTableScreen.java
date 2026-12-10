@@ -45,6 +45,11 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
         if (index >= 0) send(current, index);
     });
     private final TableAutomation automation = new TableAutomation(this, this::automationOptions, this::rebuild);
+    private final WaitHints hints = new WaitHints();
+    private final top.skyeyefast.mchjong.engine.TenpaiHints tenpai = new top.skyeyefast.mchjong.engine.TenpaiHints();
+    private final TableCalculatorButton calculator = new TableCalculatorButton(input -> CalculatorScreen.open(this, input,
+        () -> { var current = controls(); return current == null ? null : importHand(game(current)); },
+        () -> importPoints(controls())));
 
     private List<TableAutomation.Toggle> automationOptions() {
         var current = controls();
@@ -139,6 +144,7 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
 
     private void rebuild() {
         int automationFocus = automation.focusedIndex(getFocused());
+        boolean hintFocus = getFocused() == hints, calculatorFocus = getFocused() == calculator;
         clearWidgets();
         turnClock = null;
         decisionControls.clear();
@@ -190,6 +196,82 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             button.active = !pending && !controls.paused(); addRenderableWidget(button);
             decisionControls.add(button);
         }
+        addRenderableWidget(hints);
+        addRenderableWidget(calculator);
+        if (hintFocus && hints.visible) setFocused(hints);
+        if (calculatorFocus && calculator.visible) setFocused(calculator);
+    }
+
+    /** The variant's own view of the game, which the hints and the calculator read. */
+    private static Object game(ChineseTableControls controls) {
+        return switch (controls) {
+            case McrTableControls c -> c.view().game();
+            case SichuanTableControls c -> c.view().game();
+            case TaiwanTableControls c -> c.view().game();
+            case HongKongTableControls c -> c.view().game();
+            case ZungJungTableControls c -> c.view().game();
+            default -> null;
+        };
+    }
+
+    private static top.skyeyefast.mchjong.engine.CalculatorInput importHand(Object game) {
+        return switch (game) {
+            case top.skyeyefast.mchjong.engine.McrView view -> top.skyeyefast.mchjong.engine.CalculatorImports.fromHand(view);
+            case top.skyeyefast.mchjong.engine.SichuanView view -> top.skyeyefast.mchjong.engine.CalculatorImports.fromHand(view);
+            case top.skyeyefast.mchjong.engine.TaiwanView view -> top.skyeyefast.mchjong.engine.CalculatorImports.fromHand(view);
+            case top.skyeyefast.mchjong.engine.HongKongView view -> top.skyeyefast.mchjong.engine.CalculatorImports.fromHand(view);
+            case top.skyeyefast.mchjong.engine.ZungJungView view -> top.skyeyefast.mchjong.engine.CalculatorImports.fromHand(view);
+            case null, default -> null;
+        };
+    }
+
+    /** Every seat's points in wind order; Taiwanese match totals come from the session view, not the game view. */
+    private static List<Long> importPoints(ChineseTableControls controls) {
+        return switch (controls) {
+            case McrTableControls c -> top.skyeyefast.mchjong.engine.CalculatorImports.points(c.view().game());
+            case SichuanTableControls c -> top.skyeyefast.mchjong.engine.CalculatorImports.points(c.view().game());
+            case TaiwanTableControls c -> top.skyeyefast.mchjong.engine.CalculatorImports.points(c.view());
+            case HongKongTableControls c -> top.skyeyefast.mchjong.engine.CalculatorImports.points(c.view().game());
+            case ZungJungTableControls c -> top.skyeyefast.mchjong.engine.CalculatorImports.points(c.view().game());
+            case null, default -> null;
+        };
+    }
+
+    private java.util.List<top.skyeyefast.mchjong.engine.TenpaiHints.Wait> waits(ChineseTableControls controls) {
+        return switch (controls) {
+            case McrTableControls c -> tenpai.waits(c.view().game());
+            case SichuanTableControls c -> tenpai.waits(c.view().game());
+            case TaiwanTableControls c -> tenpai.waits(c.view().game());
+            case HongKongTableControls c -> tenpai.waits(c.view().game());
+            case ZungJungTableControls c -> tenpai.waits(c.view().game());
+            default -> java.util.List.of();
+        };
+    }
+
+    /** Places the wait display above the viewer's hand, clear of the controls beside it, as at Riichi mahjong tables. */
+    private void updateHints(ChineseTableControls controls) {
+        var room = table().clientRoom();
+        float s = contentScale();
+        int layoutWidth = uiWidth(), layoutHeight = uiHeight();
+        int buttonTop = immersive() ? layoutHeight - Math.round(16 * s) : actionTop - Math.round(22 * s);
+        // The calculator takes the outer end of the hint row; the wait display's button stands to its left.
+        calculator.update(room, controls.ended() ? null : game(controls), ChineseTableScreen::importHand,
+            layoutWidth - Math.round(10 * s), buttonTop + Math.round(16 * s), s);
+        if (room == null || !room.convenienceHints() || room.exitVote() != null || pending || controls.ended()) {
+            hints.clear();
+            return;
+        }
+        var handBounds = privateHandBounds();
+        int hintBottom = handBounds == null ? layoutHeight - 52 : handBounds.top();
+        int hintCenter = hand != null ? hand.centerX() : handBounds != null ? handBounds.left() + handBounds.width() / 2 : layoutWidth / 2;
+        int halfWidth = Math.min(hintCenter - 8, layoutWidth - 8 - hintCenter);
+        for (var child : children()) if (child instanceof AbstractWidget widget && widget != hints && widget != dice
+            && widget.visible && widget.getY() < hintBottom && widget.getBottom() > hintBottom - Math.round(57 * s)) {
+            if (widget.getX() > hintCenter) halfWidth = Math.min(halfWidth, widget.getX() - hintCenter - 4);
+            else if (widget.getRight() < hintCenter) halfWidth = Math.min(halfWidth, hintCenter - widget.getRight() - 4);
+        }
+        hints.update(waits(controls), layoutWidth, buttonTop, hintCenter - halfWidth, hintCenter + halfWidth, hintBottom, 38, s);
+        if (calculator.visible) hints.setX(calculator.getX() - Math.round(4 * s) - hints.getWidth());
     }
     private void send(ChineseTableControls snapshot, int index) {
         var current = controls();
@@ -346,8 +428,9 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
                 TableAnimation.of(table()).render(g, board, hand, TableHand.LIVE_IMMERSIVE_BOTTOM, Util.getMillis(),
                     deck.preset(), deck.material(), deck.back(), deck.backPreset(), tile -> TileMesh.artwork(deck.tile(tile)));
             }
+            updateHints(controls);
             if (table().clientRoom().exitVote() == null || immersive()) {
-                var occupied = TableHud.exclusions(this, privateHandBounds(), null, board);
+                var occupied = TableHud.exclusions(this, privateHandBounds(), hints.popupBounds(), board);
                 renderSeats(g, controls, mx, my, occupied);
                 controls.renderStatus(g, font, uiWidth(), uiHeight(), immersive(), occupied, table().clientRoom(), this::tileLabel);
             }
@@ -374,6 +457,7 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
                     tileWidth, false, false, false, false, Math.max(2, Math.round(tileWidth / 12f)),
                     deck.preset(), deck.material(), deck.back(), deck.backPreset(), tile -> TileMesh.artwork(deck.tile(tile)), dimensions);
             }
+            hints.renderPopup(g, font, state().deck().preset());
             dice.renderTooltip(g, mx, my);
             g.pose().popMatrix();
         } finally { transform.end(g); }

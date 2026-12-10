@@ -100,6 +100,7 @@ public final class ZungJungSession extends TableSession {
             archiveQueue.removeIf(match -> match.id().equals(replay.id()));
             archiveQueue.add(replay);
             if (complete) lifecycle = Lifecycle.FINISHED;
+            AdvancementFacts.settled(this, replay, game);
         }
         changed(false);
         return true;

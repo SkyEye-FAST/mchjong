@@ -51,6 +51,11 @@ final class RiichiResultsScreen extends TableResultsScreen {
             view.phase() == RiichiView.Phase.MATCH_END);
     }
 
+    @Override protected List<top.skyeyefast.mchjong.engine.CalculatorInput> calculatorInputs() {
+        var view = view();
+        return view == null ? List.of() : top.skyeyefast.mchjong.engine.CalculatorImports.fromLive(view);
+    }
+
     @Override protected ResultReadout createReadout(Presentation p, long now) {
         var readout = RiichiAudio.result(tablePos(), resultView);
         return readout != null ? readout : super.createReadout(p, now);

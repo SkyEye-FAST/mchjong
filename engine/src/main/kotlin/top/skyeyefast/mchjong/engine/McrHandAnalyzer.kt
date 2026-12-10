@@ -155,6 +155,14 @@ object McrHandAnalyzer {
             }))
     }
 
+    /** Structural shanten and improving kinds (excluding 5th copies owned in hand/melds). */
+    @JvmSynthetic
+    internal fun progress(concealed: List<Int>, melds: List<Meld>, owner: Int): Pair<Int, Set<Int>> {
+        val analysis = McrMahjong.analyze(hand(concealed, melds, owner))
+        val effective = analysis.effectiveTiles.filter { it.remainingCopies > 0 }.mapTo(sortedSetOf()) { kind(it.tile) }
+        return analysis.shanten to effective
+    }
+
     /** Structural waits as engine kinds; excludes fifth copies already owned in hand/melds. */
     @JvmStatic
     fun waits(concealed: List<Int>, melds: List<Meld>, owner: Int): Set<Int> {

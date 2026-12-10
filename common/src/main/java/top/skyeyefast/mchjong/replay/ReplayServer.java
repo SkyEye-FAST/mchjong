@@ -25,6 +25,7 @@ import top.skyeyefast.mchjong.engine.TableSession;
 import top.skyeyefast.mchjong.network.ChunkedPayload;
 import top.skyeyefast.mchjong.network.PayloadPackets;
 import top.skyeyefast.mchjong.network.RequestLimiter;
+import top.skyeyefast.mchjong.advancement.MahjongAdvancements;
 import top.skyeyefast.mchjong.stats.StatisticsServer;
 import top.skyeyefast.mchjong.world.WorldSettings;
 
@@ -171,6 +172,7 @@ public final class ReplayServer {
                 if (target == null || target.connection == null || !target.connection.isAcceptingMessages()) return;
                 if (!WorldSettings.of(server).policy().replaysEnabled() || seatedInMatch(target)) return;
                 for (var chunk : chunks) target.connection.send(PayloadPackets.clientbound(chunk));
+                if (kind == ChunkedPayload.Kind.REPLAY_MATCH) MahjongAdvancements.supply(target, "basics/review_replay");
             });
         } catch (IOException | RuntimeException failure) {
             LoggerFactory.getLogger("mchjong").warn("Cannot {} replay {} for {}", remove ? "delete" : "read", match, playerId, failure);

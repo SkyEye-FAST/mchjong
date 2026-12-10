@@ -24,6 +24,7 @@ import top.skyeyefast.mchjong.item.TileMaterial;
 import top.skyeyefast.mchjong.client.ClientBotAdvice;
 import top.skyeyefast.mchjong.network.BotAdviceNetworking;
 import top.skyeyefast.mchjong.network.BotAdviceReply;
+import top.skyeyefast.mchjong.network.CalculatorOpenPayload;
 import top.skyeyefast.mchjong.network.BotAdviceRequest;
 import top.skyeyefast.mchjong.network.RiichiActionPayload;
 import top.skyeyefast.mchjong.network.RiichiControlPayload;
@@ -86,6 +87,10 @@ public final class MchjongNeoForge {
         DeferredRegister<net.minecraft.core.component.DataComponentType<?>> components = DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, MahjongContent.MOD_ID);
         top.skyeyefast.mchjong.item.MahjongComponents.TYPES.forEach((name, type) -> components.register(name, () -> type));
         components.register(bus);
+        var triggers = DeferredRegister.create(Registries.TRIGGER_TYPE, MahjongContent.MOD_ID);
+        top.skyeyefast.mchjong.advancement.MahjongAdvancements.register((name, trigger) ->
+            triggers.register(name, () -> trigger));
+        triggers.register(bus);
         DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> recipes = DeferredRegister.create(Registries.RECIPE_SERIALIZER, MahjongContent.MOD_ID);
         top.skyeyefast.mchjong.recipe.MahjongRecipes.SERIALIZERS.forEach((name, serializer) -> recipes.register(name, () -> serializer));
         recipes.register(bus);
@@ -115,6 +120,7 @@ public final class MchjongNeoForge {
         items.register("red_dora_dye", () -> MahjongContent.RED_DORA_DYE);
         items.register("undo_dye", () -> MahjongContent.UNDO_DYE);
         items.register("creative_mahjong_dye", () -> MahjongContent.CREATIVE_MAHJONG_DYE);
+        items.register("mahjong_calculator", () -> MahjongContent.CALCULATOR);
         items.register("mahjong_stool", () -> MahjongContent.STOOL_ITEM);
         items.register(bus);
         DeferredRegister<net.minecraft.world.inventory.MenuType<?>> menus = DeferredRegister.create(Registries.MENU, MahjongContent.MOD_ID);
@@ -145,10 +151,12 @@ public final class MchjongNeoForge {
     }
 
     private void payloads(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("23");
+        var registrar = event.registrar("24");
         registrar.playToServer(BotAdviceRequest.TYPE, BotAdviceRequest.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) BotAdviceNetworking.receive(player, payload);
         });
+        registrar.playToClient(CalculatorOpenPayload.TYPE, CalculatorOpenPayload.CODEC,
+            (payload, context) -> top.skyeyefast.mchjong.client.CalculatorScreen.open(payload.context()));
         registrar.playToClient(BotAdviceReply.TYPE, BotAdviceReply.CODEC,
             (payload, context) -> ClientBotAdvice.receive(payload));
         registrar.playToClient(VariantListPayload.TYPE, VariantListPayload.CODEC,

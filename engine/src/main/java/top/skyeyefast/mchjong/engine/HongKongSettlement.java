@@ -27,13 +27,17 @@ public record HongKongSettlement(Win win) {
 
     public List<Integer> deltas() {
         if (draw()) return List.of(0, 0, 0, 0);
-        var amounts = HongKongScoring.scoreAmounts(win.score().faan());
-        int total = win.context().method() == HongKongWinContext.Method.DISCARD ? amounts.getDiscard() : 3 * amounts.getSelfDrawEach();
+        return winDeltas(win.winner(), win.responsibleSeat(), win.context().method(), win.score().faan());
+    }
+
+    static List<Integer> winDeltas(int winner, int responsibleSeat, HongKongWinContext.Method method, int faan) {
+        var amounts = HongKongScoring.scoreAmounts(faan);
+        int total = method == HongKongWinContext.Method.DISCARD ? amounts.getDiscard() : 3 * amounts.getSelfDrawEach();
         var deltas = new Integer[4];
         for (int seat = 0; seat < 4; seat++) {
-            if (seat == win.winner()) deltas[seat] = total;
-            else if (win.responsibleSeat() < 0) deltas[seat] = -amounts.getSelfDrawEach();
-            else deltas[seat] = seat == win.responsibleSeat() ? -total : 0;
+            if (seat == winner) deltas[seat] = total;
+            else if (responsibleSeat < 0) deltas[seat] = -amounts.getSelfDrawEach();
+            else deltas[seat] = seat == responsibleSeat ? -total : 0;
         }
         return List.of(deltas);
     }
