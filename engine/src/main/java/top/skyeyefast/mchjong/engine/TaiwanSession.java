@@ -144,7 +144,8 @@ public final class TaiwanSession extends TableSession {
         return List.of(totals[0],totals[1],totals[2],totals[3]);
     }
     @Override public int paymentBalance(int seat) {
-        return game == null ? startingPaymentBalance() : Math.toIntExact(startingPaymentBalance() + scores().get(seat));
+        if (game == null) return startingPaymentBalance();
+        return (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, startingPaymentBalance() + scores().get(seat)));
     }
     private void updateEnd() { if (matchEnded()) lifecycle = Lifecycle.FINISHED; }
     @Override public boolean act(UUID actor, UUID table, UUID incarnation, long token, int index) {

@@ -54,8 +54,7 @@ public abstract class TableSession {
     protected transient TableDebugSettings debug = new TableDebugSettings();
     boolean debugTainted;
     transient AdvancementFacts.Observer advancementObserver;
-    // Pending events are transient; a server stop during the presentation drops them.
-    private final transient List<AdvancementFacts.Event> pendingAdvancements = new ArrayList<>();
+    final List<AdvancementFacts.Event> pendingAdvancements = new ArrayList<>();
     private long roomTicks;
     private long lastPacedActionTick;
     // Room-local exclusions survive variant changes, but end with the last human or a closed room, not a save.
@@ -63,7 +62,7 @@ public abstract class TableSession {
     protected transient WorldPolicy worldPolicy = WorldPolicy.DEFAULT;
     transient UUID incarnation = UUID.randomUUID();
     private transient boolean quickDeal;
-    private transient int dealWaitTicks;
+    int dealWaitTicks;
 
     protected TableSession(UUID tableId, MahjongVariant variant, int capacity, long seed) {
         this.tableId = Objects.requireNonNull(tableId);
@@ -123,6 +122,13 @@ public abstract class TableSession {
     private void checkDebugTaint() {
         if (!debugTainted && (debug.autoplay || debug.unattended || debug.seed != null
             || !debug.clock || debug.paceMillis != 0 || debug.resultDelayMillis != 0)) {
+            taintDebug();
+        }
+    }
+
+    void taintDebug() {
+        pendingAdvancements.clear();
+        if (!debugTainted) {
             debugTainted = true;
             changed(false);
         }
@@ -134,7 +140,7 @@ public abstract class TableSession {
     /** Starts a fully equipped empty room using the ordinary wind lottery and start checks. */
     public final boolean startBotMatch() {
         if (!canStartBotMatch()) return false;
-        debugTainted = true;
+        taintDebug();
         for (int seat = 0; seat < capacity; seat++) setBot(seat, BotDifficulty.EASY);
         beginSeating();
         if (manual) {
@@ -181,7 +187,7 @@ public abstract class TableSession {
         seating.positioned(capacity);
         rosterChanged();
         if (!allReady()) throw new IllegalStateException("Seated participants cannot start the prepared room");
-        debugTainted = true;
+        taintDebug();
         startMatch();
         return true;
     }
@@ -479,6 +485,7 @@ public abstract class TableSession {
     public final int diceCount() { return VariantDefinitions.get(variant).diceCount(); }
     public int startingPaymentBalance() { return 500; }
     public boolean requiresPaymentReserve() { return true; }
+    /** Returns the seat's current payment balance, saturated at the {@code int} bounds. */
     public abstract int paymentBalance(int seat);
     public int paymentDeposits() { return 0; }
     public Map<UUID, Integer> pendingExperience() { return Map.of(); }
@@ -505,8 +512,12 @@ public abstract class TableSession {
         if (settlement.save() != null) releasePendingAdvancements();
     }
 
-    private void releasePendingAdvancements() {
+    void releasePendingAdvancements() {
         if (pendingAdvancements.isEmpty()) return;
+        if (!AdvancementFacts.eligible(this)) {
+            if (debugTainted) pendingAdvancements.clear();
+            return;
+        }
         var current = settlement.save();
         if (current != null && current.stage() == SettlementTiming.Stage.PRESENTATION) return;
         boolean releaseMatch = current == null || current.stage() == SettlementTiming.Stage.STANDINGS;
@@ -839,11 +850,12 @@ public abstract class TableSession {
         resetReadiness();
         seating = new RoomSeating();
         lifecycle = Lifecycle.LOBBY;
-        debugTainted = false;
         seed = randomSeed();
         dealWaitTicks = 0;
         settlement.clear();
         releasePendingAdvancements();
+        pendingAdvancements.clear();
+        debugTainted = false;
         clearMatch();
         rosterChanged();
         renewIncarnation();

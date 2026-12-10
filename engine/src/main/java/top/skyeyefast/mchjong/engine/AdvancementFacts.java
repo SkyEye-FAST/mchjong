@@ -12,7 +12,11 @@ public final class AdvancementFacts {
     public enum Stage { START, HAND, MATCH }
 
     public record Event(Stage stage, UUID player, List<String> facts, boolean won, boolean first) {
-        public Event { facts = List.copyOf(facts); }
+        public Event {
+            Objects.requireNonNull(stage);
+            Objects.requireNonNull(player);
+            facts = List.copyOf(facts);
+        }
     }
 
     record Observer(Consumer<Event> events, Consumer<RuntimeException> failures) {}
@@ -22,9 +26,10 @@ public final class AdvancementFacts {
     /** Delivers facts to {@code events}; a failure to extract or deliver them goes to {@code failures} instead. */
     public static void observe(TableSession session, Consumer<Event> events, Consumer<RuntimeException> failures) {
         session.advancementObserver = new Observer(Objects.requireNonNull(events), Objects.requireNonNull(failures));
+        session.releasePendingAdvancements();
     }
 
-    private static boolean eligible(TableSession session) {
+    static boolean eligible(TableSession session) {
         return session.advancementObserver != null && !session.debugTainted
             && (!(session instanceof RiichiSession riichi)
                 || !riichi.openHands() && riichi.playerHandVisibility() == PlayerHandVisibility.SELF);

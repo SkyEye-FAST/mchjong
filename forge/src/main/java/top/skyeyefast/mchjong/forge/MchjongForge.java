@@ -57,6 +57,7 @@ public final class MchjongForge {
             if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
                 VariantListPayload.send(player);
                 top.skyeyefast.mchjong.config.ServerPresets.send(player);
+                top.skyeyefast.mchjong.advancement.MahjongAdvancements.playerLoggedIn(player);
             }
         });
         MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) -> {

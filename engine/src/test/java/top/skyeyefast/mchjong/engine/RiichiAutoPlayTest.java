@@ -176,6 +176,7 @@ class RiichiAutoPlayTest {
     @Test void preferencesAreSeatPrivateAndDoNotResetClocksOrInvalidateOtherResponders() {
         RiichiGame game = GameLifecycleTest.started(RiichiPreset.TENHOU_4, 51);
         game.newDecision(RiichiGame.Phase.REACTION);
+        game.session.dealWaitTicks = 0;
         game.options.set(1, List.of(new RiichiAction(PASS), new RiichiAction(PON, List.of(1, 2))));
         game.options.set(2, List.of(new RiichiAction(PASS)));
         game.options.set(3, List.of(new RiichiAction(PASS)));

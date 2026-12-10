@@ -76,6 +76,7 @@ public class Mchjong implements ModInitializer {
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             VariantListPayload.send(handler.player);
             top.skyeyefast.mchjong.config.ServerPresets.send(handler.player);
+            top.skyeyefast.mchjong.advancement.MahjongAdvancements.playerLoggedIn(handler.player);
             if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("patchouli"))
                 top.skyeyefast.mchjong.compat.patchouli.ManualGift.give(handler.player);
         });

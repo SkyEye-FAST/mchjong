@@ -1,5 +1,6 @@
 package top.skyeyefast.mchjong.compat.create;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
@@ -9,10 +10,10 @@ import com.simibubi.create.api.behaviour.display.DisplaySource;
 import com.simibubi.create.api.registry.CreateRegistries;
 import com.simibubi.create.content.redstone.displayLink.DisplayLinkContext;
 import com.simibubi.create.content.redstone.displayLink.source.NumericSingleLineDisplaySource;
-import com.simibubi.create.content.redstone.displayLink.source.ValueListDisplaySource;
 import com.simibubi.create.content.redstone.displayLink.target.DisplayTargetStats;
-import com.simibubi.create.foundation.gui.ModularGuiLineBuilder;
-import net.createmod.catnip.data.IntAttached;
+import com.simibubi.create.content.trains.display.FlapDisplayBlockEntity;
+import com.simibubi.create.content.trains.display.FlapDisplayLayout;
+import com.simibubi.create.content.trains.display.FlapDisplaySection;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -69,10 +70,6 @@ public final class CreateDisplaySources {
         return Language.getInstance().has(name) ? Component.translatable(name) : Component.literal(name);
     }
 
-    private static int clampInt(long value) {
-        return (int) Math.clamp(value, Integer.MIN_VALUE, Integer.MAX_VALUE);
-    }
-
     private static IntStream sortedSeats(List<Long> values, int count, int limit) {
         return IntStream.range(0, count).boxed()
             .sorted(Comparator.comparingLong((Integer seat) -> values.get(seat)).reversed()
@@ -81,36 +78,80 @@ public final class CreateDisplaySources {
             .mapToInt(Integer::intValue);
     }
 
-    /** Create sizes the flap value column from the largest value's digits; a shown sign needs one digit more. */
-    private static int flapWidth(int value, boolean plusSign) {
-        long digits = Math.abs((long) value);
-        return (int) Math.min(Integer.MAX_VALUE, value < 0 || plusSign && value > 0 ? digits * 10 : digits);
+    private record LongEntry(long value, MutableComponent label) {}
+
+    private abstract static class LongListDisplaySource extends DisplaySource {
+        private static final int ENTRIES_PER_PAGE = 8;
+
+        @Override public int getPassiveRefreshTicks() { return REFRESH_TICKS; }
+
+        protected abstract Stream<LongEntry> provideEntries(DisplayLinkContext context, int maxRows);
+
+        protected abstract String formatValue(long value);
+
+        private List<MutableComponent> createComponents(LongEntry entry) {
+            return Arrays.asList(entry.label().append(WHITESPACE),
+                Component.literal(formatValue(entry.value())).append(WHITESPACE));
+        }
+
+        @Override public List<MutableComponent> provideText(DisplayLinkContext context, DisplayTargetStats stats) {
+            boolean isLectern = context.getTargetBlockEntity() instanceof LecternBlockEntity;
+            List<MutableComponent> lines = provideEntries(context, stats.maxRows() * (isLectern ? ENTRIES_PER_PAGE : 1))
+                .map(entry -> {
+                    var parts = createComponents(entry);
+                    return parts.get(0).append(parts.get(1));
+                })
+                .toList();
+            if (!isLectern) return lines;
+            var pages = new ArrayList<MutableComponent>();
+            MutableComponent page = null;
+            for (int i = 0; i < lines.size(); i++) {
+                if (page == null) page = lines.get(i);
+                else page.append(Component.literal("\n")).append(lines.get(i));
+                if ((i + 1) % ENTRIES_PER_PAGE == 0) {
+                    pages.add(page);
+                    page = null;
+                }
+            }
+            if (page != null) pages.add(page);
+            return pages;
+        }
+
+        @Override public List<List<MutableComponent>> provideFlapDisplayText(DisplayLinkContext context, DisplayTargetStats stats) {
+            MutableInt maxDigits = new MutableInt(4);
+            context.flapDisplayContext = maxDigits;
+            return provideEntries(context, stats.maxRows()).map(entry -> {
+                var parts = createComponents(entry);
+                maxDigits.setValue(Math.max(maxDigits.intValue(), formatValue(entry.value()).length()));
+                return parts;
+            }).toList();
+        }
+
+        @Override public void loadFlapDisplayLayout(DisplayLinkContext context, FlapDisplayBlockEntity display, FlapDisplayLayout layout) {
+            int digits = context.flapDisplayContext instanceof MutableInt width ? Math.max(4, width.intValue()) : 4;
+            String layoutKey = "LongValueList_" + digits;
+            if (layout.isLayout(layoutKey)) return;
+            int maxCharCount = display.getMaxCharCount(1);
+            int numberSize = Math.min(maxCharCount, Math.max(3, digits));
+            int nameSize = Math.max(maxCharCount - numberSize, 0);
+            FlapDisplaySection name = new FlapDisplaySection(FlapDisplaySection.MONOSPACE * nameSize, "alphabet", false, true);
+            FlapDisplaySection value = new FlapDisplaySection(FlapDisplaySection.MONOSPACE * numberSize, "number", false, false).rightAligned();
+            layout.configure(layoutKey, Arrays.asList(name, value));
+        }
     }
 
-    public static final class MatchPointsSource extends ValueListDisplaySource {
-        @Override public int getPassiveRefreshTicks() { return REFRESH_TICKS; }
-        @Override protected boolean valueFirst() { return false; }
-        @Override protected boolean shortenNumbers(DisplayLinkContext context) { return false; }
-        @Override public void initConfigurationWidgets(DisplayLinkContext context, ModularGuiLineBuilder builder, boolean isFirstLine) {}
-
-        @Override protected Stream<IntAttached<MutableComponent>> provideEntries(DisplayLinkContext context, int maxRows) {
+    public static final class MatchPointsSource extends LongListDisplaySource {
+        @Override protected Stream<LongEntry> provideEntries(DisplayLinkContext context, int maxRows) {
             MonitorReading reading = reading(context);
             if (!hasMatch(reading)) return Stream.empty();
             List<Long> points = reading.signals().points();
             List<String> names = reading.names();
             int count = Math.min(points.size(), names.size());
             return sortedSeats(points, count, maxRows)
-                .mapToObj(seat -> IntAttached.with(clampInt(points.get(seat)), participantName(names.get(seat))));
+                .mapToObj(seat -> new LongEntry(points.get(seat), participantName(names.get(seat))));
         }
 
-        @Override public List<List<MutableComponent>> provideFlapDisplayText(DisplayLinkContext context, DisplayTargetStats stats) {
-            MutableInt max = new MutableInt(0);
-            context.flapDisplayContext = max;
-            return provideEntries(context, stats.maxRows()).map(entry -> {
-                max.setValue(Math.max(max.intValue(), flapWidth(entry.getFirst(), false)));
-                return createComponentsFromEntry(context, entry);
-            }).toList();
-        }
+        @Override protected String formatValue(long value) { return Long.toString(value); }
     }
 
     public static final class MatchRoundSource extends DisplaySource {
@@ -136,37 +177,19 @@ public final class CreateDisplaySources {
         }
     }
 
-    public static final class LastHandSource extends ValueListDisplaySource {
-        @Override public int getPassiveRefreshTicks() { return REFRESH_TICKS; }
-        @Override protected boolean valueFirst() { return false; }
-        @Override protected boolean shortenNumbers(DisplayLinkContext context) { return false; }
-        @Override public void initConfigurationWidgets(DisplayLinkContext context, ModularGuiLineBuilder builder, boolean isFirstLine) {}
-
-        @Override protected Stream<IntAttached<MutableComponent>> provideEntries(DisplayLinkContext context, int maxRows) {
+    public static final class LastHandSource extends LongListDisplaySource {
+        @Override protected Stream<LongEntry> provideEntries(DisplayLinkContext context, int maxRows) {
             MonitorReading reading = reading(context);
             if (!hasMatch(reading) || reading.lastHandChanges().isEmpty()) return Stream.empty();
             List<Long> changes = reading.lastHandChanges();
             List<String> names = reading.names();
             int count = Math.min(changes.size(), names.size());
             return sortedSeats(changes, count, maxRows)
-                .mapToObj(seat -> IntAttached.with(clampInt(changes.get(seat)), participantName(names.get(seat))));
+                .mapToObj(seat -> new LongEntry(changes.get(seat), participantName(names.get(seat))));
         }
 
-        @Override protected List<MutableComponent> createComponentsFromEntry(DisplayLinkContext context, IntAttached<MutableComponent> entry) {
-            int change = entry.getFirst();
-            MutableComponent name = entry.getSecond().append(WHITESPACE);
-            String formatted = change > 0 ? "+" + change : String.valueOf(change);
-            MutableComponent value = Component.literal(formatted).append(WHITESPACE);
-            return Arrays.asList(name, value);
-        }
-
-        @Override public List<List<MutableComponent>> provideFlapDisplayText(DisplayLinkContext context, DisplayTargetStats stats) {
-            MutableInt max = new MutableInt(0);
-            context.flapDisplayContext = max;
-            return provideEntries(context, stats.maxRows()).map(entry -> {
-                max.setValue(Math.max(max.intValue(), flapWidth(entry.getFirst(), true)));
-                return createComponentsFromEntry(context, entry);
-            }).toList();
+        @Override protected String formatValue(long value) {
+            return value > 0 ? "+" + value : Long.toString(value);
         }
     }
 

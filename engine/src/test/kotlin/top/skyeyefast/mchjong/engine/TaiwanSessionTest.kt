@@ -220,4 +220,20 @@ class TaiwanSessionTest {
         assertThrows(IllegalArgumentException::class.java) { TaiwanCodec.decodeSessionView(TableSessionCodec.save(session)) }
         assertThrows(IllegalArgumentException::class.java) { TableSessionCodec.restore(TaiwanCodec.encodeSessionView(session.view(roster[0].id()))) }
     }
+    @Test fun extremeTaiwaneseScoresSaturatePaymentBalanceInsteadOfOverflowing() {
+        val base = TaiwanPreset.SOUTHERN_COMMON.rules()
+        val extremeValues = base.values.mapValues { 1000 }
+        val extreme = TaiwanRules(
+            base.name, extremeValues, base.exclusions, base.sources,
+            base.flowers, base.flowerSets, base.pinfu, base.replacements,
+            null, base.reserve, TaiwanRules.Payment(1_000_000, 1_000_000, 1000, 1000), base.yakuSelection
+        )
+        val allHonors = listOf(27, 27, 27, 28, 28, 28, 29, 29, 29, 31, 31, 31, 32, 32, 32, 33, 33)
+        val room = session(fixture(mapOf(0 to allHonors), rules = extreme, dealer = 0, continuation = 0))
+        submit(room, 0, Type.WIN)
+        assertTrue(room.scores()[0] > Int.MAX_VALUE)
+        assertTrue(room.scores()[1] < Int.MIN_VALUE)
+        assertEquals(Int.MAX_VALUE, room.paymentBalance(0))
+        assertEquals(Int.MIN_VALUE, room.paymentBalance(1))
+    }
 }

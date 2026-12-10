@@ -98,6 +98,34 @@ class GameLifecycleTest {
         restored.tick();
         assertTrue(events.isEmpty());
         assertEquals(1, restored.replay.handCount());
+
+        var reloadedResult = reloadMounted(started(RiichiPreset.MAHJONG_SOUL_4, 821));
+        AdvancementFacts.observe(reloadedResult.session, events::add, failure -> { throw failure; });
+        events.clear();
+        RiichiSettlement.exhaustive(reloadedResult);
+        assertEquals(SettlementTiming.Stage.PRESENTATION, reloadedResult.session.settlementView().stage());
+        assertTrue(events.isEmpty());
+        var reloadedSession = reloadMounted(reloadedResult.session);
+        AdvancementFacts.observe(reloadedSession, events::add, failure -> { throw failure; });
+        assertTrue(events.isEmpty());
+        for (int seat = 0; seat < 4; seat++) {
+            assertTrue(reloadedSession.acknowledgeSettlement(reloadedSession.game().players[seat].member.id,
+                reloadedSession.tableId(), reloadedSession.incarnation(), reloadedSession.decision()));
+        }
+        reloadedSession.tick();
+        assertEquals(4, events.size());
+
+        var taintedAfterWin = reloadMounted(started(RiichiPreset.MAHJONG_SOUL_4, 822));
+        AdvancementFacts.observe(taintedAfterWin.session, events::add, failure -> { throw failure; });
+        RiichiSettlement.exhaustive(taintedAfterWin);
+        var lateDebug = new TableDebugSettings();
+        lateDebug.autoplay = true;
+        taintedAfterWin.session.configureDebug(lateDebug);
+        events.clear();
+        AdvancementFacts.observe(taintedAfterWin.session, events::add, failure -> { throw failure; });
+        taintedAfterWin.session.returnToLobby(true);
+        assertTrue(events.isEmpty());
+        assertFalse(taintedAfterWin.session.debugTainted);
     }
 
     @Test void advancementFailuresDoNotInterruptSettlement() {
@@ -221,6 +249,7 @@ class GameLifecycleTest {
 
     @Test void emptyActiveTablePausesAndLastDismounterChoosesItsFate() {
         var game = started(RiichiPreset.TENHOU_4, 201);
+        game.session.dealWaitTicks = 0;
         UUID last = game.players[3].member.id;
         for (int seat = 0; seat < 3; seat++) game.session.unseat(game.players[seat].member.id);
         assertFalse(game.session.leaveDecision(game.players[0].member.id));

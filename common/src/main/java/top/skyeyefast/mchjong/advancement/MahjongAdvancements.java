@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -14,6 +15,9 @@ import net.minecraft.advancements.critereon.ContextAwarePredicate;
 import net.minecraft.advancements.critereon.SimpleCriterionTrigger;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerPlayer;
@@ -51,14 +55,55 @@ public final class MahjongAdvancements {
     private static void award(MinecraftServer server, AdvancementFacts.Event event) {
         var facts = new ArrayList<>(event.facts());
         if (event.won() || event.stage() == AdvancementFacts.Stage.MATCH) updateCareer(server, event, facts);
+        if (facts.isEmpty()) return;
         var player = server.getPlayerList().getPlayer(event.player());
-        if (player == null || facts.isEmpty()) return;
-        var trigger = switch (event.stage()) {
+        if (player == null) {
+            queueOffline(server, event.player(), event.stage(), facts);
+            return;
+        }
+        trigger(event.stage()).fire(player, facts::contains);
+    }
+
+    /** Fires criteria recorded while {@code player} was offline without incrementing career counters again. */
+    public static void playerLoggedIn(ServerPlayer player) {
+        var careers = player.server.overworld().getDataStorage().get(Careers.FACTORY, "mchjong_advancement_careers");
+        if (careers == null) return;
+        var stats = careers.players.get(player.getUUID());
+        if (stats == null || !stats.contains("pending", Tag.TAG_COMPOUND)) return;
+        var pending = stats.getCompound("pending").copy();
+        stats.remove("pending");
+        careers.setDirty();
+        for (var stage : AdvancementFacts.Stage.values()) {
+            if (!pending.contains(stage.name(), Tag.TAG_LIST)) continue;
+            var list = pending.getList(stage.name(), Tag.TAG_STRING);
+            if (list.isEmpty()) continue;
+            var facts = new HashSet<String>(list.size());
+            for (int i = 0; i < list.size(); i++) facts.add(list.getString(i));
+            trigger(stage).fire(player, facts::contains);
+        }
+    }
+
+    private static FactTrigger trigger(AdvancementFacts.Stage stage) {
+        return switch (stage) {
             case START -> SUPPLY_ACTION;
             case HAND -> HAND_SETTLED;
             case MATCH -> MATCH_COMPLETED;
         };
-        trigger.fire(player, facts::contains);
+    }
+
+    private static void queueOffline(MinecraftServer server, UUID playerId, AdvancementFacts.Stage stage, List<String> facts) {
+        var careers = server.overworld().getDataStorage().computeIfAbsent(Careers.FACTORY, "mchjong_advancement_careers");
+        var stats = careers.players.computeIfAbsent(playerId, ignored -> new CompoundTag());
+        var pending = stats.getCompound("pending");
+        var list = pending.getList(stage.name(), Tag.TAG_STRING);
+        var existing = new HashSet<String>(list.size());
+        for (int i = 0; i < list.size(); i++) existing.add(list.getString(i));
+        for (String fact : facts) {
+            if (existing.add(fact)) list.add(StringTag.valueOf(fact));
+        }
+        pending.put(stage.name(), list);
+        stats.put("pending", pending);
+        careers.setDirty();
     }
 
     private static void updateCareer(MinecraftServer server, AdvancementFacts.Event event, List<String> facts) {

@@ -76,6 +76,7 @@ public final class MchjongNeoForge {
                 if (event.getEntity() instanceof ServerPlayer player) {
                     VariantListPayload.send(player);
                     top.skyeyefast.mchjong.config.ServerPresets.send(player);
+                    top.skyeyefast.mchjong.advancement.MahjongAdvancements.playerLoggedIn(player);
                     if (net.neoforged.fml.ModList.get().isLoaded("patchouli"))
                         top.skyeyefast.mchjong.compat.patchouli.ManualGift.give(player);
                 }

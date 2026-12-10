@@ -63,6 +63,7 @@ class ReactionRulesTest {
             game.players[from].drawn = drawn;
             game.players[from].canDeclare = true;
             game.newDecision(RiichiGame.Phase.TURN);
+            game.session.dealWaitTicks = 0;
             game.options.set(from, LegalActions.onTurn(game, from));
             game.validate();
         }

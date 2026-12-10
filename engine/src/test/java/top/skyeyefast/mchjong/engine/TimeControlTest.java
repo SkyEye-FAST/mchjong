@@ -76,6 +76,61 @@ class TimeControlTest {
         assertEquals(19, riichiGame.moveTicks[riichiSeat]);
     }
 
+    @Test void riichiEarlyDiscardAndReloadKeepRemainingDealWait() {
+        var session = new RiichiSession(UUID.randomUUID(), RiichiPreset.TENHOU_4, 31);
+        var debug = new TableDebugSettings();
+        debug.seed = 7L;
+        session.configureDebug(debug);
+        UUID human = new UUID(12, 0);
+        assertTrue(session.join(human, "Dealer", 0));
+        assertTrue(session.configureClock(human, new TimeControl(2, 1)));
+        GameLifecycleTest.startPositioned(session);
+        RiichiGame game = session.game();
+        int dealer = game.dealer;
+        assertEquals(0, dealer);
+        tick(game, 10);
+        assertTrue(session.dealing());
+
+        int discardIndex = -1;
+        var dealerActions = game.actions(dealer);
+        for (int i = 0; i < dealerActions.size(); i++) {
+            var action = dealerActions.get(i);
+            if (action.type() != RiichiAction.Type.DISCARD) continue;
+            int tile = action.tiles().getFirst();
+            for (int other = 1; other < 4; other++) {
+                game.lastTile = tile;
+                game.lastFrom = dealer;
+                if (!LegalActions.onReaction(game, other).isEmpty()) {
+                    discardIndex = i;
+                    break;
+                }
+            }
+            if (discardIndex >= 0) break;
+        }
+        game.lastTile = Tile.ABSENT;
+        game.lastFrom = -1;
+        assertTrue(discardIndex >= 0);
+
+        assertTrue(game.act(human, game.decision(), discardIndex));
+        assertEquals(RiichiGame.Phase.REACTION, game.phase());
+        assertTrue(session.dealing());
+
+        var reloaded = GameLifecycleTest.reloadMounted(session);
+        assertTrue(reloaded.dealing());
+        assertEquals(RiichiGame.Phase.REACTION, reloaded.game().phase());
+        assertEquals(-1, reloaded.signals().turn());
+        long reactionDecision = reloaded.game().decision();
+
+        for (int ticks = 0; ticks < TableSession.DEAL_TICKS - 10; ticks++) {
+            reloaded.tick();
+            assertEquals(reactionDecision, reloaded.game().decision());
+            assertEquals(20, reloaded.game().moveTicks[1]);
+        }
+        assertFalse(reloaded.dealing());
+        for (int ticks = 0; ticks < RiichiGame.AUTO_ACTION_TICKS; ticks++) reloaded.tick();
+        assertTrue(reloaded.game().decision() > reactionDecision);
+    }
+
     @Test void chineseVariantsDiscardTheDrawnTileOnTimeoutAndSichuanPausesForExitVotes() {
         var debug = new TableDebugSettings();
         debug.seed = 31L;
@@ -144,6 +199,7 @@ class TimeControlTest {
     @Test void respondersUseIndependentClocksAndAnAnswerStopsChargingReserve() {
         RiichiGame game = game(2, 1);
         game.newDecision(RiichiGame.Phase.REACTION);
+        game.session.dealWaitTicks = 0;
         game.options.set(1, List.of(new RiichiAction(RiichiAction.Type.PASS)));
         game.options.set(2, List.of(new RiichiAction(RiichiAction.Type.PASS)));
         tick(game, 30);

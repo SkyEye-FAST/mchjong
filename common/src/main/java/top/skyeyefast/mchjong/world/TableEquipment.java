@@ -190,7 +190,7 @@ public final class TableEquipment {
         var pool = new java.util.ArrayList<ItemStack>();
         var debts = new java.util.ArrayList<ItemStack>();
         riichiPot.forEach(stack -> pool.add(stack.copy()));
-        var balances = new int[changes.size()];
+        var balances = new long[changes.size()];
         var rows = new java.util.ArrayList<java.util.List<ItemStack>>();
         for (int seat = 0; seat < changes.size(); seat++) {
             var row = new java.util.ArrayList<ItemStack>();
@@ -202,7 +202,7 @@ public final class TableEquipment {
                     else if (denomination(current) == reserveValue() && current.getCount() == 1) debts.add(current.copy());
                     else return false;
                 }
-                if (slot != BUST_SLOT) balances[seat] += denomination(matchSticks.get(seat * STICK_SLOTS + slot))
+                if (slot != BUST_SLOT) balances[seat] += (long) denomination(matchSticks.get(seat * STICK_SLOTS + slot))
                     * matchSticks.get(seat * STICK_SLOTS + slot).getCount();
             }
             balances[seat] += changes.get(seat);
@@ -223,11 +223,11 @@ public final class TableEquipment {
         pool.removeIf(ItemStack::isEmpty);
         pool.sort(java.util.Comparator.comparingInt(this::denomination).reversed());
         var seats = java.util.stream.IntStream.range(0, balances.length).boxed()
-            .sorted(java.util.Comparator.comparingInt(seat -> balances[seat])).toList();
+            .sorted(java.util.Comparator.comparingLong(seat -> balances[seat])).toList();
         for (int seat : seats) {
             var row = rows.get(seat);
-            int remaining = balances[seat];
-            if (remaining < 0 || !takePayment(pool, row, remaining)) return false;
+            long remaining = balances[seat];
+            if (remaining < 0 || remaining > Integer.MAX_VALUE || !takePayment(pool, row, (int) remaining)) return false;
             while (row.size() < BUST_SLOT) row.add(ItemStack.EMPTY);
             row.add(row.stream().anyMatch(stack -> denomination(stack) == reserveValue()) || debts.isEmpty()
                 ? ItemStack.EMPTY : debts.removeLast());
@@ -247,7 +247,7 @@ public final class TableEquipment {
         if (remaining == 0) return true;
         int unit = paymentMedium.unit();
         if (remaining % unit != 0) return false;
-        int total = pool.stream().mapToInt(stack -> denomination(stack) * stack.getCount()).sum();
+        long total = pool.stream().mapToLong(stack -> (long) denomination(stack) * stack.getCount()).sum();
         if (remaining > total) return false;
         remaining /= unit;
         // Search only reachable sums, with a separate pass per physical copy.
