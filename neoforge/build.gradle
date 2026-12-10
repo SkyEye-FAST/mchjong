@@ -43,6 +43,12 @@ neoForge {
 
 dependencies {
     compileOnly "com.electronwill.night-config:toml:${night_config_version}"
+    compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
+    if (providers.gradleProperty('recipeBrowser').getOrElse('none') == 'jei') {
+        // The published mod already contains the JEI libraries listed in its POM.
+        runtimeOnly("mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}") { transitive = false }
+        runtimeOnly "net.mezzdev.config:mezz_config-${minecraft_version}-neoforge:${mezz_config_version}"
+    }
     implementation project(path: ':bundle', configuration: 'embeddedEngine')
     compileOnly "org.jetbrains.kotlin:kotlin-stdlib:${kotlin_version}"
     jarJar project(path: ':bundle', configuration: 'embeddedEngine')
@@ -66,9 +72,13 @@ processResources {
     def properties = [
         version: project.version,
         minecraft_version: rootProject.minecraft_version,
-        neo_loader_min_version: rootProject.neo_loader_min_version
+        neo_loader_min_version: rootProject.neo_loader_min_version,
+        jei_min_version: rootProject.jei_min_version
     ]
     inputs.properties properties
     filesMatching('META-INF/neoforge.mods.toml') { expand properties }
 }
 jar { from(rootProject.file('LICENSE')) }
+
+def recipeBrowser = providers.gradleProperty('recipeBrowser').getOrElse('none')
+if (!(recipeBrowser in ['none', 'jei'])) throw new GradleException('recipeBrowser must be none or jei')

@@ -268,9 +268,9 @@ Include `<world>/data/mchjong/statistics/` in world backups.
 
 ## Optional integrations
 
-The experimental Minecraft 26.4 branch includes only the Mod Menu integration
-on Fabric. NeoForge provides its native Mods settings entry. The table below
-applies to the release branches.
+The experimental Minecraft 26.4 branch includes the Mod Menu integration on
+Fabric and the JEI integration on Fabric and NeoForge. NeoForge provides its
+native Mods settings entry. The table below applies to the release branches.
 
 | Integration | 1.21.1 | 1.20.1 | 26.1.2 |
 | --- | --- | --- | --- |

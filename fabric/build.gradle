@@ -25,6 +25,12 @@ dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
+    compileOnly "mezz.jei:jei-${minecraft_version}-fabric-api:${jei_version}"
+    if (providers.gradleProperty('recipeBrowser').getOrElse('none') == 'jei') {
+        // The published mod already contains the JEI libraries listed in its POM.
+        runtimeOnly("mezz.jei:jei-${minecraft_version}-fabric:${jei_version}") { transitive = false }
+        runtimeOnly "net.mezzdev.config:mezz_config-${minecraft_version}-fabric:${mezz_config_version}"
+    }
     implementation project(path: ':bundle', configuration: 'embeddedEngine')
     compileOnly "org.jetbrains.kotlin:kotlin-stdlib:${kotlin_version}"
     include project(path: ':bundle', configuration: 'embeddedEngine')
@@ -75,7 +81,8 @@ processResources {
         minecraft_version: minecraft_version,
         java_version: java_version,
         fabric_loader_min_version: fabric_loader_min_version,
-        fabric_api_min_version: fabric_api_min_version
+        fabric_api_min_version: fabric_api_min_version,
+        jei_min_version: jei_min_version
     ]
     inputs.properties properties
     filesMatching('fabric.mod.json') { expand properties }
@@ -105,6 +112,8 @@ sourceSets {
         runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
     }
 }
+def recipeBrowser = providers.gradleProperty('recipeBrowser').getOrElse('none')
+if (!(recipeBrowser in ['none', 'jei'])) throw new GradleException('recipeBrowser must be none or jei')
 def smokeEvidence = layout.buildDirectory.dir('smoke/evidence')
 def smokeRun = layout.buildDirectory.dir('smoke/run')
 def previewOutput = layout.buildDirectory.dir('preview/screens')

@@ -23,7 +23,13 @@ ext.tileFaceResources = copySpec {
 }
 
 allprojects {
-    repositories { mavenCentral() }
+    repositories {
+        exclusiveContent {
+            forRepository { maven { name = 'JEI'; url = 'https://maven.blamejared.com/' } }
+            filter { includeGroup 'mezz.jei'; includeGroup 'net.mezzdev.config' }
+        }
+        mavenCentral()
+    }
 
     tasks.withType(JavaCompile).configureEach {
         options.encoding = 'UTF-8'

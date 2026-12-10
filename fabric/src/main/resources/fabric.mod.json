@@ -19,13 +19,17 @@
     ],
     "modmenu": [
       "top.skyeyefast.mchjong.compat.modmenu.MchjongModMenu"
+    ],
+    "jei_mod_plugin": [
+      "top.skyeyefast.mchjong.compat.jei.MahjongJeiPlugin"
     ]
   },
   "mixins": [
     "mchjong.client.mixins.json"
   ],
   "suggests": {
-    "modmenu": "*"
+    "modmenu": "*",
+    "jei": ">=${jei_min_version}"
   },
   "depends": {
     "fabricloader": ">=${fabric_loader_min_version}",

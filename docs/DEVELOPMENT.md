@@ -22,9 +22,10 @@ NeoForge. Each loader writes artifacts under its own
 `build/libs` directory. The `build` task also runs the project's checks, whereas
 `assemble` is the packaging task.
 
-Use `-PwithModMenu=true` to include Mod Menu in the Fabric development client.
-The recipe viewer, Create, Patchouli and maid integrations are not included in
-this experimental build.
+Use `-PwithModMenu=true` to include Mod Menu in the Fabric development client,
+and `-PrecipeBrowser=jei` to include JEI on Fabric or NeoForge. The REI,
+Create, Patchouli and maid integrations are not included in this experimental
+build.
 
 [gradle.properties](../gradle.properties) sets the development dependency
 versions. The loader metadata uses separate minimum versions where the mod
