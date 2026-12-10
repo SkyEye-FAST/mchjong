@@ -29,7 +29,7 @@ public final class CreateWorkshopEmi implements EmiPlugin {
         var displays = new ArrayList<>(CreateWorkshopDisplays.dynamic());
         var staticRecipes = CreateWorkshopDisplays.staticRecipes(Minecraft.getInstance().level);
         var ids = staticRecipes.stream().map(CreateWorkshopDisplays.Display::id).collect(java.util.stream.Collectors.toSet());
-        registry.removeRecipes(recipe -> ids.contains(recipe.getId()));
+        registry.removeRecipes(recipe -> !(recipe instanceof WorkshopRecipe) && ids.contains(recipe.getId()));
         displays.addAll(staticRecipes);
         for (var display : displays) registry.addRecipe(new WorkshopRecipe(category, display));
     }

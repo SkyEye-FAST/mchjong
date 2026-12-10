@@ -113,6 +113,7 @@ public abstract class TableSession {
         return true;
     }
     public boolean dealing() { return dealWaitTicks > 0; }
+    public final int dealWaitTicks() { return dealWaitTicks; }
     public final void configureDebug(TableDebugSettings settings) {
         debug = Objects.requireNonNull(settings);
         if (lifecycle == Lifecycle.PLAYING || lobby() && seating.stage != RoomSeating.Stage.GATHERING)

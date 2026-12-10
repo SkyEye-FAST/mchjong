@@ -54,6 +54,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     private int ticks;
     private long sentRevision = -1;
     private long savedRevision = -1;
+    private int savedDealTicks = -1;
     private WorldSettings.Policy sentWorldPolicy;
     private BotServiceState sentBotState;
     private final java.util.Map<UUID, SentView> nearbyViews = new java.util.HashMap<>();
@@ -298,9 +299,9 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     }
 
     private void observeAdvancements(TableSession session) {
-        if (session == null || observedAdvancements == session
-            || !(level instanceof ServerLevel serverLevel) || serverLevel.getServer() == null) return;
+        if (session == null || !(level instanceof ServerLevel serverLevel) || serverLevel.getServer() == null) return;
         session.configureDebug(TableDebugCommands.settings(serverLevel.getServer()));
+        if (observedAdvancements == session) return;
         MahjongAdvancements.observe(serverLevel.getServer(), session);
         observedAdvancements = session;
     }
@@ -519,9 +520,11 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         table.flushReplays();
         var worldPolicy = WorldSettings.of(level.getServer()).policy();
         long revision = host.session().revision();
-        if (revision != table.savedRevision || host.session().dealing()) {
+        int dealTicks = host.session().dealWaitTicks();
+        if (revision != table.savedRevision || dealTicks != table.savedDealTicks) {
             table.setChanged();
             table.savedRevision = revision;
+            table.savedDealTicks = dealTicks;
         }
         var botState = host.botState();
         if (revision != table.sentRevision || !worldPolicy.equals(table.sentWorldPolicy)
@@ -686,7 +689,12 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
                 ? loadedStartingWall : currentSignals.remaining();
             handStartingWall = newMonitorHand ? fallback
                 : Math.max(handStartingWall, currentSignals.remaining());
-        } else if (!currentSignals.playing() && !currentSignals.handEnded()) {
+        } else if (currentSignals.handEnded()) {
+            if ((previousSignals == null || !sameIncarnation)
+                && loadedStartingWall > 0 && loadedStartingWall >= currentSignals.remaining()) {
+                handStartingWall = loadedStartingWall;
+            }
+        } else if (!currentSignals.playing()) {
             handStartingWall = 0;
         }
         loadedStartingWall = 0;
@@ -1301,6 +1309,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             tag.putByteArray("session", host.save().getBytes(java.nio.charset.StandardCharsets.UTF_8));
             if (handStartingWall > 0) tag.putInt("starting_wall", handStartingWall);
             savedRevision = host.session().revision();
+            savedDealTicks = host.session().dealWaitTicks();
         }
     }
 
@@ -1316,6 +1325,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             unreadableSave = null;
             invalidateViews();
             savedRevision = -1;
+            savedDealTicks = -1;
         }
         if (tag.contains("session")) {
             observedAdvancements = null;
@@ -1331,17 +1341,20 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
                 unreadableSave = null;
                 invalidateViews();
                 savedRevision = host.session().revision();
+                savedDealTicks = host.session().dealWaitTicks();
             } catch (MahjongVariant.UnknownName missing) {
                 host = null;
                 unreadableSave = null;
                 invalidateViews();
                 savedRevision = -1;
+                savedDealTicks = -1;
                 LOGGER.warn("Dropped mahjong table session at {} for missing variant {}", worldPosition, missing.variantName());
             } catch (RuntimeException | java.nio.charset.CharacterCodingException error) {
                 unreadableSave = saved;
                 host = null;
                 invalidateViews();
                 savedRevision = -1;
+                savedDealTicks = -1;
                 LOGGER.error("Cannot load mahjong table at {}. Original save retained.", worldPosition, error);
             }
         }
