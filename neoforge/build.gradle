@@ -65,7 +65,7 @@ dependencies {
         runtimeOnly "maven.modrinth:create:${create_version}+mc${minecraft_version}"
         testImplementation "maven.modrinth:create:${create_version}+mc${minecraft_version}"
         testImplementation "com.tterrag.registrate:Registrate:${registrate_version}"
-        testImplementation "net.createmod.ponder:ponder-neoforge:${create_ponder_min_version}+mc${minecraft_version}"
+        testImplementation "net.createmod.ponder:ponder-neoforge:${ponder_version}+mc${minecraft_version}"
     }
     compileOnly "maven.modrinth:touhou-little-maid:${touhou_little_maid_version}"
     if (providers.gradleProperty('withMaid').getOrElse('false').toBoolean()) {
