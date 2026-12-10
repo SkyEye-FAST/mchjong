@@ -226,6 +226,21 @@ public final class McrSession extends TableSession {
             McrView.project(game, viewerSeat(recipient), !paused() && exitVote == null));
     }
 
+    @Override public TableSignals signals() {
+        View snapshot = view(null);
+        if (snapshot == null) return super.signals();
+        McrView view = snapshot.game();
+        int turn = switch (view.phase()) {
+            case INITIAL_FLOWERS, REPLACE_FLOWER, DRAW, TURN -> view.turn();
+            case SHUFFLE, DEAL -> view.handling() != null ? view.turn() : -1;
+            case BUILD_WALL -> view.handling() != null && view.handling().builtWalls() == 15 ? view.turn() : -1;
+            case REACTION, HAND_END, MATCH_END -> -1;
+        };
+        int winners = view.result() instanceof McrSettlement.Win win ? 1 << win.winner() : 0;
+        boolean handEnded = view.phase() == McrGame.Phase.HAND_END || view.phase() == McrGame.Phase.MATCH_END;
+        return signals(view.dealer(), turn, view.remaining(), winners, handEnded);
+    }
+
     public State save() {
         return new State(State.FORMAT, saveRoom(), stock, timeControl, clocks, age, game == null ? null : game.save(), manualTimeout(),
             replay, recorder == null ? null : recorder.save(), archiveQueue);

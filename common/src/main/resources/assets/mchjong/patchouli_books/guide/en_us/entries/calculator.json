@@ -2,7 +2,7 @@
   "name": "manual.mchjong.entry.calculator.name",
   "category": "mchjong:equipment",
   "icon": "mchjong:mahjong_calculator",
-  "sortnum": 4,
+  "sortnum": 5,
   "pages": [
     {
       "type": "patchouli:text",

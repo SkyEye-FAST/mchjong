@@ -179,6 +179,7 @@ public final class HongKongSession extends TableSession {
         if (!game.nextHand(debug.wallSeed(TableSession.randomSeed(), game.handNumber())))
             throw new IllegalStateException("Cannot advance Hong Kong hand");
         resetDecision(true);
+        changed(false);
     }
 
     @Override public boolean allowsCompanionPlayers() { return worldPolicy.allowCompanionPlayers(); }
@@ -210,6 +211,21 @@ public final class HongKongSession extends TableSession {
         boolean blocked = paused() || exitVote != null;
         return new View(tableId(), incarnation(), revision(), participants(), seated(), blocked, visibleClocks,
             HongKongView.project(game, viewerSeat(recipient), !blocked, false));
+    }
+
+    @Override public TableSignals signals() {
+        View snapshot = view(null);
+        if (snapshot == null) return super.signals();
+        HongKongView view = snapshot.game();
+        int turn = switch (view.phase()) {
+            case DRAW, TURN -> view.turn();
+            case SHUFFLE, DEAL -> view.handling() != null ? view.turn() : -1;
+            case BUILD_WALL -> view.handling() != null && view.handling().builtWalls() == 15 ? view.turn() : -1;
+            case REACTION, HAND_END, MATCH_END -> -1;
+        };
+        int winners = view.result() != null && view.result().win() != null ? 1 << view.result().win().winner() : 0;
+        boolean handEnded = view.phase() == HongKongGame.Phase.HAND_END || view.phase() == HongKongGame.Phase.MATCH_END;
+        return signals(view.dealer(), turn, view.remaining(), winners, handEnded);
     }
 
     public State save() {

@@ -313,6 +313,21 @@ public final class TaiwanSession extends TableSession {
             seat < 0 ? List.of() : roomActions(recipient),exitVote,leaveDecision(recipient),
             visible,completed.size()+1,scores(),game == null ? null : game.view(seat,!stopped));
     }
+
+    @Override public TableSignals signals() {
+        View snapshot = view(null);
+        if (snapshot.game() == null) return super.signals();
+        TaiwanView view = snapshot.game();
+        int turn = switch (view.phase()) {
+            case DRAW, TURN -> view.turn();
+            case SHUFFLE, DEAL -> view.handling() != null ? view.turn() : -1;
+            case BUILD_WALL -> view.handling() != null && view.handling().builtWalls() == 15 ? view.turn() : -1;
+            case REACTION, FINISHED -> -1;
+        };
+        int winners = view.result() != null && view.result().winner() != null ? 1 << view.result().winner() : 0;
+        boolean handEnded = view.phase() == TaiwanGame.Phase.FINISHED;
+        return signals(view.dealer(), turn, view.drawable(), winners, handEnded);
+    }
     public record View(UUID tableId, UUID incarnation, long revision, long roomDecision, Lifecycle lifecycle, int recipient, int host,
                        List<TableParticipant> participants, int seated, TaiwanGameState.Rules rules, TimeControl control,
                        boolean equipped, boolean paused, List<RoomAction> roomActions, ExitVote exitVote, boolean leaveDecision,

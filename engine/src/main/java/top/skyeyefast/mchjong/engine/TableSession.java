@@ -77,6 +77,18 @@ public abstract class TableSession {
     public int capacity() { return capacity; }
     public Lifecycle lifecycle() { return lifecycle; }
     public boolean handInPlay() { return lifecycle == Lifecycle.PLAYING && settlementPresentationTicks() < 0; }
+
+    /** Public spectator-visible match state; variants override this to report hand progress. */
+    public TableSignals signals() {
+        return signals(-1, -1, 0, 0, false);
+    }
+
+    protected final TableSignals signals(int dealer, int turn, int remaining, int winners, boolean handEnded) {
+        int occupied = 0;
+        for (int seat = 0; seat < capacity; seat++) if (occupied(seat)) occupied++;
+        return new TableSignals(lifecycle == Lifecycle.PLAYING, lifecycle == Lifecycle.FINISHED,
+            occupied, dealer, turn, remaining, winners, handEnded);
+    }
     public long revision() { return revision; }
     public long decision() { return decision; }
     public RoomSeating.Stage seatingStage() { return seating.stage; }

@@ -82,6 +82,11 @@ scorer placed in the storage of an ordinary mahjong table shows each player's
 points, the round and the tiles remaining in the wall at the center of the
 table, as on an automatic mahjong table.
 
+Craft a match monitor to turn a table's public state into redstone signals.
+Place it directly below the center of the table, or sneak and right-click the
+table with it and place it within 32 blocks. Right-click the monitor to choose
+its redstone signal and comparator output.
+
 ### Starting a match
 
 Sit on a stool to join the room. The first human player becomes the host and can

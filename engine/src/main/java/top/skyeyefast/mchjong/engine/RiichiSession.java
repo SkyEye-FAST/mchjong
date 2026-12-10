@@ -78,6 +78,22 @@ public final class RiichiSession extends TableSession {
 
     public RiichiView view(UUID recipient) { return game == null ? null : game.view(recipient); }
 
+    @Override public TableSignals signals() {
+        RiichiView view = view(null);
+        if (view == null) return super.signals();
+        int turn = switch (view.phase()) {
+            case DRAW, TURN -> view.turn();
+            case SHUFFLE, DEAL -> view.handling() != null ? view.turn() : -1;
+            case BUILD_WALL -> view.handling() != null
+                && view.handling().builtWalls() == (1 << view.rules().players()) - 1 ? view.turn() : -1;
+            case REACTION, HAND_END, MATCH_END -> -1;
+        };
+        int winners = 0;
+        for (var win : view.wins()) winners |= 1 << win.seat();
+        boolean handEnded = view.phase() == RiichiView.Phase.HAND_END || view.phase() == RiichiView.Phase.MATCH_END;
+        return signals(view.dealer(), turn, view.remaining(), winners, handEnded);
+    }
+
     public RiichiView spectatorView(SpectatorHandVisibility visibility) {
         return game == null ? null : game.spectatorView(visibility);
     }

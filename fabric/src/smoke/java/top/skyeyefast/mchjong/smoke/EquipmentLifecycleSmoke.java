@@ -30,6 +30,8 @@ import top.skyeyefast.mchjong.world.MahjongContent;
 import top.skyeyefast.mchjong.world.MahjongTableBlock;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 import top.skyeyefast.mchjong.world.MahjongTableItem;
+import top.skyeyefast.mchjong.world.MatchMonitorBlock;
+import top.skyeyefast.mchjong.world.MatchMonitorBlockEntity;
 import top.skyeyefast.mchjong.world.TableGeometry;
 import top.skyeyefast.mchjong.world.TableSpaceBlock;
 
@@ -54,6 +56,7 @@ final class EquipmentLifecycleSmoke {
             rule.set(false, player.server);
             for (var block : List.of(MahjongContent.TABLE, MahjongContent.AUTO_TABLE))
                 for (int destruction = 0; destruction < 3; destruction++) verifyTable(player, block, destruction);
+            verifyMonitorBelowTable(player);
         } finally {
             player.stopRiding();
             player.closeContainer();
@@ -271,6 +274,47 @@ final class EquipmentLifecycleSmoke {
         }
         for (var drop : drops) drop.discard();
         level.removeBlock(TableGeometry.stool(CENTER, 0), false);
+    }
+
+    private static void verifyMonitorBelowTable(ServerPlayer player) {
+        var level = player.serverLevel();
+        var inventory = player.getInventory();
+        inventory.clearContent();
+        inventory.selected = 0;
+        player.teleportTo(level, CENTER.getX() + .5, 64, 3.5, 180, 30);
+        for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++)
+            level.setBlock(CENTER.offset(x, -1, z), Blocks.SMOOTH_STONE.defaultBlockState(), 3);
+        var furniture = new ItemStack(MahjongContent.AUTO_TABLE);
+        inventory.setItem(0, furniture);
+        var hit = new BlockHitResult(Vec3.atBottomCenterOf(CENTER), Direction.UP, CENTER.below(), false);
+        check(((MahjongTableItem) furniture.getItem()).place(new BlockPlaceContext(player, InteractionHand.MAIN_HAND, furniture, hit)).consumesAction(),
+            "Monitor smoke table placement failed");
+        var monitorPos = CENTER.below();
+        level.setBlock(monitorPos, MahjongContent.MATCH_MONITOR.defaultBlockState(), 3);
+        var monitor = (MatchMonitorBlockEntity) level.getBlockEntity(monitorPos);
+        var table = (MahjongTableBlockEntity) level.getBlockEntity(CENTER);
+        var stool = TableGeometry.stool(CENTER, 0);
+        level.setBlock(stool, MahjongContent.STOOL.defaultBlockState(), 3);
+        level.getBlockState(stool).useWithoutItem(level, player, new BlockHitResult(Vec3.atCenterOf(stool), Direction.UP, stool, false));
+        table.useEquipment(player, new ItemStack(MahjongContent.CLOTH_ITEM));
+        TableStorageSmoke.put(player, table, 0, MahjongSupplies.completeBox(TileMaterial.BONE, DyeColor.BLUE));
+        MatchMonitorBlockEntity.serverTick(level, monitorPos, level.getBlockState(monitorPos), monitor);
+        check(!level.getBlockState(monitorPos).getValue(MatchMonitorBlock.POWERED),
+            "Match monitor below lobby table emitted redstone power");
+        var game = table.participantSession(player);
+        SeatingFixtures.startPositioned(game, player.getUUID());
+        MatchMonitorBlockEntity.serverTick(level, monitorPos, level.getBlockState(monitorPos), monitor);
+        check(level.getBlockState(monitorPos).getValue(MatchMonitorBlock.POWERED)
+                && level.getBlockState(monitorPos).getSignal(level, monitorPos, Direction.NORTH) == 15,
+            "Match monitor below active table did not power redstone");
+        level.destroyBlock(CENTER, true);
+        MatchMonitorBlockEntity.serverTick(level, monitorPos, level.getBlockState(monitorPos), monitor);
+        check(!level.getBlockState(monitorPos).getValue(MatchMonitorBlock.POWERED)
+                && level.getBlockState(monitorPos).getSignal(level, monitorPos, Direction.NORTH) == 0,
+            "Match monitor kept redstone power after breaking the table");
+        level.setBlock(monitorPos, Blocks.SMOOTH_STONE.defaultBlockState(), 3);
+        level.removeBlock(stool, false);
+        for (var drop : level.getEntitiesOfClass(ItemEntity.class, AREA)) drop.discard();
     }
 
     private static int countInventory(ServerPlayer player, ItemStack expected) {

@@ -47,6 +47,12 @@ release. Start it with your mod ID, for example `EXAMPLEMOD_RIVER`, so it cannot
 collide with another mod's variant. The lowercase key derived from the name, such
 as `examplemod_river`, appears in commands and language keys.
 
+The session can override `signals()` to report the dealer, the seat that must
+act, the tiles left in the live wall and the hand's winners, all taken from its
+spectator view. The match monitor turns them into redstone signals. The default
+reports only whether a match is in progress or finished and how many seats are
+occupied.
+
 The Minecraft half has two parts:
 
 - a `TablePayloadVariants.Variant` that projects a session into the view each

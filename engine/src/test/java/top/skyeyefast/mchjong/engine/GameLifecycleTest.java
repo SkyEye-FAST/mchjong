@@ -725,6 +725,25 @@ class GameLifecycleTest {
         assertEquals(Map.of(ids[0], 500, ids[1], 500), noDeductionsSession.pendingExperience());
     }
 
+    @Test void signalsFollowSpectatorViewAcrossLobbyPlayAndWin() {
+        var session = new RiichiSession(UUID.randomUUID(), RiichiPreset.MAHJONG_SOUL_4, 42);
+        assertEquals(new TableSignals(false, false, 0, -1, -1, 0, 0, false), session.signals());
+        for (int seat = 0; seat < 4; seat++) session.join(new UUID(41, seat), "Player " + seat, seat);
+        assertEquals(new TableSignals(false, false, 4, -1, -1, 0, 0, false), session.signals());
+        session.startMatch();
+        var view = session.view(null);
+        assertEquals(new TableSignals(true, false, 4, view.dealer(), view.turn(), view.remaining(), 0, false),
+            session.signals());
+        RiichiGame game = session.game();
+        game.players[1].hand.clear();
+        game.players[1].hand.addAll(TestHands.tiles("234m456p234s567s2p"));
+        int winningTile = TestHands.tiles("2p").get(0);
+        RiichiSettlement.win(game, List.of(1), 0, winningTile);
+        var endedView = session.view(null);
+        assertEquals(new TableSignals(true, false, 4, endedView.dealer(), -1, endedView.remaining(), 1 << 1, true),
+            session.signals());
+    }
+
     private static RiichiGame finish(RiichiRules rules, int[] scores, int deposits) {
         var session = new RiichiSession(UUID.randomUUID(), rules, 1);
         for (int seat = 0; seat < rules.players(); seat++) session.join(new UUID(40, seat), "Player " + seat, seat);

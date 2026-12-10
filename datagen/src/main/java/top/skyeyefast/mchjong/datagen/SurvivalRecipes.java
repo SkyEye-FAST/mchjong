@@ -38,6 +38,10 @@ final class SurvivalRecipes {
             Map.of("G", item("glass_pane"), "T", item("redstone_torch"), "C", item("copper_ingot"),
                 "I", item("iron_ingot"), "R", item("redstone")),
             stack("electronic_scorer", 1, Map.of()));
+        shaped(output, "match_monitor", List.of("CQC", "RSR", "CCC"),
+            Map.of("C", item("copper_ingot"), "Q", item("comparator"), "R", item("redstone"),
+                "S", Map.of("item", "mchjong:electronic_scorer")),
+            stack("match_monitor", 1, Map.of()));
         output.write("data/mchjong/recipe/mahjong_calculator.json", Map.of("type", "minecraft:crafting_shapeless",
             "category", "misc", "ingredients", List.of(Map.of("item", "mchjong:electronic_scorer"),
                 Map.of("item", "mchjong:mahjong_tile")), "result", stack("mahjong_calculator", 1, Map.of())));

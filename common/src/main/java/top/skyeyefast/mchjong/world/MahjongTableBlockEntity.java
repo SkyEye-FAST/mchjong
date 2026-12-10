@@ -23,6 +23,7 @@ import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.TableRoomView;
 import top.skyeyefast.mchjong.engine.TableRules;
 import top.skyeyefast.mchjong.engine.TableSession;
+import top.skyeyefast.mchjong.engine.TableSignals;
 import top.skyeyefast.mchjong.engine.TimeControl;
 import top.skyeyefast.mchjong.engine.VariantApi;
 import top.skyeyefast.mchjong.network.NextHandPayload;
@@ -78,6 +79,13 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     private long debugPaymentRevision = -1;
     private final java.util.Map<UUID, Integer> hintedSeats = new java.util.HashMap<>();
     private final java.util.Map<UUID, Integer> seatHintEnds = new java.util.HashMap<>();
+    private TableSession cachedMonitorSession;
+    private UUID cachedMonitorIncarnation;
+    private long cachedMonitorRevision = -1;
+    private TableSignals cachedMonitorSignals;
+    private int handStartingWall;
+
+    public record MonitorReading(TableSignals signals, int startingWall) {}
 
     private final AABB seatSearchBounds;
 
@@ -85,6 +93,41 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     public boolean automatic() { return getBlockState().is(MahjongContent.AUTO_TABLE); }
     public boolean manualPayments() { return !automatic() || equipment.manualPayments(); }
     public boolean hasElectronicScorer() { return automatic() || equipment.hasScorer(); }
+
+    /** Server-only public state snapshot for match monitors; never creates a session. */
+    public MonitorReading monitorReading() {
+        if (level == null || level.isClientSide) throw new IllegalStateException("Monitor signals accessed outside server");
+        if (unreadableSave != null) return null;
+        if (host == null) {
+            cachedMonitorSession = null;
+            cachedMonitorIncarnation = null;
+            cachedMonitorRevision = -1;
+            cachedMonitorSignals = null;
+            handStartingWall = 0;
+            return new MonitorReading(TableSignals.EMPTY, 0);
+        }
+        var session = host.session();
+        var incarnation = session.incarnation();
+        long revision = session.revision();
+        if (cachedMonitorSession != session || !incarnation.equals(cachedMonitorIncarnation)
+            || cachedMonitorRevision != revision || cachedMonitorSignals == null) {
+            var previous = cachedMonitorSignals;
+            var current = session.signals();
+            boolean newHand = previous == null || cachedMonitorSession != session
+                || !incarnation.equals(cachedMonitorIncarnation)
+                || !previous.playing() || previous.handEnded();
+            if (current.playing() && !current.handEnded()) {
+                handStartingWall = newHand ? current.remaining() : Math.max(handStartingWall, current.remaining());
+            } else if (!current.playing() && !current.handEnded()) {
+                handStartingWall = 0;
+            }
+            cachedMonitorSession = session;
+            cachedMonitorIncarnation = incarnation;
+            cachedMonitorRevision = revision;
+            cachedMonitorSignals = current;
+        }
+        return new MonitorReading(cachedMonitorSignals, handStartingWall);
+    }
 
     public MahjongTableBlockEntity(BlockPos pos, BlockState state) {
         super(MahjongContent.TABLE_ENTITY, pos, state);

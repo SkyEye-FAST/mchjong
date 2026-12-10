@@ -162,6 +162,22 @@ public final class SichuanSession extends TableSession {
         return new View(tableId, incarnation, revision, blocked, visibleClocks,
             SichuanView.project(game, viewerSeat(recipient), !blocked));
     }
+
+    @Override public TableSignals signals() {
+        View snapshot = view(null);
+        if (snapshot == null) return super.signals();
+        SichuanView view = snapshot.game();
+        int turn = switch (view.phase()) {
+            case TURN -> view.turn();
+            case SHUFFLE, DEAL -> view.handling() != null ? view.turn() : -1;
+            case BUILD_WALL -> view.handling() != null && view.handling().builtWalls() == 15 ? view.turn() : -1;
+            case VOIDING, REACTION, HAND_END, MATCH_END -> -1;
+        };
+        int winners = 0;
+        for (var win : view.winners()) winners |= 1 << win.seat();
+        boolean handEnded = view.phase() == SichuanGame.Phase.HAND_END || view.phase() == SichuanGame.Phase.MATCH_END;
+        return signals(view.dealer(), turn, view.wall().remaining(), winners, handEnded);
+    }
     private void finishReplay() {
         replay = replay.append(recorder.finish(game), game.phase() == SichuanGame.Phase.MATCH_END);
         recorder = null;

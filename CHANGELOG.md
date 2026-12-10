@@ -9,6 +9,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- Add the match monitor, which reads the public state of the mahjong table above it or of a table linked within 32 blocks. It powers redstone while a match is in progress, while a chosen seat must act or is the dealer, or as a pulse when a seat wins, a hand is drawn or the match ends, and gives comparators the tiles remaining in the wall or the number of seated players.
+- Add `TableSession.signals()` and `TableSignals` to the Variant API.
 - Add Physical Payments to the storage of automatic mahjong tables. With it on, players settle each hand with point sticks or scoring cards from the table's drawers, as at an ordinary mahjong table, while the table still handles the tiles.
 - Add the shuffling mechanism, tile elevator and electronic scorer, which now craft the automatic mahjong table upgrade. An electronic scorer placed in the storage of an ordinary mahjong table shows each player's points, the round and the tiles remaining in the wall at the center of the table, as on an automatic mahjong table.
 - Add 112 Minecraft advancements across four tabs (Getting Started, Table Tales, Hand Collection and Miracle Hands) covering supplies, career milestones, table moments, scoring patterns across all six built-in variants, and top-tier limit hands. Debug matches and Riichi mahjong rooms that reveal other players' hands do not count toward hand, match or career advancements.

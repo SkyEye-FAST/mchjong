@@ -52,6 +52,7 @@ public final class MchjongForgeClient {
             MenuScreens.register(MahjongContent.BOX_MENU, MahjongBoxScreen::new);
             MenuScreens.register(MahjongContent.TABLE_MENU, MahjongTableScreen::new);
             MenuScreens.register(MahjongContent.STICK_MENU, PointStickScreen::new);
+            MenuScreens.register(MahjongContent.MONITOR_MENU, MatchMonitorScreen::new);
             HeldSupplyArm.initialize((model, context, pose, leftHand) -> model.applyTransform(context, pose, leftHand));
             var renderer = new MahjongItemRenderer();
             var extensions = new IClientItemExtensions() {
