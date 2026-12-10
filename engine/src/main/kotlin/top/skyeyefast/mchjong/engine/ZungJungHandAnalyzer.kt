@@ -59,6 +59,9 @@ object ZungJungHandAnalyzer {
     internal fun discards(concealed: List<Int>, melds: List<Meld>, known: Set<Int>) =
         ZungJungMahjong.discards(hand(concealed, melds), visible(concealed, melds, known))
 
+    @JvmStatic
+    fun ready(concealed: List<Int>, melds: List<Meld>): Boolean = progress(concealed, melds).first == 0
+
     /** Structural shanten and improving kinds (excluding 5th copies owned in hand/melds). */
     @JvmSynthetic
     internal fun progress(concealed: List<Int>, melds: List<Meld>): Pair<Int, Set<Int>> {

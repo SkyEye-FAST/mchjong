@@ -54,6 +54,7 @@ public final class RiichiSession extends TableSession {
         if (rules.preset() != RiichiPreset.MAHJONG_SOUL_4) { nextRig = null; return; }
         int target = host() >= 0 ? host() : dealer;
         nextRig.arrange(wall, Math.floorMod(target - dealer, capacity));
+        debugTainted = true;
         nextRig = null;
     }
 

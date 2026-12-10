@@ -166,6 +166,7 @@ public final class SichuanSession extends TableSession {
         replay = replay.append(recorder.finish(game), game.phase() == SichuanGame.Phase.MATCH_END);
         recorder = null;
         queueReplay();
+        AdvancementFacts.settled(this, replay, game);
     }
     private void queueReplay() {
         archiveQueue.removeIf(match -> match.id().equals(replay.id()));

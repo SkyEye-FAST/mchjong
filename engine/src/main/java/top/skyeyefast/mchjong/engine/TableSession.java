@@ -50,6 +50,8 @@ public abstract class TableSession {
     private int idleMatchTicks;
     private int lobbyTicks;
     protected transient TableDebugSettings debug = new TableDebugSettings();
+    boolean debugTainted;
+    transient java.util.function.Consumer<AdvancementFacts.Event> advancementObserver;
     private long roomTicks;
     private long lastPacedActionTick;
     // Room-local exclusions survive variant changes, but end with the last human or a closed room, not a save.
@@ -78,7 +80,19 @@ public abstract class TableSession {
     public RoomSeating.Stage seatingStage() { return seating.stage; }
     public boolean lobby() { return lifecycle == Lifecycle.LOBBY; }
     public boolean manual() { return manual; }
-    public final void configureDebug(TableDebugSettings settings) { debug = Objects.requireNonNull(settings); }
+    public final void configureDebug(TableDebugSettings settings) {
+        debug = Objects.requireNonNull(settings);
+        if (lifecycle == Lifecycle.PLAYING || lobby() && seating.stage != RoomSeating.Stage.GATHERING)
+            checkDebugTaint();
+    }
+
+    private void checkDebugTaint() {
+        if (!debugTainted && (debug.autoplay || debug.unattended || debug.seed != null
+            || !debug.clock || debug.paceMillis != 0 || debug.resultDelayMillis != 0)) {
+            debugTainted = true;
+            changed(false);
+        }
+    }
     public boolean permitsDebugPreset(WorldPolicy policy) { return true; }
     public boolean queueDebugRig(String scenario) { return false; }
     public void inheritDebugRig(TableSession previous) {}
@@ -86,6 +100,7 @@ public abstract class TableSession {
     /** Starts a fully equipped empty room using the ordinary wind lottery and start checks. */
     public final boolean startBotMatch() {
         if (!canStartBotMatch()) return false;
+        debugTainted = true;
         for (int seat = 0; seat < capacity; seat++) setBot(seat, BotDifficulty.EASY);
         beginSeating();
         if (manual) {
@@ -132,6 +147,7 @@ public abstract class TableSession {
         seating.positioned(capacity);
         rosterChanged();
         if (!allReady()) throw new IllegalStateException("Seated participants cannot start the prepared room");
+        debugTainted = true;
         startMatch();
         return true;
     }
@@ -520,7 +536,10 @@ public abstract class TableSession {
     protected final boolean isBot(int seat) { return participants[seat].bot; }
     protected final PlayerPresence presence(int seat) { return participants[seat].presence; }
     protected final MatchAutomation automation(int seat) { return automation.get(seat); }
-    protected final void resetSeating() { seating = new RoomSeating(); }
+    protected final void resetSeating() {
+        seating = new RoomSeating();
+        if (lobby()) debugTainted = false;
+    }
     protected boolean allowsBots() { return false; }
     protected void addBotChoices(List<RoomAction> actions, int target, Participant member) {}
     protected boolean canReturnToLobby(int seat) { return false; }
@@ -744,6 +763,7 @@ public abstract class TableSession {
         resetReadiness();
         seating = new RoomSeating();
         lifecycle = Lifecycle.LOBBY;
+        debugTainted = false;
         seed = randomSeed();
         settlement.clear();
         clearMatch();
@@ -775,6 +795,8 @@ public abstract class TableSession {
 
     /** Advances presence and exit timers and checks whether the rule tick can run. */
     protected final boolean tickRoom() {
+        if (lifecycle == Lifecycle.PLAYING || lobby() && seating.stage != RoomSeating.Stage.GATHERING)
+            checkDebugTaint();
         for (int seat = 0; seat < capacity; seat++) {
             var participant = participants[seat];
             if (participant.id == null || participant.bot && !participant.entityBot) continue;
@@ -970,11 +992,16 @@ public abstract class TableSession {
             case RETURN_TO_LOBBY -> returnToLobby(true);
         }
         changed(true);
-        if (allReady()) startMatch();
+        if (allReady()) {
+            checkDebugTaint();
+            startMatch();
+            AdvancementFacts.started(this);
+        }
         return true;
     }
 
     private void beginSeating() {
+        checkDebugTaint();
         seating.begin(capacity, manual, debug.wallSeed(randomSeed(), 0));
         resetReadiness();
         if (!manual) assignSeats();

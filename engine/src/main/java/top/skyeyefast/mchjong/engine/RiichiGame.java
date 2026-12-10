@@ -152,6 +152,7 @@ public final class RiichiGame {
         session.archiveQueue.removeIf(match -> match.id().equals(replay.id()));
         session.archiveQueue.add(replay);
         recorder = null;
+        AdvancementFacts.settled(session, replay, this);
     }
 
     public boolean configureAutoPlay(UUID actor, long expectedDecision, RiichiAutoPlay.Option option, boolean enabled) {
