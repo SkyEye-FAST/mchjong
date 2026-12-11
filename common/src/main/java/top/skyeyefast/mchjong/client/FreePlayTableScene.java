@@ -204,11 +204,12 @@ final class FreePlayTableScene {
         }
         var result = new ArrayList<Piece>(view.looseCount());
         long seed = view.shuffled() ? 3109L : 0L;
+        int stride = looseStride(tileCount);
         int placed = 0;
         for (int index = 0; index < tileCount && placed < view.looseCount(); index++) {
             int side = FreePlayWallLayout.sideOfSlot(seatCount, tileCount, index);
             if ((view.builtSides() & (1 << side)) != 0) continue;
-            int slot = index * 53 % tileCount;
+            int slot = (int) ((long) index * stride % tileCount);
             var cell = cells.get(slot % cells.size());
             int layer = slot / cells.size();
             var random = new Random(index * 193L + seed);
@@ -218,6 +219,23 @@ final class FreePlayTableScene {
             placed++;
         }
         return result;
+    }
+
+    private static int looseStride(int tileCount) {
+        if (tileCount <= 1) return 1;
+        // Keep 53 for built-in sizes while ensuring every index lands on a distinct slot for multiples of 53.
+        int stride = 53;
+        while (gcd(stride, tileCount) != 1) stride++;
+        return stride;
+    }
+
+    private static int gcd(int a, int b) {
+        while (b != 0) {
+            int next = a % b;
+            a = b;
+            b = next;
+        }
+        return a;
     }
 
     static TableBoardState boardState(FreePlayView view, FreePlayProfile profile, FreePlayHandOrder handOrder,
