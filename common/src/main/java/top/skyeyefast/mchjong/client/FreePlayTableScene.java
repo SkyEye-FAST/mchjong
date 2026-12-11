@@ -256,7 +256,8 @@ final class FreePlayTableScene {
             }
             var customMelds = new ArrayList<MeldLayout>(player.melds().size());
             for (var meld : player.melds()) {
-                customMelds.add(MeldLayout.freePlay(meld, seat, revealed, dimensions));
+                customMelds.add(MeldLayout.freePlay(meld, seat, revealed, dimensions,
+                    source -> TableBoard.side(source, view.viewerSeat(), seatCount)));
             }
             var river = new ArrayList<TableBoardState.Discard>(player.river().size());
             for (var discard : player.river()) {
@@ -264,7 +265,7 @@ final class FreePlayTableScene {
             }
             var flowers = player.flowers().stream().map(FreePlayView.Flower::tile).toList();
             seats.add(new TableBoardState.Seat(seatScore(view, profile, seat), hand, Tile.ABSENT, List.of(),
-                river, flowers, revealed, profile.variant(), customMelds));
+                river, flowers, revealed, profile.variant(), customMelds, view.handSize()));
         }
         boolean riichi = profile.variant() == MahjongVariant.RIICHI;
         var markers = view.markers();

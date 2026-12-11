@@ -36,7 +36,7 @@ final class ChineseClientNetworking {
         animation.accept(ordered == null ? null : ordered.board(), ordered == null ? List.of() : animation.world(ordered),
             room.tableId(), room.incarnation(), controls == null ? room.revision() : controls.revision(),
             controls == null ? 0 : controls.handNumber(), opening,
-            table.automatic() && ordered != null && ordered.handling().state() == null, room.dealTicks(), Util.getMillis());
+            table.automatic() && ordered != null && ordered.handling().state() == null, room.dealTicks(), Util.getMillis(), false);
         if (controls == null || !sameRoom) {
             TableAudio.clearSpeech(pos);
         } else {

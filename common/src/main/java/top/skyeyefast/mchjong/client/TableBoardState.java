@@ -21,16 +21,25 @@ public record TableBoardState(int viewerSeat, int players, int dealer, int round
     }
     public record Seat(long points, List<Integer> hand, int drawn, List<Meld> melds,
                 List<Discard> river, List<Integer> norths, boolean exposed, MahjongVariant variant,
-                List<MeldLayout> customMelds) {
+                List<MeldLayout> customMelds, int handSize) {
         public Seat(long points, List<Integer> hand, int drawn, List<Meld> melds,
                     List<Discard> river, List<Integer> norths, boolean exposed, MahjongVariant variant) {
-            this(points, hand, drawn, melds, river, norths, exposed, variant, null);
+            this(points, hand, drawn, melds, river, norths, exposed, variant, null, 0);
         }
         MeldLayout layout(Meld meld, int owner) { return MeldLayout.of(meld, owner, variant, exposed); }
+        MeldLayout layout(Meld meld, int owner, int viewer, int players) {
+            return MeldLayout.onBoard(meld, owner, viewer, players, variant, exposed);
+        }
         /** Free play lays out its own groups of tiles; other variants leave {@code customMelds} null. */
         boolean customLayout() { return customMelds != null; }
+        int concealedHandSize() {
+            return handSize > 0 ? handSize : ClientVariantDefinitions.get(variant).concealedHandSize();
+        }
         List<MeldLayout> meldLayouts(int owner) {
             return customMelds == null ? melds.stream().map(meld -> layout(meld, owner)).toList() : customMelds;
+        }
+        List<MeldLayout> meldLayouts(int owner, int viewer, int players) {
+            return customMelds == null ? melds.stream().map(meld -> layout(meld, owner, viewer, players)).toList() : customMelds;
         }
         public Seat {
             hand = List.copyOf(hand);

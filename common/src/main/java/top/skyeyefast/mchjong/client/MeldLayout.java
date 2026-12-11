@@ -2,6 +2,7 @@ package top.skyeyefast.mchjong.client;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntUnaryOperator;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.Meld;
 import top.skyeyefast.mchjong.engine.Tile;
@@ -21,6 +22,12 @@ public record MeldLayout(List<Part> parts, double width, TileDimensions dimensio
 
     public static MeldLayout of(Meld meld, int owner, MahjongVariant variant, boolean reveal) {
         return ClientVariantDefinitions.get(variant).meldLayout(meld, owner, reveal);
+    }
+    static MeldLayout onBoard(Meld meld, int owner, int viewer, int players, MahjongVariant variant, boolean reveal) {
+        if (players == 4 || meld.closed()) return of(meld, owner, variant, reveal);
+        int ownerSide = TableBoard.side(owner, viewer, players);
+        int sourceSide = meld.fromSeat() >= 0 ? TableBoard.side(meld.fromSeat(), viewer, players) : meld.fromSeat();
+        return of(new Meld(meld.type(), meld.tiles(), sourceSide, meld.calledTile()), ownerSide, variant, reveal);
     }
     public static MeldLayout of(Meld meld, int owner) {
         return nativeMeld(meld, owner, TileDimensions.SMALL, false);
@@ -68,6 +75,11 @@ public record MeldLayout(List<Part> parts, double width, TileDimensions dimensio
      */
     static MeldLayout freePlay(top.skyeyefast.mchjong.engine.FreePlayView.Meld meld, int owner,
                                boolean reveal, TileDimensions dimensions) {
+        return freePlay(meld, owner, reveal, dimensions, IntUnaryOperator.identity());
+    }
+
+    static MeldLayout freePlay(top.skyeyefast.mchjong.engine.FreePlayView.Meld meld, int owner,
+                               boolean reveal, TileDimensions dimensions, IntUnaryOperator seatSide) {
         var base = new ArrayList<top.skyeyefast.mchjong.engine.FreePlayView.MeldTile>();
         var added = new ArrayList<top.skyeyefast.mchjong.engine.FreePlayView.MeldTile>();
         for (var tile : meld.tiles()) {
@@ -97,7 +109,7 @@ public record MeldLayout(List<Part> parts, double width, TileDimensions dimensio
             }
         }
         if (calledTile != null) {
-            int relative = Math.floorMod(calledTile.sourceSeat() - owner, 4);
+            int relative = Math.floorMod(seatSide.applyAsInt(calledTile.sourceSeat()) - seatSide.applyAsInt(owner), 4);
             calledIndex = relative == 3 ? 0 : relative == 2 ? Math.min(1, base.size()) : base.size();
             base.add(calledIndex, calledTile);
         }

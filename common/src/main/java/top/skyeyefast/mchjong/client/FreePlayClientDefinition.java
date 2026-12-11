@@ -96,10 +96,10 @@ final class FreePlayClientDefinition implements ClientVariantDefinition {
             var boardState = FreePlayTableScene.boardState(view.table(), profile, handOrder, view.tableId(), view.incarnation());
             animation.accept(boardState, TableAnimation.world(pieces), room.tableId(), room.incarnation(),
                 view.revision(), liftGen, autoLift, !view.table().manual(),
-                view.table().dealWaitTicks(), Util.getMillis());
+                view.table().dealWaitTicks(), Util.getMillis(), !view.table().canUndo());
         } else {
             animation.accept(null, List.of(), room.tableId(), room.incarnation(), room.revision(), liftGen,
-                false, false, 0, Util.getMillis());
+                false, false, 0, Util.getMillis(), false);
         }
 
         playAudio(pos, table.automatic(), opening, sameIncarnation, previous == null ? null : previous.view(), view);

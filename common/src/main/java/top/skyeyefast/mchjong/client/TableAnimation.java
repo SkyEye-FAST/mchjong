@@ -91,7 +91,7 @@ final class TableAnimation implements TableDeal {
     private record Discard(int tile, int seat, boolean tsumogiri, boolean riichi, long started, TableBoardState before) {}
     private record Draw(int tile, long started) {}
 
-    void accept(TableBoardState next, List<WorldTile> pieces, UUID table, UUID incarnation, long revision, int handNumber, boolean opening, boolean automatic, int dealTicks, long now) {
+    void accept(TableBoardState next, List<WorldTile> pieces, UUID table, UUID incarnation, long revision, int handNumber, boolean opening, boolean automatic, int dealTicks, long now, boolean suppressTransitions) {
         boolean same = table.equals(this.table) && incarnation.equals(this.incarnation)
             && previous != null && next != null && previous.viewerSeat() == next.viewerSeat();
         if (same && revision <= this.revision) return;
@@ -117,9 +117,9 @@ final class TableAnimation implements TableDeal {
             } else if (newHand && automatic && tile.area().equals("WALL")) {
                 from = new Pose(tile.position().add(0, -WallLift.DEPTH, 0), tile.yaw(), tile.pitch(), tile.tile(), tile.back());
                 start = now + WallLift.delay(tile.index()); duration = WallLift.DURATION;
-            } else if (same && source == null && tile.area().equals("HAND") && !removedWalls.isEmpty()) {
+            } else if (same && !suppressTransitions && source == null && tile.area().equals("HAND") && !removedWalls.isEmpty()) {
                 from = pose(removedWalls.getFirst()); duration = 340; arc = .12;
-            } else if (same && source == null && tile.area().equals("RIVER")) {
+            } else if (same && !suppressTransitions && source == null && tile.area().equals("RIVER")) {
                 var hands = world.values().stream().filter(old -> old.area().equals("HAND") && old.seat() == tile.seat()).toList();
                 if (!hands.isEmpty()) from = pose(hands.get(hands.size() / 2));
                 duration = 500; arc = .1;
@@ -135,19 +135,24 @@ final class TableAnimation implements TableDeal {
             if (automatic) liftUntil = WallLift.finish(now);
         }
         if (same && this.handNumber == handNumber) {
-            int viewer = next.viewerSeat();
-            if (viewer >= 0) {
-                var before = previous.seats().get(viewer); var after = next.seats().get(viewer);
-                if (after.hand().size() == before.hand().size() + 1 && after.drawn() >= 0) draw = new Draw(after.drawn(), now);
-            }
-            if (discard != null && next.seats().get(discard.seat()).river().stream()
-                .noneMatch(d -> d.tile() == discard.tile() && !d.called())) discard = null;
-            for (int seat = 0; seat < next.players(); seat++) {
-                var before = previous.seats().get(seat).river(); var after = next.seats().get(seat).river();
-                if (after.size() == before.size() + 1 && !after.getLast().called()) {
-                    var tile = after.getLast();
-                    discard = new Discard(tile.tile(), seat, tile.tsumogiri(), tile.riichi(), now, previous);
-                    break;
+            if (suppressTransitions) {
+                discard = null;
+                draw = null;
+            } else {
+                int viewer = next.viewerSeat();
+                if (viewer >= 0) {
+                    var before = previous.seats().get(viewer); var after = next.seats().get(viewer);
+                    if (after.hand().size() == before.hand().size() + 1 && after.drawn() >= 0) draw = new Draw(after.drawn(), now);
+                }
+                if (discard != null && next.seats().get(discard.seat()).river().stream()
+                    .noneMatch(d -> d.tile() == discard.tile() && !d.called())) discard = null;
+                for (int seat = 0; seat < next.players(); seat++) {
+                    var before = previous.seats().get(seat).river(); var after = next.seats().get(seat).river();
+                    if (after.size() == before.size() + 1 && !after.getLast().called()) {
+                        var tile = after.getLast();
+                        discard = new Discard(tile.tile(), seat, tile.tsumogiri(), tile.riichi(), now, previous);
+                        break;
+                    }
                 }
             }
         }
@@ -193,9 +198,9 @@ final class TableAnimation implements TableDeal {
             if (discard.seat() == previous.viewerSeat() && hand != null) {
                 var tiles = new java.util.ArrayList<>(before.hand());
                 if (before.drawn() >= 0 && tiles.remove(Integer.valueOf(before.drawn()))) tiles.add(before.drawn());
-                var old = new TableHand(tiles, before.drawn(), before.meldLayouts(discard.seat()), before.norths(), discard.seat(),
+                var old = new TableHand(tiles, before.drawn(), before.meldLayouts(discard.seat(), previous.viewerSeat(), previous.players()), before.norths(), discard.seat(),
                     TableCanvas.WIDTH, handHeight, TableHand.IMMERSIVE_TILE_WIDTH, true, before.variant(),
-                    hand.dimensions(), ClientVariantDefinitions.get(before.variant()).concealedHandSize(),
+                    hand.dimensions(), hand.concealedHandSize(),
                     ClientVariantDefinitions.get(before.variant()).usesChinesePublicArea(), hand.leftClearance());
                 source = old.point(discard.tile()); width = old.tileWidth();
             }

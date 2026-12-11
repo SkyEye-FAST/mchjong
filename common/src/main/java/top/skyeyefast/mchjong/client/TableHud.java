@@ -178,7 +178,7 @@ final class TableHud {
         for (int seat = 0; visible && seat < state.players(); seat++) {
             var p = state.seats().get(seat); var member = room.seats().get(seat);
             int w = (width - 16 - (state.players() - 1) * 4) / state.players(), x = 8 + seat * (w + 4), y = RiichiHud.CARD_TOP;
-            var meldLayouts = p.meldLayouts(seat);
+            var meldLayouts = immersive ? p.meldLayouts(seat, state.viewerSeat(), state.players()) : p.meldLayouts(seat);
             int meldWidth = settings.show(TableSettings.Information.MELDS) ? RiichiHud.summaryMeldWidth(meldLayouts, w - 10) : 0;
             boolean summary = !meldLayouts.isEmpty() && settings.show(TableSettings.Information.MELDS);
             int h = RiichiHud.seatedCardHeight(summary, meldWidth);

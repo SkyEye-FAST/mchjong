@@ -170,7 +170,7 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             var player = tableBoard.seats().get(viewerSeat);
             var tiles = new ArrayList<>(player.hand());
             if (handOrder().autoSort() && player.drawn() >= 0 && tiles.remove(Integer.valueOf(player.drawn()))) tiles.add(player.drawn());
-            hand = new TableHand(tiles, player.drawn(), player.melds(), player.norths(), viewerSeat,
+            hand = new TableHand(tiles, player.drawn(), player.melds(), player.norths(), viewerSeat, tableBoard.players(),
                 TableCanvas.WIDTH, TableHand.LIVE_IMMERSIVE_BOTTOM, TableHand.IMMERSIVE_TILE_WIDTH, true,
                 definition.variant(), player.exposed(), automation.immersiveHandClearance(uiWidth()));
         }

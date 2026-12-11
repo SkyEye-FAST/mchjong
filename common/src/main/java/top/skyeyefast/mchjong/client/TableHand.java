@@ -21,7 +21,7 @@ final class TableHand {
     private final int left, y, tileWidth, tileHeight, gap, span;
     private final List<MeldLayout> melds;
     private final List<Integer> bonusTiles;
-    private final int right, owner;
+    private final int right, owner, concealedHandSize;
     private final int rowLeft, rowSpan, leftClearance;
     private final int publicHeight;
     private final boolean perspective;
@@ -29,19 +29,15 @@ final class TableHand {
     private final MahjongVariant variant;
     private final TileDimensions tileDimensions;
 
-    TableHand(RiichiView.Seat player, int owner, int width, int height, int maxTileWidth) {
-        this(player, owner, width, height, maxTileWidth, false, 0);
-    }
-
-    TableHand(RiichiView.Seat player, int owner, int width, int height, int maxTileWidth, boolean perspective, int leftClearance) {
-        this(player.hand(), player.drawn(), player.melds(), player.norths(), owner, width, height, maxTileWidth,
+    TableHand(RiichiView.Seat player, int owner, int players, int width, int height, int maxTileWidth, boolean perspective, int leftClearance) {
+        this(player.hand(), player.drawn(), player.melds(), player.norths(), owner, players, width, height, maxTileWidth,
             perspective, MahjongVariant.RIICHI, player.exposed(), leftClearance);
     }
 
     TableHand(List<Integer> tiles, int drawn, List<Meld> melds, List<Integer> bonusTiles,
-              int owner, int width, int height, int maxTileWidth, boolean perspective, MahjongVariant variant,
+              int owner, int players, int width, int height, int maxTileWidth, boolean perspective, MahjongVariant variant,
               boolean exposed, int leftClearance) {
-        this(tiles, drawn, melds.stream().map(meld -> MeldLayout.of(meld, owner, variant, !perspective || exposed)).toList(),
+        this(tiles, drawn, melds.stream().map(meld -> MeldLayout.onBoard(meld, owner, owner, players, variant, !perspective || exposed)).toList(),
             bonusTiles, owner, width, height, maxTileWidth, perspective, variant,
             TileDimensions.of(variant), ClientVariantDefinitions.get(variant).concealedHandSize(),
             ClientVariantDefinitions.get(variant).usesChinesePublicArea(), leftClearance);
@@ -51,6 +47,7 @@ final class TableHand {
               int owner, int width, int height, int maxTileWidth, boolean perspective, MahjongVariant variant,
               TileDimensions tileDimensions, int concealedHandSize, boolean chinesePublicArea, int leftClearance) {
         this.owner = owner; this.variant = variant;
+        this.concealedHandSize = concealedHandSize;
         this.tileDimensions = tileDimensions;
         this.melds = List.copyOf(melds);
         this.bonusTiles = bonusTiles;
@@ -130,6 +127,7 @@ final class TableHand {
     int centerX() { return left + span / 2; }
     int tileWidth() { return tileWidth; }
     int leftClearance() { return leftClearance; }
+    int concealedHandSize() { return concealedHandSize; }
     TileDimensions dimensions() { return tileDimensions; }
 
     int centerX(int tile) {

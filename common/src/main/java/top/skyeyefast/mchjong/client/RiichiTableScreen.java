@@ -375,7 +375,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         int handHeight = layoutHeight - (immersive() ? automation.available() ? 60 : 30 : 0);
         hand = immersive()
             && !view.seats().get(view.viewerSeat()).hand().isEmpty()
-            ? new TableHand(view.seats().get(view.viewerSeat()), view.viewerSeat(), layoutWidth, handHeight,
+            ? new TableHand(view.seats().get(view.viewerSeat()), view.viewerSeat(), view.rules().players(), layoutWidth, handHeight,
                 TableHand.IMMERSIVE_TILE_WIDTH, true, automation.immersiveHandClearance(layoutWidth)) : null;
         prepareImmersiveMotion(previous, view, handHeight, oldSelected, oldHovered);
         presentedView = view;
@@ -511,7 +511,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             TableHand.Point source = null;
             int sourceWidth = 16;
             if (seat == next.viewerSeat()) {
-                var oldHand = new TableHand(previous.seats().get(seat), seat, TableCanvas.WIDTH, handHeight,
+                var oldHand = new TableHand(previous.seats().get(seat), seat, previous.rules().players(), TableCanvas.WIDTH, handHeight,
                     TableHand.IMMERSIVE_TILE_WIDTH, true, automation.immersiveHandClearance(TableCanvas.WIDTH));
                 source = oldHand.point(discard.tile(), oldSelected, oldHovered);
                 if (source == null && discard.tsumogiri() && previous.seats().get(seat).drawn() != Tile.ABSENT)
@@ -1356,8 +1356,13 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
                 graphics.pose().pushPose();
                 graphics.pose().translate(x, getY() + (height - Math.round(14 * scale)) / 2, 0);
                 graphics.pose().scale(scale, scale, 1);
-                if (preview.meld() != null) TileGui.meld(graphics, preview.meld(), view.viewerSeat(), 0, 0, 9,
-                    facePreset(), tileMaterial(), tileBack(), tileBackPreset());
+                if (preview.meld() != null) {
+                    var layout = immersive()
+                        ? MeldLayout.onBoard(preview.meld(), view.viewerSeat(), view.viewerSeat(), view.rules().players(),
+                            top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI, false)
+                        : MeldLayout.of(preview.meld(), view.viewerSeat());
+                    TileGui.meldArtwork(graphics, layout, 0, 0, 9, 0, facePreset(), tileMaterial(), tileBack(), tileBackPreset(), TileMesh::face);
+                }
                 else for (int i = 0; i < preview.tiles().size(); i++)
                     TileGui.tile(graphics, preview.tiles().get(i), i * 13, 0, 9, false, false, false, facePreset());
                 graphics.pose().popPose();
