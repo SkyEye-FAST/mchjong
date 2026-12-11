@@ -3,6 +3,7 @@ package top.skyeyefast.mchjong.compat.create;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import com.simibubi.create.api.registry.CreateBuiltInRegistries;
 import com.simibubi.create.content.kinetics.deployer.DeployerRecipeSearchEvent;
 import com.simibubi.create.content.processing.basin.BasinBlockEntity;
 import com.simibubi.create.content.processing.recipe.ProcessingInventory;
@@ -23,6 +24,11 @@ public final class CreatePlatform {
     public static void register() {
         Registry.register(BuiltInRegistries.ITEM, MahjongContent.id("mahjong_printing_plate"), CreateCompat.PRINTING_PLATE);
         Registry.register(BuiltInRegistries.ITEM, MahjongContent.id("incomplete_mahjong_box"), CreateCompat.INCOMPLETE_BOX);
+        Registry.register(BuiltInRegistries.ITEM, MahjongContent.id("incomplete_shuffling_mechanism"), CreateCompat.INCOMPLETE_SHUFFLING_MECHANISM);
+        Registry.register(BuiltInRegistries.ITEM, MahjongContent.id("incomplete_electronic_scorer"), CreateCompat.INCOMPLETE_ELECTRONIC_SCORER);
+        CreateDisplaySources.ALL.forEach((name, source) ->
+            Registry.register(CreateBuiltInRegistries.DISPLAY_SOURCE, MahjongContent.id(name), source));
+        CreateDisplaySources.bindBlock();
         DeployerRecipeSearchEvent.EVENT.register(event -> event.addRecipe(() -> Optional.ofNullable(
             CreateProcessing.deploying(event.getInventory().getItem(0), event.getInventory().getItem(1))), 100));
         for (var tab : List.of(MahjongContent.TAB_KEY, CreativeModeTabs.FUNCTIONAL_BLOCKS))

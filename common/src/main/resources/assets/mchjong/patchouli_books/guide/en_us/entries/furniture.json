@@ -42,6 +42,10 @@
     },
     {
       "type": "patchouli:text",
+      "text": "manual.mchjong.entry.furniture.storage.continued_3"
+    },
+    {
+      "type": "patchouli:text",
       "text": "manual.mchjong.entry.furniture.recipes"
     },
     {

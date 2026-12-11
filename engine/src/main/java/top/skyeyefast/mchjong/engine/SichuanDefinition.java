@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import top.skyeyefast.mchjong.engine.stats.MatchSummary;
 import top.skyeyefast.mchjong.engine.stats.SichuanStatistics;
@@ -18,6 +19,15 @@ final class SichuanDefinition implements VariantDefinition {
     }
     @Override public List<String> debugPresets(boolean includeThreePlayer) {
         return Arrays.stream(SichuanPreset.values()).map(Enum::name).toList();
+    }
+    @Override public List<FreePlayProfile> freePlayProfiles() {
+        return Arrays.stream(SichuanPreset.values()).map(preset -> {
+            var rules = preset.config();
+            var sample = new SichuanSession(FreePlayProfile.TEMPLATE_TABLE, 0L, rules);
+            return new FreePlayProfile(variant().key() + "/" + preset.name().toLowerCase(Locale.ROOT),
+                variant(), sample.capacity(), List.of(new FreePlayProfile.TileSet(rules, sample.requiredTiles())),
+                diceCount(), 13, paymentMedium(), sample.startingPaymentBalance(), false);
+        }).toList();
     }
 
     @Override public JsonObject saveTable(TableSession session, Gson json) {

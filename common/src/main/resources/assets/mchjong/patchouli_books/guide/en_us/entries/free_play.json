@@ -1,0 +1,44 @@
+{
+  "name": "manual.mchjong.entry.free_play.name",
+  "category": "mchjong:playing",
+  "icon": "mchjong:mahjong_table",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.free_play.intro"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.free_play.intro.continued_1"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.free_play.equipment"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.free_play.preparing"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.free_play.drawing"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.free_play.melds"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.free_play.revealing"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.free_play.markers"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.free_play.payments"
+    }
+  ]
+}

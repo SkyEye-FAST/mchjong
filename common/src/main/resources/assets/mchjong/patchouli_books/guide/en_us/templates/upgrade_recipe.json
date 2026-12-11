@@ -20,7 +20,7 @@
     },
     {
       "type": "patchouli:item",
-      "item": "minecraft:redstone",
+      "item": "mchjong:electronic_scorer",
       "x": 31,
       "y": 7
     },
@@ -32,7 +32,7 @@
     },
     {
       "type": "patchouli:item",
-      "item": "minecraft:redstone",
+      "item": "mchjong:tile_elevator",
       "x": 12,
       "y": 26
     },
@@ -44,7 +44,7 @@
     },
     {
       "type": "patchouli:item",
-      "item": "minecraft:redstone",
+      "item": "mchjong:tile_elevator",
       "x": 50,
       "y": 26
     },
@@ -56,7 +56,7 @@
     },
     {
       "type": "patchouli:item",
-      "item": "minecraft:hopper",
+      "item": "mchjong:shuffling_mechanism",
       "x": 31,
       "y": 45
     },

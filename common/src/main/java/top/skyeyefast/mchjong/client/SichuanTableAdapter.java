@@ -14,6 +14,7 @@ import top.skyeyefast.mchjong.client.TableResultState.Row;
 import top.skyeyefast.mchjong.client.TableResultState.Seat;
 import top.skyeyefast.mchjong.client.TableResultState.Win;
 import top.skyeyefast.mchjong.engine.*;
+import top.skyeyefast.mchjong.network.SichuanTablePayloads;
 import top.skyeyefast.mchjong.text.CountedText;
 
 /** Adapts Sichuan views and replay frames to shared table presentation. */
@@ -59,7 +60,7 @@ final class SichuanTableAdapter {
         return new TableBoardState(view.viewerSeat(), 4, view.dealer(), view.handNumber() - 1, -1, -1, view.turn(), view.wall().remaining(), seats,
             view.focus() < 0 ? null : new Focus(view.focus()), false, false, view.result() != null,
             CountedText.of("sichuan.mchjong.hand", 2, view.handNumber(), view.rules().matchHands(), view.wall().remaining()),
-            new Indicator(Component.translatable("sichuan.mchjong.indicator_round", view.handNumber(), view.rules().matchHands()),
+            new Indicator(SichuanTablePayloads.roundCaption(view),
                 view.seats().stream().map(SichuanTableAdapter::voidLabel).toList()));
     }
 
@@ -72,7 +73,7 @@ final class SichuanTableAdapter {
         }).toList();
         return new TableBoardState(viewer, 4, state.wall().dealer(), 0, -1, -1, state.turn(), (int) state.wall().slots().stream().filter(t -> t != Tile.ABSENT).count(), seats,
             state.focus() < 0 ? null : new Focus(state.focus()), true, true, true, Component.empty(),
-            new Indicator(Component.translatable("sichuan.mchjong.indicator_round", state.handNumber(), state.rules().matchHands()),
+            new Indicator(SichuanTablePayloads.roundCaption(state.handNumber(), state.rules().matchHands()),
                 frame.seats().stream().map(SichuanTableAdapter::voidLabel).toList()));
     }
 

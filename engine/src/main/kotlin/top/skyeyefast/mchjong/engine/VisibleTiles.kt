@@ -92,7 +92,20 @@ object VisibleTiles {
         if (viewerSeat in seats.indices) visible += hand(seats[viewerSeat])
         for (seat in seats) {
             visible += river(seat)
-            melds(seat).forEach { visible += it.tiles() }
+            melds(seat).forEach { meld ->
+                val tiles = meld.tiles()
+                visible += tiles
+                if (meld.quad() && tiles.any { it < 0 }) {
+                    val shown = tiles.firstOrNull { it >= 0 && !Tile.isFlower(it) }
+                    if (shown != null) {
+                        val kind = Tile.kind(shown)
+                        for (copy in 0..<4) {
+                            val id = kind * 4 + copy
+                            if (tiles.none { it >= 0 && !Tile.isFlower(it) && Tile.physicalId(it) == id }) visible += id
+                        }
+                    }
+                }
+            }
         }
         visible.extra()
         visible.removeIf { it < 0 || Tile.isFlower(it) }

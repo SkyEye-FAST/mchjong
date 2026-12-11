@@ -19,6 +19,16 @@ dependencies {
     nmcpAggregation project(':bundle')
 }
 
+// Eclipse and VS Code map project(path: ':bundle', configuration: 'embeddedEngine') to a project
+// dependency on :bundle instead of the shadowJar artifact; export :engine so loader modules resolve it.
+plugins.withId('eclipse') {
+    eclipse.classpath.file.whenMerged { classpath ->
+        classpath.entries
+            .findAll { it instanceof org.gradle.plugins.ide.eclipse.model.ProjectDependency && it.path == '/engine' }
+            .each { it.exported = true }
+    }
+}
+
 jar { archiveClassifier = 'empty' }
 
 shadowJar {
@@ -74,7 +84,7 @@ tasks.register('javadocJar', Jar) {
     from(tasks.named('javadoc'), rootProject.files('LICENSE', 'NOTICE.md'))
 }
 
-def engineVersion = "${mod_version}+${minecraft_version}"
+def engineVersion = "${mod_version}"
 def repositoryUrl = 'https://github.com/SkyEye-FAST/mchjong'
 publishing {
     publications {

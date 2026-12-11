@@ -3,10 +3,8 @@ package top.skyeyefast.mchjong.client;
 import static top.skyeyefast.mchjong.engine.HongKongDefinition.HONG_KONG;
 
 import java.util.List;
-import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.DyeColor;
 import top.skyeyefast.mchjong.engine.HongKongCodec;
@@ -47,18 +45,13 @@ final class HongKongClientDefinition implements ChineseClientDefinition {
             () -> Minecraft.getInstance().setScreen(new HongKongRulesScreen(this, parent, table.getBlockPos()))));
     }
 
-    @Override public Consumer<Boolean> rulesRefresh(Screen screen, BlockPos pos) {
-        var rules = TableChildScreen.find(screen, HongKongRulesScreen.class);
-        return rules != null && rules.tablePos().equals(pos) ? rules::receivedView : null;
-    }
-
     @Override public TileDimensions tileDimensions() { return TileDimensions.LARGE; }
     @Override public MeldLayout meldLayout(Meld meld, int owner, boolean reveal) {
         return MeldLayout.chinese(meld, owner, true, tileDimensions());
     }
 
     @Override public Component replayTitle(ReplayMatch.Header match) { return Component.translatable("hong_kong.mchjong.title"); }
-    @Override public Component replayRoundLabel(ReplayMatch match, int index) { return HongKongTableAdapter.round(index + 1); }
+    @Override public Component replayRoundLabel(ReplayMatch match, int index) { return HongKongTablePayloads.roundCaption(index + 1); }
     @Override public ReplayPresentation replay(ReplayMatch match, int index) { return HongKongTableAdapter.replay(match, index); }
     @Override public boolean replayHasNextWallTile(int remaining) { return remaining > 0; }
 

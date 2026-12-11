@@ -36,6 +36,10 @@ public final class MchjongPonder implements PonderPlugin {
             items.addStoryBoard(item, "table", MahjongScenes::equipment, TABLES);
         for (Item item : new Item[] {MahjongContent.TABLE_ITEM, MahjongContent.AUTO_TABLE_ITEM, MahjongContent.STOOL_ITEM})
             items.addStoryBoard(item, "table", MahjongScenes::playing, TABLES);
+        for (Item item : new Item[] {MahjongContent.AUTO_TABLE_ITEM, MahjongContent.SHUFFLING_MECHANISM,
+                MahjongContent.TILE_ELEVATOR, MahjongContent.ELECTRONIC_SCORER, MahjongContent.BOX_MAGAZINE})
+            items.addStoryBoard(item, "table", MahjongScenes::automaticTable, TABLES);
+        items.addStoryBoard(MahjongContent.MATCH_MONITOR_ITEM, "table", MahjongScenes::matchMonitor, TABLES);
         if (extension != null) extension.registerScenes(helper);
     }
 
@@ -44,7 +48,9 @@ public final class MchjongPonder implements PonderPlugin {
             .description("Tables, supplies and seated play")
             .item(MahjongContent.TABLE_ITEM).addToIndex().register();
         for (Item item : new Item[] {MahjongContent.TABLE_ITEM, MahjongContent.AUTO_TABLE_ITEM, MahjongContent.STOOL_ITEM,
-                MahjongContent.BOX_ITEM, MahjongContent.CLOTH_ITEM, MahjongContent.TILE_ITEM, MahjongContent.POINT_STICK})
+                MahjongContent.BOX_ITEM, MahjongContent.CLOTH_ITEM, MahjongContent.TILE_ITEM, MahjongContent.POINT_STICK,
+                MahjongContent.SHUFFLING_MECHANISM, MahjongContent.TILE_ELEVATOR, MahjongContent.ELECTRONIC_SCORER,
+                MahjongContent.BOX_MAGAZINE, MahjongContent.MATCH_MONITOR_ITEM})
             helper.addTagToComponent(ItemRegistry.getKey(item), TABLES);
         if (extension != null) extension.registerTags(helper);
     }

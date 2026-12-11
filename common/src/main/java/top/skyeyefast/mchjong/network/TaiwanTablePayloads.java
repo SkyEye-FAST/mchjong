@@ -2,8 +2,8 @@ package top.skyeyefast.mchjong.network;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
-import java.util.UUID;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.config.YakuSets;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.TableSession;
@@ -11,7 +11,10 @@ import top.skyeyefast.mchjong.engine.TaiwanCodec;
 import top.skyeyefast.mchjong.engine.TaiwanGameState;
 import top.skyeyefast.mchjong.engine.TaiwanRoomSettings;
 import top.skyeyefast.mchjong.engine.TaiwanSession;
+import top.skyeyefast.mchjong.engine.TaiwanView;
+import top.skyeyefast.mchjong.engine.Tile;
 import top.skyeyefast.mchjong.engine.YakuSelection;
+import top.skyeyefast.mchjong.text.RoundCaptions;
 
 public final class TaiwanTablePayloads implements TablePayloadVariants.Variant {
     private static final int PROPOSAL_BYTES_LIMIT = 16384;
@@ -23,6 +26,19 @@ public final class TaiwanTablePayloads implements TablePayloadVariants.Variant {
         }
 
         @Override public MahjongVariant variant() { return MahjongVariant.TAIWAN; }
+    }
+
+    public static Component roundCaption(TaiwanView view) {
+        return roundCaption(view.roundWind() - Tile.EAST, view.dealer(), view.continuation());
+    }
+
+    public static Component roundCaption(int windIndex, int dealer, int continuation) {
+        return Component.translatable("taiwan.mchjong.round", RoundCaptions.shortWind(windIndex), dealer + 1, continuation);
+    }
+
+    @Override public Component roundCaption(TableSession current) {
+        var view = ((TaiwanSession) current).view(null);
+        return view.game() == null ? null : roundCaption(view.game());
     }
 
     public record Rules(TaiwanGameState.Rules baseRules, YakuSelectionRequest selection) implements TableRulesPayload.Proposal {
@@ -48,9 +64,9 @@ public final class TaiwanTablePayloads implements TablePayloadVariants.Variant {
         }
     }
 
-    @Override public View project(TableSession current, UUID viewer) {
+    @Override public View project(TableSession current, TablePayloadVariants.Projection projection) {
         var session = (TaiwanSession) current;
-        var view = session.matchView(viewer);
+        var view = session.matchView(projection.viewer());
         return new View(view == null ? "" : TaiwanCodec.encodeSessionView(view), session.roomSettings(), session.usesFlowers());
     }
 

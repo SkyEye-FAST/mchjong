@@ -16,6 +16,7 @@ import top.skyeyefast.mchjong.client.TableResultState.Row;
 import top.skyeyefast.mchjong.client.TableResultState.Seat;
 import top.skyeyefast.mchjong.client.TableResultState.Win;
 import top.skyeyefast.mchjong.engine.*;
+import top.skyeyefast.mchjong.network.TaiwanTablePayloads;
 
 /** Adapts Taiwan views and replay frames to shared table presentation. */
 final class TaiwanTableAdapter {
@@ -60,7 +61,7 @@ final class TaiwanTableAdapter {
         }).toList();
         int dealer = game.dealer();
         int round = (game.roundWind() - Tile.EAST) * 4 + dealer;
-        var caption = Component.translatable("taiwan.mchjong.round", wind(game.roundWind() - Tile.EAST), dealer + 1, game.continuation());
+        var caption = TaiwanTablePayloads.roundCaption(game);
         return new TableBoardState(game.recipient(), 4, dealer, round, -1, -1, game.turn(), game.drawable(), seats,
             game.focus() == null ? null : new Focus(game.focus().tile()), false, false, false, caption,
             new Indicator(caption, IntStream.range(0, 4).mapToObj(i -> wind(Math.floorMod(i - dealer, 4))).toList()));
@@ -74,7 +75,7 @@ final class TaiwanTableAdapter {
                 p.melds(),p.river().stream().map(t -> new Discard(t,false,false,false)).toList(),p.flowers().stream().map(FlowerTile::id).toList(),false,MahjongVariant.TAIWAN);
         }).toList();
         int dealer = state.opening().dealer();
-        var label = Component.translatable("taiwan.mchjong.round",wind(state.roundWind()-Tile.EAST),dealer+1,state.continuation());
+        var label = TaiwanTablePayloads.roundCaption(state.roundWind() - Tile.EAST, dealer, state.continuation());
         return new TableBoardState(0,4,dealer,(state.roundWind()-Tile.EAST)*4+dealer,-1,-1,state.turn(),frame.drawable(),seats,
             state.offer() == null ? null : new Focus(state.offer().tile()),true,true,false,label,
             new Indicator(label,IntStream.range(0,4).mapToObj(i -> wind(Math.floorMod(i-dealer,4))).toList()));

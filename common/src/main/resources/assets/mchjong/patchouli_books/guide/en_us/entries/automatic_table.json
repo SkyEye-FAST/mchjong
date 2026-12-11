@@ -17,8 +17,31 @@
       "text": "manual.mchjong.entry.automatic_table.intro.continued_2"
     },
     {
+      "type": "patchouli:crafting",
+      "recipe": "mchjong:shuffling_mechanism",
+      "recipe2": "mchjong:tile_elevator"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "mchjong:electronic_scorer",
+      "text": "manual.mchjong.entry.automatic_table.components"
+    },
+    {
       "type": "mchjong:upgrade_recipe",
       "text": "manual.mchjong.entry.automatic_table.upgrade"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.automatic_table.payments"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "mchjong:box_magazine",
+      "text": "manual.mchjong.entry.automatic_table.magazine"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.automatic_table.alternation"
     }
   ]
 }

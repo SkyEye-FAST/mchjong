@@ -23,8 +23,11 @@ public final class MahjongContent {
     public static final MahjongTableBlock AUTO_TABLE = new MahjongTableBlock(properties().noOcclusion().sound(SoundType.METAL));
     public static final TableSpaceBlock SPACE = new TableSpaceBlock(properties().noOcclusion().noLootTable());
     public static final MahjongStoolBlock STOOL = new MahjongStoolBlock(properties().noOcclusion());
+    public static final MatchMonitorBlock MATCH_MONITOR = new MatchMonitorBlock(BlockBehaviour.Properties.of()
+        .mapColor(MapColor.COLOR_ORANGE).strength(2.5f).sound(SoundType.COPPER).pushReaction(PushReaction.BLOCK));
     public static final Item TABLE_ITEM = new MahjongTableItem(TABLE, furniture());
     public static final Item AUTO_TABLE_ITEM = new MahjongTableItem(AUTO_TABLE, furniture());
+    public static final Item MATCH_MONITOR_ITEM = new MatchMonitorItem(MATCH_MONITOR, new Item.Properties());
     public static final Item CALCULATOR = new MahjongCalculatorItem(new Item.Properties().stacksTo(1));
     public static final Item STOOL_ITEM = new MahjongStoolItem(STOOL, furniture());
     public static final Item CLOTH_ITEM = new MahjongSupplyItem(new Item.Properties());
@@ -37,12 +40,28 @@ public final class MahjongContent {
     public static final Item RED_DORA_DYE = new Item(new Item.Properties().stacksTo(64));
     public static final Item UNDO_DYE = new Item(new Item.Properties().stacksTo(64));
     public static final Item CREATIVE_MAHJONG_DYE = new Item(new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.EPIC));
-    public static final java.util.Map<String, Item> SUPPLIES = java.util.Map.of(
-        "table_cloth", CLOTH_ITEM, "mahjong_tile", TILE_ITEM, "point_stick", POINT_STICK, "scoring_card", SCORING_CARD, "mahjong_box", BOX_ITEM,
-        "mahjong_dye", MAHJONG_DYE, "creative_mahjong_dye", CREATIVE_MAHJONG_DYE, "red_dora_dye", RED_DORA_DYE,
-        "undo_dye", UNDO_DYE, "dice", DICE);
+    public static final Item SHUFFLING_MECHANISM = new Item(new Item.Properties().stacksTo(64));
+    public static final Item TILE_ELEVATOR = new Item(new Item.Properties().stacksTo(64));
+    public static final Item ELECTRONIC_SCORER = new Item(new Item.Properties().stacksTo(64));
+    public static final Item BOX_MAGAZINE = new Item(new Item.Properties().stacksTo(64));
+    public static final java.util.Map<String, Item> SUPPLIES = java.util.Map.ofEntries(
+        java.util.Map.entry("table_cloth", CLOTH_ITEM),
+        java.util.Map.entry("mahjong_tile", TILE_ITEM),
+        java.util.Map.entry("point_stick", POINT_STICK),
+        java.util.Map.entry("scoring_card", SCORING_CARD),
+        java.util.Map.entry("mahjong_box", BOX_ITEM),
+        java.util.Map.entry("mahjong_dye", MAHJONG_DYE),
+        java.util.Map.entry("creative_mahjong_dye", CREATIVE_MAHJONG_DYE),
+        java.util.Map.entry("red_dora_dye", RED_DORA_DYE),
+        java.util.Map.entry("undo_dye", UNDO_DYE),
+        java.util.Map.entry("dice", DICE),
+        java.util.Map.entry("shuffling_mechanism", SHUFFLING_MECHANISM),
+        java.util.Map.entry("tile_elevator", TILE_ELEVATOR),
+        java.util.Map.entry("electronic_scorer", ELECTRONIC_SCORER),
+        java.util.Map.entry("box_magazine", BOX_MAGAZINE));
     public static BlockEntityType<MahjongTableBlockEntity> TABLE_ENTITY;
     public static BlockEntityType<FurnitureBlockEntity> STOOL_ENTITY;
+    public static BlockEntityType<MatchMonitorBlockEntity> MONITOR_ENTITY;
     public static EntityType<SeatEntity> SEAT_ENTITY;
     public static final net.minecraft.world.inventory.MenuType<top.skyeyefast.mchjong.item.MahjongBoxMenu> BOX_MENU =
         new net.minecraft.world.inventory.MenuType<>(top.skyeyefast.mchjong.item.MahjongBoxMenu::new, net.minecraft.world.flag.FeatureFlags.VANILLA_SET);
@@ -50,6 +69,8 @@ public final class MahjongContent {
         new net.minecraft.world.inventory.MenuType<>(top.skyeyefast.mchjong.item.MahjongTableMenu::new, net.minecraft.world.flag.FeatureFlags.VANILLA_SET);
     public static final net.minecraft.world.inventory.MenuType<top.skyeyefast.mchjong.item.PointStickMenu> STICK_MENU =
         new net.minecraft.world.inventory.MenuType<>(top.skyeyefast.mchjong.item.PointStickMenu::new, net.minecraft.world.flag.FeatureFlags.VANILLA_SET);
+    public static final net.minecraft.world.inventory.MenuType<top.skyeyefast.mchjong.item.MatchMonitorMenu> MONITOR_MENU =
+        new net.minecraft.world.inventory.MenuType<>(top.skyeyefast.mchjong.item.MatchMonitorMenu::new, net.minecraft.world.flag.FeatureFlags.VANILLA_SET);
 
     private MahjongContent() {}
 

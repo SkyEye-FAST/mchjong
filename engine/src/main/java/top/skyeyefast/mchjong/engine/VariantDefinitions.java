@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import top.skyeyefast.mchjong.engine.stats.MatchSummary;
 
@@ -11,6 +12,8 @@ public final class VariantDefinitions {
     private static final Map<MahjongVariant, VariantDefinition> BY_VARIANT = new LinkedHashMap<>();
     private static List<MahjongVariant> variants;
     private static List<VariantDefinition> definitions;
+    private static List<FreePlayProfile> freePlayProfiles;
+    private static Map<String, FreePlayProfile> freePlayProfilesById;
 
     static {
         register(new RiichiDefinition());
@@ -19,6 +22,7 @@ public final class VariantDefinitions {
         register(new TaiwanDefinition());
         register(new HongKongDefinition());
         register(new ZungJungDefinition());
+        register(new FreePlayDefinition());
     }
 
     private VariantDefinitions() {}
@@ -68,6 +72,29 @@ public final class VariantDefinitions {
     }
 
     public static boolean supportsSeatCount(MahjongVariant variant, int seats) { return get(variant).seatCounts().contains(seats); }
+
+    public static boolean keepsRecords(MahjongVariant variant) { return get(variant).keepsRecords(); }
+
+    public static synchronized List<FreePlayProfile> freePlayProfiles() {
+        if (freePlayProfiles == null) {
+            var byId = new LinkedHashMap<String, FreePlayProfile>();
+            for (var definition : all()) {
+                for (var profile : definition.freePlayProfiles()) {
+                    Objects.requireNonNull(profile, "Null free play profile");
+                    if (byId.putIfAbsent(profile.id(), profile) != null)
+                        throw new IllegalStateException("Duplicate free play profile: " + profile.id());
+                }
+            }
+            freePlayProfilesById = Map.copyOf(byId);
+            freePlayProfiles = List.copyOf(byId.values());
+        }
+        return freePlayProfiles;
+    }
+
+    public static synchronized Optional<FreePlayProfile> freePlayProfile(String id) {
+        freePlayProfiles();
+        return id == null ? Optional.empty() : Optional.ofNullable(freePlayProfilesById.get(id));
+    }
 
     public static MatchSummary summarize(ReplayMatch match, int seat) {
         return get(match.variant()).summarize(match, seat);

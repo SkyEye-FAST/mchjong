@@ -74,7 +74,7 @@ private enum class BuiltInCalculator(private val identity: MahjongVariant) : Han
         if (input.melds().any { !validMeld(it, owner, seats, setup) }) return CalculatorResult.Invalid("meld")
         if (hongKongFlowerWin) return scoreCalculatorWin(input, checkNotNull(tile), facts, seats).asWin()
         val void = listOf("characters", "circles", "bamboo").indexOf(facts["void_suit"])
-        if (this == SICHUAN && (input.melds().flatMap(Meld::tiles) + listOfNotNull(tile)).any { Tile.kind(it) / 9 == void }) {
+        if (this == SICHUAN && input.melds().flatMap(Meld::tiles).any { Tile.kind(it) / 9 == void }) {
             return CalculatorResult.Invalid("void_suit")
         }
         if (size < setup.handSize) return CalculatorResult.Incomplete()
@@ -127,9 +127,13 @@ private enum class BuiltInCalculator(private val identity: MahjongVariant) : Han
         val owned = structural.toHashSet()
         val kinds = waitsFor(input.concealed())
         if (tile != null) {
-            if (Tile.kind(tile) in kinds) return CalculatorResult.Complete(scoreCalculatorWin(input, tile, facts, seats))
+            if (Tile.kind(tile) in kinds) {
+                if (this == SICHUAN && Tile.kind(tile) / 9 == void) return CalculatorResult.Invalid("void_suit")
+                return CalculatorResult.Complete(scoreCalculatorWin(input, tile, facts, seats))
+            }
             val complete = input.concealed() + tile
-            val discards = complete.groupBy(Tile::kind).values.map { group ->
+            val voidTiles = if (this == SICHUAN) complete.filter { Tile.kind(it) / 9 == void } else emptyList()
+            val discards = voidTiles.ifEmpty { complete }.groupBy(Tile::kind).values.map { group ->
                 val discardTile = group.minBy { if (Tile.red(it)) 1 else 0 }
                 val after = complete - discardTile
                 val (shanten, effective) = progressFor(after)

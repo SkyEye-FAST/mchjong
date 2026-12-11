@@ -15,11 +15,13 @@ final class RiichiWorldRenderer {
     static void render(MahjongTableBlockEntity table, RiichiView view, PoseStack pose, MultiBufferSource buffers, int light) {
         long now = Util.getMillis();
         RiichiAnimation animation = RiichiAnimation.of(table);
-        animation.accept(view, now);
+        animation.accept(view, RiichiAnimation.dealTicks(table), now);
         boolean animated = TableSettings.get().animations;
         var frames = animated ? animation.sample(now) : animation.settled();
         pose.pushPose();
         pose.translate(0.5, 0, 0.5);
+        if (table.automatic() && view.handling() == null && !view.wall().isEmpty())
+            WallLift.renderRiichi(view, animated && animation.lifting(now), pose, buffers, light);
         // Opaque shells and furniture first; glass shells are sorted and blended with the glass body pass.
         boolean glass = table.equipment().material() == top.skyeyefast.mchjong.item.TileMaterial.GLASS;
         if (!glass) {
@@ -27,10 +29,10 @@ final class RiichiWorldRenderer {
             tiles(table, frames, pose, buffers, light, Layer.BODY);
         }
         tiles(table, frames, pose, buffers, light, Layer.FACE);
-        if (table.getBlockState().is(top.skyeyefast.mchjong.world.MahjongContent.AUTO_TABLE))
+        if (table.hasElectronicScorer())
             TableIndicator.render(view, table.getBlockPos(), pose, buffers, light);
-        RiichiDeposits.render(view, table.automatic(), animation, animated, now, pose, buffers, light);
-        TableDice.renderWorld(view, pose, buffers, light);
+        RiichiDeposits.render(view, table.hasElectronicScorer(), animation, animated, now, pose, buffers, light);
+        TableDice.renderWorld(view, table.hasElectronicScorer(), pose, buffers, light);
         if (glass) {
             tiles(table, frames, pose, buffers, light, Layer.BACK);
             tiles(table, frames, pose, buffers, light, Layer.BODY);

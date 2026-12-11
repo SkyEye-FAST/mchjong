@@ -7,8 +7,8 @@ import net.minecraft.resources.ResourceLocation;
 import top.skyeyefast.mchjong.world.MahjongContent;
 
 /**
- * An issued game action index for MCR, Sichuan mahjong or Taiwanese mahjong. The table's own rule runtime
- * decides which game it belongs to, and the authenticated sender determines the seat.
+ * An issued game action index for a table match. The table's own rule runtime decides which game it belongs to,
+ * and the authenticated sender determines the seat.
  */
 public record TableActionPayload(BlockPos pos, UUID tableId, UUID incarnation, long decision, int actionIndex)
     implements MahjongPayload {

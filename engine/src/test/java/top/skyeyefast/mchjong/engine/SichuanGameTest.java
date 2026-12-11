@@ -985,7 +985,7 @@ class SichuanGameTest {
             state.pendingKong(), state.replacementDraw(), state.afterKong(), state.kongLedgerStart(), state.responses(), state.wins(), state.ledger(), state.result(), state.manual(), state.handling()));
     }
 
-    @Test void calculatorSupportsVoidSuitTilesInConcealedHandAndRejectsVoidMeldsOrWins() {
+    @Test void calculatorSupportsVoidSuitTilesInConcealedHandAndEnforcesVoidDiscardRule() {
         var calculator = HandCalculators.get(MahjongVariant.SICHUAN).orElseThrow();
         var rules = SichuanPreset.SBR_2025.config();
         var concealed = TestHands.tiles("123456789m123p5s");
@@ -999,6 +999,7 @@ class SichuanGameTest {
         var notWinning = assertInstanceOf(CalculatorResult.NotWinning.class, calculator.evaluate(
             new CalculatorInput(MahjongVariant.SICHUAN, rules, concealed, List.of(), winning,
                 List.of(), List.of(), List.of(), List.of(), Map.of("void_suit", "bamboo"), List.of())));
+        assertEquals(1, notWinning.discards().size());
         var best = notWinning.discards().getFirst();
         assertEquals(Tile.parseKind("5s"), best.kind());
         assertEquals(0, best.shanten());
@@ -1007,10 +1008,18 @@ class SichuanGameTest {
             new CalculatorResult.Effective(Tile.parseKind("4p"), 4)
         ), best.effective());
 
-        var voidWin = new CalculatorInput(MahjongVariant.SICHUAN, rules, TestHands.tiles("123456789m1234p"),
-            List.of(), Tile.id(Tile.parseKind("1s"), 0, false),
+        var drawnVoid = assertInstanceOf(CalculatorResult.NotWinning.class, calculator.evaluate(
+            new CalculatorInput(MahjongVariant.SICHUAN, rules, TestHands.tiles("123456789m1234p"),
+                List.of(), Tile.id(Tile.parseKind("1s"), 0, false),
+                List.of(), List.of(), List.of(), List.of(), Map.of("void_suit", "bamboo"), List.of())));
+        assertEquals(1, drawnVoid.discards().size());
+        assertEquals(Tile.parseKind("1s"), drawnVoid.discards().getFirst().kind());
+        assertEquals(0, drawnVoid.discards().getFirst().shanten());
+
+        var voidMeld = new CalculatorInput(MahjongVariant.SICHUAN, rules, TestHands.tiles("123456789m1p"),
+            List.of(TestHands.meld(Meld.Type.TRIPLET, "111s")), Tile.id(Tile.parseKind("1p"), 1, false),
             List.of(), List.of(), List.of(), List.of(), Map.of("void_suit", "bamboo"), List.of());
-        assertEquals(new CalculatorResult.Invalid("void_suit"), calculator.evaluate(voidWin));
+        assertEquals(new CalculatorResult.Invalid("void_suit"), calculator.evaluate(voidMeld));
     }
 
     @Test void standingsLeaveOutPlayersWhoHaveAlreadyWon() {

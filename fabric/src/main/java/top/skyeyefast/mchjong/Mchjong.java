@@ -22,7 +22,7 @@ import top.skyeyefast.mchjong.network.BotAdviceNetworking;
 import top.skyeyefast.mchjong.network.BotAdviceReply;
 import top.skyeyefast.mchjong.network.CalculatorOpenPayload;
 import top.skyeyefast.mchjong.network.BotAdviceRequest;
-import top.skyeyefast.mchjong.network.RiichiActionPayload;
+import top.skyeyefast.mchjong.network.FreePlayActionPayload;
 import top.skyeyefast.mchjong.network.RiichiControlPayload;
 import top.skyeyefast.mchjong.network.TableClockPayload;
 import top.skyeyefast.mchjong.network.TableNetworking;
@@ -73,6 +73,7 @@ public class Mchjong implements ModInitializer {
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             VariantListPayload.send(handler.player);
             top.skyeyefast.mchjong.config.ServerPresets.send(handler.player);
+            top.skyeyefast.mchjong.advancement.MahjongAdvancements.playerLoggedIn(handler.player);
             if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("patchouli"))
                 top.skyeyefast.mchjong.compat.patchouli.ManualGift.give(handler.player);
         });
@@ -89,18 +90,23 @@ public class Mchjong implements ModInitializer {
         Registry.register(BuiltInRegistries.BLOCK, MahjongContent.id("automatic_mahjong_table"), MahjongContent.AUTO_TABLE);
         Registry.register(BuiltInRegistries.BLOCK, MahjongContent.id("table_space"), MahjongContent.SPACE);
         Registry.register(BuiltInRegistries.BLOCK, MahjongContent.id("mahjong_stool"), MahjongContent.STOOL);
+        Registry.register(BuiltInRegistries.BLOCK, MahjongContent.id("match_monitor"), MahjongContent.MATCH_MONITOR);
         Registry.register(BuiltInRegistries.ITEM, MahjongContent.id("mahjong_table"), MahjongContent.TABLE_ITEM);
         Registry.register(BuiltInRegistries.ITEM, MahjongContent.id("automatic_mahjong_table"), MahjongContent.AUTO_TABLE_ITEM);
+        Registry.register(BuiltInRegistries.ITEM, MahjongContent.id("match_monitor"), MahjongContent.MATCH_MONITOR_ITEM);
         Registry.register(BuiltInRegistries.ITEM, MahjongContent.id("mahjong_calculator"), MahjongContent.CALCULATOR);
         MahjongContent.SUPPLIES.forEach((name, item) -> Registry.register(BuiltInRegistries.ITEM, MahjongContent.id(name), item));
         Registry.register(BuiltInRegistries.ITEM, MahjongContent.id("mahjong_stool"), MahjongContent.STOOL_ITEM);
         Registry.register(BuiltInRegistries.MENU, MahjongContent.id("mahjong_box"), MahjongContent.BOX_MENU);
         Registry.register(BuiltInRegistries.MENU, MahjongContent.id("mahjong_table"), MahjongContent.TABLE_MENU);
         Registry.register(BuiltInRegistries.MENU, MahjongContent.id("point_sticks"), MahjongContent.STICK_MENU);
+        Registry.register(BuiltInRegistries.MENU, MahjongContent.id("match_monitor"), MahjongContent.MONITOR_MENU);
         MahjongContent.TABLE_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, MahjongContent.id("mahjong_table"),
             BlockEntityType.Builder.of(MahjongTableBlockEntity::new, MahjongContent.TABLE, MahjongContent.AUTO_TABLE).build(null));
         MahjongContent.STOOL_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, MahjongContent.id("mahjong_stool"),
             BlockEntityType.Builder.of(top.skyeyefast.mchjong.world.FurnitureBlockEntity::new, MahjongContent.STOOL).build(null));
+        MahjongContent.MONITOR_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, MahjongContent.id("match_monitor"),
+            BlockEntityType.Builder.of(top.skyeyefast.mchjong.world.MatchMonitorBlockEntity::new, MahjongContent.MATCH_MONITOR).build(null));
         MahjongContent.SEAT_ENTITY = Registry.register(BuiltInRegistries.ENTITY_TYPE, MahjongContent.id("seat"),
             EntityType.Builder.<SeatEntity>of(SeatEntity::new, MobCategory.MISC).sized(0.3f, 0.1f)
                 .clientTrackingRange(10).updateInterval(10).build("mchjong:seat"));
@@ -120,10 +126,6 @@ public class Mchjong implements ModInitializer {
             var payload = top.skyeyefast.mchjong.network.StickChoicePayload.decode(buffer);
             server.execute(() -> payload.handle(player));
         });
-        ServerPlayNetworking.registerGlobalReceiver(RiichiActionPayload.TYPE, (server, player, handler, buffer, sender) -> {
-            var payload = RiichiActionPayload.decode(buffer);
-            server.execute(() -> TableNetworking.receive(player, payload));
-        });
         ServerPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.TableRoomActionPayload.TYPE, (server, player, handler, buffer, sender) -> {
             var payload = top.skyeyefast.mchjong.network.TableRoomActionPayload.decode(buffer);
             server.execute(() -> TableNetworking.receive(player, payload));
@@ -134,6 +136,10 @@ public class Mchjong implements ModInitializer {
         });
         ServerPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.TableActionPayload.TYPE, (server, player, handler, buffer, sender) -> {
             var payload = top.skyeyefast.mchjong.network.TableActionPayload.decode(buffer);
+            server.execute(() -> TableNetworking.receive(player, payload));
+        });
+        ServerPlayNetworking.registerGlobalReceiver(FreePlayActionPayload.TYPE, (server, player, handler, buffer, sender) -> {
+            var payload = FreePlayActionPayload.decode(buffer);
             server.execute(() -> TableNetworking.receive(player, payload));
         });
         ServerPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.TableVariantPayload.TYPE, (server, player, handler, buffer, sender) -> {
@@ -160,10 +166,6 @@ public class Mchjong implements ModInitializer {
             var payload = TableSeatPayload.decode(buffer);
             server.execute(() -> TableNetworking.receive(player, payload));
         });
-        ServerPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.RiichiRulesPayload.TYPE, (server, player, handler, buffer, sender) -> {
-            var payload = top.skyeyefast.mchjong.network.RiichiRulesPayload.decode(buffer);
-            server.execute(() -> TableNetworking.receive(player, payload));
-        });
         ServerPlayNetworking.registerGlobalReceiver(TableRulesPayload.TYPE, (server, player, handler, buffer, sender) -> {
             var payload = TableRulesPayload.decode(buffer);
             server.execute(() -> TableNetworking.receive(player, payload));
@@ -185,6 +187,8 @@ public class Mchjong implements ModInitializer {
                 var payload = top.skyeyefast.mchjong.network.PresetRequestPayload.decode(buffer);
                 server.execute(() -> top.skyeyefast.mchjong.config.ServerPresets.request(player, payload));
             });
+        if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("create"))
+            top.skyeyefast.mchjong.compat.create.CreatePlatform.register();
         LOGGER.info("Initializing {} for Fabric", MOD_ID);
     }
 }

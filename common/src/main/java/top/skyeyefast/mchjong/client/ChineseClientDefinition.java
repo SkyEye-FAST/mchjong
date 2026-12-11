@@ -34,14 +34,17 @@ public interface ChineseClientDefinition extends ClientVariantDefinition {
     @Override default void receive(TableViewPayload payload) { ChineseClientNetworking.receive(this, payload); }
 
     @Override default Screen tableScreen(BlockPos pos, boolean immersive) { return new ChineseTableScreen(this, pos, immersive); }
-    @Override default Screen lobbyScreen(BlockPos pos) { return new ChineseLobbyScreen(this, pos); }
+    @Override default Screen lobbyScreen(BlockPos pos) { return new TableLobbyScreen(this, pos); }
     @Override default boolean lobbyShowing(Screen root, BlockPos pos) {
-        return root instanceof ChineseLobbyScreen lobby && lobby.matches(this, pos);
+        return root instanceof TableLobbyScreen lobby && lobby.matches(this, pos);
     }
 
     default Screen resultsScreen(BlockPos pos, boolean immersive) { return new ChineseResultsScreen(this, pos, immersive); }
 
-    default Consumer<Boolean> rulesRefresh(Screen screen, BlockPos pos) { return null; }
+    default Consumer<Boolean> rulesRefresh(Screen screen, BlockPos pos) {
+        var rules = TableChildScreen.find(screen, AbstractRulesScreen.class);
+        return rules != null && pos.equals(rules.tablePos()) && rules.variant() == variant() ? rules::receivedView : null;
+    }
 
     default Screen afterRules(Screen parent, MahjongTableBlockEntity table) {
         var room = table == null ? null : table.clientRoom();

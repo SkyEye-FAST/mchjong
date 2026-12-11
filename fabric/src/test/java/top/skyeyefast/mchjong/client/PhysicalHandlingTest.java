@@ -12,6 +12,7 @@ import top.skyeyefast.mchjong.engine.RiichiSession;
 import top.skyeyefast.mchjong.engine.RiichiPreset;
 import top.skyeyefast.mchjong.engine.RoomAction;
 import top.skyeyefast.mchjong.engine.RiichiView;
+import top.skyeyefast.mchjong.engine.TableSession;
 import top.skyeyefast.mchjong.engine.Tile;
 import top.skyeyefast.mchjong.world.TableGeometry;
 import static org.junit.jupiter.api.Assertions.*;
@@ -134,9 +135,9 @@ class PhysicalHandlingTest {
         act(game, dealer, RiichiAction.Type.SHUFFLE);
         var before = game.view(id(0));
         var animation = new RiichiAnimation();
-        animation.accept(before, 100);
+        animation.accept(before, TableSession.DEAL_TICKS, 100);
         act(game, 0, RiichiAction.Type.BUILD_WALL);
-        animation.accept(game.view(id(0)), 1000);
+        animation.accept(game.view(id(0)), TableSession.DEAL_TICKS, 1000);
         var moved = animation.sample(1000).stream().filter(frame -> frame.piece().area() == RiichiTableScene.Area.WALL).findFirst().orElseThrow();
         var prior = RiichiTableScene.build(before).stream().filter(piece -> piece.index() == moved.piece().index()).findFirst().orElseThrow();
         assertEquals(prior.position(), moved.piece().position());
@@ -167,8 +168,8 @@ class PhysicalHandlingTest {
             player.melds(), player.river(), player.norths(), false, false, false));
         var after = snapshot(before, before.revision() + 1, RiichiView.Phase.TURN, wall, seats, new top.skyeyefast.mchjong.engine.ManualHandlingView(7, -1, 0, 1, 1, 0, false), List.of());
         var animation = new RiichiAnimation();
-        animation.accept(before, 0);
-        animation.accept(after, 1000);
+        animation.accept(before, TableSession.DEAL_TICKS, 0);
+        animation.accept(after, TableSession.DEAL_TICKS, 1000);
         var actual = animation.sample(1000).stream().filter(frame -> frame.piece().area() == RiichiTableScene.Area.HAND
             && frame.piece().seat() == dealer && frame.piece().index() == 13).findFirst().orElseThrow();
         assertEquals(RiichiTableScene.wallPiece(before, deadSlot, false).position(), actual.piece().position());

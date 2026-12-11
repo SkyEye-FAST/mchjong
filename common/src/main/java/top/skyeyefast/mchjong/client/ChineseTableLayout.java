@@ -32,9 +32,22 @@ public final class ChineseTableLayout {
     /** Pack public tiles against the left rail, reserving room for a draw after the current melds. */
     static PublicArea publicArea(List<MeldLayout> layouts, int flowers, int handCount, boolean drawn, boolean flatHand,
                                  int seat, List<Bounds> occupied, TileDimensions size, MahjongVariant variant) {
+        return publicArea(layouts, flowers, handCount, drawn, flatHand, seat, occupied, size,
+            handCapacity(variant, layouts.size()), false);
+    }
+
+    /** Non-throwing variant for free play, where players may hold arbitrary numbers of melds and hand tiles. */
+    static PublicArea freePlayPublicArea(List<MeldLayout> layouts, int flowers, int handCount, boolean flatHand,
+                                         int seat, List<Bounds> occupied, TileDimensions size, int handSize) {
+        int capacity = Math.max(handCount, Math.max(1, handSize + 1 - 3 * layouts.size()));
+        return publicArea(layouts, flowers, handCount, false, flatHand, seat, occupied, size, capacity, true);
+    }
+
+    private static PublicArea publicArea(List<MeldLayout> layouts, int flowers, int handCount, boolean drawn, boolean flatHand,
+                                         int seat, List<Bounds> occupied, TileDimensions size, int capacity, boolean allowOverflow) {
         double w = size.width(), h = size.height(), baseline = handZ(size);
         double handWidth = handCount * w + (drawn ? RiichiTableScene.DRAW_GAP : 0);
-        double rackWidth = handCapacity(variant, layouts.size()) * w + RiichiTableScene.DRAW_GAP;
+        double rackWidth = Math.max(0, capacity) * w + RiichiTableScene.DRAW_GAP;
         double rackLeft = -(rackWidth - w) / 2;
         double right = baseline - h / 2 - .025;
         double leftEdge = -right;
@@ -65,7 +78,13 @@ public final class ChineseTableLayout {
                 }
                 if (origin != null) break;
             }
-            if (origin == null) throw new IllegalStateException("No public group fits for seat " + seat);
+            if (origin == null) {
+                if (!allowOverflow) throw new IllegalStateException("No public group fits for seat " + seat);
+                int fallbackRow = Math.min(cursors.length - 1, Math.max(0, row));
+                double cursor = cursors[fallbackRow];
+                origin = new Vec3(cursor, 0, baseline - fallbackRow * (h + .04));
+                cursors[fallbackRow] = cursor + width + (flower ? 0 : .02);
+            }
             if (row == 0) rackLeft = Math.max(rackLeft, origin.x + width + .04 + w / 2);
             if (flower) flowerOrigins.add(origin.add(w / 2, 0, 0));
             else meldOrigins.add(origin);
@@ -115,7 +134,7 @@ public final class ChineseTableLayout {
         }
     }
 
-    private static Bounds box(double x, double z, double width, double depth, int seat) {
+    static Bounds box(double x, double z, double width, double depth, int seat) {
         return new Bounds(TableGeometry.orient(x, 0, z, seat), seat * 90, width, depth);
     }
 

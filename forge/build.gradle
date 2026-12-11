@@ -3,12 +3,10 @@ plugins {
     id 'net.neoforged.moddev.legacyforge' version "${moddev_version}"
 }
 
-group = rootProject.maven_group
-version = rootProject.mod_version
-base.archivesName = "mchjong-forge-${minecraft_version}"
-java.toolchain.languageVersion = JavaLanguageVersion.of(java_version.toInteger())
+apply from: rootProject.file('gradle/loader-common.gradle')
 tasks.named('compileJava', JavaCompile) { options.release = minecraft_java_version.toInteger() }
 
+def recipeBrowser = resolveRecipeBrowser()
 repositories {
     exclusiveContent {
         forRepository {
@@ -19,14 +17,6 @@ repositories {
         }
         filter { includeModule 'net.minecraftforge', 'forge' }
     }
-}
-
-sourceSets {
-    ponderData {
-        java.srcDir '../common/src/ponderData/java'
-        compileClasspath += sourceSets.main.compileClasspath
-    }
-
 }
 
 def withPonder = providers.gradleProperty('withPonder').getOrElse('false').toBoolean() || providers.gradleProperty('withCreate').getOrElse('false').toBoolean()
@@ -74,43 +64,25 @@ dependencies {
     modCompileOnly "me.shedaniel:RoughlyEnoughItems-forge:${rei_version}"
     modCompileOnly "me.shedaniel.cloth:cloth-config-forge:${cloth_config_version}"
     modCompileOnly "dev.architectury:architectury-forge:${architectury_version}"
-    def browser = providers.gradleProperty('recipeBrowser').getOrElse('none')
-    if (!(browser in ['none', 'jei', 'emi', 'rei'])) throw new GradleException('recipeBrowser must be none, jei, emi or rei')
-    if (browser == 'jei') {
+    if (recipeBrowser == 'jei') {
         // The published mod already contains the JEI libraries listed in its POM.
         modRuntimeOnly("mezz.jei:jei-${minecraft_version}-forge:${jei_version}") { transitive = false }
         modRuntimeOnly "net.mezzdev.config:mezz_config-${minecraft_version}-forge:${mezz_config_version}"
     }
-    if (browser == 'emi') modRuntimeOnly "dev.emi:emi-forge:${emi_version}"
-    if (browser == 'rei') {
+    if (recipeBrowser == 'emi') modRuntimeOnly "dev.emi:emi-forge:${emi_version}"
+    if (recipeBrowser == 'rei') {
         modRuntimeOnly "me.shedaniel:RoughlyEnoughItems-forge:${rei_version}"
         modRuntimeOnly "me.shedaniel.cloth:cloth-config-forge:${cloth_config_version}"
         modRuntimeOnly "dev.architectury:architectury-forge:${architectury_version}"
     }
-    implementation project(path: ':bundle', configuration: 'embeddedEngine')
-    compileOnly "org.jetbrains.kotlin:kotlin-stdlib:${kotlin_version}"
     embeddedEngine project(path: ':bundle', configuration: 'embeddedEngine')
 }
 
 sourceSets.main {
-    java.srcDir '../common/src/main/java'
-    resources.srcDir '../common/src/main/resources'
-    resources.srcDir rootProject.layout.buildDirectory.dir('generated/data')
     resources.srcDir rootProject.layout.buildDirectory.dir('generated/create-forge')
 }
 
-sourceSets.ponderData.runtimeClasspath += sourceSets.ponderData.compileClasspath
-tasks.register('generatePonder', JavaExec) {
-    dependsOn tasks.named('ponderDataClasses')
-    classpath = sourceSets.ponderData.runtimeClasspath
-    mainClass = 'top.skyeyefast.mchjong.data.GeneratePonderStructure'
-    def output = layout.buildDirectory.dir('generated/ponder')
-    args output.get().asFile.absolutePath, 'create'
-    inputs.files sourceSets.ponderData.allSource
-    outputs.dir output
-    doFirst { delete output }
-    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(java_version.toInteger()) }
-}
+configurePonderData('create')
 
 mixin {
     add sourceSets.main, 'mchjong.refmap.json'
@@ -121,9 +93,7 @@ mixin {
 }
 
 processResources {
-    with rootProject.tileFaceResources
-    from tasks.named('generatePonder')
-    dependsOn ':datagen:generateData', ':datagen:generateCreateForgeData', 'generatePonder'
+    dependsOn ':datagen:generateCreateForgeData'
     def properties = [version: project.version, minecraft_version: minecraft_version, forge_loader_min_version: forge_loader_min_version,
         jei_min_version: jei_min_version, emi_min_version: emi_min_version, rei_min_version: rei_min_version,
         patchouli_min_version: patchouli_min_version,
@@ -141,7 +111,6 @@ def engineContents = providers.provider { embeddedEngine.collect { zipTree(it) }
 jar {
     dependsOn embeddedEngine
     from engineContents
-    from(rootProject.file('LICENSE'))
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     manifest.attributes 'MixinConfigs': 'mchjong.client.mixins.json,mchjong.data.mixins.json,mchjong.forge.mixins.json,mchjong.create.mixins.json'
 }

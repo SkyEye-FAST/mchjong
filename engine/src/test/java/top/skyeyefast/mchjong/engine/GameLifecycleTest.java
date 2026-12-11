@@ -61,20 +61,88 @@ class GameLifecycleTest {
     @Test void debugTaintSurvivesReloadAndSuppressesSettledAdvancementFacts() {
         var clean = reloadMounted(started(RiichiPreset.MAHJONG_SOUL_4, 817));
         var events = new ArrayList<AdvancementFacts.Event>();
-        AdvancementFacts.observe(clean.session, events::add);
+        AdvancementFacts.observe(clean.session, events::add, failure -> { throw failure; });
         RiichiSettlement.abort(clean, "four_winds");
         assertEquals(4, events.size());
         assertTrue(events.stream().allMatch(event -> event.facts().contains("tales/root") && event.facts().contains("tales/four_winds")));
+
+        var won = reloadMounted(started(RiichiPreset.MAHJONG_SOUL_4, 820));
+        events.clear();
+        AdvancementFacts.observe(won.session, events::add, failure -> { throw failure; });
+        var winner = won.players[won.dealer];
+        winner.hand.clear();
+        winner.hand.addAll(TestHands.tiles("123m456m789p234s11z"));
+        winner.drawn = winner.hand.getLast();
+        RiichiSettlement.win(won, List.of(won.dealer), -1, winner.drawn);
+        assertEquals(SettlementTiming.Stage.PRESENTATION, won.session.settlementView().stage());
+        assertTrue(events.isEmpty());
+        won.tick();
+        assertTrue(events.isEmpty());
+        for (int seat = 0; seat < 4; seat++) {
+            assertTrue(won.session.acknowledgeSettlement(won.players[seat].member.id, won.session.tableId(),
+                won.session.incarnation(), won.session.decision()));
+        }
+        won.tick();
+        assertEquals(SettlementTiming.Stage.POINTS, won.session.settlementView().stage());
+        assertEquals(4, events.size());
+        assertTrue(events.stream().allMatch(event -> event.stage() == AdvancementFacts.Stage.HAND));
+        assertTrue(events.stream().anyMatch(event -> event.player().equals(winner.member.id) && event.won()));
 
         var debugged = started(RiichiPreset.MAHJONG_SOUL_4, 818, true);
         assertTrue(debugged.session.debugTainted);
         var restored = reloadMounted(debugged);
         assertTrue(restored.session.debugTainted);
         events.clear();
-        AdvancementFacts.observe(restored.session, events::add);
+        AdvancementFacts.observe(restored.session, events::add, failure -> { throw failure; });
         RiichiSettlement.abort(restored, "four_winds");
+        restored.tick();
         assertTrue(events.isEmpty());
         assertEquals(1, restored.replay.handCount());
+
+        var reloadedResult = reloadMounted(started(RiichiPreset.MAHJONG_SOUL_4, 821));
+        AdvancementFacts.observe(reloadedResult.session, events::add, failure -> { throw failure; });
+        events.clear();
+        RiichiSettlement.exhaustive(reloadedResult);
+        assertEquals(SettlementTiming.Stage.PRESENTATION, reloadedResult.session.settlementView().stage());
+        assertTrue(events.isEmpty());
+        var reloadedSession = reloadMounted(reloadedResult.session);
+        AdvancementFacts.observe(reloadedSession, events::add, failure -> { throw failure; });
+        assertTrue(events.isEmpty());
+        for (int seat = 0; seat < 4; seat++) {
+            assertTrue(reloadedSession.acknowledgeSettlement(reloadedSession.game().players[seat].member.id,
+                reloadedSession.tableId(), reloadedSession.incarnation(), reloadedSession.decision()));
+        }
+        reloadedSession.tick();
+        assertEquals(4, events.size());
+
+        var taintedAfterWin = reloadMounted(started(RiichiPreset.MAHJONG_SOUL_4, 822));
+        AdvancementFacts.observe(taintedAfterWin.session, events::add, failure -> { throw failure; });
+        RiichiSettlement.exhaustive(taintedAfterWin);
+        var lateDebug = new TableDebugSettings();
+        lateDebug.autoplay = true;
+        taintedAfterWin.session.configureDebug(lateDebug);
+        events.clear();
+        AdvancementFacts.observe(taintedAfterWin.session, events::add, failure -> { throw failure; });
+        taintedAfterWin.session.returnToLobby(true);
+        assertTrue(events.isEmpty());
+        assertFalse(taintedAfterWin.session.debugTainted);
+    }
+
+    @Test void advancementFailuresDoNotInterruptSettlement() {
+        var game = reloadMounted(started(RiichiPreset.MAHJONG_SOUL_4, 819));
+        var failures = new ArrayList<RuntimeException>();
+        AdvancementFacts.observe(game.session, event -> { throw new IllegalStateException("Observer failed"); }, failures::add);
+        RiichiSettlement.exhaustive(game);
+        assertEquals(SettlementTiming.Stage.PRESENTATION, game.session.settlementView().stage());
+        assertTrue(failures.isEmpty());
+        for (int seat = 0; seat < 4; seat++) {
+            assertTrue(game.session.acknowledgeSettlement(game.players[seat].member.id, game.session.tableId(),
+                game.session.incarnation(), game.session.decision()));
+        }
+        game.tick();
+        assertEquals(SettlementTiming.Stage.POINTS, game.session.settlementView().stage());
+        assertEquals(1, failures.size());
+        assertEquals(1, game.replay.handCount());
     }
 
     @Test void calculatorEvaluatesRiichiNotReadySeenCountsAndDiscardOrdering() {
@@ -181,6 +249,7 @@ class GameLifecycleTest {
 
     @Test void emptyActiveTablePausesAndLastDismounterChoosesItsFate() {
         var game = started(RiichiPreset.TENHOU_4, 201);
+        game.session.dealWaitTicks = 0;
         UUID last = game.players[3].member.id;
         for (int seat = 0; seat < 3; seat++) game.session.unseat(game.players[seat].member.id);
         assertFalse(game.session.leaveDecision(game.players[0].member.id));
@@ -683,6 +752,30 @@ class GameLifecycleTest {
         }
         RiichiSettlement.exhaustive(noDeductions);
         assertEquals(Map.of(ids[0], 500, ids[1], 500), noDeductionsSession.pendingExperience());
+    }
+
+    @Test void signalsFollowSpectatorViewAcrossLobbyPlayAndWin() {
+        var session = new RiichiSession(UUID.randomUUID(), RiichiPreset.MAHJONG_SOUL_4, 42);
+        assertEquals(new TableSignals(false, false, 0, -1, -1, 0, 0, false, List.of()), session.signals());
+        for (int seat = 0; seat < 4; seat++) session.join(new UUID(41, seat), "Player " + seat, seat);
+        assertEquals(new TableSignals(false, false, 4, -1, -1, 0, 0, false, List.of()), session.signals());
+        session.startMatch();
+        var view = session.view(null);
+        var startingPoints = view.seats().stream().map(seat -> (long) seat.points()).toList();
+        assertEquals(new TableSignals(true, false, 4, view.dealer(), -1, view.remaining(), 0, false, startingPoints),
+            session.signals());
+        RiichiGame game = session.game();
+        for (int tick = 0; tick < TableSession.DEAL_TICKS; tick++) game.tick();
+        assertEquals(new TableSignals(true, false, 4, view.dealer(), view.turn(), view.remaining(), 0, false, startingPoints),
+            session.signals());
+        game.players[1].hand.clear();
+        game.players[1].hand.addAll(TestHands.tiles("234m456p234s567s2p"));
+        int winningTile = TestHands.tiles("2p").get(0);
+        RiichiSettlement.win(game, List.of(1), 0, winningTile);
+        var endedView = session.view(null);
+        var endedPoints = endedView.seats().stream().map(seat -> (long) seat.points()).toList();
+        assertEquals(new TableSignals(true, false, 4, endedView.dealer(), -1, endedView.remaining(), 1 << 1, true, endedPoints),
+            session.signals());
     }
 
     private static RiichiGame finish(RiichiRules rules, int[] scores, int deposits) {

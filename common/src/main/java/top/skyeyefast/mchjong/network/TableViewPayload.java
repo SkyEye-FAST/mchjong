@@ -85,7 +85,7 @@ public record TableViewPayload(BlockPos pos, TableRoomView room, DeckAdmission.A
         TablePayloadVariants.get(variant()).writeView(buffer, body());
     }
 
-    private static <T> T readJson(FriendlyByteBuf buffer, int limit, Class<T> type) {
+    static <T> T readJson(FriendlyByteBuf buffer, int limit, Class<T> type) {
         try (var reader = new JsonReader(new StringReader(buffer.readUtf(limit)))) {
             var value = TableNetworking.JSON.getAdapter(type).read(reader);
             if (value == null || reader.peek() != JsonToken.END_DOCUMENT)

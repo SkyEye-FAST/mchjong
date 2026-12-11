@@ -17,8 +17,10 @@ final class StatisticsLabels {
     private StatisticsLabels() {}
 
     static List<Group> groups() {
-        return ClientVariantDefinitions.available().stream().flatMap(definition -> VariantDefinitions.seatCounts(definition.variant())
-            .stream().sorted(Comparator.reverseOrder()).map(players -> new Group(definition.variant(), players))).toList();
+        return ClientVariantDefinitions.available().stream()
+            .filter(definition -> VariantDefinitions.keepsRecords(definition.variant()))
+            .flatMap(definition -> VariantDefinitions.seatCounts(definition.variant())
+                .stream().sorted(Comparator.reverseOrder()).map(players -> new Group(definition.variant(), players))).toList();
     }
 
     private static String key(MahjongVariant variant) { return ClientVariantDefinitions.get(variant).key(); }

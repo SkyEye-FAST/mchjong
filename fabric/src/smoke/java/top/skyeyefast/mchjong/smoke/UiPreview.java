@@ -366,7 +366,7 @@ public final class UiPreview implements ClientModInitializer {
         var captures = new ArrayList<ScreenCapture>();
         captures.add(new ScreenCapture("lobby", client.screen.getClass().getSimpleName(), () -> {}));
         if (variant.equals("riichi")) {
-            captures.add(new ScreenCapture("hand-visibility", "RiichiLobbyScreen", () ->
+            captures.add(new ScreenCapture("hand-visibility", "TableLobbyScreen", () ->
                 requirePress(client, "lobby.mchjong.match_settings"), () -> requirePress(client, "settings.mchjong.hand_visibility.label")));
         }
         captures.add(new ScreenCapture("help", "TableHelpScreen", () ->
@@ -376,11 +376,10 @@ public final class UiPreview implements ClientModInitializer {
             requirePress(client, "settings.mchjong.scopes");
         }));
         captures.add(new ScreenCapture("rules", switch (variant) {
-            case "mcr" -> "McrRulesScreen";
+            case "mcr", "zung_jung" -> "FixedRulesScreen";
             case "sichuan" -> "SichuanRulesScreen";
             case "taiwan" -> "TaiwanRulesScreen";
             case "hong_kong" -> "HongKongRulesScreen";
-            case "zung_jung" -> "ZungJungRulesScreen";
             default -> "RiichiRulesScreen";
         }, () -> {
             requirePress(client, "settings.mchjong.scope.room");
@@ -699,8 +698,10 @@ public final class UiPreview implements ClientModInitializer {
     private static void resize(Minecraft client, Size size) {
         long window = client.getWindow().getWindow();
         GLFW.glfwRestoreWindow(window);
-        client.options.guiScale().set(size.guiScale());
         GLFW.glfwSetWindowSize(window, size.width(), size.height());
+        client.resizeDisplay();
+        // The GUI scale option rejects values above what the current window allows, so set it after resizing.
+        client.options.guiScale().set(size.guiScale());
         client.resizeDisplay();
     }
 

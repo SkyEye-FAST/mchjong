@@ -4,6 +4,7 @@ package top.skyeyefast.mchjong.client;
 import java.util.List;
 import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.*;
+import top.skyeyefast.mchjong.text.RoundCaptions;
 
 /** Presentation primitives copied from an already authorized live view or replay frame. */
 @VariantApi
@@ -16,16 +17,38 @@ public record TableBoardState(int viewerSeat, int players, int dealer, int round
         public Indicator { seats = List.copyOf(seats); }
     }
     public static Component wind(int wind) {
-        return Component.translatable("wind.mchjong." + new String[]{"east", "south", "west", "north"}[wind] + ".short");
+        return RoundCaptions.shortWind(wind);
     }
     public record Seat(long points, List<Integer> hand, int drawn, List<Meld> melds,
-                List<Discard> river, List<Integer> norths, boolean exposed, MahjongVariant variant) {
+                List<Discard> river, List<Integer> norths, boolean exposed, MahjongVariant variant,
+                List<MeldLayout> customMelds, List<MeldLayout> boardMelds, int handSize) {
+        public Seat(long points, List<Integer> hand, int drawn, List<Meld> melds,
+                    List<Discard> river, List<Integer> norths, boolean exposed, MahjongVariant variant) {
+            this(points, hand, drawn, melds, river, norths, exposed, variant, null, null, 0);
+        }
         MeldLayout layout(Meld meld, int owner) { return MeldLayout.of(meld, owner, variant, exposed); }
+        MeldLayout layout(Meld meld, int owner, int viewer, int players) {
+            return MeldLayout.onBoard(meld, owner, viewer, players, variant, exposed);
+        }
+        /** Free play lays out its own groups of tiles; other variants leave {@code customMelds} null. */
+        boolean customLayout() { return customMelds != null; }
+        int concealedHandSize() {
+            return handSize > 0 ? handSize : ClientVariantDefinitions.get(variant).concealedHandSize();
+        }
+        List<MeldLayout> meldLayouts(int owner) {
+            return customMelds == null ? melds.stream().map(meld -> layout(meld, owner)).toList() : customMelds;
+        }
+        List<MeldLayout> meldLayouts(int owner, int viewer, int players) {
+            if (boardMelds != null) return boardMelds;
+            return customMelds == null ? melds.stream().map(meld -> layout(meld, owner, viewer, players)).toList() : customMelds;
+        }
         public Seat {
             hand = List.copyOf(hand);
             melds = List.copyOf(melds);
             river = List.copyOf(river);
             norths = List.copyOf(norths);
+            if (customMelds != null) customMelds = List.copyOf(customMelds);
+            if (boardMelds != null) boardMelds = List.copyOf(boardMelds);
         }
     }
     public TableBoardState {

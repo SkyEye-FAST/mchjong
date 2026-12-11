@@ -21,6 +21,7 @@ final class TableCalculatorButton extends MahjongButton {
     private float scale = 1;
     private Object source;
     private CalculatorInput hand;
+    private boolean allowEmpty;
 
     TableCalculatorButton(Consumer<CalculatorInput> open) {
         super(0, 0, 20, 20, Component.translatable("item.mchjong.mahjong_calculator"), ignored -> {});
@@ -28,20 +29,27 @@ final class TableCalculatorButton extends MahjongButton {
         visible = active = false;
     }
 
-    @Override public void onPress() { if (hand != null) open.accept(hand); }
+    @Override public void onPress() { if (hand != null || allowEmpty) open.accept(hand); }
 
     /**
      * Shows the button with its right edge at {@code right} and its bottom at {@code bottom}, or hides it. The hand is
      * imported from {@code view} once per view instance; a view without an importable hand hides the button.
      */
     <V> void update(TableRoomView room, V view, Function<V, CalculatorInput> importer, int right, int bottom, float scale) {
+        update(room, view, importer, true, false, right, bottom, scale);
+    }
+
+    <V> void update(TableRoomView room, V view, Function<V, CalculatorInput> importer,
+                    boolean requireHints, boolean allowEmpty, int right, int bottom, float scale) {
+        this.allowEmpty = allowEmpty;
         var player = Minecraft.getInstance().player;
         if (view != source) {
             source = view;
             hand = view == null ? null : importer.apply(view);
         }
-        visible = active = hand != null && room != null && room.viewerSeat() >= 0 && room.convenienceHints()
-            && room.exitVote() == null && player != null && player.getInventory().hasAnyOf(Set.of(MahjongContent.CALCULATOR));
+        visible = active = (hand != null || allowEmpty && view != null) && room != null && room.viewerSeat() >= 0
+            && (!requireHints || room.convenienceHints()) && room.exitVote() == null
+            && player != null && player.getInventory().hasAnyOf(Set.of(MahjongContent.CALCULATOR));
         if (!visible) setFocused(false);
         this.scale = scale;
         setWidth(Math.round(20 * scale));

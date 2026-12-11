@@ -77,7 +77,20 @@ three paper, then mark eight cards with one dye: white for 1 point, green for 8
 points, blue for 10 points, yellow for 50 points, red for 100 points or black
 for a -500-point debt card. Put cards in the supply slots of either box; preset
 boxes retain their point sticks, so a second box can hold the cards. The room
-footer identifies any missing equipment before play can begin.
+footer identifies any missing equipment before play can begin. An electronic
+scorer placed in the storage of an ordinary mahjong table shows each player's
+points, the round and the tiles remaining in the wall at the center of the
+table, as on an automatic mahjong table. A box magazine in the storage of an
+automatic mahjong table adds Box 3 and Box 4, and its Alternate Boxes switch
+uses the next box with a complete set for the current rules at each new hand,
+which shortens the deal from about 3 seconds to about 1.
+
+Craft a match monitor to turn a table's public state into redstone signals.
+Place it directly below the center of the table, or sneak and right-click the
+table with it and place it within 32 blocks. Right-click the monitor to choose
+its redstone signal and comparator output. With Create on NeoForge, a display
+link attached to the monitor can show each player's points, the round and the
+tiles remaining, or the point changes of the last hand.
 
 ### Starting a match
 
@@ -103,7 +116,8 @@ tables perform these steps themselves. During play, click a tile in your hand (o
 select one with the left and right arrow keys and press Enter) to discard it, use
 the action buttons (or X to pass) for calls and win declarations, and turn off Auto
 Sort to drag hand tiles into a custom order. At an
-ordinary mahjong table, transfer physical point sticks or scoring cards through
+ordinary mahjong table, or an automatic mahjong table with Physical Payments
+turned on in its storage, transfer physical point sticks or scoring cards through
 the side drawers after each hand, using the result screen's point changes as the
 payment reference (or the drawer's Pay Exact helper when exact denominations are
 available). Each player who pays with scoring cards starts with 500 points
@@ -129,6 +143,37 @@ the same way and releases its equipment. The timer restarts after a server resta
 To watch a match without joining it, walk around the table and look at the tiles
 and displays in the world. Right-clicking a running table shows an action-bar hint;
 it does not open a spectator screen. Lobby screens remain available before play.
+
+### Free play
+
+Choose Free Play as the variant to play at a table that enforces no rules. The
+host chooses an equipment preset, which comes from a built-in variant preset
+and determines the tile set, the number of players, the dice, the hand size,
+the payment supplies and the rules of the mahjong calculator. A Riichi mahjong
+equipment preset also accepts a set with another red-five count that its rule
+preset allows. Free play works at ordinary and automatic mahjong tables. It has
+no computer opponents or move clock, and it records no replays, statistics,
+leaderboard entries or advancements.
+
+The table only tracks where each tile lies and which side faces up, and every
+seated player can handle the tiles at any time. Select hand tiles, then use the
+action buttons or the highlighted tiles to shuffle, build the walls, roll the
+dice, break the wall, deal the starting hands or take four tiles at a time,
+draw from either end of the wall, discard upright or sideways, expose flowers,
+expose a meld, add a tile to a meld, take the last discard, reveal your hand
+and flip wall tiles. An automatic mahjong table shuffles and builds the walls
+at the start of the match and after the tiles are collected. The dealer, the
+round wind and the dealer repeats (honba with a Riichi mahjong preset) are
+markers that any seated player can change. Undo Last Action and Collect All
+Tiles need the approval of every other seated player within 30 seconds.
+
+Players pay through the table's drawers, as at an ordinary mahjong table. With
+point sticks, the drawer screen also has a Riichi Deposits row for the sticks
+that lie in the middle of the table. A seated player who carries a mahjong
+calculator can open it from the table; it uses the table's markers and drawer
+points, and loads the player's hand when the hand forms a valid entry. A match
+monitor reports a free play match in progress, the dealer and the end of the
+match, but no turn, win or draw signals.
 
 ## Rooms and server settings
 
@@ -283,9 +328,10 @@ Minecraft version and loader shown below:
 | Touhou Little Maid | Fabric, NeoForge | Fabric, Forge | Fabric, NeoForge |
 
 JEI, EMI and REI display recipes for mahjong supplies. Create adds machine-based
-production, printing, dyeing and packing; Fabric installations use Create Fabric.
-Ponder provides animated equipment and operation tutorials: hover over a
-supported item and hold the key shown in its tooltip.
+production of supplies and table components, printing, dyeing and packing;
+Fabric installations use Create Fabric. Ponder provides animated equipment and
+operation tutorials: hover over a supported item and hold the key shown in its
+tooltip.
 
 Touhou Little Maid adds maid participants to all six built-in variants when the
 server allows companion players. Fabric installations use Touhou Little Maid:

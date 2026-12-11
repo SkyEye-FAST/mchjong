@@ -11,7 +11,7 @@ import top.skyeyefast.mchjong.engine.RiichiAction;
 import top.skyeyefast.mchjong.engine.RiichiView;
 import top.skyeyefast.mchjong.engine.SettlementTiming;
 import top.skyeyefast.mchjong.network.PayloadPackets;
-import top.skyeyefast.mchjong.network.RiichiActionPayload;
+import top.skyeyefast.mchjong.network.TableActionPayload;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 /** Presents and confirms the settlement of a Riichi mahjong hand. */
@@ -77,12 +77,13 @@ final class RiichiResultsScreen extends TableResultsScreen {
     }
 
     @Override protected void sendAcknowledge(Presentation p, boolean presented) {
-        if (resultView == null || minecraft.getConnection() == null) return;
+        if (resultView == null || minecraft.getConnection() == null
+            || !p.room().tableId().equals(resultView.tableId())) return;
         int index = findAction(resultView, presented ? RiichiAction.Type.SETTLEMENT_DONE : RiichiAction.Type.SKIP_SETTLEMENT);
         if (index < 0) return;
         if (!presented) pending = true;
         minecraft.getConnection().send(PayloadPackets.serverbound(
-            new RiichiActionPayload(tablePos(), resultView.tableId(), resultView.decision(), index)));
+            new TableActionPayload(tablePos(), resultView.tableId(), p.room().incarnation(), resultView.decision(), index)));
     }
 
     private static int findAction(RiichiView view, RiichiAction.Type type) {
@@ -121,7 +122,7 @@ final class RiichiResultsScreen extends TableResultsScreen {
         int viewer = view.viewerSeat();
         boolean immersive = immersive();
         var animation = RiichiAnimation.of(table);
-        animation.accept(view, Util.getMillis());
+        animation.accept(view, RiichiAnimation.dealTicks(table), Util.getMillis());
         var frames = TableSettings.get().animations ? animation.sample(Util.getMillis()) : animation.settled();
         var projection = immersive ? null : SeatedTableProjection.capture(tablePos(), width, height, framePartial);
         var own = immersive ? new ScreenRectangle(0, layoutHeight - 24, layoutWidth, 0)

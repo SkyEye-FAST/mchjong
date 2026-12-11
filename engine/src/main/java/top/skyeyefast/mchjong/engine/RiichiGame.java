@@ -12,7 +12,6 @@ import static top.skyeyefast.mchjong.engine.RiichiAction.Type.*;
 
 /** One already-started Riichi match. The owning session provides room authority. */
 public final class RiichiGame {
-    public static final int DEAL_TICKS = 56;
     public static final int AUTO_ACTION_TICKS = 12;
     public enum Phase { SHUFFLE, BUILD_WALL, DEAL, DRAW, TURN, REACTION, HAND_END, MATCH_END }
 
@@ -97,7 +96,7 @@ public final class RiichiGame {
     /** Returns the seated human's current position with a match-scoped advice session ID, if recorded. */
     public BotPosition advicePosition(UUID actor) {
         int seat = advisingSeat(actor);
-        if (seat < 0 || age <= 0) return null;
+        if (seat < 0 || session.dealing() || age <= 0) return null;
         UUID match = replay == null ? unarchivedMatchId : replay.id();
         UUID adviceSession = UUID.nameUUIDFromBytes((match + "/advice/" + actor).getBytes(StandardCharsets.UTF_8));
         return botPosition(seat, "", adviceSession);
@@ -105,7 +104,7 @@ public final class RiichiGame {
 
     /** Whether the otherwise available position is still in its initial presentation delay. */
     public boolean adviceWaiting(UUID actor) {
-        return age <= 0 && advisingSeat(actor) >= 0;
+        return (session.dealing() || age <= 0) && advisingSeat(actor) >= 0;
     }
 
     private int advisingSeat(UUID actor) {
@@ -113,7 +112,7 @@ public final class RiichiGame {
         return seat >= 0 && !players[seat].member.bot && recordsBotPosition() && !actions(seat).isEmpty() ? seat : -1;
     }
 
-    public boolean advicePositionReady() { return age > 0 && recordsBotPosition(); }
+    public boolean advicePositionReady() { return !session.dealing() && age > 0 && recordsBotPosition(); }
 
     private boolean recordsBotPosition() {
         return recorder != null && !manual && session.exitVote == null && !session.paused()
@@ -121,7 +120,7 @@ public final class RiichiGame {
     }
 
     private BotPosition botPosition(int seat, String botId, UUID sessionId) {
-        if (age <= 0 || !recordsBotPosition()) return null;
+        if (session.dealing() || age <= 0 || !recordsBotPosition()) return null;
         var legal = actions(seat);
         if (legal.isEmpty()) return null;
         RiichiPlayerState player = players[seat];
@@ -142,7 +141,7 @@ public final class RiichiGame {
     }
 
     public boolean externalActionReady() {
-        return session.debug.paceMillis == 0 || session.pacedActionReady(age);
+        return !session.dealing() && (session.debug.paceMillis == 0 || session.pacedActionReady(age));
     }
     void finishReplay() {
         if (recorder == null) return;
@@ -299,7 +298,7 @@ public final class RiichiGame {
         draw(dealer, false, false);
         // Give the initial wall/deal presentation time before a training opponent acts.
         // This is not an animation-driven game state: explicit legal actions still work.
-        age = -DEAL_TICKS;
+        session.beginDeal();
     }
 
     void createWall() {
@@ -559,8 +558,8 @@ public final class RiichiGame {
     public void tick() {
         if (!session.tickRoom()) return;
         if (session.tickSettlement()) return;
+        if (session.tickDeal()) return;
         age++;
-        if (age <= 0) return;
         long token = session.decision;
         // Charge every eligible seat before processing any response, including bot responses.
         // Otherwise a bot acting first would grant all humans a free tick.
@@ -619,7 +618,7 @@ public final class RiichiGame {
         }
     }
     boolean clockActive(int seat) {
-        return age >= 0 && session.humanClockActive(seat) && session.hasSeatedHuman()
+        return session.humanClockActive(seat) && session.hasSeatedHuman()
             && players[seat].member.presence != PlayerPresence.DISCONNECTED
             && (phase == Phase.TURN || phase == Phase.REACTION || session.manualTimeout() && ManualHandling.active(phase))
             && !actions(seat).isEmpty();

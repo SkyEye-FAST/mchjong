@@ -51,7 +51,7 @@ public final class CreateWorkshopJei implements IModPlugin {
         @Override public ResourceLocation getRegistryName(CreateWorkshopDisplays.Display recipe) { return recipe.id(); }
         @Override public void setRecipe(IRecipeLayoutBuilder builder, CreateWorkshopDisplays.Display recipe, IFocusGroup focuses) {
             for (int i = 0; i < recipe.inputs().size(); i++) builder.addSlot(RecipeIngredientRole.INPUT,
-                5 + i % 3 * 18, 24 + i / 3 * 18).addItemStack(recipe.inputs().get(i));
+                5 + i % 3 * 18, 24 + i / 3 * 18).addItemStacks(recipe.inputs().get(i));
             for (int i = 0; i < recipe.outputs().size(); i++) builder.addSlot(RecipeIngredientRole.OUTPUT,
                 126 + i % 2 * 18, 33 + i / 2 * 18).addItemStack(recipe.outputs().get(i));
         }

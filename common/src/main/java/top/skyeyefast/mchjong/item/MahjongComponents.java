@@ -64,6 +64,20 @@ public final class MahjongComponents {
     public static void boxPreset(ItemStack stack, RedFives preset) {
         write(stack, "box_preset", Codec.STRING, preset.name().toLowerCase(Locale.ROOT));
     }
+    public static net.minecraft.core.GlobalPos linkedTable(ItemStack stack) {
+        return read(stack, "linked_table", net.minecraft.core.GlobalPos.CODEC, null);
+    }
+    public static void linkedTable(ItemStack stack, net.minecraft.core.GlobalPos pos) {
+        if (pos == null) {
+            var tag = stack.getTagElement("mchjong");
+            if (tag == null) return;
+            tag.remove("linked_table");
+            normalize(stack.getItem(), stack.getTag());
+            if (stack.getTag().isEmpty()) stack.setTag(null);
+        } else {
+            write(stack, "linked_table", net.minecraft.core.GlobalPos.CODEC, pos);
+        }
+    }
     public static boolean valid(ItemStack stack) {
         var root = stack.getTag();
         if (root == null || !root.contains("mchjong")) return true;
@@ -76,6 +90,7 @@ public final class MahjongComponents {
         if (data.contains("points") && (!data.contains("points", 3)
             || (!DENOMINATIONS.contains(data.getInt("points")) && !CARD_DENOMINATIONS.contains(data.getInt("points"))))) return false;
         if (data.contains("color") && (!data.contains("color", 3) || data.getInt("color") < 0 || data.getInt("color") > 15)) return false;
+        if (data.contains("linked_table") && net.minecraft.core.GlobalPos.CODEC.parse(NbtOps.INSTANCE, data.get("linked_table")).result().isEmpty()) return false;
         return !data.contains("box_preset") || boxPreset(stack) != null;
     }
     private static <T> T read(ItemStack stack, String key, Codec<T> codec, T absent) {

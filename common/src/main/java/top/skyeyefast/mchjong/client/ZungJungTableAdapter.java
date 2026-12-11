@@ -13,6 +13,7 @@ import top.skyeyefast.mchjong.client.TableBoardState.*;
 import top.skyeyefast.mchjong.client.TableResultState.Row;
 import top.skyeyefast.mchjong.client.TableResultState.Win;
 import top.skyeyefast.mchjong.engine.*;
+import top.skyeyefast.mchjong.network.ZungJungTablePayloads;
 import top.skyeyefast.mchjong.text.CountedText;
 
 /** Projects Zung Jung positions, receipts and replay frames onto the shared table. */
@@ -45,11 +46,6 @@ final class ZungJungTableAdapter {
             state, sources, ChineseTableLayout.wallZ(TileDimensions.LARGE, STACKS, STACKS / 2), 2);
     }
 
-    /** Zung Jung has no prevailing wind, so the label counts hands without naming a round wind. */
-    static Component handLabel(int handNumber) {
-        return Component.translatable("zung_jung.mchjong.indicator_round", handNumber);
-    }
-
     static List<Row> rows(ZungJungHandScore score) {
         var rows = score.awards().stream().map(award -> new Row(Component.translatable("zung_jung.mchjong.pattern." + award.id()),
             points(award.points()), null)).toList();
@@ -67,7 +63,7 @@ final class ZungJungTableAdapter {
         return new TableBoardState(viewer, 4, view.dealer(), view.handNumber() - 1, -1, -1, view.turn(), view.remaining(), seats,
             view.focus() == null ? null : new Focus(view.focus().tile()), false, false, view.result() != null,
             CountedText.of("zung_jung.mchjong.hand", 1, view.handNumber(), view.remaining()),
-            new Indicator(handLabel(view.handNumber()), view.seats().stream().map(seat -> wind(seat.wind() - Tile.EAST)).toList()));
+            new Indicator(ZungJungTablePayloads.roundCaption(view), view.seats().stream().map(seat -> wind(seat.wind() - Tile.EAST)).toList()));
     }
 
     static TableResultState result(ZungJungView game, List<TableParticipant> participants, int viewer) {

@@ -52,7 +52,7 @@ class FurnitureShapeTest {
     @Test void clothHasOneOpaqueTopWithoutNearCoplanarDecorations() {
         var mesh = new Mesh();
         FurnitureMesh.table(new PoseStack(), ignored -> mesh, 0,
-            top.skyeyefast.mchjong.item.FurnitureWood.OAK, net.minecraft.world.item.DyeColor.CYAN, true);
+            top.skyeyefast.mchjong.item.FurnitureWood.OAK, net.minecraft.world.item.DyeColor.CYAN, true, false);
         int feltTops = 0;
         for (int i = 0; i < mesh.vertices.size(); i += 4) {
             var vertex = mesh.vertices.get(i);
@@ -91,7 +91,7 @@ class FurnitureShapeTest {
             var table = new Mesh();
             var tablePose = new PoseStack();
             MahjongItemRenderer.furniturePose(tablePose, net.minecraft.world.item.ItemDisplayContext.GUI, true);
-            FurnitureMesh.table(tablePose, ignored -> table, 0, top.skyeyefast.mchjong.item.FurnitureWood.OAK, null, automatic);
+            FurnitureMesh.table(tablePose, ignored -> table, 0, top.skyeyefast.mchjong.item.FurnitureWood.OAK, null, automatic, !automatic);
             for (int axis = 0; axis < 2; axis++) {
                 int dimension = axis;
                 double stoolSize = stool.vertices.stream().mapToDouble(v -> v.position.get(dimension)).max().orElseThrow()
@@ -130,8 +130,9 @@ class FurnitureShapeTest {
         var mesh = new Mesh();
         net.minecraft.client.renderer.MultiBufferSource buffers = ignored -> mesh;
         FurnitureMesh.stool(new PoseStack(), buffers, 0, wood, dye);
-        FurnitureMesh.table(new PoseStack(), buffers, 0, wood, dye, false);
-        FurnitureMesh.table(new PoseStack(), buffers, 0, wood, null, true);
+        FurnitureMesh.table(new PoseStack(), buffers, 0, wood, dye, false, true);
+        FurnitureMesh.table(new PoseStack(), buffers, 0, wood, null, true, false);
+        FurnitureMesh.table(new PoseStack(), buffers, 0, wood, null, true, true);
         FurnitureMesh.box(new PoseStack(), buffers, 0);
         FurnitureMesh.foldedCloth(new PoseStack(), buffers, 0, dye);
         for (var vertex : mesh.vertices) {

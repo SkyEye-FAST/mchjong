@@ -55,7 +55,8 @@ public final class TableSpaceBlock extends Block {
     @Override public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         VoxelShape shape = SHAPES[state.getValue(X)][state.getValue(Z)];
         BlockPos center = center(pos, state);
-        if (level.getBlockState(center).is(MahjongContent.TABLE)) {
+        if (level.getBlockEntity(center) instanceof MahjongTableBlockEntity table ? table.manualPayments()
+                : level.getBlockState(center).is(MahjongContent.TABLE)) {
             var cell = new net.minecraft.world.phys.AABB(pos);
             for (int side = 0; side < 4; side++) {
                 var drawer = TableGeometry.drawerBounds(side).move(center.getX() + .5, center.getY(), center.getZ() + .5);

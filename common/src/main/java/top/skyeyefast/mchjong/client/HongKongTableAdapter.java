@@ -21,6 +21,7 @@ import top.skyeyefast.mchjong.engine.HongKongWinContext;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
 import top.skyeyefast.mchjong.engine.TableParticipant;
 import top.skyeyefast.mchjong.engine.Tile;
+import top.skyeyefast.mchjong.network.HongKongTablePayloads;
 import top.skyeyefast.mchjong.text.CountedText;
 
 /** Projects Hong Kong positions, receipts and replay frames onto the shared Chinese table. */
@@ -53,11 +54,6 @@ final class HongKongTableAdapter {
             state, sources, ChineseTableLayout.wallZ(TileDimensions.LARGE, stacks, stacks / 2), 3);
     }
 
-    static Component round(int hand) {
-        String wind = List.of("east", "south", "west", "north").get((hand - 1) / 4);
-        return Component.translatable("hong_kong.mchjong.round", Component.translatable("wind.mchjong." + wind), (hand - 1) % 4 + 1);
-    }
-
     static List<TableResultState.Row> rows(HongKongHandScore score) {
         return score.awards().stream().map(award -> new TableResultState.Row(pattern(award.id()), faan(award.faan()), null)).toList();
     }
@@ -69,7 +65,7 @@ final class HongKongTableAdapter {
             seat.melds(), seat.river().stream().map(d -> new TableBoardState.Discard(d.tile(), d.called(), false, d.drawn())).toList(),
             seat.flowers().stream().map(FlowerTile::id).toList(), view.result() != null, HONG_KONG)).toList();
         int hand = view.handNumber();
-        var label = round(hand);
+        var label = HongKongTablePayloads.roundCaption(view);
         var indicator = new TableBoardState.Indicator(label,
             view.seats().stream().map(seat -> TableBoardState.wind(seat.wind() - Tile.EAST)).toList());
         return new TableBoardState(viewer, 4, view.dealer(), hand - 1, -1, -1, view.turn(), view.remaining(), seats,

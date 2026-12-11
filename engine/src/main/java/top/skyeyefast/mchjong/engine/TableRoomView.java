@@ -12,13 +12,15 @@ public record TableRoomView(UUID tableId, UUID incarnation, long revision, long 
                             RoomSeating.Stage seating, List<Integer> availableWinds, List<Seat> seats,
                             List<RoomAction> actions, ExitVote exitVote, boolean leaveDecision,
                             boolean convenienceHints, boolean allowConvenienceHints, MatchAutomation automation,
-                            List<PreparationProblem> equipmentProblems, boolean manualTimeout, SettlementTiming.View settlement) {
+                            List<PreparationProblem> equipmentProblems, boolean manualTimeout, SettlementTiming.View settlement,
+                            int dealTicks, PaymentMedium paymentMedium) {
     public TableRoomView {
         Objects.requireNonNull(tableId);
         Objects.requireNonNull(incarnation);
         Objects.requireNonNull(variant);
         Objects.requireNonNull(lifecycle);
         Objects.requireNonNull(seating);
+        Objects.requireNonNull(paymentMedium);
         availableWinds = List.copyOf(availableWinds);
         seats = List.copyOf(seats);
         actions = List.copyOf(actions);
@@ -29,18 +31,19 @@ public record TableRoomView(UUID tableId, UUID incarnation, long revision, long 
             || viewerSeat < 0 && (!actions.isEmpty() || leaveDecision || automation != null)
             || automation != null && (manual || lifecycle == TableSession.Lifecycle.LOBBY || seats.get(viewerSeat).participant().bot())
             || convenienceHints && !allowConvenienceHints || manualTimeout && !manual
+            || dealTicks < 0 || manual && dealTicks != 0
             || (convenienceHints || allowConvenienceHints) && !definition.supportsConvenienceHints())
             throw new IllegalArgumentException("Invalid room view");
     }
 
     public boolean lobby() { return lifecycle == TableSession.Lifecycle.LOBBY; }
     public boolean supportsConvenienceHints() { return VariantDefinitions.get(variant).supportsConvenienceHints(); }
-    public PaymentMedium paymentMedium() { return VariantDefinitions.get(variant).paymentMedium(); }
 
     public TableRoomView withEquipmentProblems(List<PreparationProblem> problems) {
         return new TableRoomView(tableId, incarnation, revision, decision, variant, lifecycle, host, viewerSeat,
             manual, equipped, paused, seating, availableWinds, seats, actions, exitVote, leaveDecision,
-            convenienceHints, allowConvenienceHints, automation, problems, manualTimeout, settlement);
+            convenienceHints, allowConvenienceHints, automation, problems, manualTimeout, settlement, dealTicks,
+            paymentMedium);
     }
 
     public record Seat(TableParticipant participant, PlayerPresence presence, int wind) {

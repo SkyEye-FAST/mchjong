@@ -30,6 +30,7 @@ public final class ClientVariantDefinitions {
         register(new TaiwanClientDefinition());
         register(new HongKongClientDefinition());
         register(new ZungJungClientDefinition());
+        register(new FreePlayClientDefinition());
     }
 
     private ClientVariantDefinitions() {}
@@ -57,6 +58,12 @@ public final class ClientVariantDefinitions {
         var listener = Minecraft.getInstance().getConnection();
         var names = listener == null ? null : SERVER_VARIANTS.get(listener.getConnection());
         return names == null ? all() : all().stream().filter(definition -> names.contains(definition.variant().name())).toList();
+    }
+
+    static boolean advertised(MahjongVariant variant) {
+        var listener = Minecraft.getInstance().getConnection();
+        var names = listener == null ? null : SERVER_VARIANTS.get(listener.getConnection());
+        return names == null || names.contains(variant.name());
     }
 
     static synchronized ClientVariantDefinition get(MahjongVariant variant) {

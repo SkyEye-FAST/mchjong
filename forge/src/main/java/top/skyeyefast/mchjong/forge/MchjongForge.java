@@ -63,6 +63,7 @@ public final class MchjongForge {
                 top.skyeyefast.mchjong.config.ServerPresets.send(player);
                 if (net.minecraftforge.fml.ModList.get().isLoaded("patchouli"))
                     top.skyeyefast.mchjong.compat.patchouli.ManualGift.give(player);
+                top.skyeyefast.mchjong.advancement.MahjongAdvancements.playerLoggedIn(player);
             }
         });
         MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) -> {
@@ -82,15 +83,18 @@ public final class MchjongForge {
         blocks.register("automatic_mahjong_table", () -> MahjongContent.AUTO_TABLE);
         blocks.register("table_space", () -> MahjongContent.SPACE);
         blocks.register("mahjong_stool", () -> MahjongContent.STOOL);
+        blocks.register("match_monitor", () -> MahjongContent.MATCH_MONITOR);
         blocks.register(bus);
         // Defer shared object creation until Forge opens intrusive holders.
         DeferredRegister<Item> items = DeferredRegister.create(Registries.ITEM, MahjongContent.MOD_ID);
         items.register("mahjong_table", () -> MahjongContent.TABLE_ITEM);
         items.register("automatic_mahjong_table", () -> MahjongContent.AUTO_TABLE_ITEM);
+        items.register("match_monitor", () -> MahjongContent.MATCH_MONITOR_ITEM);
         items.register("mahjong_calculator", () -> MahjongContent.CALCULATOR);
         items.register("mahjong_stool", () -> MahjongContent.STOOL_ITEM);
         for (String name : new String[] {"table_cloth", "mahjong_tile", "point_stick", "scoring_card", "mahjong_box",
-            "mahjong_dye", "creative_mahjong_dye", "red_dora_dye", "undo_dye", "dice"}) {
+            "mahjong_dye", "creative_mahjong_dye", "red_dora_dye", "undo_dye", "dice",
+            "shuffling_mechanism", "tile_elevator", "electronic_scorer", "box_magazine"}) {
             items.register(name, () -> MahjongContent.SUPPLIES.get(name));
         }
         items.register(bus);
@@ -98,12 +102,15 @@ public final class MchjongForge {
         menus.register("mahjong_box", () -> MahjongContent.BOX_MENU);
         menus.register("mahjong_table", () -> MahjongContent.TABLE_MENU);
         menus.register("point_sticks", () -> MahjongContent.STICK_MENU);
+        menus.register("match_monitor", () -> MahjongContent.MONITOR_MENU);
         menus.register(bus);
         DeferredRegister<BlockEntityType<?>> blockEntities = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MahjongContent.MOD_ID);
         blockEntities.register("mahjong_table", () -> MahjongContent.TABLE_ENTITY =
             BlockEntityType.Builder.of(MahjongTableBlockEntity::new, MahjongContent.TABLE, MahjongContent.AUTO_TABLE).build(null));
         blockEntities.register("mahjong_stool", () -> MahjongContent.STOOL_ENTITY =
             BlockEntityType.Builder.of(top.skyeyefast.mchjong.world.FurnitureBlockEntity::new, MahjongContent.STOOL).build(null));
+        blockEntities.register("match_monitor", () -> MahjongContent.MONITOR_ENTITY =
+            BlockEntityType.Builder.of(top.skyeyefast.mchjong.world.MatchMonitorBlockEntity::new, MahjongContent.MATCH_MONITOR).build(null));
         blockEntities.register(bus);
         DeferredRegister<EntityType<?>> entities = DeferredRegister.create(Registries.ENTITY_TYPE, MahjongContent.MOD_ID);
         entities.register("seat", () -> MahjongContent.SEAT_ENTITY = EntityType.Builder.<SeatEntity>of(SeatEntity::new, MobCategory.MISC)

@@ -10,7 +10,7 @@ final class ForgeNetworking {
 
     static void register() {
         var channel = NetworkRegistry.ChannelBuilder.named(ResourceIds.of("mchjong", "play"))
-            .networkProtocolVersion(() -> "28").clientAcceptedVersions("28"::equals).serverAcceptedVersions("28"::equals).simpleChannel();
+            .networkProtocolVersion(() -> "29").clientAcceptedVersions("29"::equals).serverAcceptedVersions("29"::equals).simpleChannel();
         channel.messageBuilder(VoiceChoicePayload.class, 0, NetworkDirection.PLAY_TO_SERVER)
             .encoder(VoiceChoicePayload::write).decoder(VoiceChoicePayload::decode).consumerMainThread((payload, context) -> {
                 if (context.get().getSender() != null) payload.handle(context.get().getSender());
@@ -22,10 +22,6 @@ final class ForgeNetworking {
         channel.messageBuilder(StickChoicePayload.class, 2, NetworkDirection.PLAY_TO_SERVER)
             .encoder(StickChoicePayload::write).decoder(StickChoicePayload::decode).consumerMainThread((payload, context) -> {
                 if (context.get().getSender() != null) payload.handle(context.get().getSender());
-            }).add();
-        channel.messageBuilder(RiichiActionPayload.class, 3, NetworkDirection.PLAY_TO_SERVER)
-            .encoder(RiichiActionPayload::write).decoder(RiichiActionPayload::decode).consumerMainThread((payload, context) -> {
-                if (context.get().getSender() != null) TableNetworking.receive(context.get().getSender(), payload);
             }).add();
         channel.messageBuilder(TableRoomActionPayload.class, 4, NetworkDirection.PLAY_TO_SERVER)
             .encoder(TableRoomActionPayload::write).decoder(TableRoomActionPayload::decode).consumerMainThread((payload, context) -> {
@@ -63,10 +59,6 @@ final class ForgeNetworking {
             .encoder(TableSeatPayload::write).decoder(TableSeatPayload::decode).consumerMainThread((payload, context) -> {
                 if (context.get().getSender() != null) TableNetworking.receive(context.get().getSender(), payload);
             }).add();
-        channel.messageBuilder(RiichiRulesPayload.class, 15, NetworkDirection.PLAY_TO_SERVER)
-            .encoder(RiichiRulesPayload::write).decoder(RiichiRulesPayload::decode).consumerMainThread((payload, context) -> {
-                if (context.get().getSender() != null) TableNetworking.receive(context.get().getSender(), payload);
-            }).add();
         channel.messageBuilder(TableRulesPayload.class, 16, NetworkDirection.PLAY_TO_SERVER)
             .encoder(TableRulesPayload::write).decoder(TableRulesPayload::decode).consumerMainThread((payload, context) -> {
                 if (context.get().getSender() != null) TableNetworking.receive(context.get().getSender(), payload);
@@ -78,9 +70,6 @@ final class ForgeNetworking {
         channel.messageBuilder(VoiceAppearancePayload.class, 18, NetworkDirection.PLAY_TO_CLIENT)
             .encoder(VoiceAppearancePayload::write).decoder(VoiceAppearancePayload::decode)
             .consumerMainThread((payload, context) -> top.skyeyefast.mchjong.client.VoicePresets.receive(payload)).add();
-        channel.messageBuilder(RiichiViewPayload.class, 19, NetworkDirection.PLAY_TO_CLIENT)
-            .encoder(RiichiViewPayload::write).decoder(RiichiViewPayload::decode)
-            .consumerMainThread((payload, context) -> top.skyeyefast.mchjong.client.ClientRiichiNetworking.receive(payload)).add();
         channel.messageBuilder(TableViewPayload.class, 20, NetworkDirection.PLAY_TO_CLIENT)
             .encoder(TableViewPayload::write).decoder(TableViewPayload::decode)
             .consumerMainThread((payload, context) -> TablePayloadVariants.receive(payload)).add();
@@ -89,6 +78,10 @@ final class ForgeNetworking {
             .consumerMainThread((payload, context) -> {
                 if (payload.kind().statistics()) top.skyeyefast.mchjong.client.ClientStatistics.receive(payload);
                 else top.skyeyefast.mchjong.client.ClientReplays.receive(payload);
+            }).add();
+        channel.messageBuilder(FreePlayActionPayload.class, 38, NetworkDirection.PLAY_TO_SERVER)
+            .encoder(FreePlayActionPayload::write).decoder(FreePlayActionPayload::decode).consumerMainThread((payload, context) -> {
+                if (context.get().getSender() != null) TableNetworking.receive(context.get().getSender(), payload);
             }).add();
         channel.messageBuilder(PresetBundlePayload.class, 23, NetworkDirection.PLAY_TO_CLIENT)
             .encoder(PresetBundlePayload::write).decoder(PresetBundlePayload::decode)

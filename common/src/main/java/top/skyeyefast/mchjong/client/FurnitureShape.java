@@ -92,6 +92,11 @@ public final class FurnitureShape {
         if (topCap) cap(pose, out, top, y1, true, color, light);
     }
 
+    static void topQuad(PoseStack pose, VertexConsumer out, float x0, float z0,
+            float x1, float z1, float y, int color, int light) {
+        quad(pose, out, color, light, Plane.XZ, x0, y, z1, x1, y, z1, x1, y, z0, x0, y, z0);
+    }
+
     /** A continuous mitered rim. Adjacent sides share edges instead of overlapping at the corners. */
     public static void frame(PoseStack pose, VertexConsumer out, float inner, float outer,
                               float y0, float y1, float bevel, int color, int light) {

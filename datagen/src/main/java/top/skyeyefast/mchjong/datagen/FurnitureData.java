@@ -18,9 +18,13 @@ final class FurnitureData {
                         "functions", List.of(Map.of("function", "minecraft:copy_nbt", "source", "block_entity", "ops", copies)))),
                     "conditions", List.of(Map.of("condition", "minecraft:survives_explosion"))))));
         }
+        output.write("data/mchjong/loot_tables/blocks/match_monitor.json", Map.of(
+            "type", "minecraft:block", "pools", List.of(Map.of("rolls", 1,
+                "entries", List.of(Map.of("type", "minecraft:item", "name", "mchjong:match_monitor")),
+                "conditions", List.of(Map.of("condition", "minecraft:survives_explosion"))))));
         output.write("data/minecraft/tags/blocks/mineable/axe.json", Map.of("replace", false,
             "values", List.of("mchjong:mahjong_table", "mchjong:mahjong_stool", "mchjong:table_space")));
         output.write("data/minecraft/tags/blocks/mineable/pickaxe.json", Map.of("replace", false,
-            "values", List.of("mchjong:automatic_mahjong_table")));
+            "values", List.of("mchjong:automatic_mahjong_table", "mchjong:match_monitor")));
     }
 }

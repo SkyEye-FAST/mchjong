@@ -90,6 +90,11 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
         return minecraft != null && minecraft.level != null
             && minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table ? table : null;
     }
+
+    private boolean hasElectronicScorer() {
+        var current = table();
+        return current != null && current.hasElectronicScorer();
+    }
     private ChineseClientDefinition.Snapshot state() { return definition.snapshot(table()); }
     private ChineseHandOrder handOrder() { return ChineseHandOrder.of(table()); }
     private ChineseTableModel orderedModel() {
@@ -165,7 +170,7 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             var player = tableBoard.seats().get(viewerSeat);
             var tiles = new ArrayList<>(player.hand());
             if (handOrder().autoSort() && player.drawn() >= 0 && tiles.remove(Integer.valueOf(player.drawn()))) tiles.add(player.drawn());
-            hand = new TableHand(tiles, player.drawn(), player.melds(), player.norths(), viewerSeat,
+            hand = new TableHand(tiles, player.drawn(), player.melds(), player.norths(), viewerSeat, tableBoard.players(),
                 TableCanvas.WIDTH, TableHand.LIVE_IMMERSIVE_BOTTOM, TableHand.IMMERSIVE_TILE_WIDTH, true,
                 definition.variant(), player.exposed(), automation.immersiveHandClearance(uiWidth()));
         }
@@ -179,8 +184,8 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             .forEach(this::addRenderableWidget);
         addRenderableWidget(dice);
         // As at Riichi mahjong tables, seated payments use the results screen's drawer button.
-        if (immersive() && state().model().handling().state() != null)
-            addRenderableWidget(TableToolbar.drawer(pos, viewerSeat, 16, 16, 2, handlingDrag::clear));
+        if (immersive() && viewerSeat >= 0 && table().manualPayments())
+            addRenderableWidget(TableToolbar.immersiveDrawer(pos, viewerSeat, handlingDrag::clear));
         automation.build(uiWidth(), immersive() ? uiHeight() - 32 : uiHeight() - 17, immersive()).forEach(this::addRenderableWidget);
         automation.restoreFocus(automationFocus);
         var choices = controls.buttons(immersive(), selected);
@@ -399,10 +404,8 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
         tooltipMouseY = my;
         transform.begin(g);
         try {
-            var dicePoint = immersive() ? null : projection().project(new net.minecraft.world.phys.Vec3(0, top.skyeyefast.mchjong.world.TableGeometry.FELT_Y + .075, -.06), .01);
-            int diceWidth = dicePoint == null ? 24 : Math.max(24, (int) (dicePoint.scale() * .24));
-            dice.update(state().model(), dicePoint == null ? -100 : (int) dicePoint.x() - diceWidth / 2,
-                dicePoint == null ? -100 : (int) dicePoint.y() - 10, diceWidth, 20, !immersive(), pending);
+            dice.update(state().model(), hasElectronicScorer(),
+                point -> immersive() ? null : projection().project(point, .01), !immersive(), pending);
             if (!immersive() && handlingDrag.active()) TableHandling.renderTarget(g,
                 projection().project(TableHandling.context(state().model()).destination(), .01), width, mx, my);
             if (immersive()) {

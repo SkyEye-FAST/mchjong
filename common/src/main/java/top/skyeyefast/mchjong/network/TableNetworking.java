@@ -17,16 +17,16 @@ public final class TableNetworking {
     public static final int VIEW_LIMIT = 524288;
     private TableNetworking() {}
 
-    public static void receive(ServerPlayer player, RiichiActionPayload payload) {
-        if (!canReach(player, payload.pos())) return;
-        if (player.serverLevel().getBlockEntity(payload.pos()) instanceof MahjongTableBlockEntity table)
-            table.act(player, payload);
-    }
-
     public static void receive(ServerPlayer player, TableActionPayload payload) {
         if (!canReach(player, payload.pos())) return;
         if (player.serverLevel().getBlockEntity(payload.pos()) instanceof MahjongTableBlockEntity table)
             table.tableAction(player, payload);
+    }
+
+    public static void receive(ServerPlayer player, FreePlayActionPayload payload) {
+        if (!canReach(player, payload.pos())) return;
+        if (player.serverLevel().getBlockEntity(payload.pos()) instanceof MahjongTableBlockEntity table)
+            table.freePlayAction(player, payload);
     }
 
     public static void receive(ServerPlayer player, NextHandPayload payload) {
@@ -87,12 +87,6 @@ public final class TableNetworking {
         if (!canReach(player, payload.pos())) return;
         if (player.serverLevel().getBlockEntity(payload.pos()) instanceof MahjongTableBlockEntity table)
             table.autoSeat(player, payload);
-    }
-
-    public static void receive(ServerPlayer player, RiichiRulesPayload payload) {
-        if (!canReach(player, payload.pos())) return;
-        if (player.serverLevel().getBlockEntity(payload.pos()) instanceof MahjongTableBlockEntity table)
-            table.configureRules(player, payload);
     }
 
     public static void receive(ServerPlayer player, RiichiVisibilityPayload payload) {

@@ -213,8 +213,8 @@ final class TableBoard {
         int bottom = side == 1 ? Math.min(bounds.bottom(), actionsTop) : bounds.bottom();
         int length = (int) Math.floor((vertical ? bottom - bounds.y() - 8 : bounds.width() - 84) / scale);
         int maximum = center.height() <= 40 && !vertical ? 12 : 14;
-        int width = Math.min(maximum, outerTileWidth(player, seat, length, maximum));
-        var rails = meldRails(player, seat, width, length);
+        int width = Math.min(maximum, outerTileWidth(player, seat, viewer, players, length, maximum));
+        var rails = meldRails(player, seat, viewer, players, width, length);
         boolean addedKan = player.melds().stream().anyMatch(meld -> meld.type() == Meld.Type.ADDED_QUAD);
         int railDepth = tileHeight(width) + (addedKan ? width : 0);
         int thickness = railDepth * rails.size();
@@ -227,7 +227,7 @@ final class TableBoard {
         graphics.pose().scale((float) scale, (float) scale, 1);
         int y = thickness / 2 - tileHeight(width);
         int meldSpan = 0;
-        for (var meld : rails.get(0)) meldSpan += TileGui.meldWidth(player.layout(meld, seat), width);
+        for (var meld : rails.get(0)) meldSpan += TileGui.meldWidth(player.layout(meld, seat, viewer, players), width);
         // The meld corner belongs to the owner's right, independently of the concealed hand.
         int corner = length / 2 - meldSpan;
         int handWidth = Math.min(width, Math.max(6, (length - meldSpan - player.norths().size() * width - 16)
@@ -242,12 +242,13 @@ final class TableBoard {
         }
         for (int row = 0; row < rails.size(); row++) {
             int span = 0;
-            for (var meld : rails.get(row)) span += TileGui.meldWidth(player.layout(meld, seat), width);
+            for (var meld : rails.get(row)) span += TileGui.meldWidth(player.layout(meld, seat, viewer, players), width);
             x = length / 2 - span;
             int railY = y - row * railDepth;
             for (var meld : rails.get(row)) {
-                TileGui.meldArtwork(graphics, player.layout(meld, seat), x, railY, width, 0, preset, material, back, backPreset, artwork);
-                int occupied = TileGui.meldWidth(player.layout(meld, seat), width);
+                var layout = player.layout(meld, seat, viewer, players);
+                TileGui.meldArtwork(graphics, layout, x, railY, width, 0, preset, material, back, backPreset, artwork);
+                int occupied = TileGui.meldWidth(layout, width);
                 for (int tile : meld.tiles()) rememberRotated(tile, cx, cy, x + occupied / 2, railY + tileHeight(width) / 2, side, scale);
                 x += occupied;
             }
@@ -266,9 +267,9 @@ final class TableBoard {
         int length = vertical ? Math.min(bounds.bottom(), actionsTop) - bounds.y() - 8 : bounds.width() - 84;
         int width = Math.max(2, Math.min(14, (int) (length * dimensions.width() / (2 * top.skyeyefast.mchjong.world.TableGeometry.FELT_HALF_WIDTH))));
         double scale = width / (double) dimensions.width();
-        var layouts = player.melds().stream().map(meld -> player.layout(meld, seat)).toList();
+        var layouts = player.meldLayouts(seat, viewer, players);
         var area = ChineseTableLayout.publicArea(layouts, player.norths().size(), player.hand().size(),
-            player.drawn() != Tile.ABSENT, true, seat, new java.util.ArrayList<>(), dimensions, player.variant());
+            player.drawn() != Tile.ABSENT, true, side, new java.util.ArrayList<>(), dimensions, player.variant());
         double rail = ChineseTableLayout.handZ(dimensions);
         int cx = vertical ? side == 1 ? bounds.right() : bounds.x() : (bounds.x() + bounds.right()) / 2;
         int cy = vertical ? (bounds.y() + Math.min(bounds.bottom(), actionsTop)) / 2 : side == 2 ? bounds.y() : bounds.bottom();
@@ -302,29 +303,25 @@ final class TableBoard {
         graphics.pose().popPose();
     }
 
-    private static int stripWidth(TableBoardState.Seat player, int seat, int width) {
+    private static int stripWidth(TableBoardState.Seat player, int seat, int viewer, int players, int width) {
         return player.hand().size() * width + 8
-            + player.melds().stream().mapToInt(meld -> TileGui.meldWidth(player.layout(meld, seat), width)).sum()
+            + player.melds().stream().mapToInt(meld -> TileGui.meldWidth(player.layout(meld, seat, viewer, players), width)).sum()
             + player.norths().size() * width;
     }
 
-    static int outerTileWidth(TableBoardState.Seat player, int seat, int length) {
-        return outerTileWidth(player, seat, length, 14);
-    }
-
-    private static int outerTileWidth(TableBoardState.Seat player, int seat, int length, int maximum) {
+    private static int outerTileWidth(TableBoardState.Seat player, int seat, int viewer, int players, int length, int maximum) {
         int width = maximum;
-        while (width > MIN_MELD_WIDTH && stripWidth(player, seat, width) > length) width--;
+        while (width > MIN_MELD_WIDTH && stripWidth(player, seat, viewer, players, width) > length) width--;
         return width;
     }
 
-    static java.util.List<java.util.List<Meld>> meldRails(TableBoardState.Seat player, int seat, int width, int length) {
+    private static java.util.List<java.util.List<Meld>> meldRails(TableBoardState.Seat player, int seat, int viewer, int players, int width, int length) {
         var rails = new java.util.ArrayList<java.util.List<Meld>>();
         java.util.List<Meld> row = new java.util.ArrayList<>();
         rails.add(row);
         int occupied = player.hand().size() * Math.max(6, Math.min(width, 12)) + player.norths().size() * width + 8;
         for (var meld : player.melds()) {
-            int span = TileGui.meldWidth(player.layout(meld, seat), width);
+            int span = TileGui.meldWidth(player.layout(meld, seat, viewer, players), width);
             if (!row.isEmpty() && occupied + span > length) {
                 row = new java.util.ArrayList<>();
                 rails.add(row);

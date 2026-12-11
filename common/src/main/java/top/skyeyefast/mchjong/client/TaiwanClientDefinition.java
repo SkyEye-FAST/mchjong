@@ -1,10 +1,8 @@
 package top.skyeyefast.mchjong.client;
 
 import java.util.List;
-import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.DyeColor;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
@@ -52,11 +50,6 @@ final class TaiwanClientDefinition implements ChineseClientDefinition {
             payload.cloth(), body.settings());
     }
 
-    @Override public Consumer<Boolean> rulesRefresh(Screen screen, BlockPos pos) {
-        var rules = TableChildScreen.find(screen, TaiwanRulesScreen.class);
-        return rules != null && rules.tablePos().equals(pos) ? rules::receivedView : null;
-    }
-
     @Override public List<RoomLobby.Option> rulesOptions(Screen parent, MahjongTableBlockEntity table, TableRoomView room) {
         return List.of(new RoomLobby.Option(Component.translatable("rules.mchjong.title"), presetSubtitle(parent, table), null, true, null,
             () -> Minecraft.getInstance().setScreen(new TaiwanRulesScreen(parent, table.getBlockPos()))));
@@ -75,9 +68,8 @@ final class TaiwanClientDefinition implements ChineseClientDefinition {
     @Override public Component replayTitle(ReplayMatch.Header match) { return Component.translatable("taiwan.mchjong.title"); }
     @Override public Component replayRoundLabel(ReplayMatch match, int index) {
         var hand = match.payload(TaiwanReplay.class).hands().get(index).recording();
-        return Component.translatable("taiwan.mchjong.round", Component.translatable("wind.mchjong."
-            + new String[]{"east", "south", "west", "north"}[hand.roundWind() - Tile.EAST] + ".short"),
-            hand.opening().dealer() + 1, hand.continuation());
+        return TaiwanTablePayloads.roundCaption(
+            hand.roundWind() - Tile.EAST, hand.opening().dealer(), hand.continuation());
     }
     @Override public ReplayPresentation replay(ReplayMatch match, int index) { return TaiwanTableAdapter.replay(match, index); }
     @Override public boolean replayHasNextWallTile(int remaining) { return remaining != 0; }
