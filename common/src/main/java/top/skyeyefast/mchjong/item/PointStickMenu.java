@@ -53,12 +53,16 @@ public final class PointStickMenu extends AbstractContainerMenu {
         return validStick(stack) && stack.is(MahjongContent.POINT_STICK)
             && stack.getOrDefault(MahjongComponents.POINTS, 0) == 1000;
     }
+    private boolean isReserveItem(ItemStack stack) {
+        return stack.getOrDefault(MahjongComponents.POINTS, 0) == reserveValue();
+    }
     private boolean canReceive(int row) {
         return row >= 0 && (table == null ? row < seatCount() : table.canReceiveSticks(row));
     }
     private boolean internalCursor;
     private boolean cursorFromCentre;
     private int cursorSourceSide = -1;
+    private boolean cursorFromReserve;
     public boolean belongsTo(MahjongTableBlockEntity candidate) { return table == candidate; }
     private final DataSlot[] scores = new DataSlot[8];
 
@@ -92,9 +96,11 @@ public final class PointStickMenu extends AbstractContainerMenu {
                     @Override public boolean isActive() { return owner < drawerRows(); }
                     @Override public int getMaxStackSize() { return reserve ? 1 : super.getMaxStackSize(); }
                     @Override public boolean mayPlace(ItemStack stack) {
+                        boolean reserveItem = isReserveItem(stack);
                         return isActive() && stillValid(inventory.player) && accepts(stack)
-                            && (!locked() || internalCursor && canReceive(owner) && (!cursorFromCentre || canWithdraw(owner)))
-                            && (!reserve || stack.getOrDefault(MahjongComponents.POINTS, 0) == reserveValue());
+                            && (!locked() || internalCursor && canReceive(owner)
+                                && (!cursorFromCentre && !reserveItem || canWithdraw(owner)))
+                            && (!reserve || reserveItem);
                     }
                     @Override public boolean mayPickup(Player player) { return isActive() && stillValid(player) && canWithdraw(owner); }
                 });
@@ -206,11 +212,13 @@ public final class PointStickMenu extends AbstractContainerMenu {
             internalCursor = false;
             cursorFromCentre = false;
             cursorSourceSide = -1;
+            cursorFromReserve = false;
         } else if (beforeCarried.isEmpty()
             || slot >= 0 && type == ClickType.PICKUP && !ItemStack.isSameItemSameComponents(beforeCarried, getCarried())) {
             internalCursor = isTableSlot(slot);
             cursorFromCentre = isCentreSlot(slot);
             cursorSourceSide = slot >= 0 && slot < DRAWER_SLOTS ? slot / TableEquipment.STICK_SLOTS : -1;
+            cursorFromReserve = slot >= 0 && slot < DRAWER_SLOTS && slot % TableEquipment.STICK_SLOTS == TableEquipment.BUST_SLOT;
         }
     }
 
@@ -230,6 +238,7 @@ public final class PointStickMenu extends AbstractContainerMenu {
             internalCursor = false;
             cursorFromCentre = false;
             cursorSourceSide = -1;
+            cursorFromReserve = false;
         }
         return true;
     }
@@ -407,11 +416,12 @@ public final class PointStickMenu extends AbstractContainerMenu {
         if (table != null && internalCursor && accepts(getCarried()) && (locked() || table.equipment().matchActive())) {
             int returnSide = cursorSourceSide >= 0 ? cursorSourceSide : side;
             if (cursorFromCentre) table.equipment().returnCentreSticks(getCarried(), returnSide);
-            else table.equipment().returnSticks(getCarried(), returnSide);
+            else table.equipment().returnSticks(getCarried(), returnSide, cursorFromReserve);
             setCarried(ItemStack.EMPTY);
             internalCursor = false;
             cursorFromCentre = false;
             cursorSourceSide = -1;
+            cursorFromReserve = false;
         }
         active = false;
         resetQuickCraft();

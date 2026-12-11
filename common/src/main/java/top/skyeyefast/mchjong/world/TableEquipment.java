@@ -339,25 +339,40 @@ public final class TableEquipment {
         return true;
     }
 
-    public void returnSticks(ItemStack carried, int side) {
+    public void returnSticks(ItemStack carried, int side, boolean fromReserve) {
         if (!carried.isEmpty() && (!carried.is(paymentItem()) || !MahjongSupplies.storable(carried)
             || denomination(carried) == 0)) throw new IllegalArgumentException("Not an active table payment supply");
         int own = Math.floorMod(side, drawers.length);
-        returnToDrawer(carried, drawers[own]);
+        returnToDrawer(carried, drawers[own], fromReserve);
         int seats = Math.max(1, Math.min(drawers.length, paymentSeats));
         int start = Math.floorMod(side, seats);
         for (int offset = 0; offset < seats && !carried.isEmpty(); offset++) {
             int index = (start + offset) % seats;
-            if (index != own) returnToDrawer(carried, drawers[index]);
+            if (index != own) returnToDrawer(carried, drawers[index], fromReserve);
         }
         if (!carried.isEmpty()) throw new IllegalStateException("Table payment no longer fits its drawers");
     }
 
-    private void returnToDrawer(ItemStack carried, SimpleContainer drawer) {
-        if (denomination(carried) == reserveValue()) {
-            if (drawer.getItem(BUST_SLOT).isEmpty()) drawer.setItem(BUST_SLOT, carried.split(1));
+    private void returnToDrawer(ItemStack carried, SimpleContainer drawer, boolean fromReserve) {
+        if (carried.isEmpty()) return;
+        if (denomination(carried) != reserveValue()) {
+            returnToNormalSlots(carried, drawer);
             return;
         }
+        if (fromReserve) {
+            returnToReserveSlot(carried, drawer);
+            returnToNormalSlots(carried, drawer);
+        } else {
+            returnToNormalSlots(carried, drawer);
+            returnToReserveSlot(carried, drawer);
+        }
+    }
+
+    private static void returnToReserveSlot(ItemStack carried, SimpleContainer drawer) {
+        if (!carried.isEmpty() && drawer.getItem(BUST_SLOT).isEmpty()) drawer.setItem(BUST_SLOT, carried.split(1));
+    }
+
+    private static void returnToNormalSlots(ItemStack carried, SimpleContainer drawer) {
         for (int pass = 0; pass < 2 && !carried.isEmpty(); pass++) {
             for (int slot = 0; slot < BUST_SLOT && !carried.isEmpty(); slot++) {
                 var target = drawer.getItem(slot);
@@ -374,7 +389,7 @@ public final class TableEquipment {
     public void returnCentreSticks(ItemStack carried, int fallbackSide) {
         if (!carried.isEmpty() && (!carried.is(MahjongContent.POINT_STICK) || !MahjongSupplies.storable(carried)
             || denomination(carried) != 1000)) {
-            returnSticks(carried, fallbackSide);
+            returnSticks(carried, fallbackSide, false);
             return;
         }
         for (int pass = 0; pass < 2; pass++) {
@@ -390,7 +405,7 @@ public final class TableEquipment {
                 }
             }
         }
-        if (!carried.isEmpty()) returnSticks(carried, fallbackSide);
+        if (!carried.isEmpty()) returnSticks(carried, fallbackSide, false);
     }
 
     public boolean manualSuppliesReady() {
