@@ -489,8 +489,8 @@ final class FreePlayTable {
                 if (targetMeld.size() >= 4) yield false;
                 int pos = findInHand(actor, tile);
                 if (pos < 0) yield false;
-                hands.get(actor).remove(pos);
-                targetMeld.add(new FreePlayTableState.MeldTile(tile, true, -1, true));
+                var handTile = hands.get(actor).remove(pos);
+                targetMeld.add(new FreePlayTableState.MeldTile(tile, true, handTile.sourceSeat(), true));
                 yield true;
             }
             case FLOWER -> {

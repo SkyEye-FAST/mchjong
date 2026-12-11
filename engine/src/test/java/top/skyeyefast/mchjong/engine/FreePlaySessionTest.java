@@ -576,4 +576,35 @@ class FreePlaySessionTest {
         assertFalse(act(fourPlayer, 0, new FreePlayAction(FLOWER, fourPlayerNorth)));
         assertTrue(fourPlayer.view(player(0)).table().seats().get(0).flowers().isEmpty());
     }
+
+    @Test void addToMeldPreservesClaimedTileSourceSeat() {
+        var session = startedSession("riichi/mahjong_soul_4", true, 1010L);
+        assertTrue(act(session, 0, new FreePlayAction(SHUFFLE)));
+        for (int side = 0; side < 4; side++) assertTrue(act(session, side, new FreePlayAction(BUILD_WALL, side)));
+        assertTrue(act(session, 0, new FreePlayAction(PICK_UP_DICE)));
+        assertTrue(act(session, 0, new FreePlayAction(ROLL_DICE)));
+        assertTrue(act(session, 0, new FreePlayAction(OPEN_WALL, 0, 2)));
+        assertTrue(act(session, 0, new FreePlayAction(DEAL)));
+
+        // Seat 0 forms a two-tile meld, then claims seat 2's discard and adds it to the meld.
+        var seat0Hand = session.view(player(0)).table().seats().get(0).hand();
+        assertTrue(act(session, 0, new FreePlayAction(MELD, seat0Hand.get(0).index(), seat0Hand.get(1).index())));
+
+        assertTrue(act(session, 2, new FreePlayAction(DRAW)));
+        int seat2Discard = session.view(player(2)).table().seats().get(2).hand().get(0).index();
+        assertTrue(act(session, 2, new FreePlayAction(DISCARD, seat2Discard, 0)));
+        assertTrue(act(session, 0, new FreePlayAction(TAKE_DISCARD, seat2Discard)));
+        assertTrue(act(session, 0, new FreePlayAction(ADD_TO_MELD, seat2Discard, 0)));
+
+        var addedMeldTile = session.view(player(0)).table().seats().get(0).melds().get(0).tiles().get(2);
+        assertEquals(seat2Discard, addedMeldTile.index());
+        assertEquals(2, addedMeldTile.sourceSeat());
+        assertTrue(addedMeldTile.added());
+
+        var restored = (FreePlaySession) TableSessionCodec.restore(TableSessionCodec.save(session));
+        var restoredMeldTile = restored.view(player(0)).table().seats().get(0).melds().get(0).tiles().get(2);
+        assertEquals(2, restoredMeldTile.sourceSeat());
+        assertTrue(restoredMeldTile.added());
+        assertEveryTileInExactlyOneLocation(restored);
+    }
 }
