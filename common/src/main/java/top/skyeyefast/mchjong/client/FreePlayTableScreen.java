@@ -239,9 +239,9 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
         float scale = contentScale();
         int drawerBottom = 0;
         if (viewerSeat >= 0) {
-            int drawerX = immersive() ? Math.round(4 * scale) + cornerWidth(tableView, profile, scale) : 8;
-            int drawerY = immersive() ? Math.round(4 * scale) : RiichiHud.SEATED_CARD_BOTTOM + 4;
-            var drawerButton = TableToolbar.drawer(pos, viewerSeat, drawerX, drawerY, scale, this::cancelHandDrag);
+            var drawerButton = immersive()
+                ? TableToolbar.immersiveDrawer(pos, viewerSeat, this::cancelHandDrag)
+                : TableToolbar.drawer(pos, viewerSeat, 8, RiichiHud.SEATED_CARD_BOTTOM + 4, scale, this::cancelHandDrag);
             addRenderableWidget(drawerButton);
             drawerBottom = drawerButton.getBottom();
         }
@@ -280,7 +280,8 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
 
     /**
      * Hand and table tools stand in a column on the left, the table markers in a column on the right: below the drawer
-     * button and the seat cards when seated, below the automation toggles and the right seat when immersive.
+     * button and the seat cards when seated, below the automation toggles and the right seat (and drawer button, when
+     * shown) when immersive.
      */
     private void buildSideControls(FreePlayView view, FreePlayProfile profile, int drawerBottom, int automationBottom) {
         var tools = new ArrayList<MahjongButton>();
@@ -319,7 +320,8 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
         float s = contentScale();
         if (immersive()) {
             column(tools, Math.round(4 * s), automationBottom + Math.round(6 * s), false);
-            column(markers, uiWidth() - Math.round(4 * s), TableCanvas.card(1).bottom() + Math.round(6 * s), true);
+            int markerTop = (drawerBottom > 0 ? drawerBottom : TableCanvas.card(1).bottom()) + Math.round(6 * s);
+            column(markers, uiWidth() - Math.round(4 * s), markerTop, true);
         } else {
             column(tools, 8, Math.max(RiichiHud.SEATED_CARD_BOTTOM, drawerBottom) + 4, false);
             column(markers, uiWidth() - 8, RiichiHud.SEATED_CARD_BOTTOM + 4, true);
@@ -430,9 +432,10 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
                 specs.add(spec(nuki ? "action.mchjong.nuki" : "free_play.mchjong.action.flower", List.of(sel.tile()), false,
                     () -> sendActionAndClearSelection(FreePlayAction.Type.FLOWER, sel.index())));
             }
+            int selectedKind = Tile.kind(sel.tile());
             for (int meldIndex = 0; meldIndex < ownSeat.melds().size(); meldIndex++) {
                 var meld = ownSeat.melds().get(meldIndex);
-                if (meld.tiles().size() >= 4) continue;
+                if (!matchesSelectedMeld(meld, selectedKind)) continue;
                 int targetMeld = meldIndex;
                 var meldIcons = meld.tiles().stream().map(FreePlayView.MeldTile::tile).filter(t -> t >= 0).toList();
                 specs.add(spec("free_play.mchjong.action.add_to_meld", meldIcons, false,
@@ -467,6 +470,17 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
 
     private static ButtonSpec spec(String key, List<Integer> tiles, boolean primary, Runnable action) {
         return new ButtonSpec(Component.translatable(key), tiles, primary, true, false, action);
+    }
+
+    private static boolean matchesSelectedMeld(FreePlayView.Meld meld, int selectedKind) {
+        if (meld.tiles().size() >= 4) return false;
+        boolean anyFaceUp = false;
+        for (var tile : meld.tiles()) {
+            if (!tile.faceUp()) continue;
+            if (tile.tile() < 0 || Tile.kind(tile.tile()) != selectedKind) return false;
+            anyFaceUp = true;
+        }
+        return anyFaceUp;
     }
 
     private void openWallFromDice(FreePlayView view) {
@@ -857,14 +871,6 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
         var settings = TableSettings.get();
         return immersive() && profile.variant() == top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI
             && (settings.show(TableSettings.Information.DORA) || settings.show(TableSettings.Information.DEPOSITS));
-    }
-
-    /** The canvas width the corner panel takes from the top-left corner, including its gap. */
-    private int cornerWidth(FreePlayView view, FreePlayProfile profile, float scale) {
-        if (!cornerShown(profile)) return 0;
-        var settings = TableSettings.get();
-        return Math.round((RiichiHud.cornerWidth(font, view.markers().repeatCount(), view.centreSticks(),
-            settings.show(TableSettings.Information.DORA), settings.show(TableSettings.Information.DEPOSITS)) + 4) * scale);
     }
 
     private void renderProposal(GuiGraphics g, FreePlayView.Proposal proposal, TableRoomView room, float scale) {

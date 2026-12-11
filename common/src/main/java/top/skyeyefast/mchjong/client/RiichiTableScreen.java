@@ -562,11 +562,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         TableToolbar.build(this, pos, room(), uiWidth(), immersive(), false, this::toggleView)
             .forEach(this::addRenderableWidget);
         if (immersive() && view.viewerSeat() >= 0 && manualPayments())
-            addRenderableWidget(drawerButton(view.viewerSeat(), TableCanvas.units(8, true), TableCanvas.interfaceScale(true)));
-    }
-
-    private MahjongButton drawerButton(int side, int x, float scale) {
-        return TableToolbar.drawer(pos, side, x, Math.round(8 * scale), scale, this::cancelHandling);
+            addRenderableWidget(TableToolbar.immersiveDrawer(pos, view.viewerSeat(), this::cancelHandling));
     }
 
     void control(RiichiView view, RiichiControlPayload.Operation operation, long token, boolean enabled) {

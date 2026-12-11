@@ -37,6 +37,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - A mahjong table whose saved match has lost its cloth or a complete tile set now ends that match, so players can replace the equipment, instead of staying locked.
 - Sticks or scoring cards still held when a player closes a mahjong table's drawers return to the drawer they were taken from instead of joining a matching stack in another player's drawer, and a bust stick or debt card taken from its reserve slot returns there instead of counting against the player's points. During a match, a player can no longer put a bust stick or debt card into another player's drawer.
 - In immersive view at a three-player Riichi mahjong table, a claimed tile lies sideways toward the player who discarded it as that player is shown, instead of toward the empty side of the table.
+- In immersive view, the drawer button stands below the right-hand player's seat card at every mahjong table, so it no longer covers the dora indicators at a Riichi mahjong table with physical payments.
+- In immersive view, action buttons stay to the right of the player's own seat card: when many actions are offered, they narrow and then wrap into further rows instead of covering the card or running off the screen.
 - The Mahjong Workshop Ponder scenes name Create's machines by their current full names in all four languages.
 - The Mahjong Workshop category in EMI and REI shows each step, machine and repeat count of a sequenced assembly, and lists a recipe under every item its ingredient accepts.
 - Taiwanese mahjong scores above about 2.1 billion points no longer crash the server when a table settles its drawers automatically or reports a seat's points.
