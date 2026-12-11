@@ -174,10 +174,12 @@ final class FreePlayClientDefinition implements ClientVariantDefinition {
                 var added = newSeat.melds().getLast();
                 if (added.tiles().size() >= 4) kong = true;
                 else melded = true;
-            } else {
+            } else if (newSeat.melds().size() == oldSeat.melds().size()) {
                 for (int i = 0; i < newSeat.melds().size(); i++) {
-                    if (newSeat.melds().get(i).tiles().size() > oldSeat.melds().get(i).tiles().size()) {
-                        kong = true;
+                    int nextSize = newSeat.melds().get(i).tiles().size();
+                    if (nextSize > oldSeat.melds().get(i).tiles().size()) {
+                        if (nextSize >= 4) kong = true;
+                        else melded = true;
                     }
                 }
             }
