@@ -80,6 +80,19 @@ public final class CreateDisplaySources {
 
     private record LongEntry(long value, MutableComponent label) {}
 
+    /** Splits a display board line into a name column and a right-aligned column wide enough for {@code digits}. */
+    static void valueListLayout(FlapDisplayBlockEntity display, FlapDisplayLayout layout, int digits) {
+        int width = Math.max(4, digits);
+        String layoutKey = "LongValueList_" + width;
+        if (layout.isLayout(layoutKey)) return;
+        int maxCharCount = display.getMaxCharCount(1);
+        int numberSize = Math.min(maxCharCount, width);
+        int nameSize = Math.max(maxCharCount - numberSize, 0);
+        FlapDisplaySection name = new FlapDisplaySection(FlapDisplaySection.MONOSPACE * nameSize, "alphabet", false, true);
+        FlapDisplaySection value = new FlapDisplaySection(FlapDisplaySection.MONOSPACE * numberSize, "number", false, false).rightAligned();
+        layout.configure(layoutKey, Arrays.asList(name, value));
+    }
+
     private abstract static class LongListDisplaySource extends DisplaySource {
         private static final int ENTRIES_PER_PAGE = 8;
 
@@ -128,15 +141,7 @@ public final class CreateDisplaySources {
         }
 
         @Override public void loadFlapDisplayLayout(DisplayLinkContext context, FlapDisplayBlockEntity display, FlapDisplayLayout layout) {
-            int digits = context.flapDisplayContext instanceof MutableInt width ? Math.max(4, width.intValue()) : 4;
-            String layoutKey = "LongValueList_" + digits;
-            if (layout.isLayout(layoutKey)) return;
-            int maxCharCount = display.getMaxCharCount(1);
-            int numberSize = Math.min(maxCharCount, Math.max(3, digits));
-            int nameSize = Math.max(maxCharCount - numberSize, 0);
-            FlapDisplaySection name = new FlapDisplaySection(FlapDisplaySection.MONOSPACE * nameSize, "alphabet", false, true);
-            FlapDisplaySection value = new FlapDisplaySection(FlapDisplaySection.MONOSPACE * numberSize, "number", false, false).rightAligned();
-            layout.configure(layoutKey, Arrays.asList(name, value));
+            valueListLayout(display, layout, context.flapDisplayContext instanceof MutableInt width ? width.intValue() : 4);
         }
     }
 

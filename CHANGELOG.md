@@ -9,6 +9,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- Add Ponder scenes for the automatic mahjong table and the match monitor, and, with Create on NeoForge, for producing the table components and showing a match on a display board through a display link.
 - With Create on NeoForge, a display link attached to a match monitor can show each player's points, the round and the tiles remaining, the point changes of the last hand, the tiles remaining in the wall or the number of seated players.
 - Add each seat's points to `TableSignals` and a round caption to `TablePayloadVariants.Variant` in the Variant API.
 - With Create on NeoForge, assemble shuffling mechanisms and electronic scorers by sequenced assembly, compact tile elevators, box magazines and match monitors in a basin, and make a mahjong calculator by deploying a mahjong tile onto an electronic scorer. Except for the shuffling mechanism, these machine recipes need less copper or iron than crafting.
@@ -30,6 +31,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- The Mahjong Workshop Ponder scenes name Create's machines by their current full names in all four languages.
 - The Mahjong Workshop category in EMI and REI shows each step, machine and repeat count of a sequenced assembly, and lists a recipe under every item its ingredient accepts.
 - Taiwanese mahjong scores above about 2.1 billion points no longer crash the server when a table settles its drawers automatically or reports a seat's points.
 - Long recipe titles in the Mahjong Workshop category of recipe viewers are no longer cut off.
