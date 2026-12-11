@@ -152,7 +152,8 @@ final class FreePlayClientDefinition implements ClientVariantDefinition {
             TableAudio.effect("table_mechanical", pos, 0);
             return;
         }
-        if (!prior.dice().equals(next.dice()) && !next.dice().isEmpty() && next.dice().getFirst() > 0) {
+        if ((prior.diceHeld() && !next.diceHeld() || !prior.dice().equals(next.dice()))
+            && !next.dice().isEmpty() && next.dice().getFirst() > 0 && next.canUndo()) {
             TableAudio.effect("dice", pos, 0);
             return;
         }

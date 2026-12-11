@@ -471,9 +471,16 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
 
     private void openWallFromDice(FreePlayView view) {
         int sum = view.dice().stream().mapToInt(Integer::intValue).sum();
-        int side = Math.floorMod(view.markers().dealer() + sum - 1, view.seatCount());
-        int stacks = FreePlayWallLayout.stacks(view.seatCount(), view.wall().size(), side);
-        int stack = Math.floorMod(sum, stacks);
+        int seats = view.seatCount();
+        int tileCount = view.wall().size();
+        int side = Math.floorMod(view.markers().dealer() + sum - 1, seats);
+        int stack = sum;
+        for (int stacks = FreePlayWallLayout.stacks(seats, tileCount, side);
+             stack >= stacks;
+             stacks = FreePlayWallLayout.stacks(seats, tileCount, side)) {
+            stack -= stacks;
+            side = Math.floorMod(side - 1, seats);
+        }
         sendAction(FreePlayAction.Type.OPEN_WALL, side, stack);
     }
 
