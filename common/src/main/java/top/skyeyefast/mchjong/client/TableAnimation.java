@@ -88,7 +88,7 @@ final class TableAnimation implements TableDeal {
         var motion = worldMotions.get(key(tile));
         return !TableSettings.get().animations || motion == null || !motion.to().equals(pose(tile)) ? pose(tile) : motion.sample(now);
     }
-    private record Discard(int tile, int seat, boolean tsumogiri, long started, TableBoardState before) {}
+    private record Discard(int tile, int seat, boolean tsumogiri, boolean riichi, long started, TableBoardState before) {}
     private record Draw(int tile, long started) {}
 
     void accept(TableBoardState next, List<WorldTile> pieces, UUID table, UUID incarnation, long revision, int handNumber, boolean opening, boolean automatic, int dealTicks, long now) {
@@ -140,10 +140,14 @@ final class TableAnimation implements TableDeal {
                 var before = previous.seats().get(viewer); var after = next.seats().get(viewer);
                 if (after.hand().size() == before.hand().size() + 1 && after.drawn() >= 0) draw = new Draw(after.drawn(), now);
             }
+            if (discard != null && next.seats().get(discard.seat()).river().stream()
+                .noneMatch(d -> d.tile() == discard.tile() && !d.called())) discard = null;
             for (int seat = 0; seat < next.players(); seat++) {
                 var before = previous.seats().get(seat).river(); var after = next.seats().get(seat).river();
                 if (after.size() == before.size() + 1 && !after.getLast().called()) {
-                    var tile = after.getLast(); discard = new Discard(tile.tile(), seat, tile.tsumogiri(), now, previous); break;
+                    var tile = after.getLast();
+                    discard = new Discard(tile.tile(), seat, tile.tsumogiri(), tile.riichi(), now, previous);
+                    break;
                 }
             }
         }
@@ -189,13 +193,14 @@ final class TableAnimation implements TableDeal {
             if (discard.seat() == previous.viewerSeat() && hand != null) {
                 var tiles = new java.util.ArrayList<>(before.hand());
                 if (before.drawn() >= 0 && tiles.remove(Integer.valueOf(before.drawn()))) tiles.add(before.drawn());
-                var old = new TableHand(tiles, before.drawn(), before.melds(), before.norths(), discard.seat(),
-                    TableCanvas.WIDTH, handHeight, TableHand.IMMERSIVE_TILE_WIDTH, true, before.variant(), before.exposed(),
-                    hand.leftClearance());
+                var old = new TableHand(tiles, before.drawn(), before.meldLayouts(discard.seat()), before.norths(), discard.seat(),
+                    TableCanvas.WIDTH, handHeight, TableHand.IMMERSIVE_TILE_WIDTH, true, before.variant(),
+                    hand.dimensions(), ClientVariantDefinitions.get(before.variant()).concealedHandSize(),
+                    ClientVariantDefinitions.get(before.variant()).usesChinesePublicArea(), hand.leftClearance());
                 source = old.point(discard.tile()); width = old.tileWidth();
             }
             double opponent = TableImmersiveTable.discardSourceX(before, discard.seat(), previous.viewerSeat(), previous.players(), discard.tile(), discard.tsumogiri());
-            board.discard(g, discard.tile(), source, width, opponent, discard.tsumogiri(), false,
+            board.discard(g, discard.tile(), source, width, opponent, discard.tsumogiri(), discard.riichi(),
                 Math.clamp((now - discard.started()) / (double) ImmersiveMotion.duration(discard.tsumogiri()), 0, 1));
         }
         if (drawActive(now) && hand != null) {

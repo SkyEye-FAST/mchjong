@@ -268,21 +268,18 @@ final class TableImmersiveTable {
 
     private void river(TableBoardState view, int seat, int suppressed) {
         var river = view.seats().get(seat).river().stream().filter(d -> !d.called()).toList();
+        var grid = riverPositions.get(seat);
         boolean standing = !view.seats().get(seat).exposed() && !view.layHandsOpen();
         for (int i = 0; i < river.size(); i++) {
             int row = i / 6, start = row * 6;
-            double x = -3 * tileWidth;
-            for (int j = start; j < i; j++) x += river.get(j).riichi() ? tileWidth * ratio : tileWidth;
             var discard = river.get(i);
             double width = discard.riichi() ? tileWidth * ratio : tileWidth;
             double depth = discard.riichi() ? tileWidth : tileWidth * ratio;
-            double z = riverStart + row * tileWidth * ratio + depth / 2;
-            boolean hasSideways = river.stream().anyMatch(TableBoardState.Discard::riichi);
-            if (riverPositions.containsKey(seat) && !hasSideways) {
-                var position = riverPositions.get(seat).get(i);
-                x = position.x * WORLD_SCALE - width / 2;
-                z = position.z * WORLD_SCALE;
-            }
+            double x = grid != null ? grid.get(start).x * WORLD_SCALE - tileWidth / 2 : -3 * tileWidth;
+            for (int j = start; j < i; j++) x += river.get(j).riichi() ? tileWidth * ratio : tileWidth;
+            double z = grid != null
+                ? grid.get(start).z * WORLD_SCALE - (tileWidth * ratio - depth) / 2
+                : riverStart + row * tileWidth * ratio + depth / 2;
             rivers.put(discard.tile(), new RiverPose(side(seat), x + width / 2, z, standing));
             anchor(discard.tile(), side(seat), x + width / 2, z, thickness(tileWidth), tileWidth);
             if (discard.tile() == suppressed) continue;

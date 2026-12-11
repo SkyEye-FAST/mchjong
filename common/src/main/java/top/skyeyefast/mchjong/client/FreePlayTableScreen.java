@@ -788,6 +788,10 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
                 }, suppressed, deck.face(), deck.material(), deck.back(), deck.backPreset(),
                     animation, board == null ? null : board.drawSource(), now, FreePlayTableScene::artwork);
             }
+            if (board != null) {
+                animation.render(g, board, hand, TableHand.LIVE_IMMERSIVE_BOTTOM, now,
+                    deck.face(), deck.material(), deck.back(), deck.backPreset(), FreePlayTableScene::artwork);
+            }
 
             int buttonTop = immersive() ? uiHeight() - Math.round(16 * s) : actionTop - Math.round(22 * s);
             calculator.update(room, tableView, FreePlayCalculator::importHand, false, true,
