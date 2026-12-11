@@ -101,7 +101,7 @@ class TablePresentationTest {
     @Test void foregroundPickingIncludesTileBodyAndKeepsTheDrawGapEmpty() {
         var player = new top.skyeyefast.mchjong.engine.RiichiView.Seat(false, "Viewer", true, false, false,
             25000, List.of(0, 4, 8), 8, List.of(), List.of(), List.of(), false, false, false);
-        var hand = new TableHand(player, 0, 1280, 752, 58, true, TableCanvas.toggleColumnRight());
+        var hand = new TableHand(player, 0, 4, 1280, 752, 58, true, TableCanvas.toggleColumnRight());
         var drawn = hand.point(8);
         int halfHeight = Math.round(hand.tileWidth() * TileDimensions.SMALL.height() / TileDimensions.SMALL.width()) / 2;
         assertEquals(8, hand.pick(drawn.x(), drawn.y() + halfHeight + 5, -1),
@@ -130,7 +130,7 @@ class TablePresentationTest {
                         List.of(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 3), 3, i * 4)).toList();
                 var tiles = java.util.stream.IntStream.range(32, 32 + capacity - 3 * count).boxed().toList();
                 var bonusTiles = java.util.Collections.nCopies(flowers, 136);
-                var hand = new TableHand(tiles, tiles.getLast(), melds, bonusTiles, 0, 1280, 740, 58, true, variant, false,
+                var hand = new TableHand(tiles, tiles.getLast(), melds, bonusTiles, 0, 4, 1280, 740, 58, true, variant, false,
                     TableCanvas.toggleColumnRight());
                 var first = hand.point(tiles.getFirst());
                 if (count == 0 && flowers == 0) assertEquals(640, hand.centerX(), 1, "An empty public area leaves the hand centered");
@@ -143,6 +143,29 @@ class TablePresentationTest {
                 }
             }
         }
+    }
+
+    @Test void immersiveActionLayoutFillsBottomRowFirstAndLeftAlignsRemainderAbove() {
+        var wrapped = TableActionLayout.of(5, 1280, 800, 632, true, 0, TableCanvas.units(65, true));
+        assertEquals(4, wrapped.columns());
+        assertEquals(wrapped.left(), wrapped.x(0));
+        assertEquals(wrapped.top(), wrapped.y(0));
+        for (int i = 1; i < 5; i++) {
+            assertEquals(wrapped.left() + (i - 1) * (wrapped.width() + wrapped.gap()), wrapped.x(i));
+            assertEquals(wrapped.top() + wrapped.height() + wrapped.gap(), wrapped.y(i));
+        }
+        var single = TableActionLayout.of(3, 1280, 800, 632, true, 0);
+        assertEquals(3, single.columns());
+        for (int i = 0; i < 3; i++) {
+            assertEquals(single.left() + i * (single.width() + single.gap()), single.x(i));
+            assertEquals(single.top(), single.y(i));
+        }
+        var seated = TableActionLayout.of(4, 480, 270, 220, false, 0);
+        assertEquals(3, seated.columns());
+        assertEquals(seated.top(), seated.y(0));
+        assertEquals(seated.top(), seated.y(2));
+        assertEquals(seated.left(), seated.x(3));
+        assertEquals(seated.top() + seated.height() + seated.gap(), seated.y(3));
     }
 
     @Test void immersiveDiscardsLandExactlyAndKeepDistinctUncoloredTrajectories() {
@@ -230,6 +253,39 @@ class TablePresentationTest {
         assertEquals(tsumo.deltas().get(1).longValue(), tsumoWin.points()
             + noteAmount(tsumoWin.notes().get(0), "ui.mchjong.result_honba")
             + noteAmount(tsumoWin.notes().get(1), "ui.mchjong.result_deposits"));
+    }
+
+    @Test void chineseAutomaticWallTilesRiseAtTheDealWhileOrdinaryWallsStayInPlace() {
+        var model = McrTableAdapter.model(new top.skyeyefast.mchjong.engine.McrGame(711).view(0));
+        var tableId = java.util.UUID.randomUUID();
+        var incarnation = java.util.UUID.randomUUID();
+        var wall = ChineseTableScene.build(model).stream()
+            .filter(piece -> piece.area() == ChineseTableScene.Area.WALL).findFirst().orElseThrow();
+
+        var automatic = new TableAnimation();
+        automatic.accept(model.board(), automatic.world(model), tableId, incarnation, 1, 1, true, true,
+            top.skyeyefast.mchjong.engine.TableSession.DEAL_TICKS, 100, false);
+        assertTrue(automatic.lifting(100));
+        assertEquals(wall.position().y - WallLift.DEPTH, automatic.worldPose(wall, 100).position().y, 1e-6);
+        long finished = WallLift.finish(100);
+        assertFalse(automatic.lifting(finished));
+        assertEquals(wall.position().y, automatic.worldPose(wall, finished).position().y, 1e-6);
+
+        var ordinary = new TableAnimation();
+        ordinary.accept(model.board(), ordinary.world(model), tableId, incarnation, 1, 1, true, false, 0, 100, false);
+        assertFalse(ordinary.lifting(100));
+        assertEquals(wall.position().y, ordinary.worldPose(wall, 100).position().y, 1e-6);
+
+        var quick = new TableAnimation();
+        quick.accept(model.board(), quick.world(model), tableId, incarnation, 1, 1, true, true,
+            top.skyeyefast.mchjong.engine.TableSession.QUICK_DEAL_TICKS, 100, false);
+        assertTrue(quick.dealing(100));
+        assertEquals(0, quick.dealProgress(0, 0, 460), 1e-9);
+        assertTrue(quick.dealProgress(0, 0, 610) > 0);
+        assertEquals(1, quick.dealProgress(0, 13, 1299), 1e-9);
+        assertTrue(quick.dealing(1299));
+        assertFalse(quick.dealing(1300));
+        assertEquals(1, quick.dealProgress(0, 0, 1300), 1e-9);
     }
 
     private static long noteAmount(Component component, String expectedKey) {

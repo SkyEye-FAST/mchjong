@@ -37,7 +37,7 @@ public final class RiichiDeposits {
         return List.copyOf(result);
     }
 
-    public static void render(RiichiView view, boolean automatic, RiichiAnimation animation, boolean animated, long now,
+    public static void render(RiichiView view, boolean console, RiichiAnimation animation, boolean animated, long now,
                               PoseStack pose, Function<RenderType, VertexConsumer> buffers, net.minecraft.client.renderer.SubmitNodeCollector collector, int light) {
         for (var stick : sticks(view)) {
             double progress = animated && stick.declared() ? animation.riichiProgress(stick.seat(), now) : 1;
@@ -56,7 +56,7 @@ public final class RiichiDeposits {
             boolean upright = chain || block != null;
             pose.pushPose();
             pose.rotateDegrees(Axis.YP, stick.seat() * 90);
-            pose.translate(0, TableGeometry.FELT_Y + (automatic ? .044 : .002) + stick.layer() * (renderedHeight + .002)
+            pose.translate(0, TableGeometry.FELT_Y + (console ? .044 : .002) + stick.layer() * (renderedHeight + .002)
                 + Math.sin(progress * Math.PI) * .09, RiichiTableScene.HAND_Z + (LANE_Z - RiichiTableScene.HAND_Z) * progress);
             if (upright) {
                 // Block models stand upright. Lay their long axis along the deposit lane.
@@ -77,6 +77,24 @@ public final class RiichiDeposits {
                 if (preset == null) FurnitureMesh.stick(pose, buffers, light, 1000);
                 else FurnitureMesh.customStick(pose, buffers, light, preset.texture());
             }
+            pose.popPose();
+        }
+    }
+
+    /** Renders {@code count} 1000-point centre sticks across the table's central deposit lanes. */
+    static void renderCount(int count, int seats, boolean console, PoseStack pose, Function<RenderType, VertexConsumer> buffers, int light) {
+        if (count <= 0 || seats <= 0) return;
+        int[] layers = new int[seats];
+        for (int i = 0; i < count; i++) {
+            int seat = i % seats;
+            int layer = layers[seat]++;
+            pose.pushPose();
+            pose.rotateDegrees(Axis.YP, seat * 90);
+            pose.translate(0, TableGeometry.FELT_Y + (console ? .044 : .002) + layer * (HEIGHT + .002), LANE_Z);
+            pose.scale(HALF_LENGTH / FurnitureMesh.STICK_HALF_LENGTH,
+                HEIGHT / FurnitureMesh.STICK_HEIGHT,
+                HALF_WIDTH / FurnitureMesh.STICK_HALF_WIDTH);
+            FurnitureMesh.stick(pose, buffers, light, 1000);
             pose.popPose();
         }
     }

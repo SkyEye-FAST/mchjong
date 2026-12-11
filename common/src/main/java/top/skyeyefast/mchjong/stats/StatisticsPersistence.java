@@ -26,6 +26,7 @@ import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.ReplayCodec;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
 import top.skyeyefast.mchjong.engine.TableSession;
+import top.skyeyefast.mchjong.engine.VariantDefinitions;
 import top.skyeyefast.mchjong.engine.stats.MatchSummary;
 import top.skyeyefast.mchjong.replay.ReplayStore;
 import top.skyeyefast.mchjong.stats.StatisticsStore.Revision;
@@ -131,6 +132,7 @@ final class StatisticsPersistence {
     }
 
     void retainOnRemoval(TableSession game, ReplayStore replays) {
+        if (!VariantDefinitions.keepsRecords(game.variant())) return;
         retain(game, true);
         if (replays == null) return;
         var pending = game.pendingReplays();
@@ -208,6 +210,7 @@ final class StatisticsPersistence {
     }
 
     boolean flush(TableSession game, ReplayStore replays) throws IOException {
+        if (!VariantDefinitions.keepsRecords(game.variant())) return false;
         IOException writeFailure = retain(game, false) ? null : new IOException("Pending mahjong statistics could not be journaled");
         var submitted = tables.get(game);
         if (submitted == null) return false;

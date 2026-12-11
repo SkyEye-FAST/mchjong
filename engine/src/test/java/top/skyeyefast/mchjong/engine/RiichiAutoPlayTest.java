@@ -22,7 +22,7 @@ class RiichiAutoPlayTest {
             int seat = game.turn, drawn = game.players[seat].drawn;
             long decision = game.decision();
             assertTrue(game.session.configureAutomation(game.players[seat].member.id, game.session.tableId(), game.session.incarnation(), decision, MatchAutomation.Option.DISCARD, true));
-            ticks(game, RiichiGame.DEAL_TICKS + RiichiGame.AUTO_ACTION_TICKS - 1);
+            ticks(game, TableSession.DEAL_TICKS + RiichiGame.AUTO_ACTION_TICKS - 1);
             assertEquals(decision, game.decision());
             game.tick();
             assertEquals(drawn, game.players[seat].river.getLast().tile());
@@ -39,7 +39,7 @@ class RiichiAutoPlayTest {
         game.options.set(seat, LegalActions.onTurn(game, seat));
         game = GameLifecycleTest.reloadMounted(game);
         assertFalse(game.session.roomView(game.players[seat].member.id).automation().discard());
-        ticks(game, RiichiGame.DEAL_TICKS + RiichiGame.AUTO_ACTION_TICKS);
+        ticks(game, TableSession.DEAL_TICKS + RiichiGame.AUTO_ACTION_TICKS);
         assertEquals(drawn, game.players[seat].river.getLast().tile());
         game.validate();
     }
@@ -122,7 +122,7 @@ class RiichiAutoPlayTest {
         game.session.synchronizeSeats(mounted, connected);
         assertEquals(PlayerPresence.DISCONNECTED, game.session.roomView(null).seats().get(seat).presence());
         int move = game.moveTicks[seat], reserve = game.reserveTicks[seat];
-        ticks(game, RiichiGame.DEAL_TICKS + RiichiGame.AUTO_ACTION_TICKS);
+        ticks(game, TableSession.DEAL_TICKS + RiichiGame.AUTO_ACTION_TICKS);
         assertEquals(drawn, game.players[seat].river.getLast().tile());
         assertTrue(game.players[seat].river.getLast().tsumogiri());
         assertEquals(move, game.moveTicks[seat]);
@@ -176,6 +176,7 @@ class RiichiAutoPlayTest {
     @Test void preferencesAreSeatPrivateAndDoNotResetClocksOrInvalidateOtherResponders() {
         RiichiGame game = GameLifecycleTest.started(RiichiPreset.TENHOU_4, 51);
         game.newDecision(RiichiGame.Phase.REACTION);
+        game.session.dealWaitTicks = 0;
         game.options.set(1, List.of(new RiichiAction(PASS), new RiichiAction(PON, List.of(1, 2))));
         game.options.set(2, List.of(new RiichiAction(PASS)));
         game.options.set(3, List.of(new RiichiAction(PASS)));

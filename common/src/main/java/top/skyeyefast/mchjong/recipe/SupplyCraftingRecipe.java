@@ -26,9 +26,9 @@ public final class SupplyCraftingRecipe extends CustomRecipe {
     }
 
     public static List<net.minecraft.world.item.Item> upgradePattern() {
-        return List.of(Items.IRON_INGOT, Items.REDSTONE, Items.IRON_INGOT,
-            Items.REDSTONE, MahjongContent.TABLE_ITEM, Items.REDSTONE,
-            Items.COPPER_INGOT, Items.HOPPER, Items.COPPER_INGOT);
+        return List.of(Items.IRON_INGOT, MahjongContent.ELECTRONIC_SCORER, Items.IRON_INGOT,
+            MahjongContent.TILE_ELEVATOR, MahjongContent.TABLE_ITEM, MahjongContent.TILE_ELEVATOR,
+            Items.COPPER_INGOT, MahjongContent.SHUFFLING_MECHANISM, Items.COPPER_INGOT);
     }
 
     public SupplyCraftingRecipe(Operation operation) { this.operation = operation; }

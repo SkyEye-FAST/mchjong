@@ -18,6 +18,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
+import top.skyeyefast.mchjong.engine.VariantDefinitions;
 
 public final class ReplayBrowserScreen extends Screen {
     private static final int LOCAL_PAGE_SIZE = 12;
@@ -117,7 +118,7 @@ public final class ReplayBrowserScreen extends Screen {
                 ignored -> toggleSource())
             .bounds(left, filterY, sourceWidth, 20).build().selected(localMode));
 
-        var variants = MahjongVariant.values();
+        var variants = MahjongVariant.values().stream().filter(VariantDefinitions::keepsRecords).toList();
         var variantLabels = new ArrayList<Component>();
         variantLabels.add(Component.translatable("replay.mchjong.all_variants"));
         for (var variant : variants) variantLabels.add(Component.translatable("variant.mchjong." + variant.key()));

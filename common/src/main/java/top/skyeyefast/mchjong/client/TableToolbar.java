@@ -28,6 +28,15 @@ final class TableToolbar {
         }).bounds(x, y, Math.round(width * scale), Math.round(20 * scale)).build().textScale(scale);
     }
 
+    /** Places the drawer button right-aligned directly below the right seat card in immersive view. */
+    static MahjongButton immersiveDrawer(BlockPos pos, int side, Runnable before) {
+        float scale = TableCanvas.interfaceScale(true);
+        int top = TableCanvas.card(1).bottom() + Math.round(6 * scale);
+        var button = drawer(pos, side, 0, top, scale, before);
+        button.setX(TableCanvas.WIDTH - Math.round(4 * scale) - button.getWidth());
+        return button;
+    }
+
     private interface SlotConsumer {
         void accept(int index, Component caption, int x, int y, int width, int height);
     }

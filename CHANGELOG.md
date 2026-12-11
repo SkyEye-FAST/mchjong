@@ -9,13 +9,44 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
-- Add 111 Minecraft advancements across four tabs (Getting Started, Table Tales, Hand Collection and Miracle Hands) covering supplies, career milestones, table moments, scoring patterns across all six built-in variants, and top-tier limit hands. Debug matches and Riichi mahjong rooms that reveal other players' hands do not count toward hand, match or career advancements.
+- Add Free Play, a variant for ordinary and automatic mahjong tables that enforces no rules. Players handle the tiles themselves with the equipment of a built-in variant preset, change the dealer, round wind and dealer repeats as table markers, undo the last action or collect all tiles with everyone's approval, pay through the drawers and score hands with a mahjong calculator.
+- Add `VariantDefinition.freePlayProfiles()` and `FreePlayProfile` to the Variant API, through which a variant offers its presets as Free Play equipment presets.
+- Add Ponder scenes for the automatic mahjong table and the match monitor, and, with Create on NeoForge, for producing the table components and showing a match on a display board through a display link.
+- With Create on NeoForge, a display link attached to a match monitor can show each player's points, the round and the tiles remaining, the point changes of the last hand, the tiles remaining in the wall or the number of seated players.
+- Add each seat's points to `TableSignals` and a round caption to `TablePayloadVariants.Variant` in the Variant API.
+- With Create on NeoForge, assemble shuffling mechanisms and electronic scorers by sequenced assembly, compact tile elevators, box magazines and match monitors in a basin, and make a mahjong calculator by deploying a mahjong tile onto an electronic scorer. Except for the shuffling mechanism, these machine recipes need less copper or iron than crafting.
+- Add the deal duration to the Variant API: `TableSession.configureDeal()`, `TableSession.dealTicks()`, `TableRoomView.dealTicks()`, and the helpers `TableSession.beginDeal()` and `TableSession.tickDeal()`.
+- Add the box magazine, which gives an automatic mahjong table two more box slots, and the Alternate Boxes switch in its storage, which uses the next box with a complete set for the current rules at each new hand and deals it in about 1 second instead of 3.
+- Add the match monitor, which reads the public state of the mahjong table above it or of a table linked within 32 blocks. It powers redstone while a match is in progress, while a chosen seat must act or is the dealer, or as a pulse when a seat wins, a hand is drawn or the match ends, and gives comparators the tiles remaining in the wall or the number of seated players.
+- Add `TableSession.signals()` and `TableSignals` to the Variant API.
+- Add Physical Payments to the storage of automatic mahjong tables. With it on, players settle each hand with point sticks or scoring cards from the table's drawers, as at an ordinary mahjong table, while the table still handles the tiles.
+- Add the shuffling mechanism, tile elevator and electronic scorer, which now craft the automatic mahjong table upgrade. An electronic scorer placed in the storage of an ordinary mahjong table shows each player's points, the round and the tiles remaining in the wall at the center of the table, as on an automatic mahjong table.
+- Add 112 Minecraft advancements across four tabs (Getting Started, Table Tales, Hand Collection and Miracle Hands) covering supplies, career milestones, table moments, scoring patterns across all six built-in variants, and top-tier limit hands. Debug matches and Riichi mahjong rooms that reveal other players' hands do not count toward hand, match or career advancements.
 - Add the mahjong calculator, a craftable item that shows the waits or the full score of a hand entered for any of the six built-in variants, including every player's point change. A hand that is not ready shows its distance from a ready hand and its improving tiles, a hand holding one tile too many compares every discard, and Riichi mahjong scores also list their fu and what one more han would pay. A point-difference table lists the smallest win that overtakes each player ahead, on that player's discard, on another player's discard or by self-draw, from points entered or loaded from the table. Settlement screens and the replay viewer open a winning hand in it. During a hand it opens only in rooms with Convenience Hints enabled, where a table button loads the player's current hand and leaves the tiles they can see out of every remaining count.
 - Offer the Convenience Hints room setting at MCR, Sichuan mahjong, Taiwanese mahjong, Hong Kong mahjong and Zung Jung mahjong tables, showing the waits of the player's ready hand and their unseen copies as at Riichi mahjong tables.
 - Add `TableSession.handInPlay()` to the Variant API, and implement the Convenience Hints room setting in the base session for variants whose definition supports it.
 
+### Changed
+
+- `TablePayloadVariants.Variant.project` now receives a `TablePayloadVariants.Projection` with the viewer and table context.
+- Publish `top.skyeyefast:mchjong-engine` to Maven Central under the MChjong version `x.y.z` without a `+<Minecraft version>` suffix.
+- At automatic mahjong tables of every variant, computer players and move clocks now wait for the deal at the start of each hand, as at Riichi mahjong tables.
+- Automatic mahjong tables now raise the walls of every variant out of lift openings in the cloth at the start of each hand, and their base shows the four lift arms.
+
 ### Fixed
 
+- Close the lobby screen of every mahjong variant when the mahjong table is removed or the player moves out of reach, close the MCR, Sichuan mahjong and Zung Jung mahjong rules screens when the mahjong table is removed or changes to another mahjong variant, and change the Cancel button on the Hong Kong mahjong rules screen to Back after a rejected rules proposal.
+- A mahjong table whose saved match cannot reserve its payment supplies after loading now ends that match instead of crashing the server.
+- A mahjong table whose saved match has lost its cloth or a complete tile set now ends that match, so players can replace the equipment, instead of staying locked.
+- Sticks or scoring cards still held when a player closes a mahjong table's drawers return to the drawer they were taken from instead of joining a matching stack in another player's drawer, and a bust stick or debt card taken from its reserve slot returns there instead of counting against the player's points. During a match, a player can no longer put a bust stick or debt card into another player's drawer.
+- In immersive view at a three-player Riichi mahjong table, a claimed tile lies sideways toward the player who discarded it as that player is shown, instead of toward the empty side of the table.
+- In immersive view, the drawer button stands below the right-hand player's seat card at every mahjong table, so it no longer covers the dora indicators at a Riichi mahjong table with physical payments.
+- In immersive view, action buttons stay to the right of the player's own seat card: when many actions are offered, they narrow and then wrap into further rows instead of covering the card or running off the screen.
+- The Mahjong Workshop Ponder scenes name Create's machines by their current full names in all four languages.
+- The Mahjong Workshop category in EMI and REI shows each step, machine and repeat count of a sequenced assembly, and lists a recipe under every item its ingredient accepts.
+- Taiwanese mahjong scores above about 2.1 billion points no longer crash the server when a table settles its drawers automatically or reports a seat's points.
+- Long recipe titles in the Mahjong Workshop category of recipe viewers are no longer cut off.
+- Mark the box that the table actually uses as In Use in the table storage when the table is set to a game other than Riichi mahjong.
 - List the scoring of a Riichi mahjong replay as the live settlement does, in the same yaku order and with separate Dora, Red Dora, North Dora and Ura Dora rows that show their han.
 - Show an MCR hand's points without a second "Total" label on the settlement receipt and the profile's best win.
 - Count the unseen copies in the Chinese waits hint with the tile counter 张/張 instead of 枚.

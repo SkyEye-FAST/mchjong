@@ -36,14 +36,21 @@ public final class RiichiTableScene {
             seat * 90 + additionalYaw, flat, back);
     }
 
+    private record Cell(double x, double z) {}
+
     public static List<Piece> build(RiichiView view) {
+        return build(view, false);
+    }
+
+    public static List<Piece> build(RiichiView view, boolean console) {
         List<Piece> result = new ArrayList<>(200);
         if (view.handling() != null && (view.phase() == RiichiView.Phase.SHUFFLE
             || view.phase() == RiichiView.Phase.BUILD_WALL)) {
             int size = view.rules().sanma() ? 108 : 136;
+            var cells = looseCells(console);
             for (int index = 0; index < size; index++) {
                 int side = WallLayout.side(index, view.wallBreak(), size, view.rules().players());
-                if ((view.handling().builtWalls() & 1 << side) == 0) result.add(loosePiece(view, index, side));
+                if ((view.handling().builtWalls() & 1 << side) == 0) result.add(loosePiece(view, index, side, size, cells));
             }
         }
         double top = TableGeometry.FELT_Y;
@@ -129,17 +136,30 @@ public final class RiichiTableScene {
         return List.copyOf(result);
     }
 
-    /** Scatter a complete set in two shallow layers. All faces stay hidden before dealing. */
-    private static Piece loosePiece(RiichiView view, int index, int side) {
+    private static List<Cell> looseCells(boolean console) {
+        // Around a console the grid reaches out to the straight walls, keeping the pile two layers high.
+        int columns = console ? 11 : 10, rows = console ? 9 : 7;
+        var cells = new ArrayList<Cell>(columns * rows);
+        for (int row = 0; row < rows; row++) for (int column = 0; column < columns; column++) {
+            double x = (column - (columns - 1) / 2.0) * .135, z = (row - (rows - 1) / 2.0) * .17;
+            if (!console || !TableIndicator.overlapsConsole(x, z, DIMENSIONS, 25, .01, .005))
+                cells.add(new Cell(x, z));
+        }
+        return cells;
+    }
+
+    /** Scatter a complete set in shallow layers. All faces stay hidden before dealing. */
+    private static Piece loosePiece(RiichiView view, int index, int side, int size, List<Cell> cells) {
         // A stable permutation distributes each wall's share over the pile without exposing its order.
-        int slot = index * 53 % (view.rules().sanma() ? 108 : 136);
-        int column = slot % 10, row = slot / 10 % 7, layer = slot / 70;
+        int slot = index * 53 % size;
+        Cell cell = cells.get(slot % cells.size());
+        int layer = slot / cells.size();
         java.util.Random random = new java.util.Random(index * 193L + view.handNumber() * 71L
             + (view.phase() == RiichiView.Phase.SHUFFLE ? 0 : 3109));
         return new Piece(Tile.HIDDEN, side, Area.LOOSE, index,
-            new Vec3((column - 4.5) * .135 + (random.nextDouble() - .5) * .02,
+            new Vec3(cell.x() + (random.nextDouble() - .5) * .02,
                 TableGeometry.FELT_Y + (FLAT_CENTER + layer * DIMENSIONS.depth()),
-                (row - 3) * .17 + (random.nextDouble() - .5) * .02),
+                cell.z() + (random.nextDouble() - .5) * .02),
             (random.nextFloat() - .5f) * 50, true, true);
     }
 

@@ -33,14 +33,17 @@ public interface ChineseClientDefinition extends ClientVariantDefinition {
     @Override default void receive(TableViewPayload payload) { ChineseClientNetworking.receive(this, payload); }
 
     @Override default Screen tableScreen(BlockPos pos, boolean immersive) { return new ChineseTableScreen(this, pos, immersive); }
-    @Override default Screen lobbyScreen(BlockPos pos) { return new ChineseLobbyScreen(this, pos); }
+    @Override default Screen lobbyScreen(BlockPos pos) { return new TableLobbyScreen(this, pos); }
     @Override default boolean lobbyShowing(Screen root, BlockPos pos) {
-        return root instanceof ChineseLobbyScreen lobby && lobby.matches(this, pos);
+        return root instanceof TableLobbyScreen lobby && lobby.matches(this, pos);
     }
 
     default Screen resultsScreen(BlockPos pos, boolean immersive) { return new ChineseResultsScreen(this, pos, immersive); }
 
-    default Consumer<Boolean> rulesRefresh(Screen screen, BlockPos pos) { return null; }
+    default Consumer<Boolean> rulesRefresh(Screen screen, BlockPos pos) {
+        var rules = TableChildScreen.find(screen, AbstractRulesScreen.class);
+        return rules != null && pos.equals(rules.tablePos()) && rules.variant() == variant() ? rules::receivedView : null;
+    }
 
     default Screen afterRules(Screen parent, MahjongTableBlockEntity table) {
         var room = table == null ? null : table.clientRoom();
@@ -67,16 +70,20 @@ public interface ChineseClientDefinition extends ClientVariantDefinition {
         var pieces = animation.scene(model);
         var pos = table.getBlockPos();
         boolean automatic = table.automatic();
+        boolean lift = automatic && model.handling().state() == null && !model.wall().slots().isEmpty();
         long now = Util.getMillis();
+        boolean openShaft = lift && TableSettings.get().animations && animation.lifting(now);
+        boolean hasScorer = table.hasElectronicScorer();
         return (pose, buffers, collector, light) -> {
             var screen = worldTableScreen(Minecraft.getInstance().gui.screen());
             var active = screen != null && screen.tablePos().equals(pos) ? screen : null;
+            if (lift) WallLift.renderChinese(model, openShaft, pose, buffers, light);
             ChineseSceneRenderer.render(pieces, state.deck(), pose, buffers, light,
                 piece -> active == null ? 0 : active.highlight(piece),
                 piece -> active != null && active.selected(piece), animation, now,
                 piece -> active == null ? Vec3.ZERO : active.handlingOffset(piece));
-            if (automatic) TableIndicator.render(model, pos, pose, buffers, collector, light);
-            TableDice.renderWorld(model, pose, collector, light);
+            if (hasScorer) TableIndicator.render(model, pos, pose, buffers, collector, light);
+            TableDice.renderWorld(model, hasScorer, pose, collector, light);
         };
     }
 

@@ -3,14 +3,16 @@ package top.skyeyefast.mchjong.network;
 import static top.skyeyefast.mchjong.engine.HongKongDefinition.HONG_KONG;
 
 import java.util.Objects;
-import java.util.UUID;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.HongKongCodec;
 import top.skyeyefast.mchjong.engine.HongKongRules;
 import top.skyeyefast.mchjong.engine.HongKongSession;
+import top.skyeyefast.mchjong.engine.HongKongView;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.TableSession;
 import top.skyeyefast.mchjong.engine.TimeControl;
+import top.skyeyefast.mchjong.text.RoundCaptions;
 
 public final class HongKongTablePayloads implements TablePayloadVariants.Variant {
     HongKongTablePayloads() {}
@@ -25,14 +27,28 @@ public final class HongKongTablePayloads implements TablePayloadVariants.Variant
         @Override public MahjongVariant variant() { return HONG_KONG; }
     }
 
+    public static Component roundCaption(HongKongView view) {
+        return roundCaption(view.handNumber());
+    }
+
+    public static Component roundCaption(int handNumber) {
+        return Component.translatable("hong_kong.mchjong.round",
+            RoundCaptions.wind((handNumber - 1) / 4), (handNumber - 1) % 4 + 1);
+    }
+
+    @Override public Component roundCaption(TableSession current) {
+        var view = ((HongKongSession) current).view(null);
+        return view == null ? null : roundCaption(view.game());
+    }
+
     public record Rules(boolean flowers) implements TableRulesPayload.Proposal {
         @Override public MahjongVariant variant() { return HONG_KONG; }
         @Override public HongKongRules resolve() { return new HongKongRules(flowers); }
     }
 
-    @Override public View project(TableSession current, UUID viewer) {
+    @Override public View project(TableSession current, TablePayloadVariants.Projection projection) {
         var session = (HongKongSession) current;
-        var view = session.view(viewer);
+        var view = session.view(projection.viewer());
         return new View(view == null ? "" : HongKongCodec.encodeSessionView(view), session.rules(), session.timeControl());
     }
 

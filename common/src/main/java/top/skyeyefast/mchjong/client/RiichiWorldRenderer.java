@@ -23,19 +23,23 @@ final class RiichiWorldRenderer {
     static MahjongTableRenderer.WorldRender extract(MahjongTableBlockEntity table, RiichiView view) {
         long now = Util.getMillis();
         var animation = RiichiAnimation.of(table);
-        animation.accept(view, now);
+        animation.accept(view, RiichiAnimation.dealTicks(table), now);
         boolean animated = TableSettings.get().animations;
         var frames = animated ? animation.sample(now) : animation.settled();
         var equipment = table.equipment();
-        return new State(table.getBlockPos(), view, table.automatic(), animation, animated, now, frames,
+        boolean console = table.hasElectronicScorer();
+        boolean lift = table.automatic() && view.handling() == null && !view.wall().isEmpty();
+        boolean openShaft = animated && animation.lifting(now);
+        return new State(table.getBlockPos(), view, console, lift, openShaft, animation, animated, now, frames,
             equipment.material(), equipment.back(), equipment.preset(), equipment.backPreset());
     }
 
-    private record State(BlockPos pos, RiichiView view, boolean automatic, RiichiAnimation animation,
+    private record State(BlockPos pos, RiichiView view, boolean console, boolean lift, boolean openShaft, RiichiAnimation animation,
             boolean animated, long now, List<RiichiAnimation.Frame> frames, TileMaterial material,
             DyeColor back, TileFacePreset preset, Identifier backPreset) implements MahjongTableRenderer.WorldRender {
         @Override public void submit(PoseStack pose, DeferredBuffers buffers, SubmitNodeCollector collector, int light) {
             var screen = RiichiTableScreen.active(Minecraft.getInstance().gui.screen());
+            if (lift) WallLift.renderRiichi(view, openShaft, pose, buffers, light);
             // Glass shells are sorted and blended with the glass body pass.
             boolean glass = material == TileMaterial.GLASS;
             if (!glass) {
@@ -43,9 +47,9 @@ final class RiichiWorldRenderer {
                 tiles(pose, buffers, light, screen, Layer.BODY);
             }
             tiles(pose, buffers, light, screen, Layer.FACE);
-            if (automatic) TableIndicator.render(view, pos, pose, buffers, collector, light);
-            RiichiDeposits.render(view, automatic, animation, animated, now, pose, buffers, collector, light);
-            TableDice.renderWorld(view, pose, collector, light);
+            if (console) TableIndicator.render(view, pos, pose, buffers, collector, light);
+            RiichiDeposits.render(view, console, animation, animated, now, pose, buffers, collector, light);
+            TableDice.renderWorld(view, console, pose, collector, light);
             if (glass) {
                 tiles(pose, buffers, light, screen, Layer.BACK);
                 tiles(pose, buffers, light, screen, Layer.BODY);

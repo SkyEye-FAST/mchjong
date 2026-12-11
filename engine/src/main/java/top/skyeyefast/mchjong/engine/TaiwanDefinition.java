@@ -26,6 +26,16 @@ final class TaiwanDefinition implements VariantDefinition {
     }
     @Override public int diceCount() { return 3; }
     @Override public boolean supportsConvenienceHints() { return true; }
+    @Override public List<FreePlayProfile> freePlayProfiles() {
+        return Arrays.stream(TaiwanPreset.values()).map(preset -> {
+            var rules = preset.rules();
+            var sample = new TaiwanSession(FreePlayProfile.TEMPLATE_TABLE, 0L, rules);
+            return new FreePlayProfile(variant().key() + "/" + preset.name().toLowerCase(Locale.ROOT),
+                variant(), sample.capacity(),
+                List.of(new FreePlayProfile.TileSet(TaiwanGameState.Rules.of(rules), sample.requiredTiles())),
+                diceCount(), 16, paymentMedium(), sample.startingPaymentBalance(), false);
+        }).toList();
+    }
 
     @Override public JsonObject saveTable(TableSession session, Gson json) {
         var state = json.toJsonTree(((TaiwanSession) session).save()).getAsJsonObject();

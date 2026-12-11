@@ -25,7 +25,7 @@ class TaiwanIntegrationTest {
         var contents = MahjongSupplies.contents(complete);
         for (int i = 0; i < MahjongSupplies.TILE_SLOTS; i++) if (!contents.get(i).isEmpty() && MahjongSupplies.tile(contents.get(i)).face() >= 34) contents.set(i, ItemStack.EMPTY);
         var ordinary = complete.copy(); MahjongSupplies.setContents(ordinary, contents);
-        var equipment = new TableEquipment(() -> {}); equipment.boxes().setItem(0, ordinary);
+        var equipment = new TableEquipment(() -> {}, () -> false); equipment.boxes().setItem(0, ordinary);
         var southern = new TaiwanSession(UUID.randomUUID(), 1, TaiwanPreset.SOUTHERN_COMMON.rules());
         var pocket = new TaiwanSession(UUID.randomUUID(), 1, TaiwanPreset.POCKET_COMMON.rules());
         assertEquals(136, equipment.stock(southern).tiles().size());

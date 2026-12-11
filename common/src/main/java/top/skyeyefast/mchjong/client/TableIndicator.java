@@ -14,10 +14,11 @@ import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.RiichiView;
 import top.skyeyefast.mchjong.world.TableGeometry;
 
-/** Shared automatic-table machine readouts. */
+/** Central console readouts of automatic tables and of ordinary tables holding an electronic scorer. */
 public final class TableIndicator {
     public static final double HALF_WIDTH = .265;
-    private static final float SURFACE = (float) TableGeometry.FELT_Y + .039f;
+    public static final float CONSOLE_HEIGHT = .039f;
+    private static final float SURFACE = (float) TableGeometry.FELT_Y + CONSOLE_HEIGHT;
     private static final int LAMP = 0xffffd58a;
     private static final int DIGIT = 0xffb9efcf;
     private static final int[] DIGITS = {0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f};
@@ -29,6 +30,19 @@ public final class TableIndicator {
         if (character == '+') return 0xc0;
         if (character < '0' || character > '9') throw new IllegalArgumentException("Not a display digit");
         return DIGITS[character - '0'];
+    }
+
+    /** Whether a flat tile centered on the cell, turned and shifted by at most the given amounts, can reach the console. */
+    static boolean overlapsConsole(double cellX, double cellZ, TileDimensions dimensions,
+                                   double maxYawDegrees, double jitter, double margin) {
+        double maxAngle = Math.toRadians(maxYawDegrees);
+        double w = dimensions.width(), h = dimensions.height();
+        double ax = Math.min(maxAngle, Math.atan2(h, w));
+        double az = Math.min(maxAngle, Math.atan2(w, h));
+        double halfX = (w * Math.cos(ax) + h * Math.sin(ax)) / 2;
+        double halfZ = (w * Math.sin(az) + h * Math.cos(az)) / 2;
+        return Math.abs(cellX) < HALF_WIDTH + halfX + jitter + margin
+            && Math.abs(cellZ) < HALF_WIDTH + halfZ + jitter + margin;
     }
 
     /** The machine housing remains visible even before a match snapshot exists. */
@@ -57,6 +71,10 @@ public final class TableIndicator {
     }
     static void render(ChineseTableModel model, BlockPos tablePos, PoseStack pose, Function<RenderType, VertexConsumer> buffers, SubmitNodeCollector collector, int light) {
         render(model.board(), model.turnLamp(), model.seatWinds(), TablePointDisplay.active(tablePos), pose, buffers, collector, light);
+    }
+    static void render(TableBoardState view, boolean playing, boolean winds, BlockPos tablePos,
+                       PoseStack pose, Function<RenderType, VertexConsumer> buffers, SubmitNodeCollector collector, int light) {
+        render(view, playing, winds, TablePointDisplay.active(tablePos), pose, buffers, collector, light);
     }
     private static void render(TableBoardState view, boolean playing, boolean winds, boolean differences,
                                PoseStack pose, Function<RenderType, VertexConsumer> buffers, SubmitNodeCollector collector, int light) {

@@ -75,7 +75,7 @@ public final class SichuanSession extends TableSession {
         // An ordinary-table hand is recorded from its finished deal.
         recorder = manual ? null : new SichuanReplayRecorder(game);
         for (int seat = 0; seat < 4; seat++) clocks.add(new TimeControl.Clock(timeControl.moveSeconds() * 20, timeControl.reserveSeconds() * 20, false));
-        age = 0; renewIncarnation();
+        age = 0; beginDeal(); renewIncarnation();
     }
     protected void clearMatch() {
         if (replay != null && !replay.complete() && replay.handCount() > 0) queueReplay();
@@ -92,7 +92,7 @@ public final class SichuanSession extends TableSession {
         resetAutomation();
         if (!game.nextHand(debug)) throw new IllegalStateException("Sichuan hand cannot advance");
         if (replay != null) recorder = manual ? null : new SichuanReplayRecorder(game);
-        age = 0;
+        age = 0; beginDeal();
         for (int seat = 0; seat < 4; seat++) clocks.set(seat,
             new TimeControl.Clock(timeControl.moveSeconds() * 20, timeControl.reserveSeconds() * 20, false));
         changed(false);
@@ -122,6 +122,7 @@ public final class SichuanSession extends TableSession {
         if (!tickRoom()) return;
         if (game == null) { tickLobbyBots(); return; }
         if (tickSettlement()) return;
+        if (tickDeal()) return;
         age = Math.min(14_400, age + 1);
         tickTurns(List.of(0, 1, 2, 3), clocks, () -> age, game::actions, this::clockActive,
             action -> action.type() == SichuanAction.Type.PASS || manual && (game.physicalPhase() || action.type() == SichuanAction.Type.DRAW),
@@ -161,6 +162,23 @@ public final class SichuanSession extends TableSession {
         var visibleClocks = visibleClocks(clocks, seat -> !blocked && clockActive(seat));
         return new View(tableId, incarnation, revision, blocked, visibleClocks,
             SichuanView.project(game, viewerSeat(recipient), !blocked));
+    }
+
+    @Override public TableSignals signals() {
+        View snapshot = view(null);
+        if (snapshot == null) return super.signals();
+        SichuanView view = snapshot.game();
+        int turn = switch (view.phase()) {
+            case TURN -> view.turn();
+            case SHUFFLE, DEAL -> view.handling() != null ? view.turn() : -1;
+            case BUILD_WALL -> view.handling() != null && view.handling().builtWalls() == 15 ? view.turn() : -1;
+            case VOIDING, REACTION, HAND_END, MATCH_END -> -1;
+        };
+        int winners = 0;
+        for (var win : view.winners()) winners |= 1 << win.seat();
+        boolean handEnded = view.phase() == SichuanGame.Phase.HAND_END || view.phase() == SichuanGame.Phase.MATCH_END;
+        return signals(view.dealer(), turn, view.wall().remaining(), winners, handEnded,
+            view.scores().stream().map(Integer::longValue).toList());
     }
     private void finishReplay() {
         replay = replay.append(recorder.finish(game), game.phase() == SichuanGame.Phase.MATCH_END);

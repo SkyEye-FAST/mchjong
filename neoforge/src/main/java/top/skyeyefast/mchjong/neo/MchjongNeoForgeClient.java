@@ -13,10 +13,12 @@ import top.skyeyefast.mchjong.client.MahjongBoxScreen;
 import top.skyeyefast.mchjong.client.MahjongItemRenderer;
 import top.skyeyefast.mchjong.client.MahjongTableRenderer;
 import top.skyeyefast.mchjong.client.MahjongTableScreen;
+import top.skyeyefast.mchjong.client.MatchMonitorScreen;
 import top.skyeyefast.mchjong.client.PointStickScreen;
 import top.skyeyefast.mchjong.client.SeatRenderer;
 import top.skyeyefast.mchjong.item.MahjongBoxMenu;
 import top.skyeyefast.mchjong.item.MahjongTableMenu;
+import top.skyeyefast.mchjong.item.MatchMonitorMenu;
 import top.skyeyefast.mchjong.item.PointStickMenu;
 import top.skyeyefast.mchjong.world.FurnitureBlockEntity;
 import top.skyeyefast.mchjong.world.MahjongContent;
@@ -37,9 +39,11 @@ public final class MchjongNeoForgeClient {
             MenuScreens.ScreenConstructor<MahjongBoxMenu, MahjongBoxScreen> box = MahjongBoxScreen::new;
             MenuScreens.ScreenConstructor<MahjongTableMenu, MahjongTableScreen> table = MahjongTableScreen::new;
             MenuScreens.ScreenConstructor<PointStickMenu, PointStickScreen> sticks = PointStickScreen::new;
+            MenuScreens.ScreenConstructor<MatchMonitorMenu, MatchMonitorScreen> monitor = MatchMonitorScreen::new;
             registry.register(MahjongContent.id("mahjong_box"), box);
             registry.register(MahjongContent.id("mahjong_table"), table);
             registry.register(MahjongContent.id("point_sticks"), sticks);
+            registry.register(MahjongContent.id("match_monitor"), monitor);
         });
         event.register(ClientRegistries.BLOCK_ENTITY_RENDERER, registry -> {
             BlockEntityRendererProvider<MahjongTableBlockEntity, MahjongTableRenderer.State> table = MahjongTableRenderer::new;

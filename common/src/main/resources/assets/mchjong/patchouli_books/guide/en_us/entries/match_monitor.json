@@ -1,0 +1,24 @@
+{
+  "name": "manual.mchjong.entry.match_monitor.name",
+  "category": "mchjong:equipment",
+  "icon": "mchjong:match_monitor",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.match_monitor.intro"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "mchjong:match_monitor"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.match_monitor.signals"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.match_monitor.comparator"
+    }
+  ]
+}

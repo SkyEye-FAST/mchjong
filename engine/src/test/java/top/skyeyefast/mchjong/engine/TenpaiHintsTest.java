@@ -62,6 +62,18 @@ class TenpaiHintsTest {
 
         var won = sichuanView(base, SichuanGame.Phase.TURN, hand, 2, true, river);
         assertTrue(hints.waits(won).isEmpty());
+
+        var maskedKong = new Meld(Meld.Type.CONCEALED_QUAD,
+            List.of(Tile.HIDDEN, Tile.id(14, 1, false), Tile.id(14, 2, false), Tile.HIDDEN), 1, Tile.ABSENT);
+        var seats = new ArrayList<>(ready.seats());
+        var other = seats.get(1);
+        seats.set(1, new SichuanView.Seat(other.hand(), List.of(maskedKong), other.river(), other.voidSuit(),
+            other.won(), other.drawn(), other.firstDiscard()));
+        var withKong = new SichuanView(ready.revision(), ready.decision(), ready.rules(), ready.phase(), ready.handNumber(),
+            ready.dealer(), ready.scores(), 0, ready.turn(), ready.wall(), seats, ready.focus(), ready.supplier(),
+            ready.robbingKong(), false, List.of(), List.of(), List.of(), null, ready.handling());
+        assertEquals(List.of(new TenpaiHints.Wait(11, 3), new TenpaiHints.Wait(14, 0)), hints.waits(withKong));
+        assertEquals(4, CalculatorImports.fromHand(withKong).seen().stream().filter(t -> Tile.kind(t) == 14).count());
     }
 
     private static SichuanView sichuanView(SichuanView base, SichuanGame.Phase phase, List<Integer> hand,

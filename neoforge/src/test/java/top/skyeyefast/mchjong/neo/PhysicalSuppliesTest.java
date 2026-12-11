@@ -98,7 +98,7 @@ class PhysicalSuppliesTest {
         var colored = MahjongSupplies.dyedContents(MahjongSupplies.contents(box), DyeColor.BLUE);
         assertEquals(id, MahjongSupplies.backPreset(colored.getFirst()));
         assertEquals(DyeColor.BLUE, MahjongSupplies.back(colored.getFirst()));
-        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
         equipment.boxes().setItem(0, box);
         assertEquals(id, equipment.backPreset());
         assertEquals(net.minecraft.resources.Identifier.parse("mchjong:default"),
@@ -130,9 +130,9 @@ class PhysicalSuppliesTest {
                 stoolIngredients.set(0, new ItemStack(Items.CARPET.pick(color == DyeColor.WHITE ? DyeColor.BLACK : DyeColor.WHITE)));
                 assertFalse(crafting(server, recipe).matches(CraftingInput.of(2, 3, stoolIngredients), server.overworld()));
             }
-            List<ItemStack> upgrade = List.of(new ItemStack(Items.IRON_INGOT), new ItemStack(Items.REDSTONE), new ItemStack(Items.IRON_INGOT),
-                new ItemStack(Items.REDSTONE), table, new ItemStack(Items.REDSTONE),
-                new ItemStack(Items.COPPER_INGOT), new ItemStack(Items.HOPPER), new ItemStack(Items.COPPER_INGOT));
+            List<ItemStack> upgrade = List.of(new ItemStack(Items.IRON_INGOT), new ItemStack(MahjongContent.ELECTRONIC_SCORER), new ItemStack(Items.IRON_INGOT),
+                new ItemStack(MahjongContent.TILE_ELEVATOR), table, new ItemStack(MahjongContent.TILE_ELEVATOR),
+                new ItemStack(Items.COPPER_INGOT), new ItemStack(MahjongContent.SHUFFLING_MECHANISM), new ItemStack(Items.COPPER_INGOT));
             ItemStack automatic = craft(server, "upgrade_table", 3, 3, upgrade);
             assertTrue(automatic.is(MahjongContent.AUTO_TABLE_ITEM));
             assertEquals(wood, automatic.get(MahjongComponents.WOOD));
@@ -217,7 +217,7 @@ class PhysicalSuppliesTest {
         var contents = MahjongSupplies.contents(emptyReds);
         assertEquals(top.skyeyefast.mchjong.engine.RedFives.NONE, MahjongSupplies.deck(emptyReds).redFives());
         assertTrue(MahjongSupplies.engrave(emptyReds, TileFacePreset.KANSAI).isEmpty());
-        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
         equipment.boxes().setItem(0, emptyReds.copy());
         int converted = 0;
         for (int face : new int[]{4, 13, 22, 13}) {
@@ -334,7 +334,7 @@ class PhysicalSuppliesTest {
         }
         MahjongSupplies.setContents(source, contents);
         assertNull(top.skyeyefast.mchjong.item.ChineseDeck.select(source, top.skyeyefast.mchjong.item.ChineseDeck.Composition.SUITED_ONLY));
-        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
         equipment.boxes().setItem(0, source);
         var complement = MahjongSupplies.contents(original);
         for (int slot = 0; slot < MahjongSupplies.TILE_SLOTS; slot++)
@@ -351,12 +351,15 @@ class PhysicalSuppliesTest {
         var complete = MahjongSupplies.stockedBox(top.skyeyefast.mchjong.engine.RedFives.NONE);
         complete.set(DataComponents.CUSTOM_NAME, Component.literal("MCR stock"));
         var original = complete.copy();
-        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
         var ordinary = MahjongSupplies.completeBox(TileMaterial.BONE);
         equipment.boxes().setItem(0, ordinary);
         equipment.boxes().setItem(1, complete);
         int riichiBox = equipment.activeBox();
-        var riichiDeck = equipment.deck();
+        var riichiMaterial = equipment.material();
+        var riichiBack = equipment.back();
+        var riichiPreset = equipment.preset();
+        var riichiBackPreset = equipment.backPreset();
         var session = new McrSession(UUID.randomUUID(), 1);
         var selected = equipment.stock(session);
         assertNotNull(selected);
@@ -365,7 +368,10 @@ class PhysicalSuppliesTest {
         assertTrue(top.skyeyefast.mchjong.engine.Tile.validStandard144Set(selected.tiles()));
         assertTrue(ItemStack.matches(original, complete));
         assertEquals(riichiBox, equipment.activeBox());
-        assertEquals(riichiDeck, equipment.deck(), "Inspecting MCR stock cannot change the selected Riichi appearance");
+        assertEquals(riichiMaterial, equipment.material(), "Inspecting MCR stock cannot change the selected Riichi appearance");
+        assertEquals(riichiBack, equipment.back());
+        assertEquals(riichiPreset, equipment.preset());
+        assertEquals(riichiBackPreset, equipment.backPreset());
         assertFalse(equipment.matchActive(), "MCR selection cannot reserve Riichi point-stick kits");
 
         var marked = MahjongSupplies.stockedBox(top.skyeyefast.mchjong.engine.RedFives.THREE);
@@ -399,7 +405,7 @@ class PhysicalSuppliesTest {
         for (int face = 34; face < 42; face++) flowers.add(MahjongSupplies.tile(new TileData(face, TileMaterial.BONE, false), 1));
         equipment.boxes().setItem(1, box(flowers));
         assertNull(equipment.stock(session), "Ordinary tiles in one box cannot be pooled with flowers from the other");
-        assertNotNull(equipment.deck());
+        assertEquals(0, equipment.activeBox());
         assertTrue(ItemStack.matches(original, complete));
     }
 
@@ -467,7 +473,7 @@ class PhysicalSuppliesTest {
             var incomplete = box(items);
             assertFalse(MahjongSupplies.canSupplyReds(incomplete, false, reds));
             assertEquals(suit == 0, MahjongSupplies.canSupplyReds(incomplete, true, reds));
-            var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+            var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
             equipment.boxes().setItem(0, incomplete);
             assertEquals(0, equipment.redOptions() & 1);
         }
@@ -503,7 +509,7 @@ class PhysicalSuppliesTest {
         assertNull(MahjongSupplies.deck(sanmaBox, false, top.skyeyefast.mchjong.engine.RedFives.FOUR));
         assertFalse(MahjongSupplies.canSupplyReds(sanmaBox, false, top.skyeyefast.mchjong.engine.RedFives.THREE));
         assertTrue(MahjongSupplies.canSupplyReds(sanmaBox, true, top.skyeyefast.mchjong.engine.RedFives.FOUR));
-        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
         equipment.boxes().setItem(0, sanmaBox);
         equipment.boxes().setItem(1, box(List.of(MahjongSupplies.tile(new TileData(4, TileMaterial.BONE, true), DyeColor.BLUE, 1))));
         assertFalse(equipment.canSupplyReds(false, top.skyeyefast.mchjong.engine.RedFives.THREE), "Separate boxes cannot pool red suits");
@@ -517,11 +523,11 @@ class PhysicalSuppliesTest {
         var restored = roundTrip(server, printed);
         assertTrue(ItemStack.matches(printed, restored));
         assertTrue(MahjongSupplies.engrave(restored, new TileFacePreset(preset.id())).isEmpty());
-        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
         equipment.boxes().setItem(0, restored);
         var tag = new net.minecraft.nbt.CompoundTag();
         equipment.writeAppearance(tag);
-        var copy = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+        var copy = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
         copy.load(input(server, tag));
         assertEquals(preset, copy.preset());
     }
@@ -649,7 +655,7 @@ class PhysicalSuppliesTest {
     }
 
     @Test void pointDrawersPersistMultipleDenominationsPrivately(MinecraftServer server) {
-        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
         var source = new ItemStack(MahjongContent.POINT_STICK, 64);
         source.set(MahjongComponents.POINTS, 5000);
         equipment.drawer(2).setItem(0, source.copy());
@@ -657,14 +663,14 @@ class PhysicalSuppliesTest {
         small.set(MahjongComponents.POINTS, 100);
         equipment.drawer(2).setItem(1, small.copy());
         var saved = save(server, equipment);
-        var loaded = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+        var loaded = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
         loaded.load(input(server, saved));
         assertTrue(ItemStack.matches(source, loaded.drawer(2).getItem(0)));
         assertTrue(ItemStack.matches(small, loaded.drawer(2).getItem(1)));
         assertEquals(10, loaded.drawer(2).getContainerSize());
         var publicData = new net.minecraft.nbt.CompoundTag();
         loaded.writeAppearance(publicData);
-        assertEquals(java.util.Set.of("cloth_color", "tile_material", "tile_back", "tile_preset", "tile_back_preset"),
+        assertEquals(java.util.Set.of("electronic_scorer", "manual_payments", "cloth_color", "tile_material", "tile_back", "tile_preset", "tile_back_preset"),
             publicData.keySet());
         assertTrue(ItemStack.matches(source, loaded.drawer(2).removeItemNoUpdate(0)));
         assertTrue(loaded.drawer(2).removeItemNoUpdate(0).isEmpty());
@@ -672,7 +678,7 @@ class PhysicalSuppliesTest {
     }
 
     @Test void equipmentSnapshotsOwnTheirDrawerStacks(MinecraftServer server) {
-        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
         var source = new ItemStack(MahjongContent.POINT_STICK);
         source.set(MahjongComponents.POINTS, 1000);
         var saved = save(server, equipment);
@@ -681,7 +687,7 @@ class PhysicalSuppliesTest {
         equipment.drawer(0).setItem(0, source.copy());
         assertEquals(snapshot, saved, "Later equipment changes must not mutate an earlier snapshot");
 
-        var restored = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+        var restored = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
         restored.load(input(server, saved));
         restored.drawer(0).setItem(0, source.copy());
         assertEquals(snapshot, saved, "Restored equipment must not mutate its source NBT");
@@ -742,7 +748,7 @@ class PhysicalSuppliesTest {
     }
 
     @Test void publicAppearanceKeepsPrivateEquipmentButEmptySavesActuallyClearIt(MinecraftServer server) {
-        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {});
+        var equipment = new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false);
         var box = MahjongSupplies.completeBox(TileMaterial.GLASS, DyeColor.BLUE);
         equipment.boxes().setItem(0, box.copy());
         equipment.installCloth(new ItemStack(MahjongContent.CLOTH_ITEM));
@@ -750,11 +756,11 @@ class PhysicalSuppliesTest {
         equipment.writeAppearance(appearance);
         equipment.load(input(server, appearance));
         assertTrue(ItemStack.matches(box, equipment.boxes().getItem(0)));
-        assertNotNull(equipment.deck());
-        var empty = save(server, new top.skyeyefast.mchjong.world.TableEquipment(() -> {}));
+        assertEquals(0, equipment.activeBox());
+        var empty = save(server, new top.skyeyefast.mchjong.world.TableEquipment(() -> {}, () -> false));
         equipment.load(input(server, empty));
         assertTrue(equipment.boxes().isEmpty());
-        assertNull(equipment.deck());
+        assertEquals(-1, equipment.activeBox());
         assertFalse(equipment.hasCloth());
     }
 
@@ -762,9 +768,9 @@ class PhysicalSuppliesTest {
         var table = new ItemStack(MahjongContent.TABLE_ITEM);
         table.set(MahjongComponents.WOOD, FurnitureWood.BAMBOO);
         table.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Home table"));
-        var input = List.of(new ItemStack(Items.IRON_INGOT), new ItemStack(Items.REDSTONE), new ItemStack(Items.IRON_INGOT),
-            new ItemStack(Items.REDSTONE), table, new ItemStack(Items.REDSTONE),
-            new ItemStack(Items.COPPER_INGOT), new ItemStack(Items.HOPPER), new ItemStack(Items.COPPER_INGOT));
+        var input = List.of(new ItemStack(Items.IRON_INGOT), new ItemStack(MahjongContent.ELECTRONIC_SCORER), new ItemStack(Items.IRON_INGOT),
+            new ItemStack(MahjongContent.TILE_ELEVATOR), table, new ItemStack(MahjongContent.TILE_ELEVATOR),
+            new ItemStack(Items.COPPER_INGOT), new ItemStack(MahjongContent.SHUFFLING_MECHANISM), new ItemStack(Items.COPPER_INGOT));
         var upgraded = craft(server, "upgrade_table", 3, 3, input);
         assertEquals(table.get(DataComponents.CUSTOM_NAME), upgraded.get(DataComponents.CUSTOM_NAME));
         assertEquals(FurnitureWood.BAMBOO, upgraded.get(MahjongComponents.WOOD));

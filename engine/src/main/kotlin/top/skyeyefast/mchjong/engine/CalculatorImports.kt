@@ -32,6 +32,15 @@ object CalculatorImports {
     fun points(view: ZungJungView): List<Long>? =
         windPoints(view.viewerSeat(), view.dealer(), 4) { view.seats()[it].points().toLong() }
 
+    @JvmStatic
+    fun points(view: FreePlayView): List<Long>? {
+        val profile = VariantDefinitions.freePlayProfile(view.profileId()).orElse(null) ?: return null
+        return windPoints(view.viewerSeat(), view.markers().dealer(), view.seatCount()) { seat ->
+            val raw = if (view.holdings().isEmpty()) profile.startingBalance().toLong() else view.holdings()[seat]
+            profile.medium().displayScore(raw)
+        }
+    }
+
     private inline fun windPoints(viewer: Int, dealer: Int, count: Int, points: (Int) -> Long): List<Long>? =
         if (viewer in 0 until count) List(count) { points((dealer + it) % count) } else null
 

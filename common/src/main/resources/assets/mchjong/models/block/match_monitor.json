@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "mchjong:block/match_monitor_top",
+    "front": "mchjong:block/match_monitor_front",
+    "side": "mchjong:block/match_monitor_side"
+  }
+}

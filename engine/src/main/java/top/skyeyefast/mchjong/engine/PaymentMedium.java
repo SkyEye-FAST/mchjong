@@ -9,6 +9,8 @@ public enum PaymentMedium {
     POINT_STICKS(-10000, 100),
     SCORING_CARDS(-500, 1);
 
+    public static final int SCORING_CARD_KIT = 500;
+
     private final int reserveValue;
     private final int unit;
 
@@ -19,6 +21,11 @@ public enum PaymentMedium {
 
     public int reserveValue() { return reserveValue; }
     public int unit() { return unit; }
+
+    /** Converts a seat's drawer point total into a displayed score, subtracting the 500-point scoring-card kit. */
+    public long displayScore(long drawerPoints) {
+        return this == SCORING_CARDS ? drawerPoints - SCORING_CARD_KIT : drawerPoints;
+    }
 
     public Map<Integer, Integer> startingKit(int balance, boolean reserve) {
         var kit = new LinkedHashMap<Integer, Integer>();

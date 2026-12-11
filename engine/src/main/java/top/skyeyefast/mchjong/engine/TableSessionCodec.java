@@ -8,6 +8,7 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonSerializer;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Set;
@@ -42,13 +43,16 @@ public final class TableSessionCodec {
         histories.forEach((id, match) -> replays.add(id.toString(), full.toJsonTree(match)));
         envelope.add("replays", replays);
         if (session.debugTainted) envelope.addProperty("debugTainted", true);
+        if (session.dealWaitTicks > 0) envelope.addProperty("dealWaitTicks", session.dealWaitTicks);
+        if (!session.pendingAdvancements.isEmpty())
+            envelope.add("pendingAdvancements", JSON.toJsonTree(session.pendingAdvancements));
         return JSON.toJson(envelope);
     }
 
     public static TableSession restore(String encoded) {
         try {
             return restoreEnvelope(StrictJson.parseObject(encoded, Integer.MAX_VALUE));
-        } catch (MahjongVariant.UnknownName missing) {
+        } catch (MahjongVariant.UnknownName | FreePlayProfile.UnknownProfile missing) {
             throw missing;
         } catch (RuntimeException invalid) {
             throw new IllegalArgumentException("Invalid table session save", invalid);
@@ -59,6 +63,26 @@ public final class TableSessionCodec {
         var taint = envelope.remove("debugTainted");
         if (taint != null && (!taint.isJsonPrimitive() || !taint.getAsJsonPrimitive().isBoolean()))
             throw new IllegalArgumentException("Invalid table debug taint");
+        var dealWait = envelope.remove("dealWaitTicks");
+        int dealWaitTicks = 0;
+        if (dealWait != null) {
+            if (!dealWait.isJsonPrimitive() || !dealWait.getAsJsonPrimitive().isNumber())
+                throw new IllegalArgumentException("Invalid deal wait ticks");
+            dealWaitTicks = dealWait.getAsBigDecimal().intValueExact();
+            if (dealWaitTicks < 0 || dealWaitTicks > TableSession.DEAL_TICKS)
+                throw new IllegalArgumentException("Invalid deal wait ticks");
+        }
+        var pendingElement = envelope.remove("pendingAdvancements");
+        var pending = new ArrayList<AdvancementFacts.Event>();
+        if (pendingElement != null) {
+            if (!pendingElement.isJsonArray())
+                throw new IllegalArgumentException("Invalid pending advancements");
+            for (var item : pendingElement.getAsJsonArray()) {
+                if (item.isJsonNull()) throw new IllegalArgumentException("Invalid pending advancement");
+                StrictJson.requireFields(item, AdvancementFacts.Event.class);
+                pending.add(JSON.fromJson(item, AdvancementFacts.Event.class));
+            }
+        }
         if (!envelope.keySet().equals(Set.of("format", "variant", "state", "replays"))
             || !envelope.get("format").toString().equals(Integer.toString(FORMAT))
             || !envelope.get("state").isJsonObject() || !envelope.get("replays").isJsonObject())
@@ -71,6 +95,18 @@ public final class TableSessionCodec {
         MahjongVariant variant = MahjongVariant.valueOf(name.getAsString());
         var session = restoreState(envelope, state, variant);
         session.debugTainted = taint != null && taint.getAsBoolean();
+        if (dealWait == null && session instanceof RiichiSession riichi && riichi.game() != null && riichi.game().age < 0) {
+            if (!session.manual())
+                dealWaitTicks = riichi.game().age <= -TableSession.DEAL_TICKS ? TableSession.DEAL_TICKS : -riichi.game().age;
+            riichi.game().age = 0;
+        }
+        if (dealWaitTicks > 0 && (session.lobby() || session.manual()))
+            throw new IllegalArgumentException("Invalid deal wait ticks");
+        session.dealWaitTicks = dealWaitTicks;
+        if (!pending.isEmpty()) {
+            if (session.lobby()) throw new IllegalArgumentException("Invalid pending advancements");
+            if (!session.debugTainted) session.pendingAdvancements.addAll(pending);
+        }
         return session;
     }
 
@@ -102,6 +138,10 @@ public final class TableSessionCodec {
     }
 
     private static void restoreHistory(JsonObject state, VariantDefinition definition, JsonObject histories) {
+        if (!definition.keepsRecords()) {
+            if (histories.size() != 0) throw new IllegalArgumentException("Unreferenced table replay history");
+            return;
+        }
         var used = new HashSet<String>();
         var pending = new JsonArray();
         for (var reference : state.getAsJsonArray("archiveQueue")) pending.add(resolve(reference, histories, used));

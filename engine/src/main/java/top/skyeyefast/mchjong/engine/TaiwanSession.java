@@ -144,7 +144,8 @@ public final class TaiwanSession extends TableSession {
         return List.of(totals[0],totals[1],totals[2],totals[3]);
     }
     @Override public int paymentBalance(int seat) {
-        return game == null ? startingPaymentBalance() : Math.toIntExact(startingPaymentBalance() + scores().get(seat));
+        if (game == null) return startingPaymentBalance();
+        return (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, startingPaymentBalance() + scores().get(seat)));
     }
     private void updateEnd() { if (matchEnded()) lifecycle = Lifecycle.FINISHED; }
     @Override public boolean act(UUID actor, UUID table, UUID incarnation, long token, int index) {
@@ -181,7 +182,10 @@ public final class TaiwanSession extends TableSession {
     }
     private void resetClock(boolean newHand) {
         age = 0;
-        if (newHand) resetAutomation();
+        if (newHand) {
+            resetAutomation();
+            beginDeal();
+        }
         for (int s = 0; s < 4; s++) {
             int reserve = newHand ? control.reserveSeconds()*20 : clocks.get(s).reserveTicks();
             var clock = new TimeControl.Clock(control.moveSeconds()*20,reserve,false);
@@ -212,6 +216,7 @@ public final class TaiwanSession extends TableSession {
         if (!tickRoom()) return;
         if (game == null) { tickLobbyBots(); return; }
         if (tickSettlement()) return;
+        if (tickDeal()) return;
         age = Math.min(14_400,age + 1);
         tickTurns(game.decisions().stream().map(TaiwanDecision::getSeat).toList(), clocks, () -> age,
             seat -> game.decisions().stream().filter(d -> d.getSeat() == seat).findFirst()
@@ -312,6 +317,21 @@ public final class TaiwanSession extends TableSession {
         return new View(tableId,incarnation,revision,decision,lifecycle,seat,host(),participants(),seated(),rules,control,equipped(),stopped,
             seat < 0 ? List.of() : roomActions(recipient),exitVote,leaveDecision(recipient),
             visible,completed.size()+1,scores(),game == null ? null : game.view(seat,!stopped));
+    }
+
+    @Override public TableSignals signals() {
+        View snapshot = view(null);
+        if (snapshot.game() == null) return super.signals();
+        TaiwanView view = snapshot.game();
+        int turn = switch (view.phase()) {
+            case DRAW, TURN -> view.turn();
+            case SHUFFLE, DEAL -> view.handling() != null ? view.turn() : -1;
+            case BUILD_WALL -> view.handling() != null && view.handling().builtWalls() == 15 ? view.turn() : -1;
+            case REACTION, FINISHED -> -1;
+        };
+        int winners = view.result() != null && view.result().winner() != null ? 1 << view.result().winner() : 0;
+        boolean handEnded = view.phase() == TaiwanGame.Phase.FINISHED;
+        return signals(view.dealer(), turn, view.drawable(), winners, handEnded, snapshot.scores());
     }
     public record View(UUID tableId, UUID incarnation, long revision, long roomDecision, Lifecycle lifecycle, int recipient, int host,
                        List<TableParticipant> participants, int seated, TaiwanGameState.Rules rules, TimeControl control,

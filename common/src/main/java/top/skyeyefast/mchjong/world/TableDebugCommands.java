@@ -26,6 +26,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
+import top.skyeyefast.mchjong.engine.FreePlayDefinition;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.TableDebugSettings;
 import top.skyeyefast.mchjong.engine.VariantDefinitions;
@@ -93,7 +94,7 @@ public final class TableDebugCommands {
                         .executes(context -> start(context, variant(context), StringArgument.getString(context, "preset")))))))
             .then(Commands.literal("botmatch").then(Commands.argument("pos", BlockPosArgument.blockPos())
                 .then(Commands.argument("variant", StringArgument.word())
-                    .suggests(new SuggestLiteralString(variantKeys()).toBrigadier())
+                    .suggests(new SuggestLiteralString(botMatchVariantKeys()).toBrigadier())
                     .executes(context -> botmatch(context, null))
                     .then(Commands.argument("preset", StringArgument.word())
                         .suggests(SuggestionProviders.serverOnly((server, context, builder) -> SuggestionContext.suggest(presets(variant(context), false), builder)))
@@ -163,6 +164,8 @@ public final class TableDebugCommands {
 
     private static int botmatch(CommandContext<CommandSourceStack> context, String preset) throws CommandSyntaxException {
         var variant = variant(context);
+        if (variant == FreePlayDefinition.FREE_PLAY)
+            throw TableCommands.error("message.mchjong.debug_botmatch_unavailable");
         var table = table(context);
         table.startDebugBotMatch(variant, checkedPreset(variant, preset, false));
         var pos = table.getBlockPos();
@@ -236,5 +239,11 @@ public final class TableDebugCommands {
 
     private static List<String> variantKeys() {
         return MahjongVariant.values().stream().map(MahjongVariant::key).toList();
+    }
+
+    private static List<String> botMatchVariantKeys() {
+        return MahjongVariant.values().stream()
+            .filter(variant -> variant != FreePlayDefinition.FREE_PLAY)
+            .map(MahjongVariant::key).toList();
     }
 }
