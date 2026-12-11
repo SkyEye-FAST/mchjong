@@ -83,12 +83,7 @@ final class ChineseClientNetworking {
             }
         }
 
-        if (payload.leaveDecision()) {
-            if (!(client.screen instanceof TableLeaveScreen leave && leave.matches(pos, room.tableId())))
-                client.setScreen(new TableLeaveScreen(pos, room.tableId(), room.decision()));
-            return;
-        }
-        if (client.screen instanceof TableLeaveScreen leave && leave.matches(pos, room.tableId())) client.setScreen(null);
+        if (ClientTableRouting.syncLeaveScreen(client, pos, room, payload.leaveDecision())) return;
         var root = TableChildScreen.root(client.screen);
         var active = ChineseTableScreen.active(root, definition);
         var rulesRefresh = definition.rulesRefresh(client.screen, pos);
@@ -96,24 +91,13 @@ final class ChineseClientNetworking {
         var results = root instanceof ChineseResultsScreen screen && screen.matches(definition, pos) ? screen : null;
         boolean tableShowing = active != null && active.tablePos().equals(pos);
         boolean showing = tableShowing || lobby != null || results != null || rulesRefresh != null;
-        if (!room.lobby() && room.viewerSeat() < 0) {
-            if (showing) client.setScreen(null);
-            return;
-        }
-        if (previousRoom != null && previousRoom.viewerSeat() >= 0 && room.viewerSeat() < 0 && room.lobby() && showing) {
-            client.setScreen(null);
-            return;
-        }
+        if (ClientTableRouting.closeIfViewerLeft(client, previousRoom, room, showing)) return;
         if (!payload.open() && rulesRefresh != null) {
             rulesRefresh.accept(payload.controlReply());
             return;
         }
         if (controls == null) {
-            if (!payload.open() && client.screen instanceof TableClockScreen clock && clock.showing(pos, definition)) return;
-            if (payload.open() || showing || ClientVariantDefinitions.otherLobbyShowing(client.screen, pos, payload.variant())) {
-                if (lobby != null) lobby.receivedView();
-                else client.setScreen(definition.lobbyScreen(pos));
-            }
+            ClientTableRouting.syncLobbyScreen(client, definition, pos, lobby, payload.open(), showing);
             return;
         }
         if (!payload.open() && !showing) return;

@@ -23,6 +23,7 @@ import top.skyeyefast.mchjong.engine.FreePlayProfile;
 import top.skyeyefast.mchjong.engine.FreePlaySession;
 import top.skyeyefast.mchjong.engine.PaymentMedium;
 import top.skyeyefast.mchjong.engine.RiichiGame;
+import top.skyeyefast.mchjong.engine.RiichiRules;
 import top.skyeyefast.mchjong.engine.RiichiSession;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.TableRoomView;
@@ -33,7 +34,6 @@ import top.skyeyefast.mchjong.engine.TimeControl;
 import top.skyeyefast.mchjong.engine.VariantApi;
 import top.skyeyefast.mchjong.network.FreePlayActionPayload;
 import top.skyeyefast.mchjong.network.NextHandPayload;
-import top.skyeyefast.mchjong.network.RiichiActionPayload;
 import top.skyeyefast.mchjong.network.TableActionPayload;
 import top.skyeyefast.mchjong.network.TablePayloadVariants;
 import top.skyeyefast.mchjong.network.TableRoomActionPayload;
@@ -1140,21 +1140,6 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         }
     }
 
-    public void act(ServerPlayer player, RiichiActionPayload payload) {
-        RiichiSession session = serverRiichiSession();
-        if (session == null || !session.tableId().equals(payload.tableId()) || authorizedViewer(player) == null) return;
-        observeHandTransition(session);
-        boolean changed = session.game() != null
-            && session.game().act(player.getUUID(), payload.decision(), payload.action());
-        if (changed) {
-            observeHandTransition(session);
-            flushExperience();
-            setChanged();
-            flushReplays();
-        }
-        sendView(player, false, false);
-    }
-
     private boolean authorizedPlayer(ServerPlayer player) {
         return player.serverLevel() == level && player.isAlive() && !player.isSpectator() && authorizedViewer(player) != null;
     }
@@ -1166,6 +1151,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         observeHandTransition(session);
         if (session.act(player.getUUID(), payload.tableId(), payload.incarnation(), payload.decision(), payload.actionIndex())) {
             observeHandTransition(session);
+            flushExperience();
             invalidateViews();
             setChanged();
             flushReplays();
@@ -1238,21 +1224,6 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         sendView(player, false, true);
     }
 
-    public void configureRules(ServerPlayer player, top.skyeyefast.mchjong.network.RiichiRulesPayload payload) {
-        var current = participantSession(player);
-        if (current == null || !current.tableId().equals(payload.tableId())) return;
-        var selection = payload.selection().resolve(MahjongVariant.RIICHI, id -> top.skyeyefast.mchjong.config.YakuSets.find(id, MahjongVariant.RIICHI));
-        var rules = selection == null ? null : payload.rules(selection);
-        if (rules != null && equipment.canSupplyReds(rules.sanma(), rules.redFives())
-            && current.configureRules(player.getUUID(), payload.decision(), rules)) {
-            serverHost(); // Recheck both physical boxes against the accepted rules before publishing readiness.
-            setChanged();
-            invalidateViews();
-            refreshParticipants(false);
-        }
-        sendView(player, false, true);
-    }
-
     public void configureVisibility(ServerPlayer player, top.skyeyefast.mchjong.network.RiichiVisibilityPayload payload) {
         var current = participantSession(player);
         if (current == null || !current.tableId().equals(payload.tableId())) return;
@@ -1271,7 +1242,11 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             || !authorizedPlayer(player)) return;
         if (session.incarnation().equals(incarnation) && decision == session.decision()) {
             var rules = proposal.get();
-            if (rules != null && session.configureRules(player.getUUID(), decision, rules)) roomConfigurationChanged();
+            if (rules != null
+                && (!(rules instanceof RiichiRules riichi) || equipment.canSupplyReds(riichi.sanma(), riichi.redFives()))
+                && session.configureRules(player.getUUID(), decision, rules)) {
+                roomConfigurationChanged();
+            }
         }
         TableViewSenders.send(this, session, player, false, true);
     }

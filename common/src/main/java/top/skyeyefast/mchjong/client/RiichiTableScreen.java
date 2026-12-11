@@ -25,7 +25,7 @@ import top.skyeyefast.mchjong.item.TileFacePreset;
 import top.skyeyefast.mchjong.engine.Tile;
 import top.skyeyefast.mchjong.network.BotAdviceReply;
 import top.skyeyefast.mchjong.network.BotAdviceRequest;
-import top.skyeyefast.mchjong.network.RiichiActionPayload;
+import top.skyeyefast.mchjong.network.TableActionPayload;
 import top.skyeyefast.mchjong.network.RiichiControlPayload;
 import top.skyeyefast.mchjong.network.TableSessionControlPayload;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
@@ -589,12 +589,17 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
     }
 
     void send(RiichiView snapshot, int index) {
-        RiichiView current = view();
+        var state = minecraft != null && minecraft.level != null
+            && minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table
+            ? RiichiClientDefinition.state(table) : null;
+        RiichiView current = state == null ? null : state.view();
         refreshDecision(current);
-        if (dealing() || minecraft.getConnection() == null) return;
+        if (dealing() || minecraft.getConnection() == null || state == null || current == null
+            || !current.tableId().equals(snapshot.tableId())) return;
         if (!decision.submit(snapshot, index)) return;
         clearAdvice();
-        minecraft.getConnection().send(PayloadPackets.serverbound(new RiichiActionPayload(pos, snapshot.tableId(), snapshot.decision(), index)));
+        minecraft.getConnection().send(PayloadPackets.serverbound(
+            new TableActionPayload(pos, snapshot.tableId(), state.incarnation(), snapshot.decision(), index)));
         callouts.forEach(button -> button.active = false);
         selectedTile = lastClickedTile = Tile.ABSENT;
         choosingRiichi = false;

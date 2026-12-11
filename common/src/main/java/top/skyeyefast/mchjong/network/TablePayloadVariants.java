@@ -8,10 +8,8 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.client.ClientVariantDefinitions;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
-import top.skyeyefast.mchjong.engine.RiichiSession;
 import top.skyeyefast.mchjong.engine.TableSession;
 import top.skyeyefast.mchjong.engine.VariantApi;
-import top.skyeyefast.mchjong.text.RoundCaptions;
 
 /** Registers each variant that uses the shared table view and rules packets. */
 public final class TablePayloadVariants {
@@ -20,6 +18,7 @@ public final class TablePayloadVariants {
     private static boolean complete;
 
     static {
+        register(MahjongVariant.RIICHI, new RiichiTablePayloads());
         register(MahjongVariant.MCR, new McrTablePayloads());
         register(MahjongVariant.SICHUAN, new SichuanTablePayloads());
         register(MahjongVariant.TAIWAN, new TaiwanTablePayloads());
@@ -35,7 +34,7 @@ public final class TablePayloadVariants {
     public static synchronized void register(MahjongVariant variant, Variant codec) {
         if (frozen) throw new IllegalStateException("Table payload variants are frozen");
         Objects.requireNonNull(variant, "Missing table payload variant identity");
-        if (variant == MahjongVariant.RIICHI || VARIANTS.putIfAbsent(variant, Objects.requireNonNull(codec)) != null)
+        if (VARIANTS.putIfAbsent(variant, Objects.requireNonNull(codec)) != null)
             throw new IllegalStateException("Duplicate table payload variant: " + variant);
     }
 
@@ -43,8 +42,7 @@ public final class TablePayloadVariants {
         if (complete) return;
         frozen = true;
         for (var variant : MahjongVariant.values()) {
-            // Riichi uses its dedicated view and rules packets.
-            if (variant != MahjongVariant.RIICHI && !VARIANTS.containsKey(variant))
+            if (!VARIANTS.containsKey(variant))
                 throw new IllegalStateException("Missing table payload variant: " + variant);
         }
         complete = true;
@@ -62,10 +60,6 @@ public final class TablePayloadVariants {
     }
 
     public static Component roundCaption(TableSession session) {
-        if (session instanceof RiichiSession riichi) {
-            var view = riichi.view(null);
-            return view == null ? null : RoundCaptions.riichi(view);
-        }
         return get(session.variant()).roundCaption(session);
     }
 

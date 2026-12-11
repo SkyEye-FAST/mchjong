@@ -9,7 +9,7 @@ final class ForgeNetworking {
     private ForgeNetworking() {}
 
     static void register() {
-        var channel = ChannelBuilder.named("mchjong:play").networkProtocolVersion(28)
+        var channel = ChannelBuilder.named("mchjong:play").networkProtocolVersion(29)
             .payloadChannel().protocol(NetworkProtocol.PLAY)
             .serverbound()
             .addMain(PresetRequestPayload.TYPE, PresetRequestPayload.CODEC, (payload, context) -> {
@@ -23,9 +23,6 @@ final class ForgeNetworking {
             })
             .addMain(StickChoicePayload.TYPE, StickChoicePayload.CODEC, (payload, context) -> {
                 if (context.getSender() != null) payload.handle(context.getSender());
-            })
-            .addMain(RiichiActionPayload.TYPE, RiichiActionPayload.CODEC, (payload, context) -> {
-                if (context.getSender() != null) TableNetworking.receive(context.getSender(), payload);
             })
             .addMain(BotAdviceRequest.TYPE, BotAdviceRequest.CODEC, (payload, context) -> {
                 if (context.getSender() != null) BotAdviceNetworking.receive(context.getSender(), payload);
@@ -60,9 +57,6 @@ final class ForgeNetworking {
             .addMain(TableSeatPayload.TYPE, TableSeatPayload.CODEC, (payload, context) -> {
                 if (context.getSender() != null) TableNetworking.receive(context.getSender(), payload);
             })
-            .addMain(RiichiRulesPayload.TYPE, RiichiRulesPayload.CODEC, (payload, context) -> {
-                if (context.getSender() != null) TableNetworking.receive(context.getSender(), payload);
-            })
             .addMain(TableRulesPayload.TYPE, TableRulesPayload.CODEC, (payload, context) -> {
                 if (context.getSender() != null) TableNetworking.receive(context.getSender(), payload);
             })
@@ -83,8 +77,6 @@ final class ForgeNetworking {
                 (payload, context) -> top.skyeyefast.mchjong.client.ClientYakuSets.receive(payload))
             .addMain(VoiceAppearancePayload.TYPE, VoiceAppearancePayload.CODEC,
                 (payload, context) -> top.skyeyefast.mchjong.client.VoicePresets.receive(payload))
-            .addMain(RiichiViewPayload.TYPE, RiichiViewPayload.CODEC,
-                (payload, context) -> top.skyeyefast.mchjong.client.ClientRiichiNetworking.receive(payload))
             .addMain(TableViewPayload.TYPE, TableViewPayload.CODEC,
                 (payload, context) -> TablePayloadVariants.receive(payload))
             .addMain(ChunkedPayload.TYPE, ChunkedPayload.CODEC, (payload, context) -> {

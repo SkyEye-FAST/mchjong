@@ -15,7 +15,6 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
-import top.skyeyefast.mchjong.client.ClientRiichiNetworking;
 import top.skyeyefast.mchjong.client.ClientVariantDefinitions;
 import top.skyeyefast.mchjong.client.ClientVariantModule;
 import top.skyeyefast.mchjong.item.MahjongSupplies;
@@ -26,11 +25,9 @@ import top.skyeyefast.mchjong.network.BotAdviceNetworking;
 import top.skyeyefast.mchjong.network.BotAdviceReply;
 import top.skyeyefast.mchjong.network.CalculatorOpenPayload;
 import top.skyeyefast.mchjong.network.BotAdviceRequest;
-import top.skyeyefast.mchjong.network.RiichiActionPayload;
 import top.skyeyefast.mchjong.network.RiichiControlPayload;
 import top.skyeyefast.mchjong.network.TableNetworking;
 import top.skyeyefast.mchjong.network.TableSeatPayload;
-import top.skyeyefast.mchjong.network.RiichiViewPayload;
 import top.skyeyefast.mchjong.network.TableClockPayload;
 import top.skyeyefast.mchjong.network.TablePayloadVariants;
 import top.skyeyefast.mchjong.network.TableRulesPayload;
@@ -161,7 +158,7 @@ public final class MchjongNeoForge {
     }
 
     private void payloads(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("24");
+        var registrar = event.registrar("25");
         registrar.playToServer(BotAdviceRequest.TYPE, BotAdviceRequest.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) BotAdviceNetworking.receive(player, payload);
         });
@@ -179,9 +176,6 @@ public final class MchjongNeoForge {
             (payload, context) -> { if (context.player() instanceof ServerPlayer player) payload.handle(player); });
         registrar.playToServer(top.skyeyefast.mchjong.network.StickChoicePayload.TYPE, top.skyeyefast.mchjong.network.StickChoicePayload.CODEC,
             (payload, context) -> { if (context.player() instanceof ServerPlayer player) payload.handle(player); });
-        registrar.playToServer(RiichiActionPayload.TYPE, RiichiActionPayload.CODEC, (payload, context) -> {
-            if (context.player() instanceof ServerPlayer player) TableNetworking.receive(player, payload);
-        });
         registrar.playToServer(top.skyeyefast.mchjong.network.TableRoomActionPayload.TYPE,
             top.skyeyefast.mchjong.network.TableRoomActionPayload.CODEC, (payload, context) -> {
                 if (context.player() instanceof ServerPlayer player) TableNetworking.receive(player, payload);
@@ -220,9 +214,6 @@ public final class MchjongNeoForge {
         registrar.playToServer(TableSeatPayload.TYPE, TableSeatPayload.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) TableNetworking.receive(player, payload);
         });
-        registrar.playToServer(top.skyeyefast.mchjong.network.RiichiRulesPayload.TYPE, top.skyeyefast.mchjong.network.RiichiRulesPayload.CODEC, (payload, context) -> {
-            if (context.player() instanceof ServerPlayer player) TableNetworking.receive(player, payload);
-        });
         registrar.playToServer(TableRulesPayload.TYPE, TableRulesPayload.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) TableNetworking.receive(player, payload);
         });
@@ -232,8 +223,6 @@ public final class MchjongNeoForge {
         registrar.playToServer(top.skyeyefast.mchjong.network.RiichiVisibilityPayload.TYPE, top.skyeyefast.mchjong.network.RiichiVisibilityPayload.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) TableNetworking.receive(player, payload);
         });
-        registrar.playToClient(RiichiViewPayload.TYPE, RiichiViewPayload.CODEC,
-            (payload, context) -> ClientRiichiNetworking.receive(payload));
         registrar.playToClient(top.skyeyefast.mchjong.network.YakuSetsPayload.TYPE, top.skyeyefast.mchjong.network.YakuSetsPayload.CODEC,
             (payload, context) -> top.skyeyefast.mchjong.client.ClientYakuSets.receive(payload));
         registrar.playToClient(TableViewPayload.TYPE, TableViewPayload.CODEC,

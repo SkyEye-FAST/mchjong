@@ -78,6 +78,11 @@ public final class RiichiSession extends TableSession {
 
     public RiichiView view(UUID recipient) { return game == null ? null : game.view(recipient); }
 
+    @Override public boolean act(UUID actor, UUID expectedTable, UUID expectedIncarnation, long expectedDecision, int actionIndex) {
+        if (game == null || !tableId.equals(expectedTable) || !incarnation.equals(expectedIncarnation)) return false;
+        return game.act(actor, expectedDecision, actionIndex);
+    }
+
     @Override public TableSignals signals() {
         RiichiView view = view(null);
         if (view == null) return super.signals();
@@ -156,6 +161,10 @@ public final class RiichiSession extends TableSession {
         resetReadiness();
         changed(true);
         return true;
+    }
+
+    @Override public boolean configureRules(UUID actor, long expectedDecision, TableRules proposal) {
+        return proposal instanceof RiichiRules config && configureRules(actor, expectedDecision, config);
     }
 
     public boolean configureRules(UUID actor, long expectedDecision, RiichiRules config) {

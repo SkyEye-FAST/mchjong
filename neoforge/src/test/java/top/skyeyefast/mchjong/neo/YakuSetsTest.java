@@ -22,7 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import top.skyeyefast.mchjong.engine.*;
 import top.skyeyefast.mchjong.config.YakuSets;
-import top.skyeyefast.mchjong.network.RiichiRulesPayload;
+import top.skyeyefast.mchjong.network.RiichiTablePayloads;
 import top.skyeyefast.mchjong.network.TableRulesPayload;
 import top.skyeyefast.mchjong.network.TaiwanTablePayloads;
 import top.skyeyefast.mchjong.network.YakuSetsPayload;
@@ -56,7 +56,7 @@ class YakuSetsTest {
             assertNotNull(original);
             assertNull(YakuSets.find("house:nested/test", MahjongVariant.TAIWAN));
             var rules = RiichiPreset.TENHOU_4.config().withYakuSelection(YakuSelection.of(original));
-            var proposal = new RiichiRulesPayload(BlockPos.ZERO, UUID.randomUUID(), 1, rules);
+            var proposal = new RiichiTablePayloads.Rules(rules);
             Files.writeString(file, definition(3)); reload(directory);
             var replacement = YakuSets.find("house:nested/test", MahjongVariant.RIICHI);
             assertEquals(3, replacement.awards().getFirst().reward().closed());
@@ -82,10 +82,11 @@ class YakuSetsTest {
             YakuSetsPayload.CODEC.encode(buffer, catalog);
             assertEquals(catalog, YakuSetsPayload.CODEC.decode(buffer));
             buffer.clear();
-            var selection = new RiichiRulesPayload(BlockPos.ZERO, UUID.randomUUID(), 7, RiichiPreset.TENHOU_4.config().withYakuSelection(YakuSelection.of(set)));
-            RiichiRulesPayload.CODEC.encode(buffer, selection);
+            var selection = new TableRulesPayload(BlockPos.ZERO, UUID.randomUUID(), UUID.randomUUID(), 7,
+                new RiichiTablePayloads.Rules(RiichiPreset.TENHOU_4.config().withYakuSelection(YakuSelection.of(set))));
+            TableRulesPayload.CODEC.encode(buffer, selection);
             assertTrue(buffer.readableBytes() < 1024, "Selections carry an ID and digest, not award documents");
-            assertEquals(selection, RiichiRulesPayload.CODEC.decode(buffer));
+            assertEquals(selection, TableRulesPayload.CODEC.decode(buffer));
             var taiwan = YakuSetCodec.parse("house:taiwan", definition(2).replace("\"riichi\"", "\"taiwan\"")
                 .replace("\"han\",\"closed\":2,\"open\":1", "\"tai\",\"value\":3"));
             var taiwanRules = TaiwanGameState.Rules.of(TaiwanPreset.POCKET_COMMON.rules()).withYakuSelection(YakuSelection.of(taiwan));

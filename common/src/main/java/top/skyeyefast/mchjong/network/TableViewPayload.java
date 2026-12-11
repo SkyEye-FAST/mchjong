@@ -87,7 +87,7 @@ public record TableViewPayload(BlockPos pos, TableRoomView room, DeckAdmission.A
         }
     };
 
-    private static <T> T readJson(RegistryFriendlyByteBuf buffer, int limit, Class<T> type) {
+    static <T> T readJson(RegistryFriendlyByteBuf buffer, int limit, Class<T> type) {
         try (var reader = new JsonReader(new StringReader(buffer.readUtf(limit)))) {
             var value = TableNetworking.JSON.getAdapter(type).read(reader);
             if (value == null || reader.peek() != JsonToken.END_DOCUMENT)

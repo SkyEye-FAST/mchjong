@@ -20,7 +20,8 @@ import top.skyeyefast.mchjong.engine.RiichiRules;
 import top.skyeyefast.mchjong.engine.RoomSeating;
 import top.skyeyefast.mchjong.engine.TableRoomView;
 import top.skyeyefast.mchjong.network.PayloadPackets;
-import top.skyeyefast.mchjong.network.RiichiRulesPayload;
+import top.skyeyefast.mchjong.network.RiichiTablePayloads;
+import top.skyeyefast.mchjong.network.TableRulesPayload;
 import top.skyeyefast.mchjong.world.WorldSettings;
 
 /** Rule draft retained across categories and child screens for Riichi mahjong tables. */
@@ -321,6 +322,7 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
 
     @Override protected void sendRules(RiichiRules proposed) {
         minecraft.getConnection().send(PayloadPackets.serverbound(
-            new RiichiRulesPayload(pos, baseline.tableId(), baseline.decision(), proposed)));
+            new TableRulesPayload(pos, baseline.tableId(), baseline.incarnation(), baseline.decision(),
+                new RiichiTablePayloads.Rules(proposed))));
     }
 }

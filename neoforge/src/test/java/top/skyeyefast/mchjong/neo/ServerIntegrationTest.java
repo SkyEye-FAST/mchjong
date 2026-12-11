@@ -15,10 +15,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import top.skyeyefast.mchjong.engine.RiichiSession;
 import top.skyeyefast.mchjong.engine.RiichiPreset;
 import top.skyeyefast.mchjong.engine.RiichiView;
-import top.skyeyefast.mchjong.network.RiichiActionPayload;
 import top.skyeyefast.mchjong.network.RiichiControlPayload;
+import top.skyeyefast.mchjong.network.RiichiTablePayloads;
+import top.skyeyefast.mchjong.network.TableActionPayload;
 import top.skyeyefast.mchjong.network.TableNetworking;
-import top.skyeyefast.mchjong.network.RiichiViewPayload;
 import top.skyeyefast.mchjong.network.McrTablePayloads;
 import top.skyeyefast.mchjong.network.SichuanTablePayloads;
 import top.skyeyefast.mchjong.network.TableRulesPayload;
@@ -136,9 +136,9 @@ class ServerIntegrationTest {
     @Test void actualMinecraftCodecsRoundTripOnlyDeclaredPayloads(MinecraftServer server) {
         var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), server.registryAccess(), ConnectionType.NEOFORGE);
         try {
-            var request = new RiichiActionPayload(new BlockPos(-5, 72, 9), UUID.randomUUID(), 17, 3);
-            RiichiActionPayload.CODEC.encode(buffer, request);
-            assertEquals(request, RiichiActionPayload.CODEC.decode(buffer));
+            var request = new TableActionPayload(new BlockPos(-5, 72, 9), UUID.randomUUID(), UUID.randomUUID(), 17, 3);
+            TableActionPayload.CODEC.encode(buffer, request);
+            assertEquals(request, TableActionPayload.CODEC.decode(buffer));
             var seatRequest = new top.skyeyefast.mchjong.network.TableSeatPayload(request.pos(), request.tableId());
             top.skyeyefast.mchjong.network.TableSeatPayload.CODEC.encode(buffer, seatRequest);
             assertEquals(seatRequest, top.skyeyefast.mchjong.network.TableSeatPayload.CODEC.decode(buffer));
@@ -167,21 +167,27 @@ class ServerIntegrationTest {
                 var rules = RiichiPreset.WRC.config();
                 for (var option : top.skyeyefast.mchjong.engine.RiichiRuleOption.values())
                     rules = rules.with(option, maximum ? option.max() : option.min());
-                var proposal = new top.skyeyefast.mchjong.network.RiichiRulesPayload(request.pos(), request.tableId(), Long.MAX_VALUE, rules);
-                top.skyeyefast.mchjong.network.RiichiRulesPayload.CODEC.encode(buffer, proposal);
-                assertEquals(proposal, top.skyeyefast.mchjong.network.RiichiRulesPayload.CODEC.decode(buffer));
+                var proposal = new TableRulesPayload(request.pos(), request.tableId(), request.incarnation(),
+                    Long.MAX_VALUE, new RiichiTablePayloads.Rules(rules));
+                TableRulesPayload.CODEC.encode(buffer, proposal);
+                assertEquals(proposal, TableRulesPayload.CODEC.decode(buffer));
             }
             RiichiSession game = startedGame();
-            var payload = new RiichiViewPayload(BlockPos.ZERO, TableNetworking.JSON.toJson(game.view(null)), false, true, false, 63,
-                game.roomView(null), game.roomSettings(),
-                new top.skyeyefast.mchjong.world.BotServiceState(null, java.util.Arrays.asList(null, null, null, null), false, false),
-                top.skyeyefast.mchjong.world.WorldSettings.Policy.DEFAULT, top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI);
-            RiichiViewPayload.CODEC.encode(buffer, payload);
-            assertEquals(payload, RiichiViewPayload.CODEC.decode(buffer));
-            RiichiView decoded = TableNetworking.JSON.fromJson(payload.view(), RiichiView.class);
+            var body = new RiichiTablePayloads.View(TableNetworking.JSON.toJson(game.view(null)), 63,
+                game.roomSettings(),
+                new top.skyeyefast.mchjong.world.BotServiceState(null, java.util.Arrays.asList(null, null, null, null), false, false));
+            var payload = new TableViewPayload(BlockPos.ZERO, game.roomView(null),
+                new top.skyeyefast.mchjong.item.DeckAdmission.Appearance(top.skyeyefast.mchjong.item.TileMaterial.BONE,
+                    net.minecraft.world.item.DyeColor.BLUE, top.skyeyefast.mchjong.item.TileFacePreset.KANTO,
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mchjong", "default")),
+                net.minecraft.world.item.DyeColor.GREEN, false, true, false,
+                top.skyeyefast.mchjong.world.WorldSettings.Policy.DEFAULT, body);
+            TableViewPayload.CODEC.encode(buffer, payload);
+            assertEquals(payload, TableViewPayload.CODEC.decode(buffer));
+            RiichiView decoded = TableNetworking.JSON.fromJson(body.view(), RiichiView.class);
             assertTrue(decoded.actions().isEmpty());
             assertTrue(decoded.seats().stream().flatMap(seat -> seat.hand().stream()).allMatch(tile -> tile == -1));
-            assertFalse(payload.view().contains("\"seed\""));
+            assertFalse(body.view().contains("\"seed\""));
             var choice = new top.skyeyefast.mchjong.network.TableVariantPayload(request.pos(), request.tableId(), UUID.randomUUID(), 17,
                 top.skyeyefast.mchjong.engine.MahjongVariant.MCR);
             top.skyeyefast.mchjong.network.TableVariantPayload.CODEC.encode(buffer, choice);
