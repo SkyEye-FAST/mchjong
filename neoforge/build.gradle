@@ -3,9 +3,8 @@ plugins {
     id 'net.neoforged.moddev' version "${moddev_version}"
 }
 
-group = rootProject.maven_group
-version = rootProject.mod_version
-base.archivesName = "mchjong-neoforge-${minecraft_version}"
+apply from: rootProject.file('gradle/loader-common.gradle')
+
 repositories {
     exclusiveContent {
         forRepository {
@@ -27,13 +26,6 @@ repositories {
     }
     mavenCentral()
 }
-java.toolchain.languageVersion = JavaLanguageVersion.of(java_version.toInteger())
-
-sourceSets.main {
-    java.srcDir '../common/src/main/java'
-    resources.srcDir '../common/src/main/resources'
-    resources.srcDir rootProject.layout.buildDirectory.dir('generated/data')
-}
 
 neoForge {
     version = rootProject.neo_version
@@ -54,6 +46,7 @@ neoForge {
 
 def maidDependency = "touhoulittlemaid.snapshot:${touhou_little_maid_version}:${touhou_little_maid_snapshot}@jar"
 configurations { maidSnapshot }
+def recipeBrowser = resolveRecipeBrowser(['none', 'jei', 'rei'])
 dependencies {
     compileOnly "vazkii.patchouli:patchouli-neoforge:${patchouli_version}"
     if (providers.gradleProperty('withPatchouli').getOrElse('false').toBoolean()) {
@@ -67,35 +60,24 @@ dependencies {
     compileOnly "me.shedaniel:RoughlyEnoughItems-neoforge:${rei_version}"
     compileOnly "dev.architectury:architectury-neoforge:${rei_architectury_version}"
     compileOnly "me.shedaniel.cloth:basic-math:${rei_basic_math_version}"
-    if (providers.gradleProperty('recipeBrowser').getOrElse('none') == 'jei') {
+    if (recipeBrowser == 'jei') {
         // The published mod already contains the JEI libraries listed in its POM.
         runtimeOnly("mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}") { transitive = false }
         runtimeOnly "net.mezzdev.config:mezz_config-${minecraft_version}-neoforge:${mezz_config_version}"
     }
-    if (providers.gradleProperty('recipeBrowser').getOrElse('none') == 'rei') {
+    if (recipeBrowser == 'rei') {
         runtimeOnly "me.shedaniel:RoughlyEnoughItems-neoforge:${rei_version}"
         runtimeOnly "dev.architectury:architectury-neoforge:${rei_architectury_version}"
     }
-    implementation project(path: ':bundle', configuration: 'embeddedEngine')
-    compileOnly "org.jetbrains.kotlin:kotlin-stdlib:${kotlin_version}"
     jarJar project(path: ':bundle', configuration: 'embeddedEngine')
-    testImplementation platform("org.junit:junit-bom:${junit_version}")
-    testImplementation 'org.junit.jupiter:junit-jupiter'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     testImplementation "net.neoforged:testframework:${rootProject.neo_version}"
 }
 
-def testTemp = layout.buildDirectory.dir('tmp/test')
 test {
-    useJUnitPlatform()
     maxHeapSize = '2G'
-    doFirst { testTemp.get().asFile.mkdirs() }
-    systemProperty 'java.io.tmpdir', testTemp.get().asFile.absolutePath
 }
 
 processResources {
-    with rootProject.tileFaceResources
-    dependsOn ':datagen:generateData'
     def properties = [
         version: project.version,
         minecraft_version: rootProject.minecraft_version,
@@ -108,10 +90,6 @@ processResources {
     inputs.properties properties
     filesMatching('META-INF/neoforge.mods.toml') { expand properties }
 }
-jar { from(rootProject.file('LICENSE')) }
-
-def recipeBrowser = providers.gradleProperty('recipeBrowser').getOrElse('none')
-if (!(recipeBrowser in ['none', 'jei', 'rei'])) throw new GradleException('recipeBrowser must be none, jei or rei')
 
 tasks.register('verifyMaidSnapshot') {
     inputs.files configurations.maidSnapshot

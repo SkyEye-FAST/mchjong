@@ -130,6 +130,7 @@ public final class StatisticsServer {
         var leaderboard = Commands.literal("leaderboard").executes(context ->
             leaderboard(context.getSource().getPlayerOrException(), MahjongVariant.RIICHI, 4));
         for (var variant : MahjongVariant.values()) {
+            if (!VariantDefinitions.keepsRecords(variant)) continue;
             var counts = VariantDefinitions.seatCounts(variant);
             leaderboard.then(Commands.literal(variant.key())
                 .executes(context -> leaderboard(context.getSource().getPlayerOrException(), variant, counts.getLast()))
@@ -187,6 +188,7 @@ public final class StatisticsServer {
     }
 
     private static int leaderboard(ServerPlayer viewer, MahjongVariant variant, int players) {
+        if (!VariantDefinitions.keepsRecords(variant)) return message(viewer, "statistics_unavailable");
         State state = STATES.get(viewer.level().getServer());
         if (state == null) return message(viewer, "statistics_unavailable");
         if (!state.requests().allow(viewer.getUUID())) return message(viewer, "statistics_busy");

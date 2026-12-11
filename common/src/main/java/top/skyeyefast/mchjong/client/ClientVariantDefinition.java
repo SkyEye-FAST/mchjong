@@ -30,6 +30,7 @@ public interface ClientVariantDefinition {
     boolean lobbyShowing(Screen root, BlockPos pos);
     List<RoomLobby.Option> rulesOptions(Screen parent, MahjongTableBlockEntity table, TableRoomView room);
     default Component presetSubtitle(Screen parent, MahjongTableBlockEntity table) { return Component.empty(); }
+    default boolean supportsClock() { return true; }
 
     MahjongTableRenderer.WorldRender extractWorldRender(MahjongTableBlockEntity table);
     TileDimensions tileDimensions();

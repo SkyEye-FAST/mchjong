@@ -31,7 +31,19 @@ jobs:
 
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
           echo "minecraft=$(sed -n 's/^minecraft_version=//p' gradle.properties)" >> "${GITHUB_OUTPUT}"
-          echo "java=$(sed -n 's/^java_version=//p' gradle.properties)" >> "${GITHUB_OUTPUT}"
+          java="$(sed -n 's/^java_version=//p' gradle.properties)"
+          if [[ ! "${java}" =~ ^[0-9]+$ ]]; then
+            echo "java_version must be an integer, got: ${java:-<missing>}" >&2
+            exit 1
+          fi
+          echo "java=${java}" >> "${GITHUB_OUTPUT}"
+          for loader in fabric forge neoforge; do
+            if [ -f "${loader}/build.gradle" ]; then
+              echo "has_${loader}=true" >> "${GITHUB_OUTPUT}"
+            else
+              echo "has_${loader}=false" >> "${GITHUB_OUTPUT}"
+            fi
+          done
 
       - name: Setup Java
         uses: actions/setup-java@v6
@@ -70,20 +82,32 @@ jobs:
           set -euo pipefail
           version="${{ steps.version.outputs.version }}"
           minecraft="${{ steps.version.outputs.minecraft }}"
-          for loader in fabric neoforge; do
-            test -f "${loader}/build/libs/mchjong-${loader}-${minecraft}-${version}.jar"
+          for loader in fabric forge neoforge; do
+            if [ -f "${loader}/build.gradle" ]; then
+              test -f "${loader}/build/libs/mchjong-${loader}-${minecraft}-${version}.jar"
+            fi
           done
 
-      - name: Upload current Fabric snapshot
+      - name: Upload Fabric snapshot
+        if: steps.version.outputs.has_fabric == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: mchjong-fabric-${{ steps.version.outputs.minecraft }}-${{ steps.version.outputs.version }}
           path: fabric/build/libs/mchjong-fabric-${{ steps.version.outputs.minecraft }}-${{ steps.version.outputs.version }}.jar
           if-no-files-found: error
 
-      - name: Upload current NeoForge snapshot
+      - name: Upload NeoForge snapshot
+        if: steps.version.outputs.has_neoforge == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: mchjong-neoforge-${{ steps.version.outputs.minecraft }}-${{ steps.version.outputs.version }}
           path: neoforge/build/libs/mchjong-neoforge-${{ steps.version.outputs.minecraft }}-${{ steps.version.outputs.version }}.jar
+          if-no-files-found: error
+
+      - name: Upload Forge snapshot
+        if: steps.version.outputs.has_forge == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: mchjong-forge-${{ steps.version.outputs.minecraft }}-${{ steps.version.outputs.version }}
+          path: forge/build/libs/mchjong-forge-${{ steps.version.outputs.minecraft }}-${{ steps.version.outputs.version }}.jar
           if-no-files-found: error

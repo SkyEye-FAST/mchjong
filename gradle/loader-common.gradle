@@ -1,0 +1,83 @@
+group = rootProject.maven_group
+version = rootProject.mod_version
+base.archivesName = "mchjong-${project.name}-${minecraft_version}"
+java.toolchain.languageVersion = JavaLanguageVersion.of(java_version.toInteger())
+
+sourceSets.main {
+    java.srcDir '../common/src/main/java'
+    resources.srcDir '../common/src/main/resources'
+    resources.srcDir rootProject.layout.buildDirectory.dir('generated/data')
+}
+
+dependencies {
+    implementation project(path: ':bundle', configuration: 'embeddedEngine')
+    compileOnly "org.jetbrains.kotlin:kotlin-stdlib:${kotlin_version}"
+    testImplementation platform("org.junit:junit-bom:${junit_version}")
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+def testTemp = layout.buildDirectory.dir('tmp/test')
+test {
+    useJUnitPlatform()
+    doFirst { testTemp.get().asFile.mkdirs() }
+    systemProperty 'java.io.tmpdir', testTemp.get().asFile.absolutePath
+}
+
+processResources {
+    with rootProject.tileFaceResources
+    dependsOn ':datagen:generateData'
+}
+
+jar {
+    from(rootProject.file('LICENSE'))
+}
+
+ext.resolveRecipeBrowser = { List<String> allowed = ['none', 'jei', 'emi', 'rei'], String overrideProperty = null ->
+    def shared = providers.gradleProperty('recipeBrowser').getOrElse('none')
+    def fallback = overrideProperty != null ? (shared in allowed ? shared : 'none') : shared
+    def selected = overrideProperty != null
+        ? providers.gradleProperty(overrideProperty).getOrElse(fallback)
+        : fallback
+    if (!(selected in allowed)) {
+        def propertyName = overrideProperty ?: 'recipeBrowser'
+        throw new GradleException("${propertyName} must be one of ${allowed.join(', ')}; got '${selected}'")
+    }
+    return selected
+}
+
+// Ponder structure generation uses native Minecraft NBT APIs isolated from main packaging.
+ext.configurePonderData = { String... extraArgs ->
+    sourceSets {
+        ponderData {
+            java.srcDir '../common/src/ponderData/java'
+            compileClasspath += sourceSets.main.compileClasspath
+        }
+    }
+    sourceSets.ponderData.runtimeClasspath += sourceSets.ponderData.compileClasspath
+
+    tasks.register('generatePonder', JavaExec) {
+        dependsOn tasks.named('ponderDataClasses')
+        classpath = sourceSets.ponderData.runtimeClasspath
+        mainClass = 'top.skyeyefast.mchjong.data.GeneratePonderStructure'
+        def output = layout.buildDirectory.dir('generated/ponder')
+        args([output.get().asFile.absolutePath] + (extraArgs as List))
+        inputs.files sourceSets.ponderData.allSource
+        outputs.dir output
+        doFirst { delete output }
+        javaLauncher = javaToolchains.launcherFor {
+            languageVersion = JavaLanguageVersion.of(java_version.toInteger())
+        }
+    }
+
+    processResources {
+        from tasks.named('generatePonder')
+        dependsOn 'generatePonder'
+    }
+
+    tasks.matching { it.name == 'sourcesJar' }.configureEach {
+        with rootProject.tileFaceResources
+        dependsOn ':datagen:generateData'
+        from tasks.named('generatePonder')
+    }
+}

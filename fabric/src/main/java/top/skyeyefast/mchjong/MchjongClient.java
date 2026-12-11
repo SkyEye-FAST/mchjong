@@ -4,7 +4,6 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.client.renderer.entity.EntityRenderers;
-import top.skyeyefast.mchjong.client.ClientRiichiNetworking;
 import top.skyeyefast.mchjong.client.ClientVariantDefinitions;
 import top.skyeyefast.mchjong.client.MahjongTableRenderer;
 import top.skyeyefast.mchjong.client.SeatRenderer;
@@ -13,7 +12,6 @@ import top.skyeyefast.mchjong.client.ClientBotAdvice;
 import top.skyeyefast.mchjong.network.BotAdviceReply;
 import top.skyeyefast.mchjong.network.CalculatorOpenPayload;
 import top.skyeyefast.mchjong.network.BotAdviceRequest;
-import top.skyeyefast.mchjong.network.RiichiViewPayload;
 import top.skyeyefast.mchjong.network.TablePayloadVariants;
 import top.skyeyefast.mchjong.network.TableViewPayload;
 import top.skyeyefast.mchjong.network.VariantListPayload;
@@ -42,6 +40,7 @@ public final class MchjongClient implements ClientModInitializer {
         net.minecraft.client.gui.screens.MenuScreens.register(MahjongContent.BOX_MENU, top.skyeyefast.mchjong.client.MahjongBoxScreen::new);
         net.minecraft.client.gui.screens.MenuScreens.register(MahjongContent.TABLE_MENU, top.skyeyefast.mchjong.client.MahjongTableScreen::new);
         net.minecraft.client.gui.screens.MenuScreens.register(MahjongContent.STICK_MENU, top.skyeyefast.mchjong.client.PointStickScreen::new);
+        net.minecraft.client.gui.screens.MenuScreens.register(MahjongContent.MONITOR_MENU, top.skyeyefast.mchjong.client.MatchMonitorScreen::new);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
             top.skyeyefast.mchjong.compat.patchouli.ManualClient.tick(patchouli);
             top.skyeyefast.mchjong.client.RiichiAudio.tick();
@@ -55,8 +54,6 @@ public final class MchjongClient implements ClientModInitializer {
         BlockEntityRenderers.register(MahjongContent.TABLE_ENTITY, MahjongTableRenderer::new);
         BlockEntityRenderers.register(MahjongContent.STOOL_ENTITY, top.skyeyefast.mchjong.client.FurnitureRenderer::new);
         EntityRenderers.register(MahjongContent.SEAT_ENTITY, SeatRenderer::new);
-        ClientPlayNetworking.registerGlobalReceiver(RiichiViewPayload.TYPE,
-            (payload, context) -> context.client().execute(() -> ClientRiichiNetworking.receive(payload)));
         ClientBotAdvice.initialize(() -> ClientPlayNetworking.canSend(BotAdviceRequest.TYPE));
         ClientPlayNetworking.registerGlobalReceiver(BotAdviceReply.TYPE,
             (payload, context) -> context.client().execute(() -> ClientBotAdvice.receive(payload)));

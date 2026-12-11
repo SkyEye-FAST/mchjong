@@ -2,6 +2,7 @@ package top.skyeyefast.mchjong.engine;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
+import java.util.List;
 import java.util.UUID;
 import top.skyeyefast.mchjong.engine.stats.MatchSummary;
 import top.skyeyefast.mchjong.engine.stats.McrStatistics;
@@ -10,6 +11,12 @@ final class McrDefinition implements VariantDefinition {
     @Override public MahjongVariant variant() { return MahjongVariant.MCR; }
     @Override public TableSession createSession(UUID tableId, long seed) { return new McrSession(tableId, seed); }
     @Override public boolean supportsConvenienceHints() { return true; }
+    @Override public List<FreePlayProfile> freePlayProfiles() {
+        var sample = new McrSession(FreePlayProfile.TEMPLATE_TABLE, 0L);
+        return List.of(new FreePlayProfile(variant().key() + "/standard",
+            variant(), sample.capacity(), List.of(new FreePlayProfile.TileSet(null, sample.requiredTiles())),
+            diceCount(), 13, paymentMedium(), sample.startingPaymentBalance(), false));
+    }
 
     @Override public Gson tableJson(Gson standard) { return McrCodec.tableJson(); }
     @Override public JsonObject saveTable(TableSession session, Gson json) {

@@ -23,9 +23,10 @@ public final class MahjongComponents {
     }, value -> value.name().toLowerCase(Locale.ROOT)));
     public static final DataComponentType<Integer> POINTS = type(Codec.INT.validate(value -> DENOMINATIONS.contains(value) || CARD_DENOMINATIONS.contains(value)
         ? DataResult.success(value) : DataResult.error(() -> "Invalid payment denomination")));
+    public static final DataComponentType<net.minecraft.core.GlobalPos> LINKED_TABLE = type(net.minecraft.core.GlobalPos.CODEC);
     public static final Map<String, DataComponentType<?>> TYPES = Map.of(
         "wood", WOOD, "tile", TILE, "points", POINTS, "face_preset", FACE_PRESET,
-        "back_preset", BACK_PRESET, "box_preset", BOX_PRESET);
+        "back_preset", BACK_PRESET, "box_preset", BOX_PRESET, "linked_table", LINKED_TABLE);
 
     private MahjongComponents() {}
     // Minecraft derives a registry-aware stream codec from the persistent codec.

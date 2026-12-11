@@ -27,9 +27,28 @@ final class SurvivalRecipes {
         output.write("data/mchjong/recipe/dice.json", Map.of("type", "minecraft:crafting_shapeless",
             "category", "misc", "ingredients", List.of(item("bone_meal"), item("white_dye"), item("black_dye")),
             "result", stack("dice", 2, Map.of())));
+        shaped(output, "shuffling_mechanism", List.of(" I ", "CHC", "RIR"),
+            Map.of("I", item("iron_ingot"), "C", item("copper_ingot"), "H", item("hopper"), "R", item("redstone")),
+            stack("shuffling_mechanism", 1, Map.of()));
+        shaped(output, "tile_elevator", List.of("NPN", "CRC", "NIN"),
+            Map.of("N", item("iron_nugget"), "P", item("piston"), "C", item("copper_ingot"),
+                "R", item("redstone"), "I", item("iron_ingot")),
+            stack("tile_elevator", 1, Map.of()));
+        shaped(output, "electronic_scorer", List.of(" G ", "CTC", "IRI"),
+            Map.of("G", item("glass_pane"), "T", item("redstone_torch"), "C", item("copper_ingot"),
+                "I", item("iron_ingot"), "R", item("redstone")),
+            stack("electronic_scorer", 1, Map.of()));
+        shaped(output, "box_magazine", List.of("CHC", "IPI", "WWW"),
+            Map.of("C", item("copper_ingot"), "H", item("hopper"), "I", item("iron_ingot"),
+                "P", item("piston"), "W", "#minecraft:planks"),
+            stack("box_magazine", 1, Map.of()));
+        shaped(output, "match_monitor", List.of("CQC", "RSR", "CCC"),
+            Map.of("C", item("copper_ingot"), "Q", item("comparator"), "R", item("redstone"),
+                "S", "mchjong:electronic_scorer"),
+            stack("match_monitor", 1, Map.of()));
         output.write("data/mchjong/recipe/mahjong_calculator.json", Map.of("type", "minecraft:crafting_shapeless",
-            "category", "misc", "ingredients", List.of(item("iron_ingot"), item("redstone"), item("glass_pane"),
-                "mchjong:mahjong_tile"), "result", stack("mahjong_calculator", 1, Map.of())));
+            "category", "misc", "ingredients", List.of("mchjong:electronic_scorer", "mchjong:mahjong_tile"),
+            "result", stack("mahjong_calculator", 1, Map.of())));
         for (String wood : WOODS) {
             var key = Map.of("S", item(wood + "_slab"), "F", item(wood + "_fence"));
             String suffix = wood.equals("oak") ? "" : "_" + wood;

@@ -1,10 +1,8 @@
 package top.skyeyefast.mchjong.client;
 
 import java.util.List;
-import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.DyeColor;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
@@ -51,11 +49,6 @@ final class SichuanClientDefinition implements ChineseClientDefinition {
             payload.cloth(), body.settings());
     }
 
-    @Override public Consumer<Boolean> rulesRefresh(Screen screen, BlockPos pos) {
-        var rules = TableChildScreen.find(screen, SichuanRulesScreen.class);
-        return rules != null && rules.tablePos().equals(pos) ? rules::receivedView : null;
-    }
-
     @Override public List<RoomLobby.Option> rulesOptions(Screen parent, MahjongTableBlockEntity table, TableRoomView room) {
         var settings = settings(table);
         return List.of(new RoomLobby.Option(Component.translatable("rules.mchjong.title"), Component.translatable(settings.presetKey()), null, true, null,
@@ -74,7 +67,7 @@ final class SichuanClientDefinition implements ChineseClientDefinition {
 
     @Override public Component replayTitle(ReplayMatch.Header match) { return Component.translatable("sichuan.mchjong.title"); }
     @Override public Component replayRoundLabel(ReplayMatch match, int index) {
-        return Component.translatable("sichuan.mchjong.indicator_round", index + 1,
+        return SichuanTablePayloads.roundCaption(index + 1,
             match.payload(SichuanReplay.class).rules().matchHands());
     }
     @Override public ReplayPresentation replay(ReplayMatch match, int index) { return SichuanTableAdapter.replay(match, index); }

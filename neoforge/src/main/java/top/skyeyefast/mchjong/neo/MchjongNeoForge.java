@@ -15,7 +15,6 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
-import top.skyeyefast.mchjong.client.ClientRiichiNetworking;
 import top.skyeyefast.mchjong.client.ClientVariantDefinitions;
 import top.skyeyefast.mchjong.client.ClientVariantModule;
 import top.skyeyefast.mchjong.item.MahjongSupplies;
@@ -26,11 +25,9 @@ import top.skyeyefast.mchjong.network.BotAdviceNetworking;
 import top.skyeyefast.mchjong.network.BotAdviceReply;
 import top.skyeyefast.mchjong.network.CalculatorOpenPayload;
 import top.skyeyefast.mchjong.network.BotAdviceRequest;
-import top.skyeyefast.mchjong.network.RiichiActionPayload;
 import top.skyeyefast.mchjong.network.RiichiControlPayload;
 import top.skyeyefast.mchjong.network.TableNetworking;
 import top.skyeyefast.mchjong.network.TableSeatPayload;
-import top.skyeyefast.mchjong.network.RiichiViewPayload;
 import top.skyeyefast.mchjong.network.TableClockPayload;
 import top.skyeyefast.mchjong.network.TablePayloadVariants;
 import top.skyeyefast.mchjong.network.TableRulesPayload;
@@ -75,6 +72,7 @@ public final class MchjongNeoForge {
                 if (event.getEntity() instanceof ServerPlayer player) {
                     VariantListPayload.send(player);
                     top.skyeyefast.mchjong.config.ServerPresets.send(player);
+                    top.skyeyefast.mchjong.advancement.MahjongAdvancements.playerLoggedIn(player);
                     if (net.neoforged.fml.ModList.get().isLoaded("patchouli"))
                         top.skyeyefast.mchjong.compat.patchouli.ManualGift.give(player);
                 }
@@ -105,10 +103,12 @@ public final class MchjongNeoForge {
         blocks.register("automatic_mahjong_table", () -> MahjongContent.AUTO_TABLE);
         blocks.register("table_space", () -> MahjongContent.SPACE);
         blocks.register("mahjong_stool", () -> MahjongContent.STOOL);
+        blocks.register("match_monitor", () -> MahjongContent.MATCH_MONITOR);
         blocks.register(bus);
         DeferredRegister<Item> items = DeferredRegister.create(Registries.ITEM, MahjongContent.MOD_ID);
         items.register("mahjong_table", () -> MahjongContent.TABLE_ITEM);
         items.register("automatic_mahjong_table", () -> MahjongContent.AUTO_TABLE_ITEM);
+        items.register("match_monitor", () -> MahjongContent.MATCH_MONITOR_ITEM);
         // Do not initialize MahjongContent until the block registry event opens intrusive holders.
         items.register("table_cloth", () -> MahjongContent.CLOTH_ITEM);
         items.register("mahjong_tile", () -> MahjongContent.TILE_ITEM);
@@ -121,18 +121,25 @@ public final class MchjongNeoForge {
         items.register("undo_dye", () -> MahjongContent.UNDO_DYE);
         items.register("creative_mahjong_dye", () -> MahjongContent.CREATIVE_MAHJONG_DYE);
         items.register("mahjong_calculator", () -> MahjongContent.CALCULATOR);
+        items.register("shuffling_mechanism", () -> MahjongContent.SHUFFLING_MECHANISM);
+        items.register("tile_elevator", () -> MahjongContent.TILE_ELEVATOR);
+        items.register("electronic_scorer", () -> MahjongContent.ELECTRONIC_SCORER);
+        items.register("box_magazine", () -> MahjongContent.BOX_MAGAZINE);
         items.register("mahjong_stool", () -> MahjongContent.STOOL_ITEM);
         items.register(bus);
         DeferredRegister<net.minecraft.world.inventory.MenuType<?>> menus = DeferredRegister.create(Registries.MENU, MahjongContent.MOD_ID);
         menus.register("mahjong_box", () -> MahjongContent.BOX_MENU);
         menus.register("mahjong_table", () -> MahjongContent.TABLE_MENU);
         menus.register("point_sticks", () -> MahjongContent.STICK_MENU);
+        menus.register("match_monitor", () -> MahjongContent.MONITOR_MENU);
         menus.register(bus);
         DeferredRegister<BlockEntityType<?>> blockEntities = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MahjongContent.MOD_ID);
         blockEntities.register("mahjong_table", () -> MahjongContent.TABLE_ENTITY =
             new BlockEntityType<>(MahjongTableBlockEntity::new, MahjongContent.TABLE, MahjongContent.AUTO_TABLE));
         blockEntities.register("mahjong_stool", () -> MahjongContent.STOOL_ENTITY =
             new BlockEntityType<>(top.skyeyefast.mchjong.world.FurnitureBlockEntity::new, MahjongContent.STOOL));
+        blockEntities.register("match_monitor", () -> MahjongContent.MONITOR_ENTITY =
+            new BlockEntityType<>(top.skyeyefast.mchjong.world.MatchMonitorBlockEntity::new, MahjongContent.MATCH_MONITOR));
         blockEntities.register(bus);
         DeferredRegister<EntityType<?>> entities = DeferredRegister.create(Registries.ENTITY_TYPE, MahjongContent.MOD_ID);
         entities.register("seat", id -> MahjongContent.SEAT_ENTITY = EntityType.Builder.<SeatEntity>of(SeatEntity::new, MobCategory.MISC)
@@ -151,7 +158,7 @@ public final class MchjongNeoForge {
     }
 
     private void payloads(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("24");
+        var registrar = event.registrar("25");
         registrar.playToServer(BotAdviceRequest.TYPE, BotAdviceRequest.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) BotAdviceNetworking.receive(player, payload);
         });
@@ -169,15 +176,16 @@ public final class MchjongNeoForge {
             (payload, context) -> { if (context.player() instanceof ServerPlayer player) payload.handle(player); });
         registrar.playToServer(top.skyeyefast.mchjong.network.StickChoicePayload.TYPE, top.skyeyefast.mchjong.network.StickChoicePayload.CODEC,
             (payload, context) -> { if (context.player() instanceof ServerPlayer player) payload.handle(player); });
-        registrar.playToServer(RiichiActionPayload.TYPE, RiichiActionPayload.CODEC, (payload, context) -> {
-            if (context.player() instanceof ServerPlayer player) TableNetworking.receive(player, payload);
-        });
         registrar.playToServer(top.skyeyefast.mchjong.network.TableRoomActionPayload.TYPE,
             top.skyeyefast.mchjong.network.TableRoomActionPayload.CODEC, (payload, context) -> {
                 if (context.player() instanceof ServerPlayer player) TableNetworking.receive(player, payload);
             });
         registrar.playToServer(top.skyeyefast.mchjong.network.TableActionPayload.TYPE,
             top.skyeyefast.mchjong.network.TableActionPayload.CODEC, (payload, context) -> {
+                if (context.player() instanceof ServerPlayer player) TableNetworking.receive(player, payload);
+            });
+        registrar.playToServer(top.skyeyefast.mchjong.network.FreePlayActionPayload.TYPE,
+            top.skyeyefast.mchjong.network.FreePlayActionPayload.CODEC, (payload, context) -> {
                 if (context.player() instanceof ServerPlayer player) TableNetworking.receive(player, payload);
             });
         registrar.playToServer(top.skyeyefast.mchjong.network.NextHandPayload.TYPE,
@@ -206,9 +214,6 @@ public final class MchjongNeoForge {
         registrar.playToServer(TableSeatPayload.TYPE, TableSeatPayload.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) TableNetworking.receive(player, payload);
         });
-        registrar.playToServer(top.skyeyefast.mchjong.network.RiichiRulesPayload.TYPE, top.skyeyefast.mchjong.network.RiichiRulesPayload.CODEC, (payload, context) -> {
-            if (context.player() instanceof ServerPlayer player) TableNetworking.receive(player, payload);
-        });
         registrar.playToServer(TableRulesPayload.TYPE, TableRulesPayload.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) TableNetworking.receive(player, payload);
         });
@@ -218,8 +223,6 @@ public final class MchjongNeoForge {
         registrar.playToServer(top.skyeyefast.mchjong.network.RiichiVisibilityPayload.TYPE, top.skyeyefast.mchjong.network.RiichiVisibilityPayload.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) TableNetworking.receive(player, payload);
         });
-        registrar.playToClient(RiichiViewPayload.TYPE, RiichiViewPayload.CODEC,
-            (payload, context) -> ClientRiichiNetworking.receive(payload));
         registrar.playToClient(top.skyeyefast.mchjong.network.YakuSetsPayload.TYPE, top.skyeyefast.mchjong.network.YakuSetsPayload.CODEC,
             (payload, context) -> top.skyeyefast.mchjong.client.ClientYakuSets.receive(payload));
         registrar.playToClient(TableViewPayload.TYPE, TableViewPayload.CODEC,

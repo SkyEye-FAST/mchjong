@@ -5,7 +5,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.RoomSeating;
 import top.skyeyefast.mchjong.engine.TableRoomView;
 import top.skyeyefast.mchjong.network.PayloadPackets;
@@ -13,15 +12,21 @@ import top.skyeyefast.mchjong.network.TableSeatPayload;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 import top.skyeyefast.mchjong.world.SeatEntity;
 
-/** The preparation interface for a Riichi mahjong table. */
-public final class RiichiLobbyScreen extends Screen implements TableScreens.Lobby {
+/** Shared preparation lobby screen for mahjong tables of every variant. */
+final class TableLobbyScreen extends Screen implements TableScreens.Lobby {
+    private final ClientVariantDefinition definition;
     private final BlockPos pos;
     private final RoomLobby lobby;
 
-    public RiichiLobbyScreen(BlockPos pos) {
-        super(Component.translatable("ui.mchjong.title"));
+    TableLobbyScreen(ClientVariantDefinition definition, BlockPos pos) {
+        super(definition.name());
+        this.definition = definition;
         this.pos = pos.immutable();
         lobby = new RoomLobby(this, this.pos, this::rebuild);
+    }
+
+    boolean matches(ClientVariantDefinition definition, BlockPos pos) {
+        return this.definition == definition && this.pos.equals(pos);
     }
 
     @Override public BlockPos tablePos() { return pos; }
@@ -40,7 +45,7 @@ public final class RiichiLobbyScreen extends Screen implements TableScreens.Lobb
     @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {}
     @Override protected void init() { rebuild(); }
 
-    public void receivedView() { if (lobby.receivedView()) rebuild(); }
+    void receivedView() { if (lobby.receivedView()) rebuild(); }
 
     private void rebuild() {
         clearWidgets();
@@ -52,16 +57,19 @@ public final class RiichiLobbyScreen extends Screen implements TableScreens.Lobb
             lobby.clearBotControls();
         }
         if (room != null && room.seating() == RoomSeating.Stage.POSITIONING
-            && TableSettings.get().autoSeat && room.viewerSeat() >= 0 && minecraft.player != null && minecraft.getConnection() != null
-            && !(minecraft.player.getVehicle() instanceof SeatEntity seat && seat.tablePos().equals(pos) && seat.seat() == room.viewerSeat()))
+            && TableSettings.get().autoSeat && room.viewerSeat() >= 0
+            && minecraft.player != null && minecraft.getConnection() != null
+            && !(minecraft.player.getVehicle() instanceof SeatEntity seat
+                && seat.tablePos().equals(pos) && seat.seat() == room.viewerSeat())) {
             minecraft.getConnection().send(PayloadPackets.serverbound(new TableSeatPayload(pos, room.tableId())));
+        }
     }
 
     @Override public void removed() { lobby.dropdown().dismiss(); }
 
     @Override public void tick() {
         if (minecraft.player == null || minecraft.level == null
-            || minecraft.player.distanceToSqr(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5) > 36
+            || minecraft.player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > 36
             || !(minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity)) {
             onClose();
         }
@@ -69,8 +77,9 @@ public final class RiichiLobbyScreen extends Screen implements TableScreens.Lobb
 
     @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         var room = room();
-        if (room != null) lobby.extractRenderState(graphics, room, width, height, mouseX, mouseY, partialTick, super::extractRenderState);
-        else {
+        if (room != null) {
+            lobby.extractRenderState(graphics, room, width, height, mouseX, mouseY, partialTick, super::extractRenderState);
+        } else {
             lobby.dropdown().dismiss();
             super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         }

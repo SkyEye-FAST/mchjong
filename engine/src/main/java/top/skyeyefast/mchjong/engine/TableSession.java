@@ -26,6 +26,8 @@ public abstract class TableSession {
     public enum Lifecycle { LOBBY, PLAYING, FINISHED }
     public static final int AWAY_GRACE_TICKS = 5 * 20;
     public static final int IDLE_MATCH_TICKS = 15 * 60 * 20;
+    public static final int DEAL_TICKS = 56;
+    public static final int QUICK_DEAL_TICKS = 24;
     private static final SecureRandom RANDOM = new SecureRandom();
     protected static final int AUTO_ACTION_TICKS = 12;
 
@@ -51,13 +53,16 @@ public abstract class TableSession {
     private int lobbyTicks;
     protected transient TableDebugSettings debug = new TableDebugSettings();
     boolean debugTainted;
-    transient java.util.function.Consumer<AdvancementFacts.Event> advancementObserver;
+    transient AdvancementFacts.Observer advancementObserver;
+    final List<AdvancementFacts.Event> pendingAdvancements = new ArrayList<>();
     private long roomTicks;
     private long lastPacedActionTick;
     // Room-local exclusions survive variant changes, but end with the last human or a closed room, not a save.
     private final Set<UUID> removedPlayers = new HashSet<>();
     protected transient WorldPolicy worldPolicy = WorldPolicy.DEFAULT;
     transient UUID incarnation = UUID.randomUUID();
+    private transient boolean quickDeal;
+    int dealWaitTicks;
 
     protected TableSession(UUID tableId, MahjongVariant variant, int capacity, long seed) {
         this.tableId = Objects.requireNonNull(tableId);
@@ -75,11 +80,40 @@ public abstract class TableSession {
     public int capacity() { return capacity; }
     public Lifecycle lifecycle() { return lifecycle; }
     public boolean handInPlay() { return lifecycle == Lifecycle.PLAYING && settlementPresentationTicks() < 0; }
+
+    /** Public spectator-visible match state; variants override this to report hand progress. */
+    public TableSignals signals() {
+        return signals(-1, -1, 0, 0, false, List.of());
+    }
+
+    protected final TableSignals signals(int dealer, int turn, int remaining, int winners, boolean handEnded, List<Long> points) {
+        Objects.requireNonNull(points);
+        if (!points.isEmpty() && points.size() != capacity) {
+            throw new IllegalArgumentException("Invalid points size: " + points.size());
+        }
+        int occupied = 0;
+        for (int seat = 0; seat < capacity; seat++) if (occupied(seat)) occupied++;
+        return new TableSignals(lifecycle == Lifecycle.PLAYING, lifecycle == Lifecycle.FINISHED,
+            occupied, dealer, dealing() ? -1 : turn, remaining, winners, handEnded, points);
+    }
     public long revision() { return revision; }
     public long decision() { return decision; }
     public RoomSeating.Stage seatingStage() { return seating.stage; }
     public boolean lobby() { return lifecycle == Lifecycle.LOBBY; }
     public boolean manual() { return manual; }
+    /** Configures whether automatic deals use the quick duration; manual handling always uses {@code 0}. */
+    public final void configureDeal(boolean quick) { quickDeal = quick; }
+    /** Configured deal duration in server ticks, or {@code 0} with manual handling. */
+    public final int dealTicks() { return manual ? 0 : quickDeal ? QUICK_DEAL_TICKS : DEAL_TICKS; }
+    protected final void beginDeal() { dealWaitTicks = dealTicks(); }
+    /** Consumes one tick of the deal wait and returns true while the wait is still running. */
+    protected final boolean tickDeal() {
+        if (dealWaitTicks <= 0) return false;
+        if (--dealWaitTicks == 0) changed(false);
+        return true;
+    }
+    public boolean dealing() { return dealWaitTicks > 0; }
+    public final int dealWaitTicks() { return dealWaitTicks; }
     public final void configureDebug(TableDebugSettings settings) {
         debug = Objects.requireNonNull(settings);
         if (lifecycle == Lifecycle.PLAYING || lobby() && seating.stage != RoomSeating.Stage.GATHERING)
@@ -89,6 +123,13 @@ public abstract class TableSession {
     private void checkDebugTaint() {
         if (!debugTainted && (debug.autoplay || debug.unattended || debug.seed != null
             || !debug.clock || debug.paceMillis != 0 || debug.resultDelayMillis != 0)) {
+            taintDebug();
+        }
+    }
+
+    void taintDebug() {
+        pendingAdvancements.clear();
+        if (!debugTainted) {
             debugTainted = true;
             changed(false);
         }
@@ -100,7 +141,7 @@ public abstract class TableSession {
     /** Starts a fully equipped empty room using the ordinary wind lottery and start checks. */
     public final boolean startBotMatch() {
         if (!canStartBotMatch()) return false;
-        debugTainted = true;
+        taintDebug();
         for (int seat = 0; seat < capacity; seat++) setBot(seat, BotDifficulty.EASY);
         beginSeating();
         if (manual) {
@@ -147,7 +188,7 @@ public abstract class TableSession {
         seating.positioned(capacity);
         rosterChanged();
         if (!allReady()) throw new IllegalStateException("Seated participants cannot start the prepared room");
-        debugTainted = true;
+        taintDebug();
         startMatch();
         return true;
     }
@@ -165,8 +206,12 @@ public abstract class TableSession {
     }
 
     public final boolean botOnlyMatch() {
-        return !lobby() && hostId == null && full()
-            && Arrays.stream(participants).limit(capacity).allMatch(member -> member.bot && !member.entityBot);
+        if (lobby() || hostId != null || !full()) return false;
+        for (int seat = 0; seat < capacity; seat++) {
+            Participant member = participants[seat];
+            if (!member.bot || member.entityBot) return false;
+        }
+        return true;
     }
 
     boolean builtInAction(int seat) {
@@ -264,15 +309,27 @@ public abstract class TableSession {
      * Returns whether presence changed. Lobby presence changes clear the affected participants' readiness.
      */
     public boolean synchronizeSeats(Map<UUID, Integer> mounted, Set<UUID> connected) {
-        var observed = Map.copyOf(mounted);
+        Objects.requireNonNull(mounted);
+        int seenSeats = 0;
+        int duplicateSeats = 0;
+        for (var entry : mounted.entrySet()) {
+            Objects.requireNonNull(entry.getKey());
+            int seat = Objects.requireNonNull(entry.getValue());
+            if (seat >= 0 && seat < capacity) {
+                int bit = 1 << seat;
+                duplicateSeats |= seenSeats & bit;
+                seenSeats |= bit;
+            }
+        }
+        int uniqueSeats = seenSeats & ~duplicateSeats;
         boolean changed = false;
         for (int seat = 0; seat < capacity; seat++) {
             Participant participant = participants[seat];
             if (participant.id == null || participant.bot && !participant.entityBot) continue;
-            int expected = seat;
-            boolean unique = observed.values().stream().filter(value -> value == expected).count() == 1;
+            boolean unique = (uniqueSeats & (1 << seat)) != 0;
             PlayerPresence previous = participant.presence;
-            if (unique && Objects.equals(observed.get(participant.id), seat)) {
+            Integer assigned = unique ? mounted.get(participant.id) : null;
+            if (assigned != null && assigned == seat) {
                 participant.presence = PlayerPresence.SEATED;
                 participant.awayTicks = 0;
             } else if (!participant.entityBot && !connected.contains(participant.id)) {
@@ -425,10 +482,11 @@ public abstract class TableSession {
     public abstract boolean configureEquipment(boolean manual, List<Integer> tiles);
     /** Physical tile identities needed from one uniform case, in the variant's stock order. */
     public List<Integer> requiredTiles() { return Tile.set(false, RedFives.NONE); }
-    public final PaymentMedium paymentMedium() { return VariantDefinitions.get(variant).paymentMedium(); }
-    public final int diceCount() { return VariantDefinitions.get(variant).diceCount(); }
+    public PaymentMedium paymentMedium() { return VariantDefinitions.get(variant).paymentMedium(); }
+    public int diceCount() { return VariantDefinitions.get(variant).diceCount(); }
     public int startingPaymentBalance() { return 500; }
     public boolean requiresPaymentReserve() { return true; }
+    /** Returns the seat's current payment balance, saturated at the {@code int} bounds. */
     public abstract int paymentBalance(int seat);
     public int paymentDeposits() { return 0; }
     public Map<UUID, Integer> pendingExperience() { return Map.of(); }
@@ -445,8 +503,35 @@ public abstract class TableSession {
             int presentation = settlementPresentationTicks();
             if (presentation < 0) return null;
             settlement.begin(presentation, pointsTicks());
+            releasePendingAdvancements();
         }
         return settlement.view();
+    }
+
+    final void queueAdvancements(List<AdvancementFacts.Event> events) {
+        pendingAdvancements.addAll(events);
+        if (settlement.save() != null) releasePendingAdvancements();
+    }
+
+    void releasePendingAdvancements() {
+        if (pendingAdvancements.isEmpty()) return;
+        if (!AdvancementFacts.eligible(this)) {
+            if (debugTainted) pendingAdvancements.clear();
+            return;
+        }
+        var current = settlement.save();
+        if (current != null && current.stage() == SettlementTiming.Stage.PRESENTATION) return;
+        boolean releaseMatch = current == null || current.stage() == SettlementTiming.Stage.STANDINGS;
+        var released = new ArrayList<AdvancementFacts.Event>();
+        var iterator = pendingAdvancements.iterator();
+        while (iterator.hasNext()) {
+            var event = iterator.next();
+            if (releaseMatch || event.stage() == AdvancementFacts.Stage.HAND) {
+                released.add(event);
+                iterator.remove();
+            }
+        }
+        AdvancementFacts.deliver(this, released);
     }
 
     private int pointsTicks() { return debug.resultTicks(SettlementTiming.POINTS_TICKS); }
@@ -484,11 +569,13 @@ public abstract class TableSession {
     private void advanceSettlement() {
         if (lifecycle != Lifecycle.FINISHED) {
             settlement.clear();
+            releasePendingAdvancements();
             nextHand();
         } else if (settlement.view().standings()) {
             returnToLobby(!botOnlyMatch());
         } else {
             settlement.standings(pointsTicks());
+            releasePendingAdvancements();
             changed(true);
         }
     }
@@ -501,6 +588,7 @@ public abstract class TableSession {
         if (settlement.tick(settlementVoters(), pointsTicks())) advanceSettlement();
         else {
             var after = settlement.view();
+            if (before.stage() != after.stage()) releasePendingAdvancements();
             if (before.stage() != after.stage() || after.ticks() > 0 && after.ticks() % 20 == 0) changed(false);
         }
         return true;
@@ -763,9 +851,12 @@ public abstract class TableSession {
         resetReadiness();
         seating = new RoomSeating();
         lifecycle = Lifecycle.LOBBY;
-        debugTainted = false;
         seed = randomSeed();
+        dealWaitTicks = 0;
         settlement.clear();
+        releasePendingAdvancements();
+        pendingAdvancements.clear();
+        debugTainted = false;
         clearMatch();
         rosterChanged();
         renewIncarnation();
@@ -809,9 +900,7 @@ public abstract class TableSession {
                 changed(lobby());
             }
         }
-        if (lobby() && hostId != null && Arrays.stream(participants)
-            .filter(member -> member.id != null && !member.bot)
-            .allMatch(member -> member.presence == PlayerPresence.DISCONNECTED)) closeMatch();
+        if (lobby() && hostId != null && allHumansDisconnected()) closeMatch();
         if (hasSeatedHuman()) idleMatchTicks = 0;
         if (exitVote != null) {
             if (exitVote.ticksLeft() <= 1) cancelExit();
@@ -831,9 +920,16 @@ public abstract class TableSession {
         return true;
     }
 
+    private boolean allHumansDisconnected() {
+        for (Participant member : participants) {
+            if (member.id != null && !member.bot && member.presence != PlayerPresence.DISCONNECTED) return false;
+        }
+        return true;
+    }
+
     protected final boolean humanClockActive(int seat) {
         // Away and disconnected humans keep their clocks, so their turns still time out while someone is seated.
-        return debug.clock && !paused() && exitVote == null && occupied(seat)
+        return debug.clock && !paused() && exitVote == null && !dealing() && occupied(seat)
             && !participants[seat].bot && !debug.autoplay;
     }
 
@@ -922,7 +1018,7 @@ public abstract class TableSession {
             viewer < 0 ? List.of() : roomActions(viewer), exitVote, leaveDecision(recipient),
             convenienceHints, allowsConvenienceHints(),
             viewer < 0 || manual || lobby() || participants[viewer].bot ? null : automation.get(viewer),
-            List.of(), manualTimeout(), settlementView());
+            List.of(), manualTimeout(), settlementView(), dealTicks(), paymentMedium());
     }
 
     protected final List<RoomAction> roomActions(int seat) {
@@ -1145,6 +1241,8 @@ public abstract class TableSession {
         exitVoteSequence = state.exitVoteSequence();
         exitCooldown = state.exitCooldown();
         settlement.restore(state.settlement());
+        dealWaitTicks = 0;
+        pendingAdvancements.clear();
         restored();
     }
 

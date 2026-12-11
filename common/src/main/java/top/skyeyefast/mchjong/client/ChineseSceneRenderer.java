@@ -20,14 +20,24 @@ final class ChineseSceneRenderer {
     static void render(List<Piece> pieces, ChineseDeck deck, PoseStack pose, MultiBufferSource buffers, int light,
                        ToIntFunction<Piece> highlight, Predicate<Piece> selected, TableAnimation animation,
                        long now, Function<Piece, Vec3> offset) {
-        var order = deck.material() == top.skyeyefast.mchjong.item.TileMaterial.GLASS
+        renderPieces(pieces, deck.material(), deck.back(), deck.preset(), deck.backPreset(),
+            tile -> TileMesh.artwork(deck.tile(tile)), pose, buffers, light, highlight, selected, animation, now, offset);
+    }
+
+    static void renderPieces(List<Piece> pieces, top.skyeyefast.mchjong.item.TileMaterial material,
+                             net.minecraft.world.item.DyeColor back, top.skyeyefast.mchjong.item.TileFacePreset preset,
+                             net.minecraft.resources.Identifier backPreset, java.util.function.IntUnaryOperator artwork,
+                             PoseStack pose, MultiBufferSource buffers, int light,
+                             ToIntFunction<Piece> highlight, Predicate<Piece> selected, TableAnimation animation,
+                             long now, Function<Piece, Vec3> offset) {
+        var order = material == top.skyeyefast.mchjong.item.TileMaterial.GLASS
             ? new Layer[]{Layer.FACE, Layer.BACK, Layer.BODY, Layer.PATTERN, Layer.OUTLINE} : Layer.values();
         for (var layer : order) {
             var vertices = buffers.getBuffer(switch (layer) {
-                case BACK -> TileRenderTypes.back(deck.material(), deck.back());
-                case BODY -> TileRenderTypes.body(deck.material());
-                case FACE -> TileRenderTypes.faces(deck.preset());
-                case PATTERN -> TileRenderTypes.backPattern(deck.backPreset());
+                case BACK -> TileRenderTypes.back(material, back);
+                case BODY -> TileRenderTypes.body(material);
+                case FACE -> TileRenderTypes.faces(preset);
+                case PATTERN -> TileRenderTypes.backPattern(backPreset);
                 case OUTLINE -> RenderTypes.lines();
             });
             for (var piece : pieces) {
@@ -42,11 +52,11 @@ final class ChineseSceneRenderer {
                 pose.mulPose(Axis.XP.rotationDegrees(frame.pitch()));
                 piece.dimensions().apply(pose);
                 switch (layer) {
-                    case BACK -> TileMesh.drawBack(pose, vertices, faceDown, light, deck.material(), deck.back());
-                    case BODY -> TileMesh.drawBody(pose, vertices, light, deck.material(), deck.back());
+                    case BACK -> TileMesh.drawBack(pose, vertices, faceDown, light, material, back);
+                    case BODY -> TileMesh.drawBody(pose, vertices, light, material, back);
                     case FACE -> {
                         if (frame.tile() >= 0 && !frame.back())
-                            TileMesh.drawArtwork(pose, vertices, TileMesh.artwork(deck.tile(frame.tile())), light, piece.dimensions());
+                            TileMesh.drawArtwork(pose, vertices, artwork.applyAsInt(frame.tile()), light, piece.dimensions());
                         else TileMesh.drawFace(pose, vertices, -1, true, light);
                     }
                     case PATTERN -> TileMesh.drawBackPattern(pose, vertices, faceDown, light);

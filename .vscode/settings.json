@@ -14,5 +14,5 @@
   "git.detectWorktrees": true,
   "java.compile.nullAnalysis.mode": "disabled",
   "java.configuration.updateBuildConfiguration": "automatic",
-  "java.settings.url": "${workspaceFolder}/.vscode/java.prefs"
+  "java.settings.url": ".vscode/java.prefs"
 }

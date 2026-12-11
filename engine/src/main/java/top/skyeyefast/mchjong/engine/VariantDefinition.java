@@ -22,6 +22,8 @@ public interface VariantDefinition {
     default PaymentMedium paymentMedium() { return PaymentMedium.SCORING_CARDS; }
     default int diceCount() { return 2; }
     default boolean supportsConvenienceHints() { return false; }
+    default List<FreePlayProfile> freePlayProfiles() { return List.of(); }
+    default boolean keepsRecords() { return true; }
 
     default Gson tableJson(Gson standard) { return standard; }
     JsonObject saveTable(TableSession session, Gson json);

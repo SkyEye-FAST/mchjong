@@ -16,10 +16,10 @@ Build against the MChjong version your mod declares as its dependency.
 
 A variant mod needs two artifacts at compile time:
 
-- The engine, `top.skyeyefast:mchjong-engine:<MChjong version>+<Minecraft version>`
-  from Maven Central, for example `0.10.0+1.21.1`. Add it as a compile-only
-  dependency and do not bundle it. MChjong's jar carries the same engine at
-  runtime, so a second copy would conflict with it.
+- The engine, `top.skyeyefast:mchjong-engine:<MChjong version>` from Maven
+  Central, for example `0.14.0`. Add it as a compile-only dependency and do not
+  bundle it. MChjong's jar carries the same engine at runtime, so a second copy
+  would conflict with it.
 - MChjong's loader jar, from Modrinth's Maven repository `https://api.modrinth.com/maven`
   as `maven.modrinth:hJSGmT3A:<version ID>`. Every loader and Minecraft version of
   one release shares the same version number, so use the version ID of the file
@@ -47,10 +47,39 @@ release. Start it with your mod ID, for example `EXAMPLEMOD_RIVER`, so it cannot
 collide with another mod's variant. The lowercase key derived from the name, such
 as `examplemod_river`, appears in commands and language keys.
 
+The session can override `signals()` to report the dealer, the seat that must
+act, the tiles left in the live wall, the hand's winners and each seat's public
+points (empty outside a match), all taken from its spectator view. The match
+monitor turns them into redstone signals and exposes them to Create displays.
+The default reports only whether a match is in progress or finished and how many
+seats are occupied.
+
+A session that deals automatically waits for the deal at the start of each
+hand. It calls `beginDeal()` when a hand starts and returns early from `tick()`
+while `tickDeal()` returns true, so computer players, automation and move clocks
+wait and `signals()` reports no seat to act. Explicit legal actions are still
+accepted. The table chooses the standard or quick duration with
+`configureDeal(boolean)`; `dealTicks()` returns it, or `0` with manual handling,
+and `TableRoomView` carries it to clients, which play the deal over the same
+time.
+
+A definition can offer its presets for Free Play by overriding
+`freePlayProfiles()`. Each `FreePlayProfile` stands for one preset. It gives the
+seats, dice, hand size, payment medium and starting balance, whether only the
+end tiles of a concealed kong lie face down, and the complete tile sets the preset
+accepts, each with the rules the mahjong calculator uses for it. Put the
+preset's default tile set first; a Free Play lobby moves to a later set when the
+table's boxes cannot supply the current one. The profile ID is the variant key, a
+slash and the preset name in lowercase, such as `examplemod_river/standard`.
+Free Play table saves store it, so never change it after a release.
+
 The Minecraft half has two parts:
 
 - a `TablePayloadVariants.Variant` that projects a session into the view each
   player may see and encodes the view and any rules proposal for the network;
+  it can also override `roundCaption(TableSession)` to return the current hand's
+  spectator-visible round label for match monitors and Create displays, or
+  `null` when the variant offers none;
 - on the client, a `ClientVariantDefinition` that opens the lobby, table, rules
   and results screens, renders the table in the world, and presents replays and
   statistics. A variant played like the Chinese variants can implement
@@ -157,7 +186,10 @@ look up these keys, where `<key>` is your variant's lowercase key:
 
 - `variant.mchjong.<key>` for the variant's name in lists;
 - `<key>.mchjong.title` and `<key>.mchjong.results` for the table and results
-  screen titles if the variant uses the Chinese table base.
+  screen titles if the variant uses the Chinese table base;
+- `<key>.mchjong.preset.<preset>` for the name of each Free Play equipment
+  preset when the variant offers more than one, where `<preset>` is the part of
+  the profile ID after the slash.
 
 Use the `<key>.mchjong.` prefix for your other strings as well. The keys that
 begin with `hong_kong.` in MChjong's language files show a complete set.

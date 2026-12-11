@@ -205,14 +205,13 @@ links, and leave an empty Unreleased section for subsequent development.
 
 The [release workflow](https://github.com/SkyEye-FAST/mchjong/blob/main/.github/workflows/release.yml)
 removes the snapshot suffix for the published artifacts. It builds and tests the
-tagged `main` revision and both pinned ports in parallel. Each build stages its
-signed engine with `:bundle:stageEngineForCentral`, which must be present in the
-pinned ports.
-After all three builds pass, the publish job releases the staged engines to Maven
-Central as `top.skyeyefast:mchjong-engine:x.y.z+<Minecraft version>` and publishes
-the loader JARs to GitHub Releases, Modrinth and CurseForge. Publishing requires
-the `MODRINTH_TOKEN` and `CURSEFORGE_TOKEN` repository secrets. Maven Central needs
-the `CENTRAL_PORTAL_USERNAME`, `CENTRAL_PORTAL_PASSWORD`, `MAVEN_CENTRAL_SIGNING_KEY`
-and `MAVEN_CENTRAL_SIGNING_PASSWORD` secrets. A rerun reuses existing Central
-deployments and skips engine versions that are publishing or already published.
+tagged `main` revision and both pinned ports in parallel. The `main` build stages
+the signed engine with `:bundle:stageEngineForCentral`. After all three builds
+pass, the publish job releases the staged engine to Maven Central as
+`top.skyeyefast:mchjong-engine:x.y.z` and publishes the loader JARs to GitHub
+Releases, Modrinth and CurseForge. Publishing requires the `MODRINTH_TOKEN` and
+`CURSEFORGE_TOKEN` repository secrets. Maven Central needs
+`CENTRAL_PORTAL_USERNAME`, `CENTRAL_PORTAL_PASSWORD`, `MAVEN_CENTRAL_SIGNING_KEY`
+and `MAVEN_CENTRAL_SIGNING_PASSWORD` secrets. A rerun reuses an existing Central
+deployment and skips an engine version that is publishing or already published.
 After publication, advance `main` to the next patch snapshot for development.

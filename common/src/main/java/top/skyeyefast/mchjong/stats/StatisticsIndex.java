@@ -59,6 +59,7 @@ final class StatisticsIndex {
             var grouped = new HashMap<Group, Bucket>();
             long latestStart = 0;
             for (var match : archive.matches()) {
+                if (!VariantDefinitions.keepsRecords(match.variant())) continue;
                 latestStart = Math.max(latestStart, match.startedAt());
                 grouped.merge(new Group(match), Bucket.EMPTY.add(match),
                     (a, b) -> new Bucket(a.matches() + b.matches(), a.complete() + b.complete(),
@@ -134,6 +135,7 @@ final class StatisticsIndex {
         var history = archive.matches();
         var entries = new ArrayList<ProfileView.Entry>();
         for (var variant : MahjongVariant.values()) {
+            if (!VariantDefinitions.keepsRecords(variant)) continue;
             for (int count : VariantDefinitions.seatCounts(variant)) {
                 var all = PlayerStatistics.of(history, variant, count, Window.ALL);
                 if (all.matches() == 0) continue;
@@ -148,6 +150,8 @@ final class StatisticsIndex {
     }
 
     LeaderboardView leaderboard(MahjongVariant variant, int count, UUID requester) {
+        if (!VariantDefinitions.keepsRecords(variant))
+            throw new IllegalArgumentException("Variant keeps no records: " + variant);
         var rankings = boards.computeIfAbsent(new Group(variant, count), this::rankings);
         return new LeaderboardView(variant, count, rankings.stream().map(ranking ->
             new Board(ranking.category(), ranking.top(), ranking.ranked().get(requester))).toList());

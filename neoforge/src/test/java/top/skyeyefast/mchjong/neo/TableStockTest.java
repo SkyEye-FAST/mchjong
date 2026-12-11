@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @ExtendWith(EphemeralTestServerProvider.class)
 class TableStockTest {
     @Test void diagnosesUseTheSameVariantSubsetAndSingleCaseAdmission(MinecraftServer server) {
-        var table = new TableEquipment(() -> {});
+        var table = new TableEquipment(() -> {}, () -> false);
         var riichi = new top.skyeyefast.mchjong.engine.RiichiSession(java.util.UUID.randomUUID(),
             RiichiPreset.MAHJONG_SOUL_4.config().with(RiichiRuleOption.RED_FIVES, 0), 1);
         var mcr = new top.skyeyefast.mchjong.engine.McrSession(java.util.UUID.randomUUID(), 1);
@@ -43,7 +43,7 @@ class TableStockTest {
         MahjongSupplies.setContents(box, contents);
         table.boxes().setItem(0, box);
         assertEquals(java.util.List.of(top.skyeyefast.mchjong.engine.PreparationProblem.BACK), table.preparationProblems(riichi, true));
-        assertNull(table.deck());
+        assertEquals(-1, table.activeBox());
         table.boxes().setItem(1, MahjongSupplies.completeBox(TileMaterial.GLASS));
         assertTrue(table.preparationProblems(riichi, true).isEmpty(), "A spare mismatched case cannot block a valid case");
         table.boxes().setItem(1, ItemStack.EMPTY);
@@ -62,16 +62,16 @@ class TableStockTest {
         assertEquals(Map.of(100, 10, 1000, 4, 5000, 2, 10000, 1), PaymentMedium.POINT_STICKS.startingKit(25000, false));
         assertEquals(Map.of(100, 10, 1000, 4, 5000, 3, 10000, 1), PaymentMedium.POINT_STICKS.startingKit(30000, false));
         assertEquals(Map.of(100, 10, 1000, 4, 5000, 2, 10000, 2), PaymentMedium.POINT_STICKS.startingKit(35000, false));
-        var table = new TableEquipment(() -> {});
+        var table = new TableEquipment(() -> {}, () -> false);
         table.selectSession(riichi(false));
         var box = stock(15, 4);
         table.boxes().setItem(0, box);
-        assertFalse(table.prepareMatch(), "Extra large sticks cannot replace missing thousand-point sticks");
+        assertFalse(table.prepareMatch(false), "Extra large sticks cannot replace missing thousand-point sticks");
         assertTrue(ItemStack.matches(box, table.boxes().getItem(0)));
         for (int seat = 0; seat < 4; seat++) assertTrue(table.drawer(seat).isEmpty());
         table.boxes().setItem(0, stock(16, 4));
         assertTrue(table.manualSuppliesReady());
-        assertTrue(table.prepareMatch());
+        assertTrue(table.prepareMatch(false));
         for (int seat = 0; seat < 4; seat++) {
             var row = table.drawer(seat);
             for (var entry : PaymentMedium.POINT_STICKS.startingKit(25000, false).entrySet()) {
@@ -91,7 +91,7 @@ class TableStockTest {
     }
 
     @Test void onlyRulesWithoutBankruptcyRequireBustReserves(MinecraftServer server) {
-        var table = new TableEquipment(() -> {});
+        var table = new TableEquipment(() -> {}, () -> false);
         table.boxes().setItem(0, stock(16, 0));
         table.selectSession(riichi(true));
         assertTrue(table.manualSuppliesReady());
@@ -100,7 +100,7 @@ class TableStockTest {
     }
 
     @Test void drawerSticksCannotSubstituteForMissingBoxStock(MinecraftServer server) {
-        var table = new TableEquipment(() -> {});
+        var table = new TableEquipment(() -> {}, () -> false);
         table.selectSession(riichi(false));
         var box = stock(11, 4);
         var drawerStick = new ItemStack(MahjongContent.POINT_STICK, 5);
@@ -109,9 +109,64 @@ class TableStockTest {
         table.drawer(0).setItem(0, drawerStick);
 
         assertFalse(table.manualSuppliesReady());
-        assertFalse(table.prepareMatch());
+        assertFalse(table.prepareMatch(false));
         assertTrue(ItemStack.matches(box, table.boxes().getItem(0)));
         assertTrue(ItemStack.matches(drawerStick, table.drawer(0).getItem(0)));
+    }
+
+    @Test void sharedSelectionAlternatesAcrossUsableBoxesAndRestoresMissingActiveBox(MinecraftServer server) {
+        var equipment = new TableEquipment(() -> {}, () -> true);
+        var riichiOnly = MahjongSupplies.completeBox(TileMaterial.BONE, DyeColor.BLUE);
+        var mcrGlass = MahjongSupplies.stockedBox(top.skyeyefast.mchjong.engine.RedFives.NONE);
+        var contents = MahjongSupplies.contents(mcrGlass);
+        for (var stack : contents) if (stack.is(MahjongContent.TILE_ITEM)) {
+            var data = MahjongSupplies.tile(stack);
+            stack.set(MahjongComponents.TILE, new top.skyeyefast.mchjong.item.TileData(data.face(), TileMaterial.GLASS, data.red()));
+            stack.set(DataComponents.BASE_COLOR, DyeColor.RED);
+        }
+        MahjongSupplies.setContents(mcrGlass, contents);
+        equipment.boxes().setItem(0, riichiOnly);
+        equipment.boxes().setItem(1, mcrGlass);
+        var mcr = new top.skyeyefast.mchjong.engine.McrSession(UUID.randomUUID(), 1);
+        assertTrue(equipment.selectSession(mcr));
+        assertEquals(1, equipment.activeBox());
+        assertEquals(TileMaterial.GLASS, equipment.material());
+        assertEquals(DyeColor.RED, equipment.back());
+        assertEquals(1, equipment.stock(mcr).boxSlot());
+        assertFalse(equipment.advanceActiveBox(), "Alternation is off");
+
+        equipment.setAlternateBoxes(true);
+        assertFalse(equipment.advanceActiveBox(), "A single qualifying box stays");
+        assertEquals(1, equipment.activeBox());
+
+        var mcrQuartz = MahjongSupplies.stockedBox(top.skyeyefast.mchjong.engine.RedFives.NONE);
+        var qContents = MahjongSupplies.contents(mcrQuartz);
+        for (var stack : qContents) if (stack.is(MahjongContent.TILE_ITEM)) {
+            var data = MahjongSupplies.tile(stack);
+            stack.set(MahjongComponents.TILE, new top.skyeyefast.mchjong.item.TileData(data.face(), TileMaterial.QUARTZ, data.red()));
+            stack.set(DataComponents.BASE_COLOR, DyeColor.CYAN);
+        }
+        MahjongSupplies.setContents(mcrQuartz, qContents);
+        equipment.boxes().setItem(2, mcrQuartz);
+        assertFalse(equipment.advanceActiveBox(), "Box 3 is ignored without a box magazine");
+        equipment.magazine().setItem(0, new ItemStack(MahjongContent.BOX_MAGAZINE));
+        assertTrue(equipment.advanceActiveBox());
+        assertEquals(2, equipment.activeBox());
+        assertEquals(TileMaterial.QUARTZ, equipment.material());
+        assertTrue(equipment.advanceActiveBox());
+        assertEquals(1, equipment.activeBox());
+        assertEquals(TileMaterial.GLASS, equipment.material());
+
+        var output = net.minecraft.world.level.storage.TagValueOutput.createWithContext(
+            net.minecraft.util.ProblemReporter.DISCARDING, server.registryAccess());
+        equipment.save(output);
+        var saved = output.buildResult();
+        saved.remove("active_box");
+        var restored = new TableEquipment(() -> {}, () -> true);
+        restored.load(net.minecraft.world.level.storage.TagValueInput.create(
+            net.minecraft.util.ProblemReporter.DISCARDING, server.registryAccess(), saved));
+        restored.selectSession(mcr);
+        assertEquals(1, restored.activeBox(), "A save without active_box derives the first qualifying box");
     }
 
     private static RiichiSession riichi(boolean bankruptcy) {

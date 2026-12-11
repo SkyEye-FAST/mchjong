@@ -24,6 +24,8 @@ public final class MahjongTableRenderer
         private FurnitureWood wood;
         private DyeColor cloth;
         private boolean automatic;
+        private boolean manualPayments;
+        private boolean hasScorer;
         private boolean lobby;
         private WorldRender world;
     }
@@ -39,6 +41,8 @@ public final class MahjongTableRenderer
         state.wood = table.wood();
         state.cloth = table.equipment().hasCloth() ? table.equipment().clothColor() : null;
         state.automatic = table.automatic();
+        state.manualPayments = table.manualPayments();
+        state.hasScorer = table.hasElectronicScorer();
         state.lobby = client == null || client.room().lobby();
         state.world = client == null ? null : ClientVariantDefinitions.get(client.variant()).extractWorldRender(table);
     }
@@ -47,8 +51,8 @@ public final class MahjongTableRenderer
         var buffers = new DeferredBuffers(collector);
         pose.pushPose();
         pose.translate(.5, 0, .5);
-        FurnitureMesh.table(pose, buffers, state.lightCoords, state.wood, state.cloth, state.automatic);
-        if (state.automatic && state.lobby) TableIndicator.renderStandby(pose, buffers, state.lightCoords);
+        FurnitureMesh.table(pose, buffers, state.lightCoords, state.wood, state.cloth, state.automatic, state.manualPayments);
+        if (state.hasScorer && state.lobby) TableIndicator.renderStandby(pose, buffers, state.lightCoords);
         if (state.world != null) state.world.submit(pose, buffers, collector, state.lightCoords);
         pose.popPose();
         buffers.submit(pose);

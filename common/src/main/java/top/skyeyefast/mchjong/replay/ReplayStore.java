@@ -23,6 +23,7 @@ import org.slf4j.LoggerFactory;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.ReplayCodec;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
+import top.skyeyefast.mchjong.engine.VariantDefinitions;
 
 /** One canonical replay, plus small per-participant indexes. No live hand is persisted here. */
 public final class ReplayStore {
@@ -51,6 +52,8 @@ public final class ReplayStore {
 
     /** Archives snapshots sealed by the engine. The load path validates them before playback. */
     public void save(ReplayMatch match) throws IOException {
+        if (!VariantDefinitions.keepsRecords(match.variant()))
+            throw new IllegalArgumentException("Variant does not keep replays: " + match.variant());
         if (match.handCount() == 0) throw new IllegalArgumentException("Only completed hands can be archived");
         if (match.participants().stream().filter(player -> !player.bot())
                 .allMatch(player -> Files.exists(deleted(player.id(), match.id())))) {
@@ -118,6 +121,7 @@ public final class ReplayStore {
             return new ReplayMatch.Index(page, search, oldestFirst, List.of(), false, variantFilter, completion);
         var matches = new ArrayList<ReplayMatch.Header>();
         for (var header : readPlayerHeaders(player, directory)) {
+            if (!VariantDefinitions.keepsRecords(header.variant())) continue;
             if (Files.exists(deleted(player, header.id()))) continue;
             if (!variantFilter.isEmpty() && !header.variant().key().equals(variantFilter)) continue;
             if (completion == ReplayMatch.CompletionFilter.FINISHED && !header.complete()) continue;

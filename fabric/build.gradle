@@ -4,9 +4,7 @@ plugins {
     id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
 
-version = rootProject.mod_version
-group = rootProject.maven_group
-base.archivesName = "mchjong-fabric-${minecraft_version}"
+apply from: rootProject.file('gradle/loader-common.gradle')
 
 repositories {
     maven {
@@ -35,6 +33,7 @@ def maidDependency = "cn.sh1rocu.snapshot:${orihime_version}:${orihime_snapshot}
 configurations { maidSnapshot }
 
 def withPatchouli = providers.gradleProperty('withPatchouli').getOrElse('false').toBoolean()
+def recipeBrowser = resolveRecipeBrowser(['none', 'jei', 'rei'])
 dependencies {
     compileOnly "vazkii.patchouli:patchouli-fabric:${patchouli_version}"
     if (withPatchouli) {
@@ -60,60 +59,21 @@ dependencies {
         runtimeOnly maidDependency
         runtimeOnly "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${forge_config_api_port_version}"
     }
-    if (providers.gradleProperty('recipeBrowser').getOrElse('none') == 'jei') {
+    if (recipeBrowser == 'jei') {
         // The published mod already contains the JEI libraries listed in its POM.
         runtimeOnly("mezz.jei:jei-${minecraft_version}-fabric:${jei_version}") { transitive = false }
         runtimeOnly "net.mezzdev.config:mezz_config-${minecraft_version}-fabric:${mezz_config_version}"
     }
-    if (providers.gradleProperty('recipeBrowser').getOrElse('none') == 'rei') {
+    if (recipeBrowser == 'rei') {
         runtimeOnly "me.shedaniel:RoughlyEnoughItems-fabric:${rei_version}"
         runtimeOnly "dev.architectury:architectury-fabric:${rei_architectury_version}"
     }
-    implementation project(path: ':bundle', configuration: 'embeddedEngine')
-    compileOnly "org.jetbrains.kotlin:kotlin-stdlib:${kotlin_version}"
     include project(path: ':bundle', configuration: 'embeddedEngine')
-    testImplementation platform("org.junit:junit-bom:${junit_version}")
-    testImplementation 'org.junit.jupiter:junit-jupiter'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
-def testTemp = layout.buildDirectory.dir('tmp/test')
-test {
-    useJUnitPlatform()
-    doFirst { testTemp.get().asFile.mkdirs() }
-    systemProperty 'java.io.tmpdir', testTemp.get().asFile.absolutePath
-}
-
-sourceSets.main {
-    java.srcDir '../common/src/main/java'
-    resources.srcDir '../common/src/main/resources'
-    resources.srcDir rootProject.layout.buildDirectory.dir('generated/data')
-}
-
-// Native Minecraft NBT APIs, isolated from the mod's main compilation and packaging.
-sourceSets {
-    ponderData {
-        java.srcDir '../common/src/ponderData/java'
-        compileClasspath += sourceSets.main.compileClasspath
-    }
-}
-sourceSets.ponderData.runtimeClasspath += sourceSets.ponderData.compileClasspath
-tasks.register('generatePonder', JavaExec) {
-    dependsOn tasks.named('ponderDataClasses')
-    classpath = sourceSets.ponderData.runtimeClasspath
-    mainClass = 'top.skyeyefast.mchjong.data.GeneratePonderStructure'
-    def output = layout.buildDirectory.dir('generated/ponder')
-    args output.get().asFile.absolutePath
-    inputs.files sourceSets.ponderData.allSource
-    outputs.dir output
-    doFirst { delete output }
-    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(java_version.toInteger()) }
-}
+configurePonderData()
 
 processResources {
-    with rootProject.tileFaceResources
-    from tasks.named('generatePonder')
-    dependsOn ':datagen:generateData', 'generatePonder'
     def properties = [
         version: project.version,
         minecraft_version: minecraft_version,
@@ -129,20 +89,12 @@ processResources {
 }
 
 java {
-    toolchain.languageVersion = JavaLanguageVersion.of(java_version.toInteger())
     withSourcesJar()
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.release = java_version.toInteger()
 }
-
-tasks.named('sourcesJar') {
-    with rootProject.tileFaceResources
-    dependsOn ':datagen:generateData'
-    from tasks.named('generatePonder')
-}
-jar { from(rootProject.file('LICENSE')) }
 
 // Client checks and previews need a real player and world.
 sourceSets {
@@ -152,8 +104,6 @@ sourceSets {
         runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
     }
 }
-def recipeBrowser = providers.gradleProperty('recipeBrowser').getOrElse('none')
-if (!(recipeBrowser in ['none', 'jei', 'rei'])) throw new GradleException('recipeBrowser must be none, jei or rei')
 def smokeEvidence = layout.buildDirectory.dir('smoke/evidence')
 def smokeRun = layout.buildDirectory.dir('smoke/run')
 def previewOutput = layout.buildDirectory.dir('preview/screens')

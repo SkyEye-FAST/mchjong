@@ -272,8 +272,9 @@ public final class ReplayScreen extends Screen {
 
     /** The viewpoint's hand on the rail along the foot of the immersive table. */
     private void layoutHand() {
-        var player = frame().board().replay(viewer).seats().get(viewer);
-        viewerHand = new TableHand(player.hand(), player.drawn(), player.melds(), player.norths(), viewer,
+        var replay = frame().board().replay(viewer);
+        var player = replay.seats().get(viewer);
+        viewerHand = new TableHand(player.hand(), player.drawn(), player.melds(), player.norths(), viewer, replay.players(),
             TableCanvas.WIDTH, TableCanvas.HEIGHT - 30, TableHand.IMMERSIVE_TILE_WIDTH, true, match.variant(), player.exposed(),
             TableCanvas.toggleColumnRight());
     }

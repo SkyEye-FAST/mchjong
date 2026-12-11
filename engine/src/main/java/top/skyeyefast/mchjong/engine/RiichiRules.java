@@ -6,7 +6,8 @@ import java.util.Objects;
 import static top.skyeyefast.mchjong.engine.RiichiRuleOption.*;
 
 /** A complete immutable rules snapshot. Presets supply values, never hidden runtime exceptions. */
-public record RiichiRules(RiichiPreset preset, Map<RiichiRuleOption, Integer> settings, YakuSelection yakuSelection) {
+public record RiichiRules(RiichiPreset preset, Map<RiichiRuleOption, Integer> settings, YakuSelection yakuSelection)
+    implements TableRules {
     public RiichiRules {
         Objects.requireNonNull(preset);
         Objects.requireNonNull(yakuSelection);

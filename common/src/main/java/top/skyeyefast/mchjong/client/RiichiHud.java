@@ -399,9 +399,13 @@ final class RiichiHud {
     }
 
     static int summaryTileWidth(List<top.skyeyefast.mchjong.engine.Meld> melds, int owner, int available) {
+        return summaryMeldWidth(melds.stream().map(meld -> MeldLayout.of(meld, owner)).toList(), available);
+    }
+
+    static int summaryMeldWidth(List<MeldLayout> melds, int available) {
         for (int size = 7; size >= 5; size--) {
             int width = 0;
-            for (var meld : melds) width += TileGui.meldWidth(meld, owner, size) + 2;
+            for (var meld : melds) width += TileGui.meldWidth(meld, size) + 2;
             if (width - 2 <= available) return size;
         }
         return 0;

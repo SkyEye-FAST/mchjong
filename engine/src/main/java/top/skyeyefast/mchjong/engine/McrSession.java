@@ -139,6 +139,7 @@ public final class McrSession extends TableSession {
         if (!tickRoom()) return;
         if (game == null) { tickLobbyBots(); return; }
         if (tickSettlement()) return;
+        if (tickDeal()) return;
         age = Math.min(14_400, age + 1);
         tickTurns(List.of(0, 1, 2, 3), clocks, () -> age, game::actions, this::clockActive,
             action -> action.type() == McrAction.Type.PASS || manual && game.physicalPhase(),
@@ -180,7 +181,10 @@ public final class McrSession extends TableSession {
     }
 
     private void resetDecision(boolean newHand) {
-        if (newHand) resetAutomation();
+        if (newHand) {
+            resetAutomation();
+            beginDeal();
+        }
         age = 0;
         for (int seat = 0; seat < 4; seat++) {
             int reserve = newHand ? timeControl.reserveSeconds() * 20 : clocks.get(seat).reserveTicks();
@@ -224,6 +228,22 @@ public final class McrSession extends TableSession {
         var visibleClocks = visibleClocks(clocks, seat -> clockActive(seat));
         return new View(tableId, incarnation, revision, participants(), seated(), paused() || exitVote != null, visibleClocks,
             McrView.project(game, viewerSeat(recipient), !paused() && exitVote == null));
+    }
+
+    @Override public TableSignals signals() {
+        View snapshot = view(null);
+        if (snapshot == null) return super.signals();
+        McrView view = snapshot.game();
+        int turn = switch (view.phase()) {
+            case INITIAL_FLOWERS, REPLACE_FLOWER, DRAW, TURN -> view.turn();
+            case SHUFFLE, DEAL -> view.handling() != null ? view.turn() : -1;
+            case BUILD_WALL -> view.handling() != null && view.handling().builtWalls() == 15 ? view.turn() : -1;
+            case REACTION, HAND_END, MATCH_END -> -1;
+        };
+        int winners = view.result() instanceof McrSettlement.Win win ? 1 << win.winner() : 0;
+        boolean handEnded = view.phase() == McrGame.Phase.HAND_END || view.phase() == McrGame.Phase.MATCH_END;
+        return signals(view.dealer(), turn, view.remaining(), winners, handEnded,
+            view.seats().stream().map(seat -> (long) seat.points()).toList());
     }
 
     public State save() {

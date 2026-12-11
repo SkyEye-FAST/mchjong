@@ -22,6 +22,7 @@ import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.ReplayCodec;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
 import top.skyeyefast.mchjong.engine.TableSession;
+import top.skyeyefast.mchjong.engine.VariantDefinitions;
 import top.skyeyefast.mchjong.network.ChunkedPayload;
 import top.skyeyefast.mchjong.network.PayloadPackets;
 import top.skyeyefast.mchjong.network.RequestLimiter;
@@ -48,12 +49,14 @@ public final class ReplayServer {
     }
 
     public static void retainOnRemoval(MinecraftServer server, TableSession game) {
+        if (!VariantDefinitions.keepsRecords(game.variant())) return;
         boolean saveReplays = WorldSettings.of(server).policy().replaysEnabled();
         StatisticsServer.retainOnRemoval(server, game, saveReplays ? state(server).store() : null);
     }
 
     /** Failed writes remain in the persisted session queue for retry. */
     public static boolean flush(MinecraftServer server, TableSession game) throws IOException {
+        if (!VariantDefinitions.keepsRecords(game.variant())) return false;
         boolean saveReplays = WorldSettings.of(server).policy().replaysEnabled();
         return StatisticsServer.flush(server, game, saveReplays ? state(server).store() : null);
     }
@@ -109,7 +112,7 @@ public final class ReplayServer {
 
     private static java.util.List<String> variantSuggestions() {
         return java.util.stream.Stream.concat(java.util.stream.Stream.of("all"),
-            MahjongVariant.values().stream().map(MahjongVariant::key)).toList();
+            MahjongVariant.values().stream().filter(VariantDefinitions::keepsRecords).map(MahjongVariant::key)).toList();
     }
 
     /** Replays stay closed while the player is seated in a match in progress, including a paused one. */
@@ -144,7 +147,9 @@ public final class ReplayServer {
             return 0;
         }
         if (search.length() > 80 || variantFilter.length() > 64
-            || !variantFilter.isEmpty() && MahjongVariant.values().stream().noneMatch(v -> v.key().equals(variantFilter))) {
+            || !variantFilter.isEmpty() && MahjongVariant.values().stream()
+                .filter(VariantDefinitions::keepsRecords)
+                .noneMatch(v -> v.key().equals(variantFilter))) {
             player.sendSystemMessage(Component.translatable("message.mchjong.replay_unavailable"));
             return 0;
         }

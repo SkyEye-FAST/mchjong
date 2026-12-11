@@ -30,6 +30,8 @@ import top.skyeyefast.mchjong.world.MahjongContent;
 import top.skyeyefast.mchjong.world.MahjongTableBlock;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 import top.skyeyefast.mchjong.world.MahjongTableItem;
+import top.skyeyefast.mchjong.world.MatchMonitorBlock;
+import top.skyeyefast.mchjong.world.MatchMonitorBlockEntity;
 import top.skyeyefast.mchjong.world.TableGeometry;
 import top.skyeyefast.mchjong.world.TableSpaceBlock;
 
@@ -54,6 +56,7 @@ final class EquipmentLifecycleSmoke {
             rules.set(GameRules.TNT_EXPLOSION_DROP_DECAY, false, player.level().getServer());
             for (var block : List.of(MahjongContent.TABLE, MahjongContent.AUTO_TABLE))
                 for (int destruction = 0; destruction < 3; destruction++) verifyTable(player, block, destruction);
+            verifyMonitorBelowTable(player);
         } finally {
             player.stopRiding();
             player.closeContainer();
@@ -115,6 +118,7 @@ final class EquipmentLifecycleSmoke {
         }
         var table = (MahjongTableBlockEntity) level.getBlockEntity(CENTER);
         check(table.wood() == FurnitureWood.BAMBOO, "Placed table lost its component wood");
+        check(table.hasElectronicScorer() == table.automatic(), "New table started with unexpected electronic scorer state");
         level.setBlock(TableGeometry.stool(CENTER, 0), MahjongContent.STOOL.defaultBlockState(), 3);
         var stool = TableGeometry.stool(CENTER, 0);
         level.getBlockState(stool).useWithoutItem(level, player,
@@ -139,29 +143,32 @@ final class EquipmentLifecycleSmoke {
         mixedMaterial.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(contents));
         for (var invalid : List.of(shortSet, mixedColor, mixedMaterial)) {
             var before = invalid.copy();
-            TableStorageSmoke.put(player, table, 0, invalid);
-            check(ItemStack.matches(before, table.equipment().boxes().getItem(0)) && table.equipment().deck() == null,
+            int slot0 = top.skyeyefast.mchjong.item.MahjongTableMenu.boxSlot(table.automatic(), 0);
+            TableStorageSmoke.put(player, table, slot0, invalid);
+            check(ItemStack.matches(before, table.equipment().boxes().getItem(0)) && table.equipment().activeBox() < 0,
                 "An incomplete case was altered or treated as a playable set");
-            TableStorageSmoke.take(player, table, 0);
+            TableStorageSmoke.take(player, table, slot0);
             check(countInventory(player, before) == 1, "The incomplete case could not be recovered intact");
         }
+        int slot0 = top.skyeyefast.mchjong.item.MahjongTableMenu.boxSlot(table.automatic(), 0);
+        int slot1 = top.skyeyefast.mchjong.item.MahjongTableMenu.boxSlot(table.automatic(), 1);
         var redOnly = MahjongSupplies.stockedBox(RedFives.THREE);
-        TableStorageSmoke.put(player, table, 0, redOnly);
+        TableStorageSmoke.put(player, table, slot0, redOnly);
         check(!table.equipment().canSupplyReds(false, RedFives.NONE), "Three-red stock incorrectly supplies no-red play");
         check(table.participantSession(player).rules().redFives() == RedFives.THREE,
             "Three-red stock left the room on an unavailable no-red setting");
-        TableStorageSmoke.take(player, table, 0);
+        TableStorageSmoke.take(player, table, slot0);
         var first = MahjongSupplies.completeBox(TileMaterial.BONE, DyeColor.BLUE);
         var firstExpected = first.copy();
-        TableStorageSmoke.put(player, table, 0, first);
+        TableStorageSmoke.put(player, table, slot0, first);
         check(table.participantSession(player).rules().redFives() == RedFives.NONE,
             "Replacing three-red stock with no-red stock did not update the room");
         check(first.isEmpty(), "Storage transfer did not move exactly one box");
         var installed = complete.copy();
-        TableStorageSmoke.put(player, table, 1, installed);
-        TableStorageSmoke.take(player, table, 0);
-        TableStorageSmoke.take(player, table, 1);
-        TableStorageSmoke.put(player, table, 0, findInventory(player, complete));
+        TableStorageSmoke.put(player, table, slot1, installed);
+        TableStorageSmoke.take(player, table, slot0);
+        TableStorageSmoke.take(player, table, slot1);
+        TableStorageSmoke.put(player, table, slot0, findInventory(player, complete));
         check(installed.isEmpty() && countInventory(player, firstExpected) == 1, "Moving the cases lost or duplicated their contents");
         check(!table.participantSession(player).equipped(), "Table started without a cloth");
         check(table.roomView(player).equipmentProblems().contains(top.skyeyefast.mchjong.engine.PreparationProblem.CLOTH),
@@ -223,12 +230,25 @@ final class EquipmentLifecycleSmoke {
         table.removeEquipment(player, Direction.UP);
         check(countInventory(player, redExpected) == 1 && !table.equipment().hasCloth(), "Cloth was not removable after exit");
         player.setShiftKeyDown(false);
-        TableStorageSmoke.take(player, table, 0);
+        TableStorageSmoke.take(player, table, slot0);
         check(countInventory(player, complete) == 1 && table.equipment().boxes().isEmpty(), "Box was not removable after exit");
-        TableStorageSmoke.put(player, table, 0, findInventory(player, complete));
-        TableStorageSmoke.put(player, table, 1, findInventory(player, firstExpected));
+        TableStorageSmoke.put(player, table, slot0, findInventory(player, complete));
+        TableStorageSmoke.put(player, table, slot1, findInventory(player, firstExpected));
         table.useEquipment(player, findInventory(player, redExpected));
-        if (!table.automatic()) PointStickMenuSmoke.put(player, table, 0, findInventory(player, expectedSticks).split(3));
+        var expectedScorer = new ItemStack(MahjongContent.ELECTRONIC_SCORER);
+        var expectedMagazine = new ItemStack(MahjongContent.BOX_MAGAZINE);
+        if (!table.automatic()) {
+            TableStorageSmoke.put(player, table, top.skyeyefast.mchjong.item.MahjongTableMenu.SCORER_SLOT, expectedScorer.copy());
+            check(table.hasElectronicScorer(), "Ordinary table did not activate its installed electronic scorer");
+            PointStickMenuSmoke.put(player, table, 0, findInventory(player, expectedSticks).split(3));
+        } else {
+            var menu = TableStorageSmoke.open(player, table);
+            var scorerSlot = menu.getSlot(top.skyeyefast.mchjong.item.MahjongTableMenu.SCORER_SLOT);
+            check(!scorerSlot.isActive() && !scorerSlot.mayPlace(expectedScorer),
+                "Automatic table exposed or accepted an electronic scorer slot");
+            player.closeContainer();
+            TableStorageSmoke.put(player, table, top.skyeyefast.mchjong.item.MahjongTableMenu.MAGAZINE_SLOT, expectedMagazine.copy());
+        }
 
         var saved = table.saveWithoutMetadata(level.registryAccess());
         var loaded = new MahjongTableBlockEntity(CENTER, block.defaultBlockState());
@@ -247,7 +267,12 @@ final class EquipmentLifecycleSmoke {
             check(!level.getBlockState(CENTER.offset(x, 0, z)).is(MahjongContent.SPACE), "Orphaned table-space block after destruction");
         var drops = level.getEntitiesOfClass(ItemEntity.class, AREA);
         var expectedDrops = new ArrayList<>(List.of(expectedFurniture, complete, firstExpected, redExpected));
-        if (!loaded.automatic()) expectedDrops.add(expectedSticks);
+        if (!loaded.automatic()) {
+            expectedDrops.add(expectedScorer);
+            expectedDrops.add(expectedSticks);
+        } else {
+            expectedDrops.add(expectedMagazine);
+        }
         for (var expected : expectedDrops) {
             int count = drops.stream().map(ItemEntity::getItem).filter(stack -> ItemStack.isSameItemSameComponents(stack, expected))
                 .mapToInt(ItemStack::getCount).sum();
@@ -255,6 +280,48 @@ final class EquipmentLifecycleSmoke {
         }
         for (var drop : drops) drop.discard();
         level.removeBlock(TableGeometry.stool(CENTER, 0), false);
+    }
+
+    private static void verifyMonitorBelowTable(ServerPlayer player) {
+        var level = player.level();
+        var inventory = player.getInventory();
+        inventory.clearContent();
+        inventory.setSelectedSlot(0);
+        player.teleportTo(level, CENTER.getX() + .5, 64, 3.5, java.util.Set.of(), 180, 30, false);
+        for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++)
+            level.setBlock(CENTER.offset(x, -1, z), Blocks.SMOOTH_STONE.defaultBlockState(), 3);
+        var furniture = new ItemStack(MahjongContent.AUTO_TABLE);
+        inventory.setItem(0, furniture);
+        var hit = new BlockHitResult(Vec3.atBottomCenterOf(CENTER), Direction.UP, CENTER.below(), false);
+        check(((MahjongTableItem) furniture.getItem()).place(new BlockPlaceContext(player, InteractionHand.MAIN_HAND, furniture, hit)).consumesAction(),
+            "Monitor smoke table placement failed");
+        var monitorPos = CENTER.below();
+        level.setBlock(monitorPos, MahjongContent.MATCH_MONITOR.defaultBlockState(), 3);
+        var monitor = (MatchMonitorBlockEntity) level.getBlockEntity(monitorPos);
+        var table = (MahjongTableBlockEntity) level.getBlockEntity(CENTER);
+        var stool = TableGeometry.stool(CENTER, 0);
+        level.setBlock(stool, MahjongContent.STOOL.defaultBlockState(), 3);
+        level.getBlockState(stool).useWithoutItem(level, player, new BlockHitResult(Vec3.atCenterOf(stool), Direction.UP, stool, false));
+        table.useEquipment(player, new ItemStack(MahjongContent.CLOTH_ITEM));
+        TableStorageSmoke.put(player, table, top.skyeyefast.mchjong.item.MahjongTableMenu.boxSlot(true, 0),
+            MahjongSupplies.completeBox(TileMaterial.BONE, DyeColor.BLUE));
+        MatchMonitorBlockEntity.serverTick(level, monitorPos, level.getBlockState(monitorPos), monitor);
+        check(!level.getBlockState(monitorPos).getValue(MatchMonitorBlock.POWERED),
+            "Match monitor below lobby table emitted redstone power");
+        var game = table.participantSession(player);
+        SeatingFixtures.startPositioned(game, player.getUUID());
+        MatchMonitorBlockEntity.serverTick(level, monitorPos, level.getBlockState(monitorPos), monitor);
+        check(level.getBlockState(monitorPos).getValue(MatchMonitorBlock.POWERED)
+                && level.getBlockState(monitorPos).getSignal(level, monitorPos, Direction.NORTH) == 15,
+            "Match monitor below active table did not power redstone");
+        level.destroyBlock(CENTER, true);
+        MatchMonitorBlockEntity.serverTick(level, monitorPos, level.getBlockState(monitorPos), monitor);
+        check(!level.getBlockState(monitorPos).getValue(MatchMonitorBlock.POWERED)
+                && level.getBlockState(monitorPos).getSignal(level, monitorPos, Direction.NORTH) == 0,
+            "Match monitor kept redstone power after breaking the table");
+        level.setBlock(monitorPos, Blocks.SMOOTH_STONE.defaultBlockState(), 3);
+        level.removeBlock(stool, false);
+        for (var drop : level.getEntitiesOfClass(ItemEntity.class, AREA)) drop.discard();
     }
 
     private static int countInventory(ServerPlayer player, ItemStack expected) {

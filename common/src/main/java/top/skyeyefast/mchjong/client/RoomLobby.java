@@ -489,17 +489,20 @@ public final class RoomLobby {
         var options = new ArrayList<Option>();
         if (client.level == null || !(client.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table)) return options;
         var state = table.clientState();
-        options.addAll(ClientVariantDefinitions.get(room.variant()).rulesOptions(parent, table, room));
+        var definition = ClientVariantDefinitions.get(room.variant());
+        options.addAll(definition.rulesOptions(parent, table, room));
         if (!room.lobby()) options.add(new Option(Component.translatable("room.mchjong.participants"), Component.literal("›"), null, true, null,
             () -> client.setScreen(new TableParticipantsScreen(parent, pos))));
-        var time = state.snapshot().timeControl();
-        options.add(new Option(Component.translatable("ui.mchjong.clock_settings"), Component.translatable("lobby.mchjong.clock_summary", time.moveSeconds(), time.reserveSeconds()), null, host(room) && room.lobby(), null,
-            () -> client.setScreen(new TableClockScreen(parent, pos, time))));
-        if (room.manual()) {
-            boolean enabled = room.manualTimeout();
-            options.add(new Option(Component.translatable("settings.mchjong.manual_timeout"), Component.empty(), enabled, host(room) && room.lobby(),
-                Component.translatable("settings.mchjong.manual_timeout.description"),
-                () -> TableExitControls.send(pos, room, TableSessionControlPayload.Operation.MANUAL_TIMEOUT, room.decision(), !enabled)));
+        if (definition.supportsClock()) {
+            var time = state.snapshot().timeControl();
+            options.add(new Option(Component.translatable("ui.mchjong.clock_settings"), Component.translatable("lobby.mchjong.clock_summary", time.moveSeconds(), time.reserveSeconds()), null, host(room) && room.lobby(), null,
+                () -> client.setScreen(new TableClockScreen(parent, pos, time))));
+            if (room.manual()) {
+                boolean enabled = room.manualTimeout();
+                options.add(new Option(Component.translatable("settings.mchjong.manual_timeout"), Component.empty(), enabled, host(room) && room.lobby(),
+                    Component.translatable("settings.mchjong.manual_timeout.description"),
+                    () -> TableExitControls.send(pos, room, TableSessionControlPayload.Operation.MANUAL_TIMEOUT, room.decision(), !enabled)));
+            }
         }
         if (room.supportsConvenienceHints()) options.add(new Option(Component.translatable("settings.mchjong.convenience_hints"), Component.empty(), room.convenienceHints(), host(room) && room.lobby() && room.allowConvenienceHints(), null,
             () -> TableExitControls.send(pos, room, TableSessionControlPayload.Operation.CONVENIENCE_HINTS, room.decision(), !room.convenienceHints())));

@@ -1,13 +1,14 @@
 package top.skyeyefast.mchjong.network;
 
 import java.util.Objects;
-import java.util.UUID;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.SichuanCodec;
 import top.skyeyefast.mchjong.engine.SichuanRoomSettings;
 import top.skyeyefast.mchjong.engine.SichuanRules;
 import top.skyeyefast.mchjong.engine.SichuanSession;
+import top.skyeyefast.mchjong.engine.SichuanView;
 import top.skyeyefast.mchjong.engine.TableSession;
 
 public final class SichuanTablePayloads implements TablePayloadVariants.Variant {
@@ -20,6 +21,19 @@ public final class SichuanTablePayloads implements TablePayloadVariants.Variant 
         @Override public MahjongVariant variant() { return MahjongVariant.SICHUAN; }
     }
 
+    public static Component roundCaption(SichuanView view) {
+        return roundCaption(view.handNumber(), view.rules().matchHands());
+    }
+
+    public static Component roundCaption(int handNumber, int matchHands) {
+        return Component.translatable("sichuan.mchjong.indicator_round", handNumber, matchHands);
+    }
+
+    @Override public Component roundCaption(TableSession current) {
+        var view = ((SichuanSession) current).view(null);
+        return view == null ? null : roundCaption(view.game());
+    }
+
     public record Rules(SichuanRules baseRules) implements TableRulesPayload.Proposal {
         public Rules { Objects.requireNonNull(baseRules); }
 
@@ -27,9 +41,9 @@ public final class SichuanTablePayloads implements TablePayloadVariants.Variant 
         @Override public SichuanRules resolve() { return baseRules; }
     }
 
-    @Override public View project(TableSession current, UUID viewer) {
+    @Override public View project(TableSession current, TablePayloadVariants.Projection projection) {
         var session = (SichuanSession) current;
-        var view = session.view(viewer);
+        var view = session.view(projection.viewer());
         return new View(view == null ? "" : SichuanCodec.encodeSessionView(view), session.roomSettings());
     }
 
