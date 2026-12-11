@@ -202,6 +202,7 @@ public final class PointStickMenu extends AbstractContainerMenu {
         if (slot >= 0 && !slots.get(slot).isActive()) return;
         if (locked() && (slot >= 0 && !isTableSlot(slot) || type == ClickType.SWAP || type == ClickType.CLONE
             || type == ClickType.QUICK_MOVE || type == ClickType.THROW || slot < 0 && type == ClickType.PICKUP
+            || type == ClickType.QUICK_CRAFT && getQuickcraftType(button) == QUICKCRAFT_TYPE_CLONE
             || hasCentre() && type == ClickType.PICKUP_ALL
             || !getCarried().isEmpty() && !internalCursor)) return;
         if (isTableSlot(slot) && type == ClickType.PICKUP && internalCursor
