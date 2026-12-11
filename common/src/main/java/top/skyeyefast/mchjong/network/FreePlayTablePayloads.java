@@ -19,8 +19,6 @@ import top.skyeyefast.mchjong.engine.ZungJungDefinition;
 import top.skyeyefast.mchjong.text.RoundCaptions;
 
 public final class FreePlayTablePayloads implements TablePayloadVariants.Variant {
-    public static final int PROFILE_LIMIT = 128;
-
     FreePlayTablePayloads() {}
 
     /** How the table markers are named for the variant whose equipment a free play table uses. */
@@ -74,7 +72,7 @@ public final class FreePlayTablePayloads implements TablePayloadVariants.Variant
         public View {
             Objects.requireNonNull(view);
             Objects.requireNonNull(rules);
-            if (rules.profile().length() > PROFILE_LIMIT)
+            if (rules.profile().length() > FreePlayProfile.ID_LIMIT)
                 throw new IllegalArgumentException("Free play profile id exceeds limit");
         }
 
@@ -84,7 +82,7 @@ public final class FreePlayTablePayloads implements TablePayloadVariants.Variant
     public record Rules(String profile) implements TableRulesPayload.Proposal {
         public Rules {
             Objects.requireNonNull(profile);
-            if (profile.isBlank() || profile.length() > PROFILE_LIMIT)
+            if (profile.isBlank() || profile.length() > FreePlayProfile.ID_LIMIT)
                 throw new IllegalArgumentException("Invalid free play profile id");
         }
 
@@ -99,20 +97,20 @@ public final class FreePlayTablePayloads implements TablePayloadVariants.Variant
     }
 
     @Override public View readView(RegistryFriendlyByteBuf buffer) {
-        return new View(buffer.readUtf(TableNetworking.VIEW_LIMIT), new FreePlayRules(buffer.readUtf(PROFILE_LIMIT)));
+        return new View(buffer.readUtf(TableNetworking.VIEW_LIMIT), new FreePlayRules(buffer.readUtf(FreePlayProfile.ID_LIMIT)));
     }
 
     @Override public void writeView(RegistryFriendlyByteBuf buffer, TableViewPayload.Body body) {
         var view = (View) body;
         buffer.writeUtf(view.view(), TableNetworking.VIEW_LIMIT);
-        buffer.writeUtf(view.rules().profile(), PROFILE_LIMIT);
+        buffer.writeUtf(view.rules().profile(), FreePlayProfile.ID_LIMIT);
     }
 
     @Override public Rules readRules(RegistryFriendlyByteBuf buffer) {
-        return new Rules(buffer.readUtf(PROFILE_LIMIT));
+        return new Rules(buffer.readUtf(FreePlayProfile.ID_LIMIT));
     }
 
     @Override public void writeRules(RegistryFriendlyByteBuf buffer, TableRulesPayload.Proposal proposal) {
-        buffer.writeUtf(((Rules) proposal).profile(), PROFILE_LIMIT);
+        buffer.writeUtf(((Rules) proposal).profile(), FreePlayProfile.ID_LIMIT);
     }
 }

@@ -10,6 +10,7 @@ import java.util.UUID;
 public record FreePlayProfile(String id, MahjongVariant variant, int seats, List<TileSet> tileSets,
                               int dice, int handSize, PaymentMedium medium, int startingBalance,
                               boolean closedKanEndsDown) {
+    public static final int ID_LIMIT = 128;
     static final UUID TEMPLATE_TABLE = new UUID(0L, 0L);
 
     /** One complete tile set accepted by a profile together with its matching calculator rules. */
@@ -31,7 +32,7 @@ public record FreePlayProfile(String id, MahjongVariant variant, int seats, List
         Objects.requireNonNull(variant);
         Objects.requireNonNull(medium);
         tileSets = List.copyOf(Objects.requireNonNull(tileSets));
-        if (!id.matches("[a-z0-9_]+/[a-z0-9_]+") || !id.startsWith(variant.key() + "/")
+        if (id.length() > ID_LIMIT || !id.matches("[a-z0-9_]+/[a-z0-9_]+") || !id.startsWith(variant.key() + "/")
             || seats != 3 && seats != 4 || dice != 2 && dice != 3
             || handSize != 13 && handSize != 16 || startingBalance < 0
             || tileSets.isEmpty())
@@ -61,7 +62,7 @@ public record FreePlayProfile(String id, MahjongVariant variant, int seats, List
     }
 
     static IllegalArgumentException missingProfile(String id) {
-        if (id == null || !id.matches("[a-z0-9_]+/[a-z0-9_]+"))
+        if (id == null || id.length() > ID_LIMIT || !id.matches("[a-z0-9_]+/[a-z0-9_]+"))
             return new IllegalArgumentException("Invalid free play profile: " + id);
         return new UnknownProfile(id);
     }

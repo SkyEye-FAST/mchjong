@@ -82,9 +82,14 @@ final class FreePlayCalculator {
         int winningSource = winning == null ? -1 : seat.hand().getLast().sourceSeat();
         var concealed = winning == null ? List.copyOf(hand) : List.copyOf(hand.subList(0, hand.size() - 1));
 
-        var flowers = new ArrayList<Integer>(seat.flowers().size());
+        boolean nuki = variant == MahjongVariant.RIICHI && profile.seats() == 3;
+        var flowers = new ArrayList<Integer>();
+        var norths = new ArrayList<Integer>();
         if (variant == MahjongVariant.SICHUAN && !seat.flowers().isEmpty()) return null;
-        for (var flower : seat.flowers()) flowers.add(flower.tile());
+        for (var flower : seat.flowers()) {
+            if (nuki) norths.add(flower.tile());
+            else flowers.add(flower.tile());
+        }
 
         var dora = new ArrayList<Integer>();
         if (variant == MahjongVariant.RIICHI) {
@@ -97,6 +102,7 @@ final class FreePlayCalculator {
         for (var meld : melds) owned.addAll(meld.tiles());
         owned.addAll(dora);
         owned.addAll(flowers);
+        owned.addAll(norths);
         var visible = new HashSet<Integer>();
         for (int tile : view.wall()) if (tile >= 0 && !Tile.isFlower(tile)) visible.add(tile);
         for (int s = 0; s < seatCount; s++) {
@@ -106,6 +112,9 @@ final class FreePlayCalculator {
                 for (var tile : meld.tiles()) {
                     if (tile.tile() >= 0 && !Tile.isFlower(tile.tile())) visible.add(tile.tile());
                 }
+            }
+            for (var bonus : other.flowers()) {
+                if (!Tile.isFlower(bonus.tile())) visible.add(bonus.tile());
             }
             if (s != viewer && other.revealed()) {
                 for (var tile : other.hand()) {
@@ -130,10 +139,12 @@ final class FreePlayCalculator {
             situation.put("riichi", "none");
             situation.put("honba", Integer.toString(view.markers().repeatCount()));
             situation.put("deposits", Integer.toString(view.centreSticks()));
+        } else if (variant == MahjongVariant.TAIWAN) {
+            situation.put("continuation", Integer.toString(view.markers().repeatCount()));
         }
 
         try {
-            return new CalculatorInput(variant, rules, concealed, melds, winning, dora, List.of(), flowers, List.of(),
+            return new CalculatorInput(variant, rules, concealed, melds, winning, dora, List.of(), flowers, norths,
                 situation, seen);
         } catch (IllegalArgumentException invalid) {
             return null;

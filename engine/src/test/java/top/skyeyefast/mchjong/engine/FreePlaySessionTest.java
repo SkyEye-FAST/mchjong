@@ -529,4 +529,51 @@ class FreePlaySessionTest {
         assertFalse(act(session, 1, new FreePlayAction(ANSWER, proposalId, 1)));
         assertEquals(1, session.view(player(0)).table().builtSides());
     }
+
+    @Test void northExposureAcceptedOnlyForThreePlayerRiichiProfile() {
+        var sanma = startedSession("riichi/mahjong_soul_3", true, 909L);
+        assertTrue(act(sanma, 0, new FreePlayAction(SHUFFLE)));
+        for (int side = 0; side < 3; side++) assertTrue(act(sanma, side, new FreePlayAction(BUILD_WALL, side)));
+        assertTrue(act(sanma, 0, new FreePlayAction(PICK_UP_DICE)));
+        assertTrue(act(sanma, 0, new FreePlayAction(ROLL_DICE)));
+        assertTrue(act(sanma, 0, new FreePlayAction(OPEN_WALL, 0, 2)));
+        assertTrue(act(sanma, 0, new FreePlayAction(DEAL)));
+
+        int northIndex = -1, otherIndex = -1;
+        while (northIndex < 0 || otherIndex < 0) {
+            for (var tile : sanma.view(player(0)).table().seats().get(0).hand()) {
+                if (Tile.kind(tile.tile()) == Tile.NORTH) northIndex = tile.index();
+                else otherIndex = tile.index();
+            }
+            if (northIndex < 0 || otherIndex < 0) assertTrue(act(sanma, 0, new FreePlayAction(DRAW)));
+        }
+        assertFalse(act(sanma, 0, new FreePlayAction(FLOWER, otherIndex)));
+        assertTrue(act(sanma, 0, new FreePlayAction(FLOWER, northIndex)));
+        var sanmaView = sanma.view(player(0));
+        var exposed = sanmaView.table().seats().get(0).flowers();
+        assertEquals(1, exposed.size());
+        assertEquals(Tile.NORTH, Tile.kind(exposed.get(0).tile()));
+        assertEquals(sanmaView, FreePlayCodec.decodeSessionView(FreePlayCodec.encodeSessionView(sanmaView)));
+        var restored = (FreePlaySession) TableSessionCodec.restore(TableSessionCodec.save(sanma));
+        assertEquals(sanma.save().table(), restored.save().table());
+        assertEveryTileInExactlyOneLocation(sanma);
+
+        var fourPlayer = startedSession("riichi/mahjong_soul_4", true, 910L);
+        assertTrue(act(fourPlayer, 0, new FreePlayAction(SHUFFLE)));
+        for (int side = 0; side < 4; side++) assertTrue(act(fourPlayer, side, new FreePlayAction(BUILD_WALL, side)));
+        assertTrue(act(fourPlayer, 0, new FreePlayAction(PICK_UP_DICE)));
+        assertTrue(act(fourPlayer, 0, new FreePlayAction(ROLL_DICE)));
+        assertTrue(act(fourPlayer, 0, new FreePlayAction(OPEN_WALL, 0, 2)));
+        assertTrue(act(fourPlayer, 0, new FreePlayAction(DEAL)));
+
+        int fourPlayerNorth = -1;
+        while (fourPlayerNorth < 0) {
+            for (var tile : fourPlayer.view(player(0)).table().seats().get(0).hand()) {
+                if (Tile.kind(tile.tile()) == Tile.NORTH) { fourPlayerNorth = tile.index(); break; }
+            }
+            if (fourPlayerNorth < 0) assertTrue(act(fourPlayer, 0, new FreePlayAction(DRAW)));
+        }
+        assertFalse(act(fourPlayer, 0, new FreePlayAction(FLOWER, fourPlayerNorth)));
+        assertTrue(fourPlayer.view(player(0)).table().seats().get(0).flowers().isEmpty());
+    }
 }

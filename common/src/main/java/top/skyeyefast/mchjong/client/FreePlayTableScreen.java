@@ -49,6 +49,7 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
     private long lastClickAt;
     private int handDragIndex = -1;
     private int handDragTile = Tile.ABSENT;
+    private long handDragSequence = -1;
     private double handDragStartX, handDragStartY, handDragX, handDragY;
     private boolean handDragMoved;
     private float framePartial;
@@ -168,6 +169,7 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
     private void cancelHandDrag() {
         handDragIndex = -1;
         handDragTile = Tile.ABSENT;
+        handDragSequence = -1;
         handDragMoved = false;
     }
 
@@ -423,8 +425,11 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
             specs.add(spec("action.mchjong.discard", List.of(sel.tile()), true, () -> discardTile(sel.index(), false)));
             specs.add(spec("free_play.mchjong.action.discard_sideways", List.of(sel.tile()), false,
                 () -> discardTile(sel.index(), true)));
-            if (Tile.isFlower(sel.tile())) specs.add(spec("free_play.mchjong.action.flower", List.of(sel.tile()), false,
-                () -> sendActionAndClearSelection(FreePlayAction.Type.FLOWER, sel.index())));
+            boolean nuki = profile.variant() == top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI && profile.seats() == 3;
+            if (nuki ? !Tile.isFlower(sel.tile()) && Tile.kind(sel.tile()) == Tile.NORTH : Tile.isFlower(sel.tile())) {
+                specs.add(spec(nuki ? "action.mchjong.nuki" : "free_play.mchjong.action.flower", List.of(sel.tile()), false,
+                    () -> sendActionAndClearSelection(FreePlayAction.Type.FLOWER, sel.index())));
+            }
             for (int meldIndex = 0; meldIndex < ownSeat.melds().size(); meldIndex++) {
                 var meld = ownSeat.melds().get(meldIndex);
                 if (meld.tiles().size() >= 4) continue;
@@ -517,9 +522,14 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
     }
 
     private void discardTile(int index, boolean sideways) {
+        var view = sessionView();
+        if (view != null) discardTile(index, sideways, view.table().sequence());
+    }
+
+    private void discardTile(int index, boolean sideways, long sequence) {
         selectedIndices.remove(index);
         if (cursorIndex == index) cursorIndex = -1;
-        sendAction(FreePlayAction.Type.DISCARD, index, sideways ? 1 : 0);
+        sendAction(sequence, FreePlayAction.Type.DISCARD, List.of(index, sideways ? 1 : 0));
     }
 
     private void sendActionAndClearSelection(FreePlayAction.Type type, int... arguments) {
@@ -542,12 +552,17 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
 
     private void sendAction(FreePlayAction.Type type, List<Integer> arguments) {
         var view = sessionView();
+        if (view != null) sendAction(view.table().sequence(), type, arguments);
+    }
+
+    private void sendAction(long sequence, FreePlayAction.Type type, List<Integer> arguments) {
+        var view = sessionView();
         var currentTable = table();
         if (pending || view == null || view.paused() || currentTable == null || currentTable.clientRoom() == null
             || currentTable.clientRoom().exitVote() != null || minecraft == null || minecraft.getConnection() == null) return;
         pending = true;
         minecraft.getConnection().send(PayloadPackets.serverbound(
-            new FreePlayActionPayload(pos, view.tableId(), view.incarnation(), view.table().sequence(), type, arguments)));
+            new FreePlayActionPayload(pos, view.tableId(), view.incarnation(), sequence, type, arguments)));
         rebuild();
     }
 
@@ -974,7 +989,7 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
                 int pickedTile = hand.pick(x, y, this::isImmersiveTileSelected);
                 var entry = findHandTileByValue(view, pickedTile);
                 if (entry != null) {
-                    beginHandDrag(entry, x, y);
+                    beginHandDrag(entry, tableView.sequence(), x, y);
                     return true;
                 }
             }
@@ -993,9 +1008,10 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
         return false;
     }
 
-    private void beginHandDrag(FreePlayView.HandTile entry, double x, double y) {
+    private void beginHandDrag(FreePlayView.HandTile entry, long sequence, double x, double y) {
         handDragIndex = entry.index();
         handDragTile = entry.tile();
+        handDragSequence = sequence;
         handDragStartX = handDragX = x;
         handDragStartY = handDragY = y;
         handDragMoved = false;
@@ -1010,7 +1026,7 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
         }
         if (piece.area() == Area.HAND && piece.seat() == tableView.viewerSeat()) {
             var entry = findHandTile(view, piece.index());
-            if (entry != null) beginHandDrag(entry, x, y);
+            if (entry != null) beginHandDrag(entry, tableView.sequence(), x, y);
             return;
         }
         if (piece.area() == Area.WALL) {
@@ -1042,6 +1058,7 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
         if (button == 0 && handDragIndex >= 0) {
             double localX = canvasX(x), localY = canvasY(y);
             int draggedIndex = handDragIndex;
+            long dragSequence = handDragSequence;
             boolean moved = handDragMoved || Math.hypot(localX - handDragStartX, localY - handDragStartY) > 4;
             double startY = handDragStartY;
             cancelHandDrag();
@@ -1055,7 +1072,7 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
             if (view != null && snap != null && snap.profile() != null && currentTable != null
                 && currentTable.clientRoom() != null && currentTable.clientRoom().exitVote() == null) {
                 if (localY <= startY - (immersive() ? 96 : 48)) {
-                    if (!view.paused() && !pending) discardTile(draggedIndex, false);
+                    if (!view.paused() && !pending) discardTile(draggedIndex, false, dragSequence);
                     return true;
                 }
                 if (!handOrder().autoSort()) {

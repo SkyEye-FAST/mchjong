@@ -123,7 +123,9 @@ public record FreePlayView(String profileId, int tileSet, int seatCount, boolean
             }
 
             for (var flower : player.flowers()) {
-                if (flower.index() >= tileCount || !seenIndices.add(flower.index()))
+                if (flower.index() >= tileCount || !seenIndices.add(flower.index())
+                    || resolvedProfile != null && !FreePlayTable.canExposeTile(resolvedProfile, flower.tile())
+                    || resolvedProfile == null && seatCount != 3 && !Tile.isFlower(flower.tile()))
                     throw new IllegalArgumentException("Invalid flower tile");
             }
             seatTileCount += player.flowers().size();
@@ -170,7 +172,7 @@ public record FreePlayView(String profileId, int tileSet, int seatCount, boolean
 
     public record Flower(int index, int tile) {
         public Flower {
-            if (index < 0 || !Tile.isFlower(tile))
+            if (index < 0 || !Tile.isFlower(tile) && Tile.kind(tile) != Tile.NORTH)
                 throw new IllegalArgumentException("Invalid free play flower tile");
         }
     }

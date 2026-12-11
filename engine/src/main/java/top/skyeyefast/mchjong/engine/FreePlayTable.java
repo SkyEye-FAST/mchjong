@@ -186,8 +186,8 @@ final class FreePlayTable {
             }
             for (int flowerIndex : player.flowers()) {
                 markSeen(seen, flowerIndex);
-                if (!Tile.isFlower(state.identities().get(flowerIndex)))
-                    throw new IllegalArgumentException("Non-flower tile in free play flower area");
+                if (!canExposeTile(profile, state.identities().get(flowerIndex)))
+                    throw new IllegalArgumentException("Invalid tile in free play flower area");
             }
         }
         if (!foundLastDiscard) throw new IllegalArgumentException("Last discard is not at the end of any river");
@@ -497,7 +497,7 @@ final class FreePlayTable {
                 if (args.size() != 1) yield false;
                 int tile = args.get(0);
                 int pos = findInHand(actor, tile);
-                if (pos < 0 || !Tile.isFlower(identities[tile])) yield false;
+                if (pos < 0 || !canExposeTile(profile, identities[tile])) yield false;
                 hands.get(actor).remove(pos);
                 flowers.get(actor).add(tile);
                 yield true;
@@ -536,6 +536,12 @@ final class FreePlayTable {
         };
         if (applied) sequence++;
         return applied;
+    }
+
+    static boolean canExposeTile(FreePlayProfile profile, int tile) {
+        return profile.variant() == MahjongVariant.RIICHI && profile.seats() == 3
+            ? !Tile.isFlower(tile) && Tile.kind(tile) == Tile.NORTH
+            : Tile.isFlower(tile);
     }
 
     private boolean allSeatAreasEmpty() {

@@ -532,7 +532,13 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, MahjongTableBlockEntity table) {
         TableHost host = table.serverHost();
-        if (host == null) return;
+        if (host == null) {
+            if (table.unreadableSave == null && table.host != null && !table.host.session().lobby()) {
+                LOGGER.warn("Ending mahjong match at {} because its required table equipment is missing", pos);
+                table.closeRoomMatch();
+            }
+            return;
+        }
         table.observeHandTransition(host.session());
         host.tick();
         table.observeHandTransition(host.session());
