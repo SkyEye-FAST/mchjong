@@ -64,9 +64,13 @@ final class FreePlayCalculator {
 
         Integer winningFlower = null;
         int ordinaryCount = rawHand.size();
-        if (variant == HongKongDefinition.HONG_KONG && ordinaryCount > 0 && Tile.isFlower(rawHand.getLast().tile())) {
-            winningFlower = rawHand.getLast().tile();
-            ordinaryCount--;
+        if (variant == HongKongDefinition.HONG_KONG && ordinaryCount > 0) {
+            var last = rawHand.getLast();
+            if (Tile.isFlower(last.tile())) {
+                if (last.sourceSeat() >= 0 && last.sourceSeat() != viewer) return null;
+                winningFlower = last.tile();
+                ordinaryCount--;
+            }
         }
         var hand = new ArrayList<Integer>(ordinaryCount);
         for (int i = 0; i < ordinaryCount; i++) {
@@ -85,7 +89,7 @@ final class FreePlayCalculator {
         int totalSlots = hand.size() + 3 * melds.size();
         int handSize = profile.handSize();
         int maxMelds = handSize / 3;
-        if (totalSlots == 0 || melds.size() > maxMelds) return null;
+        if (totalSlots == 0 && seat.flowers().isEmpty() || melds.size() > maxMelds) return null;
         if (winningFlower != null ? totalSlots != handSize : totalSlots > handSize + 1) return null;
 
         Integer winning;
@@ -117,10 +121,11 @@ final class FreePlayCalculator {
 
         var dora = new ArrayList<Integer>();
         if (variant == MahjongVariant.RIICHI) {
-            int maxDora = setup.maxDoraIndicators();
+            var wallIndicators = new ArrayList<Integer>();
             for (int tile : view.wall()) {
-                if (tile >= 0 && !Tile.isFlower(tile) && dora.size() < maxDora) dora.add(tile);
+                if (tile >= 0 && !Tile.isFlower(tile)) wallIndicators.add(tile);
             }
+            if (wallIndicators.size() <= setup.maxDoraIndicators()) dora.addAll(wallIndicators);
         }
 
         var owned = new HashSet<Integer>(hand);
@@ -208,6 +213,7 @@ final class FreePlayCalculator {
         var added = new ArrayList<Integer>();
         int baseSourceSeat = -1;
         int baseCalledTile = Tile.ABSENT;
+        int addedSupplierIndex = -1;
         int addedSourceSeat = -1;
         int addedCalledTile = Tile.ABSENT;
         boolean hasFaceDown = false;
@@ -215,11 +221,12 @@ final class FreePlayCalculator {
             if (tile.tile() < 0 || Tile.isFlower(tile.tile()) || !allowedTile(variant, rules, tile.tile())) return null;
             if (!tile.faceUp()) hasFaceDown = true;
             if (tile.added()) {
-                added.add(tile.tile());
                 if (addedSourceSeat < 0 && tile.sourceSeat() >= 0 && tile.sourceSeat() != viewer) {
+                    addedSupplierIndex = added.size();
                     addedSourceSeat = tile.sourceSeat();
                     addedCalledTile = tile.tile();
                 }
+                added.add(tile.tile());
             } else {
                 base.add(tile.tile());
                 if (baseSourceSeat < 0 && tile.sourceSeat() >= 0 && tile.sourceSeat() != viewer) {
@@ -228,9 +235,12 @@ final class FreePlayCalculator {
                 }
             }
         }
-        boolean hasAdded = !added.isEmpty();
         int sourceSeat = baseSourceSeat >= 0 ? baseSourceSeat : addedSourceSeat;
         int calledTile = baseSourceSeat >= 0 ? baseCalledTile : addedCalledTile;
+        if (baseSourceSeat < 0 && addedSupplierIndex >= 0) {
+            base.add(added.remove(addedSupplierIndex));
+        }
+        boolean hasAdded = !added.isEmpty();
         var sorted = new ArrayList<Integer>(raw.size());
         sorted.addAll(base);
         sorted.addAll(added);
@@ -258,7 +268,6 @@ final class FreePlayCalculator {
         var ordered = sorted;
         if (hasAdded) {
             base.sort(Tile.ORDER);
-            added.sort(Tile.ORDER);
             ordered = new ArrayList<>(4);
             ordered.addAll(base);
             ordered.addAll(added);

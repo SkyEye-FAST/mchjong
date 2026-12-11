@@ -145,7 +145,7 @@ final class FreePlayTableScene {
             boolean revealed = player.revealed();
             var melds = new ArrayList<MeldLayout>(player.melds().size());
             for (var meld : player.melds()) {
-                melds.add(MeldLayout.freePlay(meld, seat, seatCount, revealed, dimensions));
+                melds.add(MeldLayout.freePlay(meld, seat, revealed, dimensions));
             }
             var orderedHand = seat == view.viewerSeat() && handOrder != null
                 ? handOrder.ordered(view, tableId, incarnation)
@@ -238,7 +238,7 @@ final class FreePlayTableScene {
             }
             var customMelds = new ArrayList<MeldLayout>(player.melds().size());
             for (var meld : player.melds()) {
-                customMelds.add(MeldLayout.freePlay(meld, seat, seatCount, revealed, dimensions));
+                customMelds.add(MeldLayout.freePlay(meld, seat, revealed, dimensions));
             }
             var river = new ArrayList<TableBoardState.Discard>(player.river().size());
             for (var discard : player.river()) {

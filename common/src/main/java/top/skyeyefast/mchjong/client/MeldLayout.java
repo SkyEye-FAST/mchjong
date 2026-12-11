@@ -61,11 +61,12 @@ public record MeldLayout(List<Part> parts, double width, TileDimensions dimensio
     }
 
     /**
-     * Lays out any free play meld of two to four tiles without validating combinations. A tile with a source seat lies
-     * sideways on the side of that seat; an added tile stacks on the sideways tile or sits beside the group when there
+     * Lays out any free play meld of two to four tiles without validating combinations. The first original tile with a
+     * source seat (or, if none has one, the first added tile with a source seat) joins the base group and lies sideways
+     * on the side of that seat; the remaining added tiles stack on the sideways tile or sit beside the group when there
      * is none; face-down tiles show their backs unless {@code reveal} is true.
      */
-    static MeldLayout freePlay(top.skyeyefast.mchjong.engine.FreePlayView.Meld meld, int owner, int seats,
+    static MeldLayout freePlay(top.skyeyefast.mchjong.engine.FreePlayView.Meld meld, int owner,
                                boolean reveal, TileDimensions dimensions) {
         var base = new ArrayList<top.skyeyefast.mchjong.engine.FreePlayView.MeldTile>();
         var added = new ArrayList<top.skyeyefast.mchjong.engine.FreePlayView.MeldTile>();
@@ -83,12 +84,22 @@ public record MeldLayout(List<Part> parts, double width, TileDimensions dimensio
             var candidate = base.get(i);
             if (candidate.sourceSeat() >= 0 && candidate.sourceSeat() != owner) {
                 calledTile = base.remove(i);
-                int relative = Math.floorMod(calledTile.sourceSeat() - owner, seats);
-                int side = seats == 3 && relative == 2 ? 3 : relative;
-                calledIndex = side == 3 ? 0 : side == 2 ? Math.min(1, base.size()) : base.size();
-                base.add(calledIndex, calledTile);
                 break;
             }
+        }
+        if (calledTile == null) {
+            for (int i = 0; i < added.size(); i++) {
+                var candidate = added.get(i);
+                if (candidate.sourceSeat() >= 0 && candidate.sourceSeat() != owner) {
+                    calledTile = added.remove(i);
+                    break;
+                }
+            }
+        }
+        if (calledTile != null) {
+            int relative = Math.floorMod(calledTile.sourceSeat() - owner, 4);
+            calledIndex = relative == 3 ? 0 : relative == 2 ? Math.min(1, base.size()) : base.size();
+            base.add(calledIndex, calledTile);
         }
         var parts = new ArrayList<Part>(meld.tiles().size());
         double x = 0;
