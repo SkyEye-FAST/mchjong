@@ -68,7 +68,7 @@ final class TableLobbyScreen extends Screen implements TableScreens.Lobby {
 
     @Override public void tick() {
         if (minecraft.player == null || minecraft.level == null
-            || minecraft.player.distanceToSqr(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5) > 36
+            || minecraft.player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > 36
             || !(minecraft.level.getBlockEntity(pos) instanceof MahjongTableBlockEntity)) {
             onClose();
         }

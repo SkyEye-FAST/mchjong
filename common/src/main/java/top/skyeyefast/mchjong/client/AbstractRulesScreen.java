@@ -137,6 +137,7 @@ abstract class AbstractRulesScreen<R> extends Screen implements TableChildScreen
         clearWidgets();
         bindings.clear();
         labels.clear();
+        if (draft == null) return;
         var categoryLabels = categories();
         var rows = buildRows();
         layout = SettingsLayout.of(width, height, categoryLabels.size() * 22, contentHeight(rows.size()));
@@ -191,6 +192,7 @@ abstract class AbstractRulesScreen<R> extends Screen implements TableChildScreen
     }
 
     protected void updateControls() {
+        if (draft == null) return;
         var room = room();
         for (var binding : bindings) {
             var reason = binding.reason().get();
@@ -225,7 +227,8 @@ abstract class AbstractRulesScreen<R> extends Screen implements TableChildScreen
 
     @Override public void tick() {
         var room = room();
-        if (minecraft.level == null || room == null || room.variant() != variant()) {
+        if (minecraft.level == null || room == null || room.variant() != variant()
+            || draft == null || baseline != null && !room.tableId().equals(baseline.tableId())) {
             onClose();
             return;
         }
@@ -237,6 +240,10 @@ abstract class AbstractRulesScreen<R> extends Screen implements TableChildScreen
     }
 
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        if (draft == null) {
+            super.render(graphics, mouseX, mouseY, partialTick);
+            return;
+        }
         updateControls();
         layout.paint(graphics, font, title);
         for (var label : labels) {

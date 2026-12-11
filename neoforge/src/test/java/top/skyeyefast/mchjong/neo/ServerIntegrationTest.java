@@ -273,7 +273,9 @@ class ServerIntegrationTest {
             var freePlayView = new TableViewPayload(request.pos(), freePlayRoom.roomView(null),
                 null, net.minecraft.world.item.DyeColor.GREEN, false, false, false,
                 top.skyeyefast.mchjong.world.WorldSettings.Policy.DEFAULT,
-                top.skyeyefast.mchjong.network.TablePayloadVariants.project(freePlayRoom, null));
+                top.skyeyefast.mchjong.network.TablePayloadVariants.project(freePlayRoom,
+                    new top.skyeyefast.mchjong.network.TablePayloadVariants.Projection(
+                        null, top.skyeyefast.mchjong.engine.SpectatorHandVisibility.HIDDEN, 0, null)));
             TableViewPayload.CODEC.encode(buffer, freePlayView);
             var decodedFreePlayView = TableViewPayload.CODEC.decode(buffer);
             assertEquals(freePlayView, decodedFreePlayView);

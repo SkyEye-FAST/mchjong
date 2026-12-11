@@ -1,7 +1,6 @@
 package top.skyeyefast.mchjong.network;
 
 import java.util.Objects;
-import java.util.UUID;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
@@ -42,9 +41,9 @@ public final class SichuanTablePayloads implements TablePayloadVariants.Variant 
         @Override public SichuanRules resolve() { return baseRules; }
     }
 
-    @Override public View project(TableSession current, UUID viewer) {
+    @Override public View project(TableSession current, TablePayloadVariants.Projection projection) {
         var session = (SichuanSession) current;
-        var view = session.view(viewer);
+        var view = session.view(projection.viewer());
         return new View(view == null ? "" : SichuanCodec.encodeSessionView(view), session.roomSettings());
     }
 

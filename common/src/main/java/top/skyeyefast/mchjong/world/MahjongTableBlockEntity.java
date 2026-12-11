@@ -1248,7 +1248,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
                 roomConfigurationChanged();
             }
         }
-        TableViewSenders.send(this, session, player, false, true);
+        sendView(player, false, true);
     }
 
     public void configureClock(ServerPlayer player, MahjongVariant variant, UUID tableId, UUID incarnation, long decision,
@@ -1258,7 +1258,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             || !authorizedPlayer(player)) return;
         if (session.incarnation().equals(incarnation)
             && decision == session.decision() && session.configureClock(player.getUUID(), control)) roomConfigurationChanged();
-        TableViewSenders.send(this, session, player, false, true);
+        sendView(player, false, true);
     }
 
     private void roomConfigurationChanged() {

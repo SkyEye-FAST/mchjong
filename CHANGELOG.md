@@ -28,6 +28,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed
 
+- `TablePayloadVariants.Variant.project` now receives a `TablePayloadVariants.Projection` with the viewer and table context.
 - Publish `top.skyeyefast:mchjong-engine` to Maven Central under the MChjong version `x.y.z` without a `+<Minecraft version>` suffix.
 - At automatic mahjong tables of every variant, computer players and move clocks now wait for the deal at the start of each hand, as at Riichi mahjong tables.
 - Automatic mahjong tables now raise the walls of every variant out of lift openings in the cloth at the start of each hand, and their base shows the four lift arms.

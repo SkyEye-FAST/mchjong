@@ -3,7 +3,6 @@ package top.skyeyefast.mchjong.network;
 import static top.skyeyefast.mchjong.engine.FreePlayDefinition.FREE_PLAY;
 
 import java.util.Objects;
-import java.util.UUID;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.FreePlayCodec;
@@ -90,9 +89,9 @@ public final class FreePlayTablePayloads implements TablePayloadVariants.Variant
         @Override public FreePlayRules resolve() { return new FreePlayRules(profile); }
     }
 
-    @Override public View project(TableSession current, UUID viewer) {
+    @Override public View project(TableSession current, TablePayloadVariants.Projection projection) {
         var session = (FreePlaySession) current;
-        var view = session.view(viewer);
+        var view = session.view(projection.viewer());
         return new View(view == null ? "" : FreePlayCodec.encodeSessionView(view), session.rules());
     }
 

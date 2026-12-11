@@ -8,8 +8,10 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.client.ClientVariantDefinitions;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
+import top.skyeyefast.mchjong.engine.SpectatorHandVisibility;
 import top.skyeyefast.mchjong.engine.TableSession;
 import top.skyeyefast.mchjong.engine.VariantApi;
+import top.skyeyefast.mchjong.world.BotServiceState;
 
 /** Registers each variant that uses the shared table view and rules packets. */
 public final class TablePayloadVariants {
@@ -55,8 +57,8 @@ public final class TablePayloadVariants {
         return codec;
     }
 
-    public static TableViewPayload.Body project(TableSession session, UUID viewer) {
-        return get(session.variant()).project(session, viewer);
+    public static TableViewPayload.Body project(TableSession session, Projection projection) {
+        return get(session.variant()).project(session, projection);
     }
 
     public static Component roundCaption(TableSession session) {
@@ -68,9 +70,21 @@ public final class TablePayloadVariants {
         if (!payload.ignored()) ClientVariantDefinitions.receive(payload);
     }
 
+    /**
+     * The recipient and table context for {@link Variant#project}. {@code viewer} is the authorized seated player, or
+     * {@code null} for a spectator. {@code botService} is {@code null} for variants without a computer-player service.
+     */
+    @VariantApi
+    public record Projection(UUID viewer, SpectatorHandVisibility spectatorVisibility, int redOptions,
+                             BotServiceState botService) {
+        public Projection {
+            Objects.requireNonNull(spectatorVisibility);
+        }
+    }
+
     @VariantApi
     public interface Variant {
-        TableViewPayload.Body project(TableSession session, UUID viewer);
+        TableViewPayload.Body project(TableSession session, Projection projection);
         TableViewPayload.Body readView(RegistryFriendlyByteBuf buffer);
         void writeView(RegistryFriendlyByteBuf buffer, TableViewPayload.Body body);
 

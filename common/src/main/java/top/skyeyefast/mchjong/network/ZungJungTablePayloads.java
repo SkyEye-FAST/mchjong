@@ -1,7 +1,6 @@
 package top.skyeyefast.mchjong.network;
 
 import java.util.Objects;
-import java.util.UUID;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
@@ -36,9 +35,9 @@ public final class ZungJungTablePayloads implements TablePayloadVariants.Variant
         return view == null ? null : roundCaption(view.game());
     }
 
-    @Override public View project(TableSession current, UUID viewer) {
+    @Override public View project(TableSession current, TablePayloadVariants.Projection projection) {
         var session = (ZungJungSession) current;
-        var view = session.view(viewer);
+        var view = session.view(projection.viewer());
         return new View(view == null ? "" : ZungJungCodec.encodeSessionView(view), session.timeControl());
     }
 

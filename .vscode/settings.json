@@ -14,6 +14,5 @@
   "git.detectWorktrees": true,
   "java.compile.nullAnalysis.mode": "disabled",
   "java.configuration.updateBuildConfiguration": "automatic",
-  "java.import.gradle.java.home": "C:\\Program Files\\Zulu\\zulu-21",
   "java.settings.url": ".vscode/java.prefs"
 }

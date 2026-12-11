@@ -1,10 +1,8 @@
 package top.skyeyefast.mchjong.network;
 
 import java.util.EnumMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.UUID;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.config.YakuSets;
@@ -14,7 +12,6 @@ import top.skyeyefast.mchjong.engine.RiichiRoomSettings;
 import top.skyeyefast.mchjong.engine.RiichiRuleOption;
 import top.skyeyefast.mchjong.engine.RiichiRules;
 import top.skyeyefast.mchjong.engine.RiichiSession;
-import top.skyeyefast.mchjong.engine.SpectatorHandVisibility;
 import top.skyeyefast.mchjong.engine.TableSession;
 import top.skyeyefast.mchjong.engine.YakuSelection;
 import top.skyeyefast.mchjong.text.RoundCaptions;
@@ -24,7 +21,6 @@ import top.skyeyefast.mchjong.world.BotServiceState;
 public final class RiichiTablePayloads implements TablePayloadVariants.Variant {
     private static final int SETTINGS_LIMIT = 262144;
     private static final int BOT_SERVICE_LIMIT = 2048;
-    private static final BotServiceState DEFAULT_BOT_SERVICE = new BotServiceState(null, List.of(), false, false);
 
     public record View(String view, int redOptions, RiichiRoomSettings settings, BotServiceState botService)
         implements TableViewPayload.Body {
@@ -63,15 +59,13 @@ public final class RiichiTablePayloads implements TablePayloadVariants.Variant {
         }
     }
 
-    public static View project(RiichiSession session, UUID viewer, SpectatorHandVisibility spectatorVisibility,
-                               int redOptions, BotServiceState botService) {
-        var snapshot = viewer == null ? session.spectatorView(spectatorVisibility) : session.view(viewer);
-        return new View(snapshot == null ? "" : TableNetworking.JSON.toJson(snapshot), redOptions,
-            session.roomSettings(), botService);
-    }
-
-    @Override public View project(TableSession current, UUID viewer) {
-        return project((RiichiSession) current, viewer, SpectatorHandVisibility.HIDDEN, 0, DEFAULT_BOT_SERVICE);
+    @Override public View project(TableSession current, TablePayloadVariants.Projection projection) {
+        var session = (RiichiSession) current;
+        var snapshot = projection.viewer() == null
+            ? session.spectatorView(projection.spectatorVisibility())
+            : session.view(projection.viewer());
+        return new View(snapshot == null ? "" : TableNetworking.JSON.toJson(snapshot), projection.redOptions(),
+            session.roomSettings(), projection.botService());
     }
 
     @Override public Component roundCaption(TableSession current) {

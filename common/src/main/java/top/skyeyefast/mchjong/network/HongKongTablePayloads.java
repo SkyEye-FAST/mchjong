@@ -3,7 +3,6 @@ package top.skyeyefast.mchjong.network;
 import static top.skyeyefast.mchjong.engine.HongKongDefinition.HONG_KONG;
 
 import java.util.Objects;
-import java.util.UUID;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.HongKongCodec;
@@ -47,9 +46,9 @@ public final class HongKongTablePayloads implements TablePayloadVariants.Variant
         @Override public HongKongRules resolve() { return new HongKongRules(flowers); }
     }
 
-    @Override public View project(TableSession current, UUID viewer) {
+    @Override public View project(TableSession current, TablePayloadVariants.Projection projection) {
         var session = (HongKongSession) current;
-        var view = session.view(viewer);
+        var view = session.view(projection.viewer());
         return new View(view == null ? "" : HongKongCodec.encodeSessionView(view), session.rules(), session.timeControl());
     }
 
