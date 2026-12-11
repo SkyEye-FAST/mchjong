@@ -354,16 +354,19 @@ public final class TableEquipment {
     }
 
     private void returnToDrawer(ItemStack carried, SimpleContainer drawer) {
+        if (denomination(carried) == reserveValue()) {
+            if (drawer.getItem(BUST_SLOT).isEmpty()) drawer.setItem(BUST_SLOT, carried.split(1));
+            return;
+        }
         for (int pass = 0; pass < 2 && !carried.isEmpty(); pass++) {
-            for (int slot = 0; slot < STICK_SLOTS && !carried.isEmpty(); slot++) {
-                if (slot == BUST_SLOT && carried.getOrDefault(top.skyeyefast.mchjong.item.MahjongComponents.POINTS, 0) != reserveValue()) continue;
+            for (int slot = 0; slot < BUST_SLOT && !carried.isEmpty(); slot++) {
                 var target = drawer.getItem(slot);
                 if (pass == 0 && ItemStack.isSameItemSameComponents(target, carried)) {
-                    int count = Math.min(carried.getCount(), (slot == BUST_SLOT ? 1 : target.getMaxStackSize()) - target.getCount());
+                    int count = Math.min(carried.getCount(), target.getMaxStackSize() - target.getCount());
                     if (count > 0) {
                         target.grow(count); carried.shrink(count); drawer.setChanged();
                     }
-                } else if (pass == 1 && target.isEmpty()) drawer.setItem(slot, carried.split(slot == BUST_SLOT ? 1 : carried.getMaxStackSize()));
+                } else if (pass == 1 && target.isEmpty()) drawer.setItem(slot, carried.split(carried.getMaxStackSize()));
             }
         }
     }

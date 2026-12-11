@@ -35,7 +35,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - A mahjong table whose saved match cannot reserve its payment supplies after loading now ends that match instead of crashing the server.
 - A mahjong table whose saved match has lost its cloth or a complete tile set now ends that match, so players can replace the equipment, instead of staying locked.
-- Sticks or scoring cards still held when a player closes a mahjong table's drawers return to the drawer they were taken from instead of joining a matching stack in another player's drawer.
+- Sticks or scoring cards still held when a player closes a mahjong table's drawers return to the drawer they were taken from instead of joining a matching stack in another player's drawer, and a bust stick or debt card returns to its reserve slot instead of counting against the player's points.
 - In immersive view at a three-player Riichi mahjong table, a claimed tile lies sideways toward the player who discarded it as that player is shown, instead of toward the empty side of the table.
 - The Mahjong Workshop Ponder scenes name Create's machines by their current full names in all four languages.
 - The Mahjong Workshop category in EMI and REI shows each step, machine and repeat count of a sequenced assembly, and lists a recipe under every item its ingredient accepts.

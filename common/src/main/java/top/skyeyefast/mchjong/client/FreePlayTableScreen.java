@@ -219,7 +219,7 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
         if (immersive() && viewerSeat >= 0) {
             var player = boardState.seats().get(viewerSeat);
             var ordered = orderedHand(sessionView).stream().map(FreePlayView.HandTile::tile).toList();
-            hand = new TableHand(ordered, Tile.ABSENT, player.meldLayouts(viewerSeat), player.norths(), viewerSeat,
+            hand = new TableHand(ordered, Tile.ABSENT, player.meldLayouts(viewerSeat, viewerSeat, tableView.seatCount()), player.norths(), viewerSeat,
                 TableCanvas.WIDTH, TableHand.LIVE_IMMERSIVE_BOTTOM, TableHand.IMMERSIVE_TILE_WIDTH, true,
                 profile.variant(), FreePlayTableScene.dimensions(profile), tableView.handSize(),
                 ClientVariantDefinitions.get(profile.variant()).usesChinesePublicArea(),

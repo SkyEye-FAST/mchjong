@@ -40,7 +40,7 @@ public final class PointStickMenu extends AbstractContainerMenu {
     public boolean hasCentre() { return table == null ? hasCentre.get() != 0 : table.hasFreePlayCentre(); }
     public int seatCount() { return table == null ? seatCount.get() : table.seatCapacity(); }
     public int drawerRows() {
-        if (!freePlay()) return 4;
+        if (!freePlay() || !locked()) return 4;
         int count = seatCount();
         return count >= 3 && count <= 4 ? count : 4;
     }
@@ -71,6 +71,7 @@ public final class PointStickMenu extends AbstractContainerMenu {
         this.side = side;
         freePlay.set(table != null && table.isFreePlay() ? 1 : 0);
         seatCount.set(table == null ? 4 : table.seatCapacity());
+        locked.set(table != null && !table.equipmentEditable() ? 1 : 0);
         ownerSide.set(side);
         recipientSide.set(clampRecipient(side));
         addDataSlot(withdrawal);
@@ -114,7 +115,7 @@ public final class PointStickMenu extends AbstractContainerMenu {
         }
     }
 
-    private boolean locked() { return table == null ? locked.get() != 0 : !table.equipmentEditable(); }
+    public boolean locked() { return table == null ? locked.get() != 0 : !table.equipmentEditable(); }
 
     private void playerSlot(int index, int x, int y) {
         addSlot(new Slot(inventory, index, x, y) {
@@ -199,13 +200,14 @@ public final class PointStickMenu extends AbstractContainerMenu {
             || !getCarried().isEmpty() && !internalCursor)) return;
         if (isTableSlot(slot) && type == ClickType.PICKUP && internalCursor
             && mergeDelivery(slots.get(slot), button)) return;
-        boolean empty = getCarried().isEmpty();
+        ItemStack beforeCarried = getCarried().copy();
         super.clicked(slot, button, type, player);
         if (getCarried().isEmpty()) {
             internalCursor = false;
             cursorFromCentre = false;
             cursorSourceSide = -1;
-        } else if (empty) {
+        } else if (beforeCarried.isEmpty()
+            || slot >= 0 && type == ClickType.PICKUP && !ItemStack.isSameItemSameComponents(beforeCarried, getCarried())) {
             internalCursor = isTableSlot(slot);
             cursorFromCentre = isCentreSlot(slot);
             cursorSourceSide = slot >= 0 && slot < DRAWER_SLOTS ? slot / TableEquipment.STICK_SLOTS : -1;
@@ -258,7 +260,7 @@ public final class PointStickMenu extends AbstractContainerMenu {
             broadcastChanges();
             return true;
         }
-        if (id < 0 || id >= drawerRows() || table != null && !table.canReceiveSticks(id)) return false;
+        if (id < 0 || id >= drawerRows() || locked() && table != null && !table.canReceiveSticks(id)) return false;
         recipientSide.set(id);
         return true;
     }

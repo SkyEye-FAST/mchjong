@@ -21,10 +21,10 @@ public record TableBoardState(int viewerSeat, int players, int dealer, int round
     }
     public record Seat(long points, List<Integer> hand, int drawn, List<Meld> melds,
                 List<Discard> river, List<Integer> norths, boolean exposed, MahjongVariant variant,
-                List<MeldLayout> customMelds, int handSize) {
+                List<MeldLayout> customMelds, List<MeldLayout> boardMelds, int handSize) {
         public Seat(long points, List<Integer> hand, int drawn, List<Meld> melds,
                     List<Discard> river, List<Integer> norths, boolean exposed, MahjongVariant variant) {
-            this(points, hand, drawn, melds, river, norths, exposed, variant, null, 0);
+            this(points, hand, drawn, melds, river, norths, exposed, variant, null, null, 0);
         }
         MeldLayout layout(Meld meld, int owner) { return MeldLayout.of(meld, owner, variant, exposed); }
         MeldLayout layout(Meld meld, int owner, int viewer, int players) {
@@ -39,6 +39,7 @@ public record TableBoardState(int viewerSeat, int players, int dealer, int round
             return customMelds == null ? melds.stream().map(meld -> layout(meld, owner)).toList() : customMelds;
         }
         List<MeldLayout> meldLayouts(int owner, int viewer, int players) {
+            if (boardMelds != null) return boardMelds;
             return customMelds == null ? melds.stream().map(meld -> layout(meld, owner, viewer, players)).toList() : customMelds;
         }
         public Seat {
@@ -47,6 +48,7 @@ public record TableBoardState(int viewerSeat, int players, int dealer, int round
             river = List.copyOf(river);
             norths = List.copyOf(norths);
             if (customMelds != null) customMelds = List.copyOf(customMelds);
+            if (boardMelds != null) boardMelds = List.copyOf(boardMelds);
         }
     }
     public TableBoardState {

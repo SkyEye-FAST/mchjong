@@ -368,6 +368,10 @@ class ServerIntegrationTest {
         auto.equipment().returnSticks(picked, 0);
         assertEquals(35000, auto.equipment().drawerPoints(0));
         assertEquals(35000, auto.equipment().drawerPoints(1));
+        var bust = auto.equipment().drawer(0).removeItemNoUpdate(top.skyeyefast.mchjong.world.TableEquipment.BUST_SLOT);
+        auto.equipment().returnSticks(bust, 0);
+        assertEquals(35000, auto.equipment().drawerPoints(0));
+        assertFalse(auto.equipment().drawer(0).getItem(top.skyeyefast.mchjong.world.TableEquipment.BUST_SLOT).isEmpty());
         var unusedMatch = new net.minecraft.world.item.ItemStack(MahjongContent.POINT_STICK, 1);
         unusedMatch.set(top.skyeyefast.mchjong.item.MahjongComponents.POINTS, 1000);
         auto.equipment().drawer(3).setItem(0, unusedMatch);

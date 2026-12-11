@@ -112,10 +112,7 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
     }
 
     private int players() {
-        if (menu.freePlay()) {
-            int count = menu.seatCount();
-            return count >= 3 && count <= 4 ? count : 4;
-        }
+        if (menu.freePlay()) return menu.drawerRows();
         return tablePos != null && minecraft.level != null
             && minecraft.level.getBlockEntity(tablePos) instanceof top.skyeyefast.mchjong.world.MahjongTableBlockEntity table
             && table.clientRoom() != null ? table.clientRoom().seats().size() : 4;
