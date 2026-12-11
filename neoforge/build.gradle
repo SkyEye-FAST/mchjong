@@ -3,9 +3,8 @@ plugins {
     id 'net.neoforged.moddev' version "${moddev_version}"
 }
 
-group = rootProject.maven_group
-version = rootProject.mod_version
-base.archivesName = "mchjong-neoforge-${minecraft_version}"
+apply from: rootProject.file('gradle/loader-common.gradle')
+
 repositories {
     maven {
         url = 'https://maven.fabricmc.net/'
@@ -20,12 +19,8 @@ repositories {
     }
     mavenCentral()
 }
-java.toolchain.languageVersion = JavaLanguageVersion.of(java_version.toInteger())
 
 sourceSets.main {
-    java.srcDir '../common/src/main/java'
-    resources.srcDir '../common/src/main/resources'
-    resources.srcDir rootProject.layout.buildDirectory.dir('generated/data')
     resources.srcDir rootProject.layout.buildDirectory.dir('generated/create')
 }
 
@@ -50,6 +45,7 @@ neoForge {
     }
 }
 
+def recipeBrowser = resolveRecipeBrowser()
 dependencies {
     compileOnly "vazkii.patchouli:Patchouli:${patchouli_version}-NEOFORGE"
     if (providers.gradleProperty('withPatchouli').getOrElse('false').toBoolean()) {
@@ -75,68 +71,39 @@ dependencies {
     compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
     compileOnly "dev.emi:emi-neoforge:${emi_version}:api"
     compileOnly "me.shedaniel:RoughlyEnoughItems-api-neoforge:${rei_version}"
-    if (providers.gradleProperty('recipeBrowser').getOrElse('none') == 'jei') {
+    if (recipeBrowser == 'jei') {
         // The published mod already contains the JEI libraries listed in its POM.
         runtimeOnly("mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}") { transitive = false }
         runtimeOnly "net.mezzdev.config:mezz_config-${minecraft_version}-neoforge:${mezz_config_version}"
     }
-    if (providers.gradleProperty('recipeBrowser').getOrElse('none') == 'emi') {
+    if (recipeBrowser == 'emi') {
         runtimeOnly "dev.emi:emi-neoforge:${emi_version}"
     }
-    if (providers.gradleProperty('recipeBrowser').getOrElse('none') == 'rei') {
+    if (recipeBrowser == 'rei') {
         runtimeOnly "me.shedaniel:RoughlyEnoughItems-neoforge:${rei_version}"
     }
     if (providers.gradleProperty('withPonder').getOrElse('false').toBoolean()
         && !providers.gradleProperty('withCreate').getOrElse('false').toBoolean()) {
         runtimeOnly "net.createmod.ponder:ponder-neoforge:${ponder_version}+mc${minecraft_version}"
     }
-    implementation project(path: ':bundle', configuration: 'embeddedEngine')
-    compileOnly "org.jetbrains.kotlin:kotlin-stdlib:${kotlin_version}"
     jarJar project(path: ':bundle', configuration: 'embeddedEngine')
     additionalRuntimeClasspath project(path: ':bundle', configuration: 'embeddedEngine')
-    testImplementation platform("org.junit:junit-bom:${junit_version}")
-    testImplementation 'org.junit.jupiter:junit-jupiter'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     testImplementation "net.neoforged:testframework:${rootProject.neo_version}"
 }
 
-def testTemp = layout.buildDirectory.dir('tmp/test')
 test {
-    useJUnitPlatform()
     maxHeapSize = '2G'
     systemProperty 'mchjong.create', providers.gradleProperty('withCreate').getOrElse('false')
-    doFirst { testTemp.get().asFile.mkdirs() }
-    systemProperty 'java.io.tmpdir', testTemp.get().asFile.absolutePath
 }
 
 if (!providers.gradleProperty('withCreate').getOrElse('false').toBoolean()) {
     sourceSets.test.java.exclude '**/CreateProcessingTest.java'
 }
 
-// Native Minecraft NBT APIs, isolated from the mod's main compilation and packaging.
-sourceSets {
-    ponderData {
-        java.srcDir '../common/src/ponderData/java'
-        compileClasspath += sourceSets.main.compileClasspath
-    }
-}
-sourceSets.ponderData.runtimeClasspath += sourceSets.ponderData.compileClasspath
-tasks.register('generatePonder', JavaExec) {
-    dependsOn tasks.named('ponderDataClasses')
-    classpath = sourceSets.ponderData.runtimeClasspath
-    mainClass = 'top.skyeyefast.mchjong.data.GeneratePonderStructure'
-    def output = layout.buildDirectory.dir('generated/ponder')
-    args output.get().asFile.absolutePath, 'create'
-    inputs.files sourceSets.ponderData.allSource
-    outputs.dir output
-    doFirst { delete output }
-    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(java_version.toInteger()) }
-}
+configurePonderData('create')
 
 processResources {
-    with rootProject.tileFaceResources
-    from tasks.named('generatePonder')
-    dependsOn ':datagen:generateData', ':datagen:generateCreateData', 'generatePonder'
+    dependsOn ':datagen:generateCreateData'
     def properties = [
         version: project.version,
         minecraft_version: rootProject.minecraft_version,
@@ -152,7 +119,3 @@ processResources {
     inputs.properties properties
     filesMatching('META-INF/neoforge.mods.toml') { expand properties }
 }
-jar { from(rootProject.file('LICENSE')) }
-
-def recipeBrowser = providers.gradleProperty('recipeBrowser').getOrElse('none')
-if (!(recipeBrowser in ['none', 'jei', 'emi', 'rei'])) throw new GradleException('recipeBrowser must be none, jei, emi or rei')
