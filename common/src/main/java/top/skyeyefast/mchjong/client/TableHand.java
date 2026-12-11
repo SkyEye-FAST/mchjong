@@ -175,6 +175,32 @@ final class TableHand {
         return Tile.ABSENT;
     }
 
+    int pickMeld(double px, double py) {
+        if (!perspective || melds.isEmpty()) return -1;
+        int x = chinesePublicArea ? rowLeft : rowLeft + rowSpan;
+        double z = -tileWidth * (double) dimensions().ratio() / 2;
+        double ratio = dimensions().ratio();
+        double thickness = tileWidth * (double) dimensions().depth() / dimensions().width();
+        int baseline = baseline();
+        for (int index = 0; index < melds.size(); index++) {
+            var meld = melds.get(index);
+            int width = TileGui.meldWidth(meld, tileWidth);
+            if (!chinesePublicArea) x -= width;
+            double scale = tileWidth / (double) meld.dimensions().width();
+            for (var part : meld.parts()) {
+                double cx = x + part.x() * scale;
+                double cz = z + part.z() * scale;
+                double w = part.sideways() ? tileWidth * ratio : tileWidth;
+                double d = part.sideways() ? tileWidth : tileWidth * ratio;
+                double top = baseline + TableProjection.railY(NEAR_RAIL, cz - d / 2, thickness);
+                double bottom = baseline + TableProjection.railY(NEAR_RAIL, cz + d / 2, 0);
+                if (px >= cx - w / 2 && px < cx + w / 2 && py >= top && py < bottom) return index;
+            }
+            x += chinesePublicArea ? width + PUBLIC_GAP : -PUBLIC_GAP;
+        }
+        return -1;
+    }
+
     void render(GuiGraphics graphics, int selected, int hovered, IntUnaryOperator highlight, TileFacePreset preset) {
         render(graphics, selected, hovered, highlight, Tile.ABSENT, preset, TileMaterial.BONE, null, TileBackPresets.DEFAULT, null, null, 0);
     }

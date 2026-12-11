@@ -58,6 +58,7 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
     private TableBoard board;
     private PickHit hoveredHit;
     private int hoveredImmersiveTile = Tile.ABSENT;
+    private int hoveredImmersiveMeld = -1;
     private final List<ScreenRectangle> informationBounds = new ArrayList<>();
     private final List<AbstractWidget> decisionControls = new ArrayList<>();
     private int actionTop, actionHeight;
@@ -432,14 +433,16 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
                 specs.add(spec(nuki ? "action.mchjong.nuki" : "free_play.mchjong.action.flower", List.of(sel.tile()), false,
                     () -> sendActionAndClearSelection(FreePlayAction.Type.FLOWER, sel.index())));
             }
-            int selectedKind = Tile.kind(sel.tile());
-            for (int meldIndex = 0; meldIndex < ownSeat.melds().size(); meldIndex++) {
-                var meld = ownSeat.melds().get(meldIndex);
-                if (!matchesSelectedMeld(meld, selectedKind)) continue;
-                int targetMeld = meldIndex;
-                var meldIcons = meld.tiles().stream().map(FreePlayView.MeldTile::tile).filter(t -> t >= 0).toList();
-                specs.add(spec("free_play.mchjong.action.add_to_meld", meldIcons, false,
-                    () -> sendActionAndClearSelection(FreePlayAction.Type.ADD_TO_MELD, sel.index(), targetMeld)));
+            if (sel.tile() >= 0 && !Tile.isFlower(sel.tile())) {
+                int selectedKind = Tile.kind(sel.tile());
+                for (int meldIndex = 0; meldIndex < ownSeat.melds().size(); meldIndex++) {
+                    var meld = ownSeat.melds().get(meldIndex);
+                    if (!matchesSelectedMeld(meld, selectedKind)) continue;
+                    int targetMeld = meldIndex;
+                    var meldIcons = meld.tiles().stream().map(FreePlayView.MeldTile::tile).filter(t -> t >= 0).toList();
+                    specs.add(spec("free_play.mchjong.action.add_to_meld", meldIcons, false,
+                        () -> sendActionAndClearSelection(FreePlayAction.Type.ADD_TO_MELD, sel.index(), targetMeld)));
+                }
             }
         } else if (selectedTiles.size() <= 4) {
             var indices = selectedTiles.stream().map(FreePlayView.HandTile::index).toList();
@@ -477,7 +480,7 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
         boolean anyFaceUp = false;
         for (var tile : meld.tiles()) {
             if (!tile.faceUp()) continue;
-            if (tile.tile() < 0 || Tile.kind(tile.tile()) != selectedKind) return false;
+            if (tile.tile() < 0 || Tile.isFlower(tile.tile()) || Tile.kind(tile.tile()) != selectedKind) return false;
             anyFaceUp = true;
         }
         return anyFaceUp;
@@ -777,17 +780,21 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
             if (handDragIndex >= 0 && handDragMoved) {
                 hoveredHit = null;
                 hoveredImmersiveTile = Tile.ABSENT;
+                hoveredImmersiveMeld = -1;
             } else if (transform.contains(mouseX, mouseY)) {
                 if (hand != null && room.exitVote() == null && !overWidget(mx, my)) {
                     hoveredHit = null;
                     hoveredImmersiveTile = hand.pick(mx, my, this::isImmersiveTileSelected);
+                    hoveredImmersiveMeld = hoveredImmersiveTile >= 0 ? -1 : pickOwnMeld(sessionView, mx, my);
                 } else {
                     hoveredImmersiveTile = Tile.ABSENT;
+                    hoveredImmersiveMeld = -1;
                     hoveredHit = pickWorld(mx, my);
                 }
             } else {
                 hoveredHit = null;
                 hoveredImmersiveTile = Tile.ABSENT;
+                hoveredImmersiveMeld = -1;
             }
 
             float s = contentScale();
@@ -830,6 +837,8 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
             if (room.exitVote() == null) {
                 if (hoveredImmersiveTile >= 0) {
                     setTooltipForNextRenderPass(FreePlayTableScene.tileLabel(hoveredImmersiveTile, deck.face()));
+                } else if (hoveredImmersiveMeld >= 0) {
+                    setTooltipForNextRenderPass(Component.translatable("free_play.mchjong.action.add_to_meld"));
                 } else if (hoveredHit != null && hoveredHit.tooltip() != null) {
                     setTooltipForNextRenderPass(hoveredHit.tooltip());
                 }
@@ -1009,6 +1018,12 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
                     beginHandDrag(entry, tableView.sequence(), x, y);
                     return true;
                 }
+                int meldIndex = pickOwnMeld(view, x, y);
+                if (meldIndex >= 0) {
+                    int selectedIndex = selectedIndices.iterator().next();
+                    sendActionAndClearSelection(FreePlayAction.Type.ADD_TO_MELD, selectedIndex, meldIndex);
+                    return true;
+                }
             }
             if (!immersive()) {
                 var hit = pickWorld(x, y);
@@ -1023,6 +1038,16 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
             }
         }
         return false;
+    }
+
+    private int pickOwnMeld(FreePlaySession.View view, double x, double y) {
+        if (hand == null || selectedIndices.size() != 1) return -1;
+        var tableView = view.table();
+        int viewer = tableView.viewerSeat();
+        if (viewer < 0 || tableView.dealWaitTicks() > 0) return -1;
+        int meldIndex = hand.pickMeld(x, y);
+        var melds = tableView.seats().get(viewer).melds();
+        return meldIndex >= 0 && meldIndex < melds.size() && melds.get(meldIndex).tiles().size() < 4 ? meldIndex : -1;
     }
 
     private void beginHandDrag(FreePlayView.HandTile entry, long sequence, double x, double y) {
