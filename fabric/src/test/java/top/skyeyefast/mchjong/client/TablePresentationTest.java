@@ -145,6 +145,29 @@ class TablePresentationTest {
         }
     }
 
+    @Test void immersiveActionLayoutFillsBottomRowFirstAndLeftAlignsRemainderAbove() {
+        var wrapped = TableActionLayout.of(5, 1280, 800, 632, true, 0, TableCanvas.units(65, true));
+        assertEquals(4, wrapped.columns());
+        assertEquals(wrapped.left(), wrapped.x(0));
+        assertEquals(wrapped.top(), wrapped.y(0));
+        for (int i = 1; i < 5; i++) {
+            assertEquals(wrapped.left() + (i - 1) * (wrapped.width() + wrapped.gap()), wrapped.x(i));
+            assertEquals(wrapped.top() + wrapped.height() + wrapped.gap(), wrapped.y(i));
+        }
+        var single = TableActionLayout.of(3, 1280, 800, 632, true, 0);
+        assertEquals(3, single.columns());
+        for (int i = 0; i < 3; i++) {
+            assertEquals(single.left() + i * (single.width() + single.gap()), single.x(i));
+            assertEquals(single.top(), single.y(i));
+        }
+        var seated = TableActionLayout.of(4, 480, 270, 220, false, 0);
+        assertEquals(3, seated.columns());
+        assertEquals(seated.top(), seated.y(0));
+        assertEquals(seated.top(), seated.y(2));
+        assertEquals(seated.left(), seated.x(3));
+        assertEquals(seated.top() + seated.height() + seated.gap(), seated.y(3));
+    }
+
     @Test void immersiveDiscardsLandExactlyAndKeepDistinctUncoloredTrajectories() {
         var start = new TableProjection.Point(600, 680);
         var end = TableProjection.seat(0, -80, 165, new ImmersiveTable(TileDimensions.SMALL).thickness(32));
