@@ -277,19 +277,19 @@ class ServerIntegrationTest {
             TableRulesPayload.CODEC.encode(buffer, freePlayRules);
             assertEquals(freePlayRules, TableRulesPayload.CODEC.decode(buffer));
             var freePlayAction = new top.skyeyefast.mchjong.network.FreePlayActionPayload(request.pos(), request.tableId(),
-                freePlayRoom.incarnation(), top.skyeyefast.mchjong.engine.FreePlayAction.Type.MELD, java.util.List.of(1, 2, 3, 4));
+                freePlayRoom.incarnation(), 7L, top.skyeyefast.mchjong.engine.FreePlayAction.Type.MELD, java.util.List.of(1, 2, 3, 4));
             top.skyeyefast.mchjong.network.FreePlayActionPayload.CODEC.encode(buffer, freePlayAction);
             assertEquals(freePlayAction, top.skyeyefast.mchjong.network.FreePlayActionPayload.CODEC.decode(buffer));
             assertThrows(IllegalArgumentException.class, () -> new top.skyeyefast.mchjong.network.FreePlayActionPayload(
-                request.pos(), request.tableId(), freePlayRoom.incarnation(),
+                request.pos(), request.tableId(), freePlayRoom.incarnation(), 0L,
                 top.skyeyefast.mchjong.engine.FreePlayAction.Type.MELD, java.util.List.of(1, 2, 3, 4, 5)));
             buffer.clear();
             buffer.writeBlockPos(request.pos()); buffer.writeUUID(request.tableId()); buffer.writeUUID(freePlayRoom.incarnation());
-            buffer.writeVarInt(999); buffer.writeVarInt(0);
+            buffer.writeVarLong(0L); buffer.writeVarInt(999); buffer.writeVarInt(0);
             assertThrows(IllegalArgumentException.class, () -> top.skyeyefast.mchjong.network.FreePlayActionPayload.CODEC.decode(buffer));
             buffer.clear();
             buffer.writeBlockPos(request.pos()); buffer.writeUUID(request.tableId()); buffer.writeUUID(freePlayRoom.incarnation());
-            buffer.writeVarInt(top.skyeyefast.mchjong.engine.FreePlayAction.Type.MELD.ordinal());
+            buffer.writeVarLong(0L); buffer.writeVarInt(top.skyeyefast.mchjong.engine.FreePlayAction.Type.MELD.ordinal());
             buffer.writeVarInt(5); for (int i = 0; i < 5; i++) buffer.writeVarInt(i);
             assertThrows(IllegalArgumentException.class, () -> top.skyeyefast.mchjong.network.FreePlayActionPayload.CODEC.decode(buffer));
             buffer.clear();

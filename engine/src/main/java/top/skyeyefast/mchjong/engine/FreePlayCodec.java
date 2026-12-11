@@ -25,6 +25,13 @@ public final class FreePlayCodec {
 
     static FreePlaySession restoreTable(JsonObject state) {
         StrictJson.requireFields(state, FreePlaySession.State.class);
-        return FreePlaySession.restore(JSON.fromJson(state, FreePlaySession.State.class));
+        try {
+            return FreePlaySession.restore(JSON.fromJson(state, FreePlaySession.State.class));
+        } catch (RuntimeException error) {
+            for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+                if (cause instanceof FreePlayProfile.UnknownProfile missing) throw missing;
+            }
+            throw error;
+        }
     }
 }

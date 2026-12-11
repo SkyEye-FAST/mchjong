@@ -7,7 +7,7 @@ import java.util.Objects;
 public record FreePlayTableState(List<Integer> identities, List<Integer> loose, List<WallSlot> wall,
                                  List<Seat> seats, int builtSides, boolean shuffled, List<Integer> dice,
                                  boolean diceHeld, int openSide, int openStack, int lastDiscard,
-                                 FreePlayView.Markers markers) {
+                                 FreePlayView.Markers markers, long sequence) {
     public FreePlayTableState {
         identities = List.copyOf(Objects.requireNonNull(identities));
         loose = List.copyOf(Objects.requireNonNull(loose));
@@ -23,7 +23,7 @@ public record FreePlayTableState(List<Integer> identities, List<Integer> loose, 
             || (openSide == -1) != (openStack == -1)
             || openSide < -1 || openSide >= seatCount || openStack < -1
             || lastDiscard < -1 || lastDiscard >= identities.size()
-            || markers.dealer() >= seatCount)
+            || markers.dealer() >= seatCount || sequence < 0)
             throw new IllegalArgumentException("Invalid free play table state");
     }
 

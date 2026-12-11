@@ -60,6 +60,12 @@ public final class ClientVariantDefinitions {
         return names == null ? all() : all().stream().filter(definition -> names.contains(definition.variant().name())).toList();
     }
 
+    static boolean advertised(MahjongVariant variant) {
+        var listener = Minecraft.getInstance().getConnection();
+        var names = listener == null ? null : SERVER_VARIANTS.get(listener.getConnection());
+        return names == null || names.contains(variant.name());
+    }
+
     static synchronized ClientVariantDefinition get(MahjongVariant variant) {
         freeze();
         return Objects.requireNonNull(BY_VARIANT.get(variant), "Missing client variant definition");

@@ -187,7 +187,8 @@ public final class MatchMonitorBlockEntity extends BlockEntity {
                     yield seat == SeatChoice.ALL ? newWinners != 0 : (newWinners & (1 << seat.seat())) != 0;
                 }
                 case DRAWN_HAND -> !previousSignals.handEnded() && current.handEnded() && current.winners() == 0;
-                case MATCH_END -> !previousSignals.finished() && current.finished();
+                case MATCH_END -> previousSignals.playing() && !current.playing()
+                    || !previousSignals.finished() && current.finished();
                 default -> false;
             };
             if (triggered) pulseTicks = PULSE_TICKS;

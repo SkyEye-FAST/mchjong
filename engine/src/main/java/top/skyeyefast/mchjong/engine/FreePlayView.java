@@ -11,7 +11,7 @@ public record FreePlayView(String profileId, int tileSet, int seatCount, boolean
                            List<Seat> seats, int lastDiscard, List<Integer> dice, boolean diceHeld,
                            int builtSides, boolean shuffled, boolean opened, Markers markers,
                            Proposal proposal, boolean canUndo, List<Long> holdings, int centreSticks,
-                           int dealWaitTicks) {
+                           int dealWaitTicks, long sequence) {
     public FreePlayView {
         Objects.requireNonNull(profileId);
         Objects.requireNonNull(markers);
@@ -36,7 +36,8 @@ public record FreePlayView(String profileId, int tileSet, int seatCount, boolean
             || !holdings.isEmpty() && holdings.size() != seatCount
             || centreSticks < 0
             || resolvedProfile != null && resolvedProfile.medium() != PaymentMedium.POINT_STICKS && centreSticks != 0
-            || dealWaitTicks < 0 || dealWaitTicks > TableSession.DEAL_TICKS || manual && dealWaitTicks != 0)
+            || dealWaitTicks < 0 || dealWaitTicks > TableSession.DEAL_TICKS || manual && dealWaitTicks != 0
+            || sequence < 0)
             throw new IllegalArgumentException("Invalid free play view");
 
         boolean allZeroDice = dice.stream().allMatch(value -> value == 0);
@@ -254,6 +255,6 @@ public record FreePlayView(String profileId, int tileSet, int seatCount, boolean
             viewerSeat, table.looseCount(), table.publicWall(), table.headSlot(), table.tailSlot(),
             seats, table.lastDiscard(), table.dice(), table.diceHeld(),
             table.builtSides(), table.shuffled(), table.opened(), table.markers(),
-            proposal, canUndo, holdings, centreSticks, dealWaitTicks);
+            proposal, canUndo, holdings, centreSticks, dealWaitTicks, table.sequence());
     }
 }

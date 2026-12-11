@@ -43,7 +43,11 @@ class FreePlaySessionTest {
     }
 
     private static boolean act(FreePlaySession session, int seat, FreePlayAction action) {
-        return session.act(player(seat), session.tableId(), session.incarnation(), action);
+        return act(session, seat, session.view(player(seat)).table().sequence(), action);
+    }
+
+    private static boolean act(FreePlaySession session, int seat, long sequence, FreePlayAction action) {
+        return session.act(player(seat), session.tableId(), session.incarnation(), sequence, action);
     }
 
     private static void assertEveryTileInExactlyOneLocation(FreePlaySession session) {
@@ -395,7 +399,7 @@ class FreePlaySessionTest {
         session.updateHoldings(List.of(520L, 480L, 500L, 500L), 0);
         assertEquals(revBefore + 1, session.revision());
         assertEquals(520, session.paymentBalance(0));
-        assertEquals(List.of(520L, 480L, 500L, 500L), session.signals().points());
+        assertEquals(List.of(20L, -20L, 0L, 0L), session.signals().points());
         assertEquals(-1, session.signals().turn());
         assertEquals(List.of(20L, -20L, 0L, 0L), CalculatorImports.points(session.view(player(0)).table()));
         assertEquals(PaymentMedium.SCORING_CARDS, session.roomView(player(0)).paymentMedium());
@@ -465,5 +469,64 @@ class FreePlaySessionTest {
         assertEquals(2, restored.view(player(0)).table().tileSet());
         assertEquals(session.save().table(), restored.save().table());
         assertEveryTileInExactlyOneLocation(restored);
+    }
+
+    @Test void staleSequenceRejectsTableAndProposalActionsButNotAnswers() {
+        var session = startedSession("riichi/mahjong_soul_4", true, 707L);
+        assertTrue(act(session, 0, new FreePlayAction(SHUFFLE)));
+        for (int side = 0; side < 4; side++) assertTrue(act(session, side, new FreePlayAction(BUILD_WALL, side)));
+        assertTrue(act(session, 0, new FreePlayAction(PICK_UP_DICE)));
+        assertTrue(act(session, 0, new FreePlayAction(ROLL_DICE)));
+        assertTrue(act(session, 0, new FreePlayAction(OPEN_WALL, 0, 2)));
+        assertTrue(act(session, 0, new FreePlayAction(DEAL)));
+
+        long beforeDraw = session.view(player(0)).table().sequence();
+        assertTrue(act(session, 0, beforeDraw, new FreePlayAction(DRAW)));
+        long afterDraw = session.view(player(0)).table().sequence();
+        assertEquals(beforeDraw + 1, afterDraw);
+        int headAfterFirstDraw = session.view(player(0)).table().headSlot();
+
+        // A second draw, marker update, or Undo proposal carrying the stale sequence is rejected.
+        assertFalse(act(session, 1, beforeDraw, new FreePlayAction(DRAW)));
+        assertEquals(13, session.view(player(1)).table().seats().get(1).handCount());
+        assertEquals(headAfterFirstDraw, session.view(player(0)).table().headSlot());
+        assertFalse(act(session, 1, beforeDraw, new FreePlayAction(NEXT_ROUND_WIND)));
+        assertEquals(0, session.view(player(0)).table().markers().roundWind());
+        assertFalse(act(session, 1, beforeDraw, new FreePlayAction(PROPOSE, UNDO.ordinal())));
+        assertNull(session.view(player(0)).table().proposal());
+
+        // Proposing with the current sequence succeeds; ANSWER ignores the sequence and checks proposal id.
+        assertTrue(act(session, 1, afterDraw, new FreePlayAction(PROPOSE, UNDO.ordinal())));
+        int proposalId = session.view(player(0)).table().proposal().id();
+        assertTrue(act(session, 0, 0L, new FreePlayAction(ANSWER, proposalId, 1)));
+        assertTrue(act(session, 2, beforeDraw, new FreePlayAction(ANSWER, proposalId, 1)));
+        assertTrue(act(session, 3, afterDraw + 99, new FreePlayAction(ANSWER, proposalId, 1)));
+        assertEquals(13, session.view(player(0)).table().seats().get(0).handCount());
+        long afterUndo = session.view(player(0)).table().sequence();
+        assertEquals(afterDraw + 1, afterUndo);
+
+        // Action sequence survives save and restore.
+        var restored = (FreePlaySession) TableSessionCodec.restore(TableSessionCodec.save(session));
+        assertEquals(afterUndo, restored.view(null).table().sequence());
+    }
+
+    @Test void proposalDeadlineExpiresWhileTableIsPaused() {
+        var session = startedSession("sichuan/sbr_2025", true, 808L);
+        assertTrue(act(session, 0, new FreePlayAction(SHUFFLE)));
+        assertTrue(act(session, 0, new FreePlayAction(BUILD_WALL, 0)));
+        assertTrue(act(session, 0, new FreePlayAction(PROPOSE, UNDO.ordinal())));
+        int proposalId = session.view(player(0)).table().proposal().id();
+
+        // Everyone leaves their seats, pausing the table for the full 30-second proposal window.
+        session.synchronizeSeats(Map.of(), Map.of(player(0), 0, player(1), 1, player(2), 2, player(3), 3).keySet());
+        assertTrue(session.paused());
+        for (int i = 0; i < ExitVote.DURATION_TICKS; i++) session.tick();
+
+        var mounts = Map.of(player(0), 0, player(1), 1, player(2), 2, player(3), 3);
+        session.synchronizeSeats(mounts);
+        assertFalse(session.paused());
+        assertNull(session.view(player(0)).table().proposal());
+        assertFalse(act(session, 1, new FreePlayAction(ANSWER, proposalId, 1)));
+        assertEquals(1, session.view(player(0)).table().builtSides());
     }
 }

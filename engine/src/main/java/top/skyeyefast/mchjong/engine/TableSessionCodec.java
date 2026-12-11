@@ -52,7 +52,7 @@ public final class TableSessionCodec {
     public static TableSession restore(String encoded) {
         try {
             return restoreEnvelope(StrictJson.parseObject(encoded, Integer.MAX_VALUE));
-        } catch (MahjongVariant.UnknownName missing) {
+        } catch (MahjongVariant.UnknownName | FreePlayProfile.UnknownProfile missing) {
             throw missing;
         } catch (RuntimeException invalid) {
             throw new IllegalArgumentException("Invalid table session save", invalid);

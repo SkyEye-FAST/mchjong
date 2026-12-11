@@ -47,4 +47,22 @@ public record FreePlayProfile(String id, MahjongVariant variant, int seats, List
                 throw new IllegalArgumentException("Duplicate tile set in free play profile: " + id);
         }
     }
+
+    /** A well-formed profile identifier with no registered free play profile. */
+    public static final class UnknownProfile extends IllegalArgumentException {
+        private final String profileId;
+
+        private UnknownProfile(String profileId) {
+            super("Unknown free play profile: " + profileId);
+            this.profileId = profileId;
+        }
+
+        public String profileId() { return profileId; }
+    }
+
+    static IllegalArgumentException missingProfile(String id) {
+        if (id == null || !id.matches("[a-z0-9_]+/[a-z0-9_]+"))
+            return new IllegalArgumentException("Invalid free play profile: " + id);
+        return new UnknownProfile(id);
+    }
 }

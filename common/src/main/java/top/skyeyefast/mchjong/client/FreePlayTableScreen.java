@@ -547,7 +547,7 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
             || currentTable.clientRoom().exitVote() != null || minecraft == null || minecraft.getConnection() == null) return;
         pending = true;
         minecraft.getConnection().send(PayloadPackets.serverbound(
-            new FreePlayActionPayload(pos, view.tableId(), view.incarnation(), type, arguments)));
+            new FreePlayActionPayload(pos, view.tableId(), view.incarnation(), view.table().sequence(), type, arguments)));
         rebuild();
     }
 

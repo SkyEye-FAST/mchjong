@@ -19,6 +19,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import top.skyeyefast.mchjong.client.ClientTableState;
 import top.skyeyefast.mchjong.engine.FreePlayDefinition;
+import top.skyeyefast.mchjong.engine.FreePlayProfile;
 import top.skyeyefast.mchjong.engine.FreePlaySession;
 import top.skyeyefast.mchjong.engine.PaymentMedium;
 import top.skyeyefast.mchjong.engine.RiichiGame;
@@ -386,12 +387,13 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
                 || equipment.matchActive() && automatedDrawerPayments());
         if (syncingEquipment || equipment.matchActive() == active) return;
         syncingEquipment = true;
+        boolean failed = false;
         try {
             for (var player : ((ServerLevel) level).players())
                 if (player.containerMenu instanceof top.skyeyefast.mchjong.item.PointStickMenu menu && menu.belongsTo(this)) player.closeContainer();
             if (active) {
-                if (!equipment.prepareMatch(automatic())) throw new IllegalStateException("Starting match without its reserved supplies");
-                updateFreePlayHoldings();
+                if (equipment.prepareMatch(automatic())) updateFreePlayHoldings();
+                else failed = true;
             }
             else {
                 equipment.endMatch();
@@ -399,6 +401,10 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             }
             setChanged();
         } finally { syncingEquipment = false; }
+        if (failed) {
+            LOGGER.warn("Ending mahjong match at {} because its required payment supplies could not be reserved", worldPosition);
+            closeRoomMatch();
+        }
     }
 
     private static java.util.Set<UUID> connectedPlayers(net.minecraft.server.MinecraftServer server) {
@@ -748,7 +754,10 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         lastPlaying = playing;
         lastHandInPlay = handInPlay;
         if (freePlayCollectDeal) {
-            if (automatic() && equipment.alternateBoxes()) equipment.advanceActiveBox();
+            if (automatic() && equipment.alternateBoxes() && equipment.advanceActiveBox()) {
+                ((FreePlaySession) session).clearUndo();
+                lastObservedRevision = session.revision();
+            }
             return;
         }
         if (!newHand) return;
@@ -790,6 +799,10 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         if (!automatic() || !equipmentEditable()) return;
         if (!equipment.manualPayments()) {
             equipment.setManualPayments(true);
+            return;
+        }
+        if (isFreePlay()) {
+            equipment.setManualPayments(false);
             return;
         }
         if (level instanceof ServerLevel server) {
@@ -1160,7 +1173,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         if (!(session instanceof FreePlaySession freePlay) || !freePlay.tableId().equals(payload.tableId())
             || !authorizedPlayer(player)) return;
         observeHandTransition(freePlay);
-        if (freePlay.act(player.getUUID(), payload.tableId(), payload.incarnation(), payload.action())) {
+        if (freePlay.act(player.getUUID(), payload.tableId(), payload.incarnation(), payload.sequence(), payload.action())) {
             observeHandTransition(freePlay);
             invalidateViews();
             setChanged();
@@ -1400,6 +1413,13 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
                 savedRevision = -1;
                 savedDealTicks = -1;
                 LOGGER.warn("Dropped mahjong table session at {} for missing variant {}", worldPosition, missing.variantName());
+            } catch (FreePlayProfile.UnknownProfile missing) {
+                host = null;
+                unreadableSave = null;
+                invalidateViews();
+                savedRevision = -1;
+                savedDealTicks = -1;
+                LOGGER.warn("Dropped mahjong table session at {} for missing free play profile {}", worldPosition, missing.profileId());
             } catch (RuntimeException | java.nio.charset.CharacterCodingException error) {
                 unreadableSave = saved;
                 host = null;

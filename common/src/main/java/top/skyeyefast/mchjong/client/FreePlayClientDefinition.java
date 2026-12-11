@@ -202,7 +202,8 @@ final class FreePlayClientDefinition implements ClientVariantDefinition {
 
     @Override public List<RoomLobby.Option> rulesOptions(Screen parent, MahjongTableBlockEntity table, TableRoomView room) {
         var snap = snapshotOf(table);
-        var profiles = VariantDefinitions.freePlayProfiles();
+        var profiles = VariantDefinitions.freePlayProfiles().stream()
+            .filter(profile -> ClientVariantDefinitions.advertised(profile.variant())).toList();
         if (snap == null || profiles.isEmpty()) return List.of();
         int selected = 0;
         for (int i = 0; i < profiles.size(); i++) {

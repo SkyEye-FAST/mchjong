@@ -79,6 +79,7 @@ final class FreePlayCalculator {
         if (melds.size() > maxMelds) return null;
 
         Integer winning = totalSlots == handSize + 1 ? hand.getLast() : null;
+        int winningSource = winning == null ? -1 : seat.hand().getLast().sourceSeat();
         var concealed = winning == null ? List.copyOf(hand) : List.copyOf(hand.subList(0, hand.size() - 1));
 
         var flowers = new ArrayList<Integer>(seat.flowers().size());
@@ -118,8 +119,13 @@ final class FreePlayCalculator {
         var situation = new HashMap<String, String>();
         situation.put("seat_wind", WINDS.get(Math.floorMod(viewer - dealer, seatCount)));
         situation.put("round_wind", WINDS.get(view.markers().roundWind()));
-        situation.put("discarder", "none");
-        if (winning != null) situation.put("method", "self_draw");
+        if (winning != null && winningSource >= 0 && winningSource != viewer) {
+            situation.put("method", "discard");
+            situation.put("discarder", WINDS.get(Math.floorMod(winningSource - dealer, seatCount)));
+        } else {
+            situation.put("discarder", "none");
+            if (winning != null) situation.put("method", "self_draw");
+        }
         if (variant == MahjongVariant.RIICHI) {
             situation.put("riichi", "none");
             situation.put("honba", Integer.toString(view.markers().repeatCount()));

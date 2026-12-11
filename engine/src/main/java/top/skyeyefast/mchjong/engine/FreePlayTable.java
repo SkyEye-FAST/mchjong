@@ -32,6 +32,7 @@ final class FreePlayTable {
     private int dealer;
     private int roundWind;
     private int repeatCount;
+    private long sequence;
 
     private FreePlayTable(FreePlayProfile profile, int tileCount) {
         this.profile = profile;
@@ -91,6 +92,7 @@ final class FreePlayTable {
         table.dealer = state.markers().dealer();
         table.roundWind = state.markers().roundWind();
         table.repeatCount = state.markers().repeatCount();
+        table.sequence = state.sequence();
         return table;
     }
 
@@ -215,7 +217,7 @@ final class FreePlayTable {
                 flowers.get(seat), revealed[seat]));
         }
         return new FreePlayTableState(savedIdentities, loose, savedWall, savedSeats, builtSides, shuffled,
-            dice(), diceHeld, openSide, openStack, lastDiscard, markers());
+            dice(), diceHeld, openSide, openStack, lastDiscard, markers(), sequence);
     }
 
     private void resetTiles(List<Integer> stock, boolean manual, Random random) {
@@ -254,7 +256,12 @@ final class FreePlayTable {
 
     void collect(List<Integer> stock, boolean manual, Random random) {
         resetTiles(stock, manual, random);
+        sequence++;
     }
+
+    long sequence() { return sequence; }
+
+    void advanceSequence(long next) { sequence = Math.max(sequence, next); }
 
     int identity(int index) { return identities[index]; }
     int looseCount() { return loose.size(); }
@@ -339,7 +346,7 @@ final class FreePlayTable {
     /** Validates and applies a table action (everything except PROPOSE and ANSWER). */
     boolean apply(int actor, FreePlayAction action, List<Integer> stock, Random random) {
         var args = action.arguments();
-        return switch (action.type()) {
+        boolean applied = switch (action.type()) {
             case SHUFFLE -> {
                 if (!args.isEmpty() || !allLoose()) yield false;
                 permuteIdentities(stock, random);
@@ -527,6 +534,8 @@ final class FreePlayTable {
             }
             case PROPOSE, ANSWER -> false;
         };
+        if (applied) sequence++;
+        return applied;
     }
 
     private boolean allSeatAreasEmpty() {

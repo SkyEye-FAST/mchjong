@@ -33,6 +33,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- A mahjong table whose saved match cannot reserve its payment supplies after loading now ends that match instead of crashing the server.
 - The Mahjong Workshop Ponder scenes name Create's machines by their current full names in all four languages.
 - The Mahjong Workshop category in EMI and REI shows each step, machine and repeat count of a sequenced assembly, and lists a recipe under every item its ingredient accepts.
 - Taiwanese mahjong scores above about 2.1 billion points no longer crash the server when a table settles its drawers automatically or reports a seat's points.

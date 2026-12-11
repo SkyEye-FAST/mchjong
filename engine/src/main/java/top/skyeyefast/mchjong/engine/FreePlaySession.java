@@ -88,7 +88,9 @@ public final class FreePlaySession extends TableSession {
 
     @Override public TableSignals signals() {
         if (table == null) return super.signals();
-        return signals(table.dealer(), -1, table.wallRemaining(), 0, false, holdings);
+        var points = holdings.isEmpty() ? List.<Long>of()
+            : holdings.stream().map(profile.medium()::displayScore).toList();
+        return signals(table.dealer(), -1, table.wallRemaining(), 0, false, points);
     }
 
     @Override public boolean configureRules(UUID actor, long expectedDecision, TableRules rules) {
@@ -162,8 +164,12 @@ public final class FreePlaySession extends TableSession {
     }
 
     @Override public void tick() {
-        if (!tickRoom()) return;
+        boolean active = tickRoom();
         if (table == null) return;
+        if (!active) {
+            if (paused() && exitVote == null) tickProposal();
+            return;
+        }
         if (tickDeal()) return;
         tickProposal();
     }
@@ -182,10 +188,11 @@ public final class FreePlaySession extends TableSession {
     }
 
     /** Applies a physical table action or proposal vote from a seated human participant. */
-    public boolean act(UUID actor, UUID expectedTable, UUID expectedIncarnation, FreePlayAction action) {
+    public boolean act(UUID actor, UUID expectedTable, UUID expectedIncarnation, long expectedSequence, FreePlayAction action) {
         if (action == null || !tableId.equals(expectedTable) || !incarnation.equals(expectedIncarnation)
             || table == null || lifecycle != Lifecycle.PLAYING || paused() || exitVote != null || dealing())
             return false;
+        if (action.type() != FreePlayAction.Type.ANSWER && expectedSequence != table.sequence()) return false;
         int seat = viewerSeat(actor);
         if (seat < 0 || participants[seat].bot) return false;
         return switch (action.type()) {
@@ -193,6 +200,13 @@ public final class FreePlaySession extends TableSession {
             case ANSWER -> answer(seat, action.arguments());
             default -> actTable(seat, action);
         };
+    }
+
+    /** Clears the one-step undo snapshot after the table switches to a different physical box. */
+    public void clearUndo() {
+        if (undoSnapshot == null) return;
+        undoSnapshot = null;
+        changed(false);
     }
 
     private boolean actTable(int seat, FreePlayAction action) {
@@ -258,7 +272,9 @@ public final class FreePlaySession extends TableSession {
     private void executeProposal(FreePlayAction.ProposalType type) {
         switch (type) {
             case UNDO -> {
+                long nextSequence = table.sequence() + 1;
                 table = FreePlayTable.restore(profile, activeTiles(), manual, undoSnapshot);
+                table.advanceSequence(nextSequence);
                 undoSnapshot = null;
             }
             case COLLECT -> {
@@ -289,7 +305,7 @@ public final class FreePlaySession extends TableSession {
     public static FreePlaySession restore(State state) {
         Objects.requireNonNull(state);
         var profile = VariantDefinitions.freePlayProfile(state.profile())
-            .orElseThrow(() -> new IllegalArgumentException("Unknown free play profile: " + state.profile()));
+            .orElseThrow(() -> FreePlayProfile.missingProfile(state.profile()));
         var session = new FreePlaySession(state.room().tableId(), state.room().seed(), profile);
         session.restoreRoom(state.room());
         session.stock = state.stock();
@@ -335,7 +351,7 @@ public final class FreePlaySession extends TableSession {
             Objects.requireNonNull(profile);
             stock = List.copyOf(Objects.requireNonNull(stock));
             var resolved = VariantDefinitions.freePlayProfile(profile)
-                .orElseThrow(() -> new IllegalArgumentException("Unknown free play profile: " + profile));
+                .orElseThrow(() -> FreePlayProfile.missingProfile(profile));
             int matched = stock.isEmpty() ? 0 : matchingTileSet(resolved, stock);
             boolean active = table != null;
             if (format != FORMAT || room.variant() != FreePlayDefinition.FREE_PLAY
