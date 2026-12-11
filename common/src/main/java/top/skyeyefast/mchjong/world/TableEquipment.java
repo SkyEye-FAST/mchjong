@@ -342,18 +342,30 @@ public final class TableEquipment {
     public void returnSticks(ItemStack carried, int side) {
         if (!carried.isEmpty() && (!carried.is(paymentItem()) || !MahjongSupplies.storable(carried)
             || denomination(carried) == 0)) throw new IllegalArgumentException("Not an active table payment supply");
-        for (int pass = 0; pass < 2; pass++) for (int offset = 0; offset < 4; offset++) {
-            var drawer = drawers[(side + offset) % 4];
+        int own = Math.floorMod(side, drawers.length);
+        returnToDrawer(carried, drawers[own]);
+        int seats = Math.max(1, Math.min(drawers.length, paymentSeats));
+        int start = Math.floorMod(side, seats);
+        for (int offset = 0; offset < seats && !carried.isEmpty(); offset++) {
+            int index = (start + offset) % seats;
+            if (index != own) returnToDrawer(carried, drawers[index]);
+        }
+        if (!carried.isEmpty()) throw new IllegalStateException("Table payment no longer fits its drawers");
+    }
+
+    private void returnToDrawer(ItemStack carried, SimpleContainer drawer) {
+        for (int pass = 0; pass < 2 && !carried.isEmpty(); pass++) {
             for (int slot = 0; slot < STICK_SLOTS && !carried.isEmpty(); slot++) {
                 if (slot == BUST_SLOT && carried.getOrDefault(top.skyeyefast.mchjong.item.MahjongComponents.POINTS, 0) != reserveValue()) continue;
                 var target = drawer.getItem(slot);
                 if (pass == 0 && ItemStack.isSameItemSameComponents(target, carried)) {
                     int count = Math.min(carried.getCount(), (slot == BUST_SLOT ? 1 : target.getMaxStackSize()) - target.getCount());
-                    target.grow(count); carried.shrink(count); drawer.setChanged();
+                    if (count > 0) {
+                        target.grow(count); carried.shrink(count); drawer.setChanged();
+                    }
                 } else if (pass == 1 && target.isEmpty()) drawer.setItem(slot, carried.split(slot == BUST_SLOT ? 1 : carried.getMaxStackSize()));
             }
         }
-        if (!carried.isEmpty()) throw new IllegalStateException("Table payment no longer fits its drawers");
     }
 
     public void returnCentreSticks(ItemStack carried, int fallbackSide) {

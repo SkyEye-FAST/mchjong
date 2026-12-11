@@ -355,6 +355,35 @@ class ServerIntegrationTest {
         assertTrue(auto.equipment().prepareSummary(session, true).problems().isEmpty());
         assertTrue(auto.equipment().prepareMatch(true));
         assertEquals(35000, auto.equipment().drawerPoints(0));
+        // Returning a carried stack must refill the owner's drawer before spilling, and never spill into unused seat 3.
+        int thousandSlot = -1;
+        for (int s = 0; s < top.skyeyefast.mchjong.world.TableEquipment.BUST_SLOT; s++) {
+            if (auto.equipment().drawer(0).getItem(s).getOrDefault(top.skyeyefast.mchjong.item.MahjongComponents.POINTS, 0) == 1000) {
+                thousandSlot = s;
+                break;
+            }
+        }
+        assertTrue(thousandSlot >= 0);
+        var picked = auto.equipment().drawer(0).removeItemNoUpdate(thousandSlot);
+        auto.equipment().returnSticks(picked, 0);
+        assertEquals(35000, auto.equipment().drawerPoints(0));
+        assertEquals(35000, auto.equipment().drawerPoints(1));
+        var unusedMatch = new net.minecraft.world.item.ItemStack(MahjongContent.POINT_STICK, 1);
+        unusedMatch.set(top.skyeyefast.mchjong.item.MahjongComponents.POINTS, 1000);
+        auto.equipment().drawer(3).setItem(0, unusedMatch);
+        for (int s = 0; s < top.skyeyefast.mchjong.world.TableEquipment.BUST_SLOT; s++) {
+            var full = new net.minecraft.world.item.ItemStack(MahjongContent.POINT_STICK, 64);
+            full.set(top.skyeyefast.mchjong.item.MahjongComponents.POINTS, 100);
+            auto.equipment().drawer(2).setItem(s, full);
+        }
+        var spilled = new net.minecraft.world.item.ItemStack(MahjongContent.POINT_STICK, 1);
+        spilled.set(top.skyeyefast.mchjong.item.MahjongComponents.POINTS, 1000);
+        auto.equipment().returnSticks(spilled, 2);
+        assertEquals(1000, auto.equipment().drawerPoints(3));
+        assertEquals(36000, auto.equipment().drawerPoints(0));
+        var fromUnused = auto.equipment().drawer(3).removeItemNoUpdate(0);
+        auto.equipment().returnSticks(fromUnused, 3);
+        assertEquals(1000, auto.equipment().drawerPoints(3));
         var deposit = new net.minecraft.world.item.ItemStack(MahjongContent.POINT_STICK, 2);
         deposit.set(top.skyeyefast.mchjong.item.MahjongComponents.POINTS, 1000);
         auto.equipment().centre().setItem(0, deposit);

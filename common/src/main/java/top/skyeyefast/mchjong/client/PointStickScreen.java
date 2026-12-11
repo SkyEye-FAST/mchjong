@@ -55,7 +55,7 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
 
     @Override protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         MahjongUi.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
-        int visibleRows = menu.freePlay() ? players() : 4;
+        int visibleRows = menu.drawerRows();
         for (var slot : menu.slots) {
             if (!slot.isActive()) continue;
             if (slot.index < PointStickMenu.DRAWER_SLOTS
@@ -70,7 +70,7 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
         var room = tablePos != null && minecraft.level != null
             && minecraft.level.getBlockEntity(tablePos) instanceof top.skyeyefast.mchjong.world.MahjongTableBlockEntity table
             ? table.clientRoom() : null;
-        int visibleRows = menu.freePlay() ? players() : 4;
+        int visibleRows = menu.drawerRows();
         for (int row = 0; row < visibleRows; row++) {
             int y = ROW_TOP + row * ROW_HEIGHT;
             Component name = room != null && row < room.seats().size() ? RoomMembers.name(room, row)
