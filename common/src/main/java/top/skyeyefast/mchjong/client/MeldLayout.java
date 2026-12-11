@@ -63,7 +63,7 @@ public record MeldLayout(List<Part> parts, double width, TileDimensions dimensio
     /**
      * Lays out any free play meld of two to four tiles without validating combinations. The first original tile with a
      * source seat (or, if none has one, the first added tile with a source seat) joins the base group and lies sideways
-     * on the side of that seat; the remaining added tiles stack on the sideways tile or sit beside the group when there
+     * on the side of that seat; the remaining added tiles stack on that called tile or sit beside the group when there
      * is none; face-down tiles show their backs unless {@code reveal} is true.
      */
     static MeldLayout freePlay(top.skyeyefast.mchjong.engine.FreePlayView.Meld meld, int owner,
@@ -103,7 +103,7 @@ public record MeldLayout(List<Part> parts, double width, TileDimensions dimensio
         }
         var parts = new ArrayList<Part>(meld.tiles().size());
         double x = 0;
-        Part sidewaysAnchor = null;
+        Part stackAnchor = null;
         for (int i = 0; i < base.size(); i++) {
             var tile = base.get(i);
             boolean sideways = i == calledIndex || (tile.sourceSeat() >= 0 && tile.sourceSeat() != owner);
@@ -112,15 +112,15 @@ public record MeldLayout(List<Part> parts, double width, TileDimensions dimensio
             boolean back = !reveal && !tile.faceUp();
             var part = new Part(tile.tile(), x + width / 2, z, sideways, back);
             parts.add(part);
-            if (sideways && sidewaysAnchor == null) sidewaysAnchor = part;
+            if (i == calledIndex) stackAnchor = part;
             x += width;
         }
         for (int i = 0; i < added.size(); i++) {
             var tile = added.get(i);
             boolean back = !reveal && !tile.faceUp();
-            if (sidewaysAnchor != null) {
-                parts.add(new Part(tile.tile(), sidewaysAnchor.x(),
-                    sidewaysAnchor.z() - (i + 1) * dimensions.width(), true, back));
+            if (stackAnchor != null) {
+                parts.add(new Part(tile.tile(), stackAnchor.x(),
+                    stackAnchor.z() - (i + 1) * dimensions.width(), true, back));
             } else {
                 parts.add(new Part(tile.tile(), x + dimensions.width() / 2, 0, false, back));
                 x += dimensions.width();

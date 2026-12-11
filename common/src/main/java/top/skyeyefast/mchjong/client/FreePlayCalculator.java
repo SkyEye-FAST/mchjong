@@ -90,7 +90,7 @@ final class FreePlayCalculator {
         int handSize = profile.handSize();
         int maxMelds = handSize / 3;
         if (totalSlots == 0 && seat.flowers().isEmpty() || melds.size() > maxMelds) return null;
-        if (winningFlower != null ? totalSlots != handSize : totalSlots > handSize + 1) return null;
+        if (totalSlots > (winningFlower != null ? handSize : handSize + 1)) return null;
 
         Integer winning;
         int winningSource;
