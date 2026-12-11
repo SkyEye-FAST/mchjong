@@ -74,7 +74,7 @@ tasks.register('javadocJar', Jar) {
     from(tasks.named('javadoc'), rootProject.files('LICENSE', 'NOTICE.md'))
 }
 
-def engineVersion = "${mod_version}+${minecraft_version}"
+def engineVersion = "${mod_version}"
 def repositoryUrl = 'https://github.com/SkyEye-FAST/mchjong'
 publishing {
     publications {

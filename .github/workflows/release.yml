@@ -164,6 +164,7 @@ jobs:
           done
 
       - name: Stage signed engine in Central Portal
+        if: matrix.profile == 'main'
         shell: bash
         env:
           CENTRAL_PORTAL_USERNAME: ${{ secrets.CENTRAL_PORTAL_USERNAME }}
@@ -187,7 +188,7 @@ jobs:
               --header "Authorization: Bearer ${token}" "$@"
           }
 
-          version="${VERSION}+${MINECRAFT}"
+          version="${VERSION}"
           coordinate="top.skyeyefast:mchjong-engine:${version}"
           manifest="${ARTIFACT_DIRECTORY}/central-deployment"
           published="$(central_get "${portal}/published" --data-urlencode namespace=top.skyeyefast \
@@ -278,15 +279,21 @@ jobs:
             test -f "compat-26.1.2/${loader}/build/libs/mchjong-${loader}-26.1.2-${version}.jar"
           done
 
-      - name: Publish validated engines to Maven Central
+      - name: Publish validated engine to Maven Central
         shell: bash
         env:
           CENTRAL_PORTAL_USERNAME: ${{ secrets.CENTRAL_PORTAL_USERNAME }}
           CENTRAL_PORTAL_PASSWORD: ${{ secrets.CENTRAL_PORTAL_PASSWORD }}
-          MAIN_MINECRAFT: ${{ needs.validate.outputs.minecraft }}
           VERSION: ${{ needs.validate.outputs.version }}
         run: |
           set -euo pipefail
+          deployment="$(<./central-deployment)"
+          if [[ "${deployment}" == published ]]; then
+            echo "Skipping ${VERSION}: already published on Maven Central"
+            exit 0
+          fi
+          [[ "${deployment}" =~ ^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]
+
           token="$(printf '%s:%s' "${CENTRAL_PORTAL_USERNAME}" "${CENTRAL_PORTAL_PASSWORD}" | base64 -w0)"
           echo "::add-mask::${token}"
           portal=https://central.sonatype.com/api/v1/publisher
@@ -295,49 +302,35 @@ jobs:
               --header "Authorization: Bearer ${token}" "$@"
           }
 
-          ready=()
-          for tree in . compat-1.20.1 compat-26.1.2; do
-            minecraft="${MAIN_MINECRAFT}"
-            if [[ "${tree}" != . ]]; then minecraft="${tree#compat-}"; fi
-            version="${VERSION}+${minecraft}"
-            deployment="$(<"${tree}/central-deployment")"
-            if [[ "${deployment}" == published ]]; then continue; fi
-            [[ "${deployment}" =~ ^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]
-
-            deadline=$((SECONDS + 600))
-            while true; do
-              status="$(central_post --retry 3 "${portal}/status?id=${deployment}")"
-              state="$(jq -er '.deploymentState | strings' <<< "${status}")"
-              case "${state}" in
-                PUBLISHING|PUBLISHED)
-                  echo "Skipping ${version}: Central Portal deployment is ${state}"
-                  break
-                  ;;
-                VALIDATED)
-                  jq -e --arg version "${version}" 'any(.purls[];
-                    . == ("pkg:maven/top.skyeyefast/mchjong-engine@" + $version)
-                    or . == ("pkg:maven/top.skyeyefast/mchjong-engine@" + ($version | @uri)))' <<< "${status}" > /dev/null
-                  ready+=("${deployment}")
-                  break
-                  ;;
-                PENDING|VALIDATING)
-                  if (( SECONDS >= deadline )); then
-                    echo "Central Portal validation timed out for ${version}" >&2
-                    exit 1
-                  fi
-                  sleep 5
-                  ;;
-                *)
-                  echo "Central Portal validation failed for ${version}: ${status}" >&2
+          deadline=$((SECONDS + 600))
+          while true; do
+            status="$(central_post --retry 3 "${portal}/status?id=${deployment}")"
+            state="$(jq -er '.deploymentState | strings' <<< "${status}")"
+            case "${state}" in
+              PUBLISHING|PUBLISHED)
+                echo "Skipping ${VERSION}: Central Portal deployment is ${state}"
+                exit 0
+                ;;
+              VALIDATED)
+                jq -e --arg version "${VERSION}" 'any(.purls[];
+                  . == ("pkg:maven/top.skyeyefast/mchjong-engine@" + $version)
+                  or . == ("pkg:maven/top.skyeyefast/mchjong-engine@" + ($version | @uri)))' <<< "${status}" > /dev/null
+                central_post "${portal}/deployment/${deployment}"
+                echo "Publishing Central Portal deployment ${deployment}"
+                exit 0
+                ;;
+              PENDING|VALIDATING)
+                if (( SECONDS >= deadline )); then
+                  echo "Central Portal validation timed out for ${VERSION}" >&2
                   exit 1
-                  ;;
-              esac
-            done
-          done
-
-          for deployment in "${ready[@]}"; do
-            central_post "${portal}/deployment/${deployment}"
-            echo "Publishing Central Portal deployment ${deployment}"
+                fi
+                sleep 5
+                ;;
+              *)
+                echo "Central Portal validation failed for ${VERSION}: ${status}" >&2
+                exit 1
+                ;;
+            esac
           done
 
       - name: Publish GitHub Release
@@ -360,146 +353,110 @@ jobs:
             --notes-file release-notes.md \
             --title "MChjong ${GITHUB_REF_NAME}"
 
-      - name: Publish Minecraft 1.21.1 Fabric / Quilt
+  publish-platforms:
+    name: Publish Minecraft ${{ matrix.minecraft }} ${{ matrix.label }}
+    needs: [validate, publish]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - profile: main
+            prefix: ''
+            minecraft: ${{ needs.validate.outputs.minecraft }}
+            loader: fabric
+            label: Fabric / Quilt
+            loaders: |
+              fabric
+              quilt
+          - profile: main
+            prefix: ''
+            minecraft: ${{ needs.validate.outputs.minecraft }}
+            loader: neoforge
+            label: NeoForge
+            loaders: neoforge
+          - profile: main
+            prefix: ''
+            minecraft: ${{ needs.validate.outputs.minecraft }}
+            loader: forge
+            label: Forge
+            loaders: forge
+          - profile: '1.20.1'
+            prefix: compat-1.20.1/
+            minecraft: '1.20.1'
+            loader: fabric
+            label: Fabric / Quilt
+            loaders: |
+              fabric
+              quilt
+          - profile: '1.20.1'
+            prefix: compat-1.20.1/
+            minecraft: '1.20.1'
+            loader: forge
+            label: Forge
+            loaders: forge
+          - profile: '26.1.2'
+            prefix: compat-26.1.2/
+            minecraft: '26.1.2'
+            loader: fabric
+            label: Fabric / Quilt
+            loaders: |
+              fabric
+              quilt
+          - profile: '26.1.2'
+            prefix: compat-26.1.2/
+            minecraft: '26.1.2'
+            loader: neoforge
+            label: NeoForge
+            loaders: neoforge
+    steps:
+      - name: Download release notes
+        uses: actions/download-artifact@v8
+        with:
+          name: release-notes
+
+      - name: Download release artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: release-build-${{ matrix.profile }}
+
+      - name: Publish to Modrinth and CurseForge (Fabric / Quilt)
+        if: matrix.loader == 'fabric'
         uses: Kira-NT/mc-publish@v3
         with:
           modrinth-id: hJSGmT3A
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           curseforge-id: 1708733
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          files: fabric/build/libs/mchjong-fabric-${{ needs.validate.outputs.minecraft }}-${{ needs.validate.outputs.version }}.jar
-          name: MChjong ${{ needs.validate.outputs.version }} for 1.21.1 Fabric / Quilt
+          files: ${{ matrix.prefix }}${{ matrix.loader }}/build/libs/mchjong-${{ matrix.loader }}-${{ matrix.minecraft }}-${{ needs.validate.outputs.version }}.jar
+          name: MChjong ${{ needs.validate.outputs.version }} for ${{ matrix.minecraft }} ${{ matrix.label }}
           version: ${{ needs.validate.outputs.version }}
           version-type: release
           changelog-file: platform-release-notes.md
           environment: client | server
-          modrinth-loaders: |
-            fabric
-            quilt
-          curseforge-loaders: |
-            fabric
-            quilt
-          modrinth-game-versions: 1.21.1
-          curseforge-game-versions: 1.21.1
+          modrinth-loaders: ${{ matrix.loaders }}
+          curseforge-loaders: ${{ matrix.loaders }}
+          modrinth-game-versions: ${{ matrix.minecraft }}
+          curseforge-game-versions: ${{ matrix.minecraft }}
           modrinth-dependencies: fabric-api(required)
           curseforge-dependencies: 306612(required)
 
-      - name: Publish Minecraft 1.21.1 NeoForge
+      - name: Publish to Modrinth and CurseForge
+        if: matrix.loader != 'fabric'
         uses: Kira-NT/mc-publish@v3
         with:
           modrinth-id: hJSGmT3A
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           curseforge-id: 1708733
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          files: neoforge/build/libs/mchjong-neoforge-${{ needs.validate.outputs.minecraft }}-${{ needs.validate.outputs.version }}.jar
-          name: MChjong ${{ needs.validate.outputs.version }} for 1.21.1 NeoForge
+          files: ${{ matrix.prefix }}${{ matrix.loader }}/build/libs/mchjong-${{ matrix.loader }}-${{ matrix.minecraft }}-${{ needs.validate.outputs.version }}.jar
+          name: MChjong ${{ needs.validate.outputs.version }} for ${{ matrix.minecraft }} ${{ matrix.label }}
           version: ${{ needs.validate.outputs.version }}
           version-type: release
           changelog-file: platform-release-notes.md
           environment: client | server
-          modrinth-loaders: neoforge
-          curseforge-loaders: neoforge
-          modrinth-game-versions: 1.21.1
-          curseforge-game-versions: 1.21.1
-
-      - name: Publish Minecraft 1.21.1 Forge
-        uses: Kira-NT/mc-publish@v3
-        with:
-          modrinth-id: hJSGmT3A
-          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
-          curseforge-id: 1708733
-          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          files: forge/build/libs/mchjong-forge-${{ needs.validate.outputs.minecraft }}-${{ needs.validate.outputs.version }}.jar
-          name: MChjong ${{ needs.validate.outputs.version }} for 1.21.1 Forge
-          version: ${{ needs.validate.outputs.version }}
-          version-type: release
-          changelog-file: platform-release-notes.md
-          environment: client | server
-          modrinth-loaders: forge
-          curseforge-loaders: forge
-          modrinth-game-versions: 1.21.1
-          curseforge-game-versions: 1.21.1
-
-      - name: Publish Minecraft 1.20.1 Fabric / Quilt
-        uses: Kira-NT/mc-publish@v3
-        with:
-          modrinth-id: hJSGmT3A
-          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
-          curseforge-id: 1708733
-          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          files: compat-1.20.1/fabric/build/libs/mchjong-fabric-1.20.1-${{ needs.validate.outputs.version }}.jar
-          name: MChjong ${{ needs.validate.outputs.version }} for 1.20.1 Fabric / Quilt
-          version: ${{ needs.validate.outputs.version }}
-          version-type: release
-          changelog-file: platform-release-notes.md
-          environment: client | server
-          modrinth-loaders: |
-            fabric
-            quilt
-          curseforge-loaders: |
-            fabric
-            quilt
-          modrinth-game-versions: 1.20.1
-          curseforge-game-versions: 1.20.1
-          modrinth-dependencies: fabric-api(required)
-          curseforge-dependencies: 306612(required)
-
-      - name: Publish Minecraft 1.20.1 Forge
-        uses: Kira-NT/mc-publish@v3
-        with:
-          modrinth-id: hJSGmT3A
-          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
-          curseforge-id: 1708733
-          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          files: compat-1.20.1/forge/build/libs/mchjong-forge-1.20.1-${{ needs.validate.outputs.version }}.jar
-          name: MChjong ${{ needs.validate.outputs.version }} for 1.20.1 Forge
-          version: ${{ needs.validate.outputs.version }}
-          version-type: release
-          changelog-file: platform-release-notes.md
-          environment: client | server
-          modrinth-loaders: forge
-          curseforge-loaders: forge
-          modrinth-game-versions: 1.20.1
-          curseforge-game-versions: 1.20.1
-
-      - name: Publish Minecraft 26.1.2 Fabric / Quilt
-        uses: Kira-NT/mc-publish@v3
-        with:
-          modrinth-id: hJSGmT3A
-          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
-          curseforge-id: 1708733
-          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          files: compat-26.1.2/fabric/build/libs/mchjong-fabric-26.1.2-${{ needs.validate.outputs.version }}.jar
-          name: MChjong ${{ needs.validate.outputs.version }} for 26.1.2 Fabric / Quilt
-          version: ${{ needs.validate.outputs.version }}
-          version-type: release
-          changelog-file: platform-release-notes.md
-          environment: client | server
-          modrinth-loaders: |
-            fabric
-            quilt
-          curseforge-loaders: |
-            fabric
-            quilt
-          modrinth-game-versions: 26.1.2
-          curseforge-game-versions: 26.1.2
-          modrinth-dependencies: fabric-api(required)
-          curseforge-dependencies: 306612(required)
-
-      - name: Publish Minecraft 26.1.2 NeoForge
-        uses: Kira-NT/mc-publish@v3
-        with:
-          modrinth-id: hJSGmT3A
-          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
-          curseforge-id: 1708733
-          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          files: compat-26.1.2/neoforge/build/libs/mchjong-neoforge-26.1.2-${{ needs.validate.outputs.version }}.jar
-          name: MChjong ${{ needs.validate.outputs.version }} for 26.1.2 NeoForge
-          version: ${{ needs.validate.outputs.version }}
-          version-type: release
-          changelog-file: platform-release-notes.md
-          environment: client | server
-          modrinth-loaders: neoforge
-          curseforge-loaders: neoforge
-          modrinth-game-versions: 26.1.2
-          curseforge-game-versions: 26.1.2
+          modrinth-loaders: ${{ matrix.loaders }}
+          curseforge-loaders: ${{ matrix.loaders }}
+          modrinth-game-versions: ${{ matrix.minecraft }}
+          curseforge-game-versions: ${{ matrix.minecraft }}

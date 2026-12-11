@@ -16,10 +16,10 @@ Build against the MChjong version your mod declares as its dependency.
 
 A variant mod needs two artifacts at compile time:
 
-- The engine, `top.skyeyefast:mchjong-engine:<MChjong version>+<Minecraft version>`
-  from Maven Central, for example `0.10.0+1.21.1`. Add it as a compile-only
-  dependency and do not bundle it. MChjong's jar carries the same engine at
-  runtime, so a second copy would conflict with it.
+- The engine, `top.skyeyefast:mchjong-engine:<MChjong version>` from Maven
+  Central, for example `0.14.0`. Add it as a compile-only dependency and do not
+  bundle it. MChjong's jar carries the same engine at runtime, so a second copy
+  would conflict with it.
 - MChjong's loader jar, from Modrinth's Maven repository `https://api.modrinth.com/maven`
   as `maven.modrinth:hJSGmT3A:<version ID>`. Every loader and Minecraft version of
   one release shares the same version number, so use the version ID of the file

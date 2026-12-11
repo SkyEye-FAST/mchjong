@@ -56,6 +56,18 @@
       "enabled": false
     },
     {
+      "description": "Pin Gson to Minecraft 1.20.1 runtime baseline (2.10) for the shared engine artifact",
+      "matchPackageNames": [
+        "com.google.code.gson:gson",
+        "gson_version"
+      ],
+      "matchDepNames": [
+        "com.google.code.gson:gson",
+        "gson_version"
+      ],
+      "enabled": false
+    },
+    {
       "description": "Track latest stable major versions for GitHub Actions",
       "matchManagers": [
         "github-actions"
@@ -83,10 +95,9 @@
       "groupName": "Kotlin and kotlinx"
     },
     {
-      "description": "Test dependencies (JUnit and Gson)",
+      "description": "Test dependencies (JUnit)",
       "matchPackageNames": [
-        "org.junit**",
-        "com.google.code.gson:gson"
+        "org.junit**"
       ],
       "groupName": "Test dependencies"
     },
