@@ -34,7 +34,8 @@ final class ZungJungClientDefinition implements ChineseClientDefinition {
 
     @Override public List<RoomLobby.Option> rulesOptions(Screen parent, MahjongTableBlockEntity table, TableRoomView room) {
         return List.of(new RoomLobby.Option(Component.translatable("rules.mchjong.title"), Component.literal("›"), null, true, null,
-            () -> Minecraft.getInstance().setScreen(new ZungJungRulesScreen(parent))));
+            () -> Minecraft.getInstance().setScreen(new FixedRulesScreen(this, parent, table.getBlockPos(),
+                "zung_jung.mchjong.rules_summary"))));
     }
 
     @Override public TileDimensions tileDimensions() { return TileDimensions.LARGE; }

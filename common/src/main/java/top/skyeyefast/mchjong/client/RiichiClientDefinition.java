@@ -50,9 +50,9 @@ final class RiichiClientDefinition implements ClientVariantDefinition {
 
     @Override public MahjongVariant variant() { return MahjongVariant.RIICHI; }
     @Override public Screen tableScreen(BlockPos pos, boolean immersive) { return new RiichiTableScreen(pos, immersive); }
-    @Override public Screen lobbyScreen(BlockPos pos) { return new RiichiLobbyScreen(pos); }
+    @Override public Screen lobbyScreen(BlockPos pos) { return new TableLobbyScreen(this, pos); }
     @Override public boolean lobbyShowing(Screen root, BlockPos pos) {
-        return root instanceof RiichiLobbyScreen lobby && lobby.tablePos().equals(pos);
+        return root instanceof TableLobbyScreen lobby && lobby.matches(this, pos);
     }
 
     @Override public List<RoomLobby.Option> rulesOptions(Screen parent, MahjongTableBlockEntity table, TableRoomView room) {
@@ -68,7 +68,7 @@ final class RiichiClientDefinition implements ClientVariantDefinition {
         return List.of(new RoomLobby.Option(Component.translatable("rules.mchjong.title"),
                 Component.translatable("rules.mchjong.summary", Component.translatable(rules.preset().presetKey()),
                     rules.players(), Component.translatable("rules.mchjong.option.match_length." + rules.matchLength())), null, true, null,
-                () -> Minecraft.getInstance().setScreen(new RiichiRulesScreen(parent, room, settings))),
+                () -> Minecraft.getInstance().setScreen(new RiichiRulesScreen(parent, table.getBlockPos(), room, settings))),
             RoomLobby.Option.choice(Component.translatable("settings.mchjong.hand_visibility.label"), names,
                 settings.playerHandVisibility().ordinal(), reason == null, reason, index -> {
                     var current = table.clientRoom();

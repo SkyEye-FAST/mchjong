@@ -1,10 +1,8 @@
 package top.skyeyefast.mchjong.client;
 
 import java.util.List;
-import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.DyeColor;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
@@ -50,11 +48,6 @@ final class TaiwanClientDefinition implements ChineseClientDefinition {
         return new Snapshot(view == null ? null : new TaiwanTableControls(view),
             view == null ? null : TaiwanTableAdapter.model(view), ChineseClientDefinition.deck(payload, composition),
             payload.cloth(), body.settings());
-    }
-
-    @Override public Consumer<Boolean> rulesRefresh(Screen screen, BlockPos pos) {
-        var rules = TableChildScreen.find(screen, TaiwanRulesScreen.class);
-        return rules != null && rules.tablePos().equals(pos) ? rules::receivedView : null;
     }
 
     @Override public List<RoomLobby.Option> rulesOptions(Screen parent, MahjongTableBlockEntity table, TableRoomView room) {

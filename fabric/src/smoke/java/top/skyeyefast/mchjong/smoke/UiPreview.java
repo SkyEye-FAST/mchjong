@@ -367,7 +367,7 @@ public final class UiPreview implements ClientModInitializer {
         var captures = new ArrayList<ScreenCapture>();
         captures.add(new ScreenCapture("lobby", client.screen.getClass().getSimpleName(), () -> {}));
         if (variant.equals("riichi")) {
-            captures.add(new ScreenCapture("hand-visibility", "RiichiLobbyScreen", () ->
+            captures.add(new ScreenCapture("hand-visibility", "TableLobbyScreen", () ->
                 requirePress(client, "lobby.mchjong.match_settings"), () -> requirePress(client, "settings.mchjong.hand_visibility.label")));
         }
         captures.add(new ScreenCapture("help", "TableHelpScreen", () ->
@@ -377,11 +377,10 @@ public final class UiPreview implements ClientModInitializer {
             requirePress(client, "settings.mchjong.scopes");
         }));
         captures.add(new ScreenCapture("rules", switch (variant) {
-            case "mcr" -> "McrRulesScreen";
+            case "mcr", "zung_jung" -> "FixedRulesScreen";
             case "sichuan" -> "SichuanRulesScreen";
             case "taiwan" -> "TaiwanRulesScreen";
             case "hong_kong" -> "HongKongRulesScreen";
-            case "zung_jung" -> "ZungJungRulesScreen";
             default -> "RiichiRulesScreen";
         }, () -> {
             requirePress(client, "settings.mchjong.scope.room");

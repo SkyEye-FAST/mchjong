@@ -34,6 +34,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- Close the lobby screen of every mahjong variant when the mahjong table is removed or the player moves out of reach, close the MCR, Sichuan mahjong and Zung Jung mahjong rules screens when the mahjong table is removed or changes to another mahjong variant, and change the Cancel button on the Hong Kong mahjong rules screen to Back after a rejected rules proposal.
 - A mahjong table whose saved match cannot reserve its payment supplies after loading now ends that match instead of crashing the server.
 - A mahjong table whose saved match has lost its cloth or a complete tile set now ends that match, so players can replace the equipment, instead of staying locked.
 - Sticks or scoring cards still held when a player closes a mahjong table's drawers return to the drawer they were taken from instead of joining a matching stack in another player's drawer, and a bust stick or debt card taken from its reserve slot returns there instead of counting against the player's points. During a match, a player can no longer put a bust stick or debt card into another player's drawer.

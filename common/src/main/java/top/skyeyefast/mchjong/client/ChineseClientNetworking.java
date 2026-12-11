@@ -92,7 +92,7 @@ final class ChineseClientNetworking {
         var root = TableChildScreen.root(client.screen);
         var active = ChineseTableScreen.active(root, definition);
         var rulesRefresh = definition.rulesRefresh(client.screen, pos);
-        var lobby = root instanceof ChineseLobbyScreen screen && screen.matches(definition, pos) ? screen : null;
+        var lobby = root instanceof TableLobbyScreen screen && screen.matches(definition, pos) ? screen : null;
         var results = root instanceof ChineseResultsScreen screen && screen.matches(definition, pos) ? screen : null;
         boolean tableShowing = active != null && active.tablePos().equals(pos);
         boolean showing = tableShowing || lobby != null || results != null || rulesRefresh != null;

@@ -3,10 +3,8 @@ package top.skyeyefast.mchjong.client;
 import static top.skyeyefast.mchjong.engine.HongKongDefinition.HONG_KONG;
 
 import java.util.List;
-import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.DyeColor;
 import top.skyeyefast.mchjong.engine.HongKongCodec;
@@ -45,11 +43,6 @@ final class HongKongClientDefinition implements ChineseClientDefinition {
     @Override public List<RoomLobby.Option> rulesOptions(Screen parent, MahjongTableBlockEntity table, TableRoomView room) {
         return List.of(new RoomLobby.Option(Component.translatable("rules.mchjong.title"), Component.literal("›"), null, true, null,
             () -> Minecraft.getInstance().setScreen(new HongKongRulesScreen(this, parent, table.getBlockPos()))));
-    }
-
-    @Override public Consumer<Boolean> rulesRefresh(Screen screen, BlockPos pos) {
-        var rules = TableChildScreen.find(screen, HongKongRulesScreen.class);
-        return rules != null && rules.tablePos().equals(pos) ? rules::receivedView : null;
     }
 
     @Override public TileDimensions tileDimensions() { return TileDimensions.LARGE; }

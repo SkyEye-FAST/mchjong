@@ -48,7 +48,7 @@ public final class ClientRiichiNetworking {
         var definition = ClientVariantDefinitions.get(room.variant());
         var root = TableChildScreen.root(client.screen);
         var activeTable = RiichiTableScreen.active(root);
-        var lobby = root instanceof RiichiLobbyScreen screen && screen.tablePos().equals(payload.pos()) ? screen : null;
+        var lobby = root instanceof TableLobbyScreen screen && screen.matches(definition, payload.pos()) ? screen : null;
         var results = root instanceof RiichiResultsScreen screen && screen.tablePos().equals(payload.pos()) ? screen : null;
         var rules = TableChildScreen.find(client.screen, RiichiRulesScreen.class);
         var activeRules = rules != null && payload.pos().equals(rules.tablePos()) ? rules : null;
@@ -63,7 +63,7 @@ public final class ClientRiichiNetworking {
             return;
         }
         if (!payload.open() && payload.controlReply() && activeRules != null) {
-            activeRules.receivedReply();
+            activeRules.receivedView(true);
             return;
         }
         if (view == null) {

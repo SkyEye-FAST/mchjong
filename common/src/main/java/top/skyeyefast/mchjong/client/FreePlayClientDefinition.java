@@ -115,7 +115,7 @@ final class FreePlayClientDefinition implements ClientVariantDefinition {
         }
         var root = TableChildScreen.root(client.screen);
         var active = FreePlayTableScreen.active(root);
-        var lobby = root instanceof ChineseLobbyScreen screen && screen.matches(this, pos) ? screen : null;
+        var lobby = root instanceof TableLobbyScreen screen && screen.matches(this, pos) ? screen : null;
         boolean tableShowing = active != null && active.tablePos().equals(pos);
         boolean showing = tableShowing || lobby != null;
         if (!room.lobby() && room.viewerSeat() < 0) {
@@ -197,11 +197,11 @@ final class FreePlayClientDefinition implements ClientVariantDefinition {
     }
 
     @Override public Screen lobbyScreen(BlockPos pos) {
-        return new ChineseLobbyScreen(this, pos);
+        return new TableLobbyScreen(this, pos);
     }
 
     @Override public boolean lobbyShowing(Screen root, BlockPos pos) {
-        return root instanceof ChineseLobbyScreen lobby && lobby.matches(this, pos);
+        return root instanceof TableLobbyScreen lobby && lobby.matches(this, pos);
     }
 
     @Override public List<RoomLobby.Option> rulesOptions(Screen parent, MahjongTableBlockEntity table, TableRoomView room) {
