@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.List;
 import top.skyeyefast.mchjong.engine.CalculatorImports;
 import top.skyeyefast.mchjong.engine.CalculatorInput;
+import top.skyeyefast.mchjong.engine.CalculatorResult;
 import top.skyeyefast.mchjong.engine.FreePlayView;
 import top.skyeyefast.mchjong.engine.HandCalculators;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
@@ -32,7 +33,7 @@ final class FreePlayCalculator {
         var markers = view.markers();
         int seats = profile.seats();
         int seatWind = Math.floorMod(view.viewerSeat() - markers.dealer(), seats);
-        int honba = variant == MahjongVariant.RIICHI ? markers.repeatCount() : 0;
+        int honba = variant == MahjongVariant.RIICHI || variant == MahjongVariant.TAIWAN ? markers.repeatCount() : 0;
         int deposits = variant == MahjongVariant.RIICHI ? view.centreSticks() : 0;
         var points = CalculatorImports.points(view);
         if (points == null) return new CalculatorContext(null);
@@ -144,8 +145,13 @@ final class FreePlayCalculator {
         }
 
         try {
-            return new CalculatorInput(variant, rules, concealed, melds, winning, dora, List.of(), flowers, norths,
+            var input = new CalculatorInput(variant, rules, concealed, melds, winning, dora, List.of(), flowers, norths,
                 situation, seen);
+            if (HandCalculators.get(variant).orElseThrow().evaluate(input) instanceof CalculatorResult.Invalid invalid
+                && !"void_suit".equals(invalid.reason())) {
+                return null;
+            }
+            return input;
         } catch (IllegalArgumentException invalid) {
             return null;
         }
@@ -192,7 +198,6 @@ final class FreePlayCalculator {
                 return null;
             }
             int from = sourceSeat >= 0 ? sourceSeat : Math.floorMod(viewer - 1, seatCount);
-            if (type == Meld.Type.SEQUENCE) from = Math.floorMod(viewer - 1, seatCount);
             int called = calledTile >= 0 ? calledTile : sorted.get(0);
             return new Meld(type, sorted, Math.floorMod(from - dealer, seatCount), called);
         }

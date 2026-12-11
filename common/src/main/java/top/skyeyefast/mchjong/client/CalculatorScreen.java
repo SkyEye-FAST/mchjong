@@ -143,8 +143,12 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
             screen.select(table.variant(), table.rules(), true);
             screen.situation.put("seat_wind", WINDS.get(table.seatWind()));
             screen.situation.put("round_wind", WINDS.get(table.roundWind()));
-            screen.situation.put("honba", Integer.toString(table.honba()));
-            screen.situation.put("deposits", Integer.toString(table.deposits()));
+            if (table.variant() == MahjongVariant.TAIWAN) {
+                screen.situation.put("continuation", Integer.toString(table.honba()));
+            } else {
+                screen.situation.put("honba", Integer.toString(table.honba()));
+                screen.situation.put("deposits", Integer.toString(table.deposits()));
+            }
             screen.tablePoints = points != null ? points : table::points;
             screen.tableVariant = table.variant();
         } else if (last != null) screen.restore(last);

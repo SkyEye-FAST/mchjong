@@ -695,11 +695,11 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
         return -1;
     }
 
-    private void toggleTileSelection(int index) {
+    private void toggleTileSelection(int index, long sequence) {
         long now = Util.getMillis();
         if (lastClickedIndex == index && now - lastClickAt <= 450) {
             lastClickedIndex = -1;
-            discardTile(index, false);
+            discardTile(index, false, sequence);
             return;
         }
         lastClickedIndex = index;
@@ -1066,7 +1066,7 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
             var snap = snapshot();
             var currentTable = table();
             if (!moved) {
-                toggleTileSelection(draggedIndex);
+                toggleTileSelection(draggedIndex, dragSequence);
                 return true;
             }
             if (view != null && snap != null && snap.profile() != null && currentTable != null

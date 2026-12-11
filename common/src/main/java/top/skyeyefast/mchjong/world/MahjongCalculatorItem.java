@@ -96,6 +96,7 @@ final class MahjongCalculatorItem extends Item {
                 if (view != null && view.game() != null) {
                     dealer = view.game().dealer();
                     round = view.game().roundWind() - Tile.EAST;
+                    honba = view.game().continuation();
                     points = CalculatorImports.points(view);
                 }
             }
@@ -128,8 +129,10 @@ final class MahjongCalculatorItem extends Item {
                     var table = view.table();
                     dealer = table.markers().dealer();
                     round = table.markers().roundWind();
-                    if (variant == MahjongVariant.RIICHI) {
+                    if (variant == MahjongVariant.RIICHI || variant == MahjongVariant.TAIWAN) {
                         honba = table.markers().repeatCount();
+                    }
+                    if (variant == MahjongVariant.RIICHI) {
                         deposits = table.centreSticks();
                     }
                     var holdings = table.holdings();
