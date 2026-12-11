@@ -700,8 +700,10 @@ public final class UiPreview implements ClientModInitializer {
     private static void resize(Minecraft client, Size size) {
         long window = client.getWindow().getWindow();
         GLFW.glfwRestoreWindow(window);
-        client.options.guiScale().set(size.guiScale());
         GLFW.glfwSetWindowSize(window, size.width(), size.height());
+        client.resizeDisplay();
+        // The GUI scale option rejects values above what the current window allows, so set it after resizing.
+        client.options.guiScale().set(size.guiScale());
         client.resizeDisplay();
     }
 
