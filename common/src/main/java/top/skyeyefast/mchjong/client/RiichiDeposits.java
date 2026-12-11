@@ -72,4 +72,22 @@ public final class RiichiDeposits {
             pose.popPose();
         }
     }
+
+    /** Renders {@code count} 1000-point centre sticks across the table's central deposit lanes. */
+    static void renderCount(int count, int seats, boolean console, PoseStack pose, MultiBufferSource buffers, int light) {
+        if (count <= 0 || seats <= 0) return;
+        int[] layers = new int[seats];
+        for (int i = 0; i < count; i++) {
+            int seat = i % seats;
+            int layer = layers[seat]++;
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(seat * 90));
+            pose.translate(0, TableGeometry.FELT_Y + (console ? .044 : .002) + layer * (HEIGHT + .002), LANE_Z);
+            pose.scale(HALF_LENGTH / FurnitureMesh.STICK_HALF_LENGTH,
+                HEIGHT / FurnitureMesh.STICK_HEIGHT,
+                HALF_WIDTH / FurnitureMesh.STICK_HALF_WIDTH);
+            RiichiStickModel.render(pose, buffers, light);
+            pose.popPose();
+        }
+    }
 }

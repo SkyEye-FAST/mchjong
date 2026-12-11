@@ -3,8 +3,10 @@ package top.skyeyefast.mchjong.engine;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -29,6 +31,28 @@ final class RiichiDefinition implements VariantDefinition {
     @Override public Set<Integer> seatCounts() { return Set.of(3, 4); }
     @Override public PaymentMedium paymentMedium() { return PaymentMedium.POINT_STICKS; }
     @Override public boolean supportsConvenienceHints() { return true; }
+    @Override public List<FreePlayProfile> freePlayProfiles() {
+        return Arrays.stream(RiichiPreset.values()).map(preset -> {
+            var base = preset.config();
+            var defaultReds = preset.defaultRedFives();
+            var order = new ArrayList<RedFives>();
+            order.add(defaultReds);
+            for (var reds : new RedFives[]{RedFives.THREE, RedFives.FOUR, RedFives.NONE}) {
+                if (reds != defaultReds && preset.allows(reds)) order.add(reds);
+            }
+            var tileSets = new ArrayList<FreePlayProfile.TileSet>(order.size());
+            RiichiSession sample = null;
+            for (var reds : order) {
+                var rules = base.with(RiichiRuleOption.RED_FIVES, reds.ordinal());
+                var candidate = new RiichiSession(FreePlayProfile.TEMPLATE_TABLE, rules, 0L);
+                if (sample == null) sample = candidate;
+                tileSets.add(new FreePlayProfile.TileSet(rules, candidate.requiredTiles()));
+            }
+            return new FreePlayProfile(variant().key() + "/" + preset.name().toLowerCase(Locale.ROOT),
+                variant(), sample.capacity(), tileSets, diceCount(), 13,
+                paymentMedium(), sample.startingPaymentBalance(), true);
+        }).toList();
+    }
 
     @Override public JsonObject saveTable(TableSession session, Gson json) {
         return json.toJsonTree(((RiichiSession) session).save()).getAsJsonObject();

@@ -29,6 +29,12 @@ public final class TableNetworking {
             table.tableAction(player, payload);
     }
 
+    public static void receive(ServerPlayer player, FreePlayActionPayload payload) {
+        if (!canReach(player, payload.pos())) return;
+        if (player.serverLevel().getBlockEntity(payload.pos()) instanceof MahjongTableBlockEntity table)
+            table.freePlayAction(player, payload);
+    }
+
     public static void receive(ServerPlayer player, NextHandPayload payload) {
         if (!canReach(player, payload.pos())) return;
         if (player.serverLevel().getBlockEntity(payload.pos()) instanceof MahjongTableBlockEntity table)

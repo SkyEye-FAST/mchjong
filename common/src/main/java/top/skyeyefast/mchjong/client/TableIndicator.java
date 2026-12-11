@@ -73,6 +73,10 @@ public final class TableIndicator {
     static void render(ChineseTableModel model, BlockPos tablePos, PoseStack pose, MultiBufferSource buffers, int light) {
         render(model.board(), model.turnLamp(), model.seatWinds(), TablePointDisplay.active(tablePos), pose, buffers, light);
     }
+    static void render(TableBoardState view, boolean playing, boolean winds, BlockPos tablePos,
+                       PoseStack pose, MultiBufferSource buffers, int light) {
+        render(view, playing, winds, TablePointDisplay.active(tablePos), pose, buffers, light);
+    }
     private static void render(TableBoardState view, boolean playing, boolean winds, boolean differences,
                                PoseStack pose, MultiBufferSource buffers, int light) {
         housing(pose, buffers, light);

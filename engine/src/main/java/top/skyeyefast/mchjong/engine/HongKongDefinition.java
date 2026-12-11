@@ -31,6 +31,12 @@ public final class HongKongDefinition implements VariantDefinition {
 
     @Override public int diceCount() { return 3; }
     @Override public boolean supportsConvenienceHints() { return true; }
+    @Override public List<FreePlayProfile> freePlayProfiles() {
+        var sample = new HongKongSession(FreePlayProfile.TEMPLATE_TABLE, 0L, HongKongRules.DEFAULT);
+        return List.of(new FreePlayProfile(variant().key() + "/standard",
+            variant(), sample.capacity(), List.of(new FreePlayProfile.TileSet(sample.rules(), sample.requiredTiles())),
+            diceCount(), 13, paymentMedium(), sample.startingPaymentBalance(), false));
+    }
     @Override public Class<HongKongRules> replayRulesType() { return HongKongRules.class; }
     @Override public Class<HongKongReplay> replayType() { return HongKongReplay.class; }
     @Override public void validateReplayHeader(ReplayMatch.Header header) {

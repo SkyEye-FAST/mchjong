@@ -54,13 +54,38 @@ final class TableDice extends MahjongButton {
             area(positions(handling.diceCount(), console, model.board().dealer()), console, project), seated, pending);
     }
 
+    static boolean onTable(top.skyeyefast.mchjong.engine.FreePlayView view) {
+        if (view == null) return false;
+        int allSides = (1 << view.seatCount()) - 1;
+        return view.builtSides() == allSides && !view.diceHeld();
+    }
+
+    void update(top.skyeyefast.mchjong.engine.FreePlayView view, boolean console,
+                Function<Vec3, SeatedTableProjection.Point> project, boolean seated, boolean pending) {
+        boolean visibleOnTable = onTable(view);
+        boolean pickup = visibleOnTable && view.viewerSeat() >= 0 && view.dealWaitTicks() == 0;
+        var dice = view == null ? List.<Integer>of() : view.dice();
+        int d1 = dice.size() > 0 ? dice.get(0) : 0;
+        int d2 = dice.size() > 1 ? dice.get(1) : 0;
+        int d3 = dice.size() > 2 ? dice.get(2) : 0;
+        int count = view == null ? 2 : view.diceCount();
+        int dealer = view == null ? 0 : view.markers().dealer();
+        update(d1, d2, d3, visibleOnTable, pickup, area(positions(count, console, dealer), console, project), seated, pending);
+    }
+
     private void update(top.skyeyefast.mchjong.engine.ManualHandlingView handling, boolean onTable, boolean pickup,
+                        net.minecraft.client.gui.navigation.ScreenRectangle area, boolean seated, boolean pending) {
+        update(handling == null ? 0 : handling.diceOne(), handling == null ? 0 : handling.diceTwo(),
+            handling == null ? 0 : handling.diceThree(), onTable, pickup, area, seated, pending);
+    }
+
+    private void update(int d1, int d2, int d3, boolean onTable, boolean pickup,
                         net.minecraft.client.gui.navigation.ScreenRectangle area, boolean seated, boolean pending) {
         visible = seated && onTable;
         active = visible && !pending && pickup;
-        first = handling == null ? 0 : handling.diceOne();
-        second = handling == null ? 0 : handling.diceTwo();
-        third = handling == null ? 0 : handling.diceThree();
+        first = d1;
+        second = d2;
+        third = d3;
         setRectangle(area.width(), area.height(), area.left(), area.top());
         setMessage(first == 0 ? Component.translatable("action.mchjong.pick_up_dice") : third == 0
             ? Component.translatable("ui.mchjong.dice_result", first, second, first + second)
@@ -152,9 +177,21 @@ final class TableDice extends MahjongButton {
             pose, buffers, light);
     }
 
+    static void renderWorld(top.skyeyefast.mchjong.engine.FreePlayView view, boolean console,
+                            PoseStack pose, MultiBufferSource buffers, int light) {
+        if (!onTable(view)) return;
+        var dice = view.dice();
+        int[] faces = {dice.size() > 0 ? dice.get(0) : 0, dice.size() > 1 ? dice.get(1) : 0, dice.size() > 2 ? dice.get(2) : 0};
+        renderWorld(faces, positions(view.diceCount(), console, view.markers().dealer()), console, pose, buffers, light);
+    }
+
     private static void renderWorld(top.skyeyefast.mchjong.engine.ManualHandlingView handling, List<Vec3> dice, boolean console,
                                     PoseStack pose, MultiBufferSource buffers, int light) {
-        int[] faces = {handling.diceOne(), handling.diceTwo(), handling.diceThree()};
+        renderWorld(new int[]{handling.diceOne(), handling.diceTwo(), handling.diceThree()}, dice, console, pose, buffers, light);
+    }
+
+    private static void renderWorld(int[] faces, List<Vec3> dice, boolean console,
+                                    PoseStack pose, MultiBufferSource buffers, int light) {
         for (int index = 0; index < dice.size(); index++) {
             int face = Math.max(1, faces[index]);
             var center = dice.get(index);

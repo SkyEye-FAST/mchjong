@@ -20,6 +20,7 @@ class McrPersistenceTest {
         assertEquals(header, replay.header());
 
         for (var variant : MahjongVariant.values()) {
+            if (!VariantDefinitions.keepsRecords(variant)) continue;
             String saved = legacyFixture(variant.key() + "-table");
             var restored = TableSessionCodec.restore(saved);
             assertEquals(variant, restored.variant());

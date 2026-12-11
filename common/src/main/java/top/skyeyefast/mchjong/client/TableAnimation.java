@@ -64,7 +64,10 @@ final class TableAnimation implements TableDeal {
         return cachedScene;
     }
     List<WorldTile> world(ChineseTableModel model) {
-        return scene(model).stream().map(TableAnimation::world).toList();
+        return world(scene(model));
+    }
+    static List<WorldTile> world(List<ChineseTableScene.Piece> pieces) {
+        return pieces.stream().map(TableAnimation::world).toList();
     }
     private static WorldTile world(ChineseTableScene.Piece piece) {
         return new WorldTile(piece.tile(), piece.seat(), piece.area().name(), piece.index(), piece.position(),

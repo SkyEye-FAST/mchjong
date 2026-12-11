@@ -482,8 +482,8 @@ public abstract class TableSession {
     public abstract boolean configureEquipment(boolean manual, List<Integer> tiles);
     /** Physical tile identities needed from one uniform case, in the variant's stock order. */
     public List<Integer> requiredTiles() { return Tile.set(false, RedFives.NONE); }
-    public final PaymentMedium paymentMedium() { return VariantDefinitions.get(variant).paymentMedium(); }
-    public final int diceCount() { return VariantDefinitions.get(variant).diceCount(); }
+    public PaymentMedium paymentMedium() { return VariantDefinitions.get(variant).paymentMedium(); }
+    public int diceCount() { return VariantDefinitions.get(variant).diceCount(); }
     public int startingPaymentBalance() { return 500; }
     public boolean requiresPaymentReserve() { return true; }
     /** Returns the seat's current payment balance, saturated at the {@code int} bounds. */
@@ -1018,7 +1018,7 @@ public abstract class TableSession {
             viewer < 0 ? List.of() : roomActions(viewer), exitVote, leaveDecision(recipient),
             convenienceHints, allowsConvenienceHints(),
             viewer < 0 || manual || lobby() || participants[viewer].bot ? null : automation.get(viewer),
-            List.of(), manualTimeout(), settlementView(), dealTicks());
+            List.of(), manualTimeout(), settlementView(), dealTicks(), paymentMedium());
     }
 
     protected final List<RoomAction> roomActions(int seat) {

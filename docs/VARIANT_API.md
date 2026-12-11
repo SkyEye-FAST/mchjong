@@ -63,6 +63,16 @@ accepted. The table chooses the standard or quick duration with
 and `TableRoomView` carries it to clients, which play the deal over the same
 time.
 
+A definition can offer its presets for Free Play by overriding
+`freePlayProfiles()`. Each `FreePlayProfile` stands for one preset. It gives the
+seats, dice, hand size, payment medium and starting balance, whether only the
+end tiles of a concealed kong lie face down, and the complete tile sets the preset
+accepts, each with the rules the mahjong calculator uses for it. Put the
+preset's default tile set first; a Free Play lobby moves to a later set when the
+table's boxes cannot supply the current one. The profile ID is the variant key, a
+slash and the preset name in lowercase, such as `examplemod_river/standard`.
+Free Play table saves store it, so never change it after a release.
+
 The Minecraft half has two parts:
 
 - a `TablePayloadVariants.Variant` that projects a session into the view each
@@ -176,7 +186,10 @@ look up these keys, where `<key>` is your variant's lowercase key:
 
 - `variant.mchjong.<key>` for the variant's name in lists;
 - `<key>.mchjong.title` and `<key>.mchjong.results` for the table and results
-  screen titles if the variant uses the Chinese table base.
+  screen titles if the variant uses the Chinese table base;
+- `<key>.mchjong.preset.<preset>` for the name of each Free Play equipment
+  preset when the variant offers more than one, where `<preset>` is the part of
+  the profile ID after the slash.
 
 Use the `<key>.mchjong.` prefix for your other strings as well. The keys that
 begin with `hong_kong.` in MChjong's language files show a complete set.

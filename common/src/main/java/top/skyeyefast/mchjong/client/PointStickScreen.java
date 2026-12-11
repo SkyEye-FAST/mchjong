@@ -44,7 +44,8 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
 
     private void updatePayExact() {
         if (payExact == null) return;
-        payExact.active = menu.payableAmount() > 0 && menu.getCarried().isEmpty() && menu.recipientSide() < players();
+        payExact.visible = !menu.freePlay();
+        payExact.active = payExact.visible && menu.payableAmount() > 0 && menu.getCarried().isEmpty() && menu.recipientSide() < players();
     }
 
     @Override public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
@@ -54,8 +55,14 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
 
     @Override protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         MahjongUi.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
-        for (var slot : menu.slots) MahjongUi.slot(graphics, leftPos + slot.x, topPos + slot.y,
-            slot.index < PointStickMenu.DRAWER_SLOTS && slot.index / top.skyeyefast.mchjong.world.TableEquipment.STICK_SLOTS == menu.recipientSide());
+        int visibleRows = menu.freePlay() ? players() : 4;
+        for (var slot : menu.slots) {
+            if (!slot.isActive()) continue;
+            if (slot.index < PointStickMenu.DRAWER_SLOTS
+                && slot.index / top.skyeyefast.mchjong.world.TableEquipment.STICK_SLOTS >= visibleRows) continue;
+            MahjongUi.slot(graphics, leftPos + slot.x, topPos + slot.y,
+                slot.index < PointStickMenu.DRAWER_SLOTS && slot.index / top.skyeyefast.mchjong.world.TableEquipment.STICK_SLOTS == menu.recipientSide());
+        }
     }
 
     @Override protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -63,19 +70,34 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
         var room = tablePos != null && minecraft.level != null
             && minecraft.level.getBlockEntity(tablePos) instanceof top.skyeyefast.mchjong.world.MahjongTableBlockEntity table
             ? table.clientRoom() : null;
-        for (int row = 0; row < 4; row++) {
+        int visibleRows = menu.freePlay() ? players() : 4;
+        for (int row = 0; row < visibleRows; row++) {
             int y = ROW_TOP + row * ROW_HEIGHT;
             Component name = room != null && row < room.seats().size() ? RoomMembers.name(room, row)
                 : Component.translatable(menu.cards() ? "cards.mchjong.seat" : "sticks.mchjong.seat", row + 1);
             MahjongUi.text(graphics, font, name, MahjongUi.INSET, y, ROW_LABEL_WIDTH,
                 menu.canWithdraw(row) ? MahjongUi.POSITIVE : MahjongUi.TEXT, false);
             int total = menu.totalPoints(row);
-            MahjongUi.text(graphics, font, Component.literal(total + " / " + menu.score(row)), MahjongUi.INSET, y + 10, ROW_LABEL_WIDTH,
-                total == menu.score(row) ? MahjongUi.POSITIVE : MahjongUi.ACCENT, false);
+            if (menu.freePlay()) {
+                MahjongUi.text(graphics, font, Component.literal(Integer.toString(total)), MahjongUi.INSET, y + 10,
+                    ROW_LABEL_WIDTH, MahjongUi.TEXT, false);
+            } else {
+                MahjongUi.text(graphics, font, Component.literal(total + " / " + menu.score(row)), MahjongUi.INSET, y + 10, ROW_LABEL_WIDTH,
+                    total == menu.score(row) ? MahjongUi.POSITIVE : MahjongUi.ACCENT, false);
+            }
         }
-        MahjongUi.text(graphics, font, playerInventoryTitle, 113, 120, 162, MahjongUi.MUTED, false);
+        if (menu.hasCentre()) {
+            int centreY = PointStickMenu.CENTRE_ROW_Y;
+            MahjongUi.text(graphics, font, Component.translatable("free_play.mchjong.drawer_centre"),
+                MahjongUi.INSET, centreY, ROW_LABEL_WIDTH, MahjongUi.TEXT, false);
+            int centrePoints = menu.centrePoints();
+            MahjongUi.text(graphics, font, Component.literal(Integer.toString(centrePoints)),
+                MahjongUi.INSET, centreY + 10, ROW_LABEL_WIDTH, centrePoints > 0 ? MahjongUi.ACCENT : MahjongUi.MUTED, false);
+        } else {
+            MahjongUi.text(graphics, font, playerInventoryTitle, 113, 120, 162, MahjongUi.MUTED, false);
+        }
         int payable = menu.payableAmount();
-        if (payable > 0) {
+        if (!menu.freePlay() && payable > 0) {
             MahjongUi.text(graphics, font, Component.translatable("sticks.mchjong.pay_exact_amount", payable),
                 MahjongUi.INSET, 156, ROW_LABEL_WIDTH, MahjongUi.ACCENT, false);
         }
@@ -90,6 +112,10 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
     }
 
     private int players() {
+        if (menu.freePlay()) {
+            int count = menu.seatCount();
+            return count >= 3 && count <= 4 ? count : 4;
+        }
         return tablePos != null && minecraft.level != null
             && minecraft.level.getBlockEntity(tablePos) instanceof top.skyeyefast.mchjong.world.MahjongTableBlockEntity table
             && table.clientRoom() != null ? table.clientRoom().seats().size() : 4;
@@ -114,7 +140,7 @@ public final class PointStickScreen extends AbstractContainerScreen<PointStickMe
             if (hoveredSlot.hasItem()) lines.addAll(getTooltipFromItem(minecraft, hoveredSlot.getItem()));
             lines.add(Component.translatable(menu.cards() ? "cards.mchjong.debt_reserve" : "sticks.mchjong.bust_reserve"));
             graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
-        } else if (row(mouseX, mouseY) >= 0) {
+        } else if (!menu.freePlay() && row(mouseX, mouseY) >= 0) {
             // What the figures of the rows mean.
             graphics.renderTooltip(font, font.split(Component.translatable(menu.cards() ? "cards.mchjong.balance" : "sticks.mchjong.balance"), 200),
                 mouseX, mouseY);

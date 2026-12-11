@@ -263,6 +263,42 @@ class ServerIntegrationTest {
                 top.skyeyefast.mchjong.network.ChunkedPayload.CODEC.encode(buffer, chunk);
                 assertEquals(chunk, top.skyeyefast.mchjong.network.ChunkedPayload.CODEC.decode(buffer));
             }
+            var freePlayRoom = new top.skyeyefast.mchjong.engine.FreePlaySession(request.tableId(), 11);
+            var freePlayView = new TableViewPayload(request.pos(), freePlayRoom.roomView(null),
+                null, net.minecraft.world.item.DyeColor.GREEN, false, false, false,
+                top.skyeyefast.mchjong.world.WorldSettings.Policy.DEFAULT,
+                top.skyeyefast.mchjong.network.TablePayloadVariants.project(freePlayRoom, null));
+            TableViewPayload.CODEC.encode(buffer, freePlayView);
+            var decodedFreePlayView = TableViewPayload.CODEC.decode(buffer);
+            assertEquals(freePlayView, decodedFreePlayView);
+            assertEquals(top.skyeyefast.mchjong.engine.PaymentMedium.POINT_STICKS, decodedFreePlayView.room().paymentMedium());
+            var freePlayRules = new TableRulesPayload(request.pos(), request.tableId(), freePlayRoom.incarnation(), 1,
+                new top.skyeyefast.mchjong.network.FreePlayTablePayloads.Rules("taiwan/pocket_common"));
+            TableRulesPayload.CODEC.encode(buffer, freePlayRules);
+            assertEquals(freePlayRules, TableRulesPayload.CODEC.decode(buffer));
+            var freePlayAction = new top.skyeyefast.mchjong.network.FreePlayActionPayload(request.pos(), request.tableId(),
+                freePlayRoom.incarnation(), top.skyeyefast.mchjong.engine.FreePlayAction.Type.MELD, java.util.List.of(1, 2, 3, 4));
+            top.skyeyefast.mchjong.network.FreePlayActionPayload.CODEC.encode(buffer, freePlayAction);
+            assertEquals(freePlayAction, top.skyeyefast.mchjong.network.FreePlayActionPayload.CODEC.decode(buffer));
+            assertThrows(IllegalArgumentException.class, () -> new top.skyeyefast.mchjong.network.FreePlayActionPayload(
+                request.pos(), request.tableId(), freePlayRoom.incarnation(),
+                top.skyeyefast.mchjong.engine.FreePlayAction.Type.MELD, java.util.List.of(1, 2, 3, 4, 5)));
+            buffer.clear();
+            buffer.writeBlockPos(request.pos()); buffer.writeUUID(request.tableId()); buffer.writeUUID(freePlayRoom.incarnation());
+            buffer.writeVarInt(999); buffer.writeVarInt(0);
+            assertThrows(IllegalArgumentException.class, () -> top.skyeyefast.mchjong.network.FreePlayActionPayload.CODEC.decode(buffer));
+            buffer.clear();
+            buffer.writeBlockPos(request.pos()); buffer.writeUUID(request.tableId()); buffer.writeUUID(freePlayRoom.incarnation());
+            buffer.writeVarInt(top.skyeyefast.mchjong.engine.FreePlayAction.Type.MELD.ordinal());
+            buffer.writeVarInt(5); for (int i = 0; i < 5; i++) buffer.writeVarInt(i);
+            assertThrows(IllegalArgumentException.class, () -> top.skyeyefast.mchjong.network.FreePlayActionPayload.CODEC.decode(buffer));
+            buffer.clear();
+            var variantNames = top.skyeyefast.mchjong.engine.MahjongVariant.values().stream()
+                .map(top.skyeyefast.mchjong.engine.MahjongVariant::name).toList();
+            assertEquals("FREE_PLAY", variantNames.getLast());
+            var variantList = new top.skyeyefast.mchjong.network.VariantListPayload(variantNames);
+            top.skyeyefast.mchjong.network.VariantListPayload.CODEC.encode(buffer, variantList);
+            assertEquals(variantList, top.skyeyefast.mchjong.network.VariantListPayload.CODEC.decode(buffer));
         } finally { buffer.release(); }
     }
 
@@ -289,5 +325,64 @@ class ServerIntegrationTest {
         assertFalse(appearance.contains("session"));
         table.loadWithComponents(appearance, server.registryAccess());
         assertArrayEquals(saved.getByteArray("session"), table.saveWithoutMetadata(server.registryAccess()).getByteArray("session"));
+    }
+
+    @Test void freePlayEquipmentAndCommands(MinecraftServer server) {
+        var dispatcher = server.getCommands().getDispatcher();
+        assertNull(dispatcher.getRoot().getChild("mchjong").getChild("leaderboard").getChild("free_play"));
+        var sanma = top.skyeyefast.mchjong.engine.VariantDefinitions.freePlayProfile("riichi/mahjong_soul_3").orElseThrow();
+        var session = new top.skyeyefast.mchjong.engine.FreePlaySession(UUID.randomUUID(), 17L, sanma);
+        var auto = new MahjongTableBlockEntity(BlockPos.ZERO, MahjongContent.AUTO_TABLE.defaultBlockState());
+        auto.equipment().installCloth(new net.minecraft.world.item.ItemStack(MahjongContent.CLOTH_ITEM));
+        auto.equipment().boxes().setItem(0, top.skyeyefast.mchjong.item.MahjongSupplies.stockedBox(
+            top.skyeyefast.mchjong.engine.RedFives.THREE));
+        assertFalse(auto.equipment().manualPayments());
+        auto.equipment().selectSession(session);
+        assertTrue(auto.manualPayments());
+        var missingSupplies = auto.equipment().prepareSummary(session, true).problems();
+        assertTrue(missingSupplies.contains(top.skyeyefast.mchjong.engine.PreparationProblem.POINT_STICKS)
+            || missingSupplies.contains(top.skyeyefast.mchjong.engine.PreparationProblem.BUST_STICKS));
+        // Stock 3 seats with 35,000 points + reserve stick each.
+        var kit = sanma.medium().startingKit(sanma.startingBalance(), true);
+        for (int seat = 0; seat < 3; seat++) {
+            int slot = 0;
+            for (var entry : kit.entrySet()) {
+                var stack = new net.minecraft.world.item.ItemStack(MahjongContent.POINT_STICK, entry.getValue());
+                stack.set(top.skyeyefast.mchjong.item.MahjongComponents.POINTS, entry.getKey());
+                auto.equipment().drawer(seat).setItem(entry.getKey() < 0 ? top.skyeyefast.mchjong.world.TableEquipment.BUST_SLOT : slot++, stack);
+            }
+        }
+        assertTrue(auto.equipment().prepareSummary(session, true).problems().isEmpty());
+        assertTrue(auto.equipment().prepareMatch(true));
+        assertEquals(35000, auto.equipment().drawerPoints(0));
+        var deposit = new net.minecraft.world.item.ItemStack(MahjongContent.POINT_STICK, 2);
+        deposit.set(top.skyeyefast.mchjong.item.MahjongComponents.POINTS, 1000);
+        auto.equipment().centre().setItem(0, deposit);
+        assertEquals(2, auto.equipment().centreSticks());
+        var saved = auto.saveWithoutMetadata(server.registryAccess());
+        assertTrue(saved.contains("riichi_pot"));
+        var reloaded = new MahjongTableBlockEntity(BlockPos.ZERO, MahjongContent.AUTO_TABLE.defaultBlockState());
+        reloaded.loadWithComponents(saved, server.registryAccess());
+        assertEquals(2, reloaded.equipment().centreSticks());
+        auto.equipment().endMatch();
+        assertEquals(0, auto.equipment().centreSticks());
+        assertEquals(35000, auto.equipment().drawerPoints(0));
+        // Taiwanese profile on an ordinary table requires 3 dice (2 dice is enough for MCR but not Taiwan).
+        var taiwan = top.skyeyefast.mchjong.engine.VariantDefinitions.freePlayProfile("taiwan/pocket_common").orElseThrow();
+        var taiwanSession = new top.skyeyefast.mchjong.engine.FreePlaySession(UUID.randomUUID(), 19L, taiwan);
+        var mcr = top.skyeyefast.mchjong.engine.VariantDefinitions.freePlayProfile("mcr/standard").orElseThrow();
+        var mcrSession = new top.skyeyefast.mchjong.engine.FreePlaySession(UUID.randomUUID(), 20L, mcr);
+        var ordinary = new MahjongTableBlockEntity(BlockPos.ZERO, MahjongContent.TABLE.defaultBlockState());
+        ordinary.equipment().installCloth(new net.minecraft.world.item.ItemStack(MahjongContent.CLOTH_ITEM));
+        var twoDiceBox = new net.minecraft.world.item.ItemStack(MahjongContent.BOX_ITEM);
+        var twoDiceContents = new java.util.ArrayList<>(top.skyeyefast.mchjong.item.MahjongSupplies.contents(
+            top.skyeyefast.mchjong.item.MahjongSupplies.stockedBox(top.skyeyefast.mchjong.engine.RedFives.NONE)));
+        twoDiceContents.set(top.skyeyefast.mchjong.item.MahjongSupplies.DICE_SLOT, new net.minecraft.world.item.ItemStack(MahjongContent.DICE, 2));
+        top.skyeyefast.mchjong.item.MahjongSupplies.setContents(twoDiceBox, twoDiceContents);
+        ordinary.equipment().boxes().setItem(0, twoDiceBox);
+        assertTrue(ordinary.equipment().prepareSummary(taiwanSession, false).problems()
+            .contains(top.skyeyefast.mchjong.engine.PreparationProblem.DICE));
+        assertFalse(ordinary.equipment().prepareSummary(mcrSession, false).problems()
+            .contains(top.skyeyefast.mchjong.engine.PreparationProblem.DICE));
     }
 }

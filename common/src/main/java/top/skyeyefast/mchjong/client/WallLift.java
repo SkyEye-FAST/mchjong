@@ -80,7 +80,11 @@ final class WallLift {
             int seat = slot.seat();
             if (seat >= 0 && seat < players) stacks[seat] = slot.stacks();
         }
-        var dimensions = model.dimensions();
+        renderTilted(players, stacks, model.dimensions(), openShaft, pose, buffers, light);
+    }
+
+    static void renderTilted(int players, int[] stacks, TileDimensions dimensions, boolean openShaft,
+                             PoseStack pose, MultiBufferSource buffers, int light) {
         double width = dimensions.width(), height = dimensions.height();
         var out = buffers.getBuffer(FurnitureMesh.texture("edge"));
         for (int seat = 0; seat < players; seat++) {

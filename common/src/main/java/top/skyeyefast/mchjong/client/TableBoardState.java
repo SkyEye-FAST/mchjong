@@ -20,13 +20,24 @@ public record TableBoardState(int viewerSeat, int players, int dealer, int round
         return RoundCaptions.shortWind(wind);
     }
     public record Seat(long points, List<Integer> hand, int drawn, List<Meld> melds,
-                List<Discard> river, List<Integer> norths, boolean exposed, MahjongVariant variant) {
+                List<Discard> river, List<Integer> norths, boolean exposed, MahjongVariant variant,
+                List<MeldLayout> customMelds) {
+        public Seat(long points, List<Integer> hand, int drawn, List<Meld> melds,
+                    List<Discard> river, List<Integer> norths, boolean exposed, MahjongVariant variant) {
+            this(points, hand, drawn, melds, river, norths, exposed, variant, null);
+        }
         MeldLayout layout(Meld meld, int owner) { return MeldLayout.of(meld, owner, variant, exposed); }
+        /** Free play lays out its own groups of tiles; other variants leave {@code customMelds} null. */
+        boolean customLayout() { return customMelds != null; }
+        List<MeldLayout> meldLayouts(int owner) {
+            return customMelds == null ? melds.stream().map(meld -> layout(meld, owner)).toList() : customMelds;
+        }
         public Seat {
             hand = List.copyOf(hand);
             melds = List.copyOf(melds);
             river = List.copyOf(river);
             norths = List.copyOf(norths);
+            if (customMelds != null) customMelds = List.copyOf(customMelds);
         }
     }
     public TableBoardState {

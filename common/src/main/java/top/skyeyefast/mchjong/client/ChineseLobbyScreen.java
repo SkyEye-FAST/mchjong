@@ -10,18 +10,18 @@ import top.skyeyefast.mchjong.network.TableSeatPayload;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 import top.skyeyefast.mchjong.world.SeatEntity;
 
-/** The preparation interface for a Chinese mahjong table. */
+/** The preparation interface for a mahjong table using the shared lobby. */
 final class ChineseLobbyScreen extends Screen implements TableScreens.Lobby {
-    private final ChineseClientDefinition definition;
+    private final ClientVariantDefinition definition;
     private final BlockPos pos;
     private final RoomLobby lobby;
-    ChineseLobbyScreen(ChineseClientDefinition definition, BlockPos pos) {
+    ChineseLobbyScreen(ClientVariantDefinition definition, BlockPos pos) {
         super(definition.name());
         this.definition = definition;
         this.pos = pos.immutable();
         lobby = new RoomLobby(this, this.pos, this::rebuild);
     }
-    boolean matches(ChineseClientDefinition definition, BlockPos pos) {
+    boolean matches(ClientVariantDefinition definition, BlockPos pos) {
         return this.definition == definition && this.pos.equals(pos);
     }
     @Override public BlockPos tablePos() { return pos; }

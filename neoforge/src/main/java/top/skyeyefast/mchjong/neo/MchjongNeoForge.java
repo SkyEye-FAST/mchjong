@@ -190,6 +190,10 @@ public final class MchjongNeoForge {
             top.skyeyefast.mchjong.network.TableActionPayload.CODEC, (payload, context) -> {
                 if (context.player() instanceof ServerPlayer player) TableNetworking.receive(player, payload);
             });
+        registrar.playToServer(top.skyeyefast.mchjong.network.FreePlayActionPayload.TYPE,
+            top.skyeyefast.mchjong.network.FreePlayActionPayload.CODEC, (payload, context) -> {
+                if (context.player() instanceof ServerPlayer player) TableNetworking.receive(player, payload);
+            });
         registrar.playToServer(top.skyeyefast.mchjong.network.NextHandPayload.TYPE,
             top.skyeyefast.mchjong.network.NextHandPayload.CODEC, (payload, context) -> {
                 if (context.player() instanceof ServerPlayer player) TableNetworking.receive(player, payload);

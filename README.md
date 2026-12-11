@@ -144,6 +144,37 @@ To watch a match without joining it, walk around the table and look at the tiles
 and displays in the world. Right-clicking a running table shows an action-bar hint;
 it does not open a spectator screen. Lobby screens remain available before play.
 
+### Free play
+
+Choose Free Play as the variant to play at a table that enforces no rules. The
+host chooses an equipment preset, which comes from a built-in variant preset
+and determines the tile set, the number of players, the dice, the hand size,
+the payment supplies and the rules of the mahjong calculator. A Riichi mahjong
+equipment preset also accepts a set with another red-five count that its rule
+preset allows. Free play works at ordinary and automatic mahjong tables. It has
+no computer opponents or move clock, and it records no replays, statistics,
+leaderboard entries or advancements.
+
+The table only tracks where each tile lies and which side faces up, and every
+seated player can handle the tiles at any time. Select hand tiles, then use the
+action buttons or the highlighted tiles to shuffle, build the walls, roll the
+dice, break the wall, deal the starting hands or take four tiles at a time,
+draw from either end of the wall, discard upright or sideways, expose flowers,
+expose a meld, add a tile to a meld, take the last discard, reveal your hand
+and flip wall tiles. An automatic mahjong table shuffles and builds the walls
+at the start of the match and after the tiles are collected. The dealer, the
+round wind and the dealer repeats (honba with a Riichi mahjong preset) are
+markers that any seated player can change. Undo Last Action and Collect All
+Tiles need the approval of every other seated player within 30 seconds.
+
+Players pay through the table's drawers, as at an ordinary mahjong table. With
+point sticks, the drawer screen also has a Riichi Deposits row for the sticks
+that lie in the middle of the table. A seated player who carries a mahjong
+calculator can open it from the table; it uses the table's markers and drawer
+points, and loads the player's hand when the hand forms a valid entry. A match
+monitor reports a free play match in progress, the dealer and the end of the
+match, but no turn, win or draw signals.
+
 ## Rooms and server settings
 
 Hosts manage their room through Room settings. In Riichi mahjong, they can also

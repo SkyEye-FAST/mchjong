@@ -2,7 +2,7 @@
   "name": "manual.mchjong.entry.maid.name",
   "category": "mchjong:playing",
   "icon": "mchjong:mahjong_stool",
-  "sortnum": 5,
+  "sortnum": 6,
   "pages": [
     {
       "type": "patchouli:text",

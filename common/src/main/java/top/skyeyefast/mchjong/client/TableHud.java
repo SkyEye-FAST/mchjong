@@ -178,8 +178,9 @@ final class TableHud {
         for (int seat = 0; visible && seat < state.players(); seat++) {
             var p = state.seats().get(seat); var member = room.seats().get(seat);
             int w = (width - 16 - (state.players() - 1) * 4) / state.players(), x = 8 + seat * (w + 4), y = RiichiHud.CARD_TOP;
-            int meldWidth = settings.show(TableSettings.Information.MELDS) ? RiichiHud.summaryTileWidth(p.melds(), seat, w - 10) : 0;
-            boolean summary = !p.melds().isEmpty() && settings.show(TableSettings.Information.MELDS);
+            var meldLayouts = p.meldLayouts(seat);
+            int meldWidth = settings.show(TableSettings.Information.MELDS) ? RiichiHud.summaryMeldWidth(meldLayouts, w - 10) : 0;
+            boolean summary = !meldLayouts.isEmpty() && settings.show(TableSettings.Information.MELDS);
             int h = RiichiHud.seatedCardHeight(summary, meldWidth);
             int side = TableBoard.side(seat, state.viewerSeat(), state.players());
             if (immersive) { var rect = TableCanvas.card(side);
@@ -209,8 +210,8 @@ final class TableHud {
             text(font, g, name, x + 5 + inset, y + 3, w - inset - 18, color, 1);
             text(font, g, score, x + 5, y + 12, w - 10, disconnected ? MahjongUi.NEGATIVE : turn ? MahjongUi.ACCENT : MahjongUi.MUTED, 1);
             if (summary) {
-                if (meldWidth == 0) MahjongUi.text(g, font, CountedText.of("ui.mchjong.meld_groups", 0, p.melds().size()), x + 5, y + 23, w - 10, MahjongUi.MUTED, false);
-                else { int mx = x + 5; for (var meld : p.melds()) { TileGui.meldArtwork(g, p.layout(meld, seat), mx, y + 25, meldWidth, 0, preset, material, back, backPreset, artwork); mx += TileGui.meldWidth(p.layout(meld, seat), meldWidth) + 2; } }
+                if (meldWidth == 0) MahjongUi.text(g, font, CountedText.of("ui.mchjong.meld_groups", 0, meldLayouts.size()), x + 5, y + 23, w - 10, MahjongUi.MUTED, false);
+                else { int mx = x + 5; for (var meld : meldLayouts) { TileGui.meldArtwork(g, meld, mx, y + 25, meldWidth, 0, preset, material, back, backPreset, artwork); mx += TileGui.meldWidth(meld, meldWidth) + 2; } }
             }
             }
             if (member.presence() == PlayerPresence.AWAY) g.renderOutline(x + w - 12, y + 20, 6, 6, MahjongUi.MUTED);

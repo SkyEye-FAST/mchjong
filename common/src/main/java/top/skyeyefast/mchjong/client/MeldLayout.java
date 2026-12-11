@@ -59,4 +59,62 @@ public record MeldLayout(List<Part> parts, double width, TileDimensions dimensio
         }
         return new MeldLayout(parts, x, dimensions);
     }
+
+    /**
+     * Lays out any free play meld of two to four tiles without validating combinations. A tile with a source seat lies
+     * sideways on the side of that seat; an added tile stacks on the sideways tile or sits beside the group when there
+     * is none; face-down tiles show their backs unless {@code reveal} is true.
+     */
+    static MeldLayout freePlay(top.skyeyefast.mchjong.engine.FreePlayView.Meld meld, int owner, int seats,
+                               boolean reveal, TileDimensions dimensions) {
+        var base = new ArrayList<top.skyeyefast.mchjong.engine.FreePlayView.MeldTile>();
+        var added = new ArrayList<top.skyeyefast.mchjong.engine.FreePlayView.MeldTile>();
+        for (var tile : meld.tiles()) {
+            if (tile.added()) added.add(tile);
+            else base.add(tile);
+        }
+        if (base.isEmpty()) {
+            base.addAll(added);
+            added.clear();
+        }
+        int calledIndex = -1;
+        top.skyeyefast.mchjong.engine.FreePlayView.MeldTile calledTile = null;
+        for (int i = 0; i < base.size(); i++) {
+            var candidate = base.get(i);
+            if (candidate.sourceSeat() >= 0 && candidate.sourceSeat() != owner) {
+                calledTile = base.remove(i);
+                int relative = Math.floorMod(calledTile.sourceSeat() - owner, seats);
+                int side = seats == 3 && relative == 2 ? 3 : relative;
+                calledIndex = side == 3 ? 0 : side == 2 ? Math.min(1, base.size()) : base.size();
+                base.add(calledIndex, calledTile);
+                break;
+            }
+        }
+        var parts = new ArrayList<Part>(meld.tiles().size());
+        double x = 0;
+        Part sidewaysAnchor = null;
+        for (int i = 0; i < base.size(); i++) {
+            var tile = base.get(i);
+            boolean sideways = i == calledIndex || (tile.sourceSeat() >= 0 && tile.sourceSeat() != owner);
+            double width = sideways ? dimensions.height() : dimensions.width();
+            double z = sideways ? ((double) dimensions.height() - dimensions.width()) / 2 : 0;
+            boolean back = !reveal && !tile.faceUp();
+            var part = new Part(tile.tile(), x + width / 2, z, sideways, back);
+            parts.add(part);
+            if (sideways && sidewaysAnchor == null) sidewaysAnchor = part;
+            x += width;
+        }
+        for (int i = 0; i < added.size(); i++) {
+            var tile = added.get(i);
+            boolean back = !reveal && !tile.faceUp();
+            if (sidewaysAnchor != null) {
+                parts.add(new Part(tile.tile(), sidewaysAnchor.x(),
+                    sidewaysAnchor.z() - (i + 1) * dimensions.width(), true, back));
+            } else {
+                parts.add(new Part(tile.tile(), x + dimensions.width() / 2, 0, false, back));
+                x += dimensions.width();
+            }
+        }
+        return new MeldLayout(parts, x, dimensions);
+    }
 }

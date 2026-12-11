@@ -130,15 +130,22 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
 
     /** Opens the calculator from the item, starting from the table's situation when the player belongs to one. */
     public static void open(CalculatorContext context) {
-        var screen = new CalculatorScreen(null);
-        var table = context.table();
+        open(null, context, null, null);
+    }
+
+    /** Opens the calculator from a table screen with table context and optional live hand/score suppliers. */
+    public static void open(Screen parent, CalculatorContext context, Supplier<CalculatorInput> current,
+                            Supplier<List<Long>> points) {
+        var screen = new CalculatorScreen(parent);
+        screen.current = current;
+        var table = context == null ? null : context.table();
         if (table != null) {
             screen.select(table.variant(), table.rules(), true);
             screen.situation.put("seat_wind", WINDS.get(table.seatWind()));
             screen.situation.put("round_wind", WINDS.get(table.roundWind()));
             screen.situation.put("honba", Integer.toString(table.honba()));
             screen.situation.put("deposits", Integer.toString(table.deposits()));
-            screen.tablePoints = table::points;
+            screen.tablePoints = points != null ? points : table::points;
             screen.tableVariant = table.variant();
         } else if (last != null) screen.restore(last);
         else {

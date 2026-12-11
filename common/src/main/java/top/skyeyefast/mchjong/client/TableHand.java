@@ -27,6 +27,7 @@ final class TableHand {
     private final boolean perspective;
     private final boolean chinesePublicArea;
     private final MahjongVariant variant;
+    private final TileDimensions tileDimensions;
 
     TableHand(RiichiView.Seat player, int owner, int width, int height, int maxTileWidth) {
         this(player, owner, width, height, maxTileWidth, false, 0);
@@ -40,22 +41,31 @@ final class TableHand {
     TableHand(List<Integer> tiles, int drawn, List<Meld> melds, List<Integer> bonusTiles,
               int owner, int width, int height, int maxTileWidth, boolean perspective, MahjongVariant variant,
               boolean exposed, int leftClearance) {
+        this(tiles, drawn, melds.stream().map(meld -> MeldLayout.of(meld, owner, variant, !perspective || exposed)).toList(),
+            bonusTiles, owner, width, height, maxTileWidth, perspective, variant,
+            TileDimensions.of(variant), ClientVariantDefinitions.get(variant).concealedHandSize(),
+            ClientVariantDefinitions.get(variant).usesChinesePublicArea(), leftClearance);
+    }
+
+    TableHand(List<Integer> tiles, int drawn, List<MeldLayout> melds, List<Integer> bonusTiles,
+              int owner, int width, int height, int maxTileWidth, boolean perspective, MahjongVariant variant,
+              TileDimensions tileDimensions, int concealedHandSize, boolean chinesePublicArea, int leftClearance) {
         this.owner = owner; this.variant = variant;
-        this.melds = melds.stream().map(meld -> MeldLayout.of(meld, owner, variant, !perspective || exposed)).toList();
+        this.tileDimensions = tileDimensions;
+        this.melds = List.copyOf(melds);
         this.bonusTiles = bonusTiles;
         this.perspective = perspective;
         this.leftClearance = leftClearance;
         right = width - (perspective ? 24 : 8);
         this.tiles = tiles;
-        var definition = ClientVariantDefinitions.get(variant);
-        chinesePublicArea = definition.usesChinesePublicArea();
-        int slots = definition.concealedHandSize() + 1;
+        this.chinesePublicArea = chinesePublicArea;
+        int slots = concealedHandSize + 1;
         double publicDepth = perspective ? publicDepth() : 0;
         int faceWidth;
         if (perspective) {
             int reserved = leftClearance + 12;
             // A meld accounts for three concealed tiles, even when it is a quad.
-            int capacity = slots - 3 * melds.size();
+            int capacity = Math.max(tiles.size(), slots - 3 * melds.size());
             int clearance = height - 15 - TableCanvas.card(0).bottom() * width / TableCanvas.WIDTH - 2;
             faceWidth = maxTileWidth;
             while (faceWidth > 1 && (rowWidth(capacity, faceWidth) > right - reserved
@@ -73,7 +83,7 @@ final class TableHand {
             rowSpan = handSpan;
         }
         tileWidth = faceWidth;
-        tileHeight = Math.round(tileWidth * TileDimensions.of(variant).ratio());
+        tileHeight = Math.round(tileWidth * tileDimensions.ratio());
         gap = hasDraw(drawn) ? drawGap(tileWidth) : 0;
         span = tiles.size() * tileWidth + gap;
         y = height - (perspective ? 15 : 20) - tileHeight;
@@ -120,7 +130,7 @@ final class TableHand {
     int centerX() { return left + span / 2; }
     int tileWidth() { return tileWidth; }
     int leftClearance() { return leftClearance; }
-    TileDimensions dimensions() { return TileDimensions.of(variant); }
+    TileDimensions dimensions() { return tileDimensions; }
 
     int centerX(int tile) {
         int index = tiles.indexOf(tile);
@@ -138,10 +148,14 @@ final class TableHand {
     }
 
     private int x(int index) { return left + index * tileWidth + (gap > 0 && index == tiles.size() - 1 ? gap : 0); }
-    private int y(int index, int tile, int selected, int hovered) {
-        int lift = tile == selected ? Math.max(10, tileWidth / 5)
+    private int y(int index, int tile, java.util.function.IntPredicate isSelected, int hovered) {
+        int lift = isSelected.test(tile) ? Math.max(10, tileWidth / 5)
             : tile == hovered ? Math.max(5, tileWidth / 10) : 0;
         return y - lift;
+    }
+
+    private int y(int index, int tile, int selected, int hovered) {
+        return y(index, tile, value -> value == selected, hovered);
     }
 
     boolean contains(double px, double py) {
@@ -151,9 +165,13 @@ final class TableHand {
     }
 
     int pick(double px, double py, int selected) {
+        return pick(px, py, value -> value == selected);
+    }
+
+    int pick(double px, double py, java.util.function.IntPredicate isSelected) {
         int depth = perspective ? standingDepth(tileWidth) : 0;
         for (int i = tiles.size() - 1; i >= 0; i--) {
-            int tile = tiles.get(i), x = x(i), top = y(i, tile, selected, Tile.ABSENT);
+            int tile = tiles.get(i), x = x(i), top = y(i, tile, isSelected, Tile.ABSENT);
             if (tile >= 0 && px >= x && px < x + tileWidth && py >= top && py < top + tileHeight + depth) return tile;
         }
         return Tile.ABSENT;
@@ -172,6 +190,14 @@ final class TableHand {
                 TileFacePreset preset, TileMaterial material, net.minecraft.world.item.DyeColor dye,
                 net.minecraft.resources.ResourceLocation backPreset, TableDeal deal, TableBoard.Point source, long now,
                 IntUnaryOperator artwork) {
+        render(graphics, value -> value == selected, hovered, highlight, suppressedTile,
+            preset, material, dye, backPreset, deal, source, now, artwork);
+    }
+
+    void render(GuiGraphics graphics, java.util.function.IntPredicate isSelected, int hovered, IntUnaryOperator highlight, int suppressedTile,
+                TileFacePreset preset, TileMaterial material, net.minecraft.world.item.DyeColor dye,
+                net.minecraft.resources.ResourceLocation backPreset, TableDeal deal, TableBoard.Point source, long now,
+                IntUnaryOperator artwork) {
         if (perspective) {
             boolean empty = tiles.isEmpty() && melds.isEmpty() && bonusTiles.isEmpty();
             int railStart = empty ? rowLeft + rowSpan / 2 : rowLeft;
@@ -184,23 +210,23 @@ final class TableHand {
             graphics.hLine(railLeft + 4, railRight - 5, y + tileHeight - 2, 0xff638083);
         }
         for (int i = 0; i < tiles.size(); i++) {
-            int tile = tiles.get(i), top = y(i, tile, selected, hovered), color = highlight.applyAsInt(tile);
+            int tile = tiles.get(i), top = y(i, tile, isSelected, hovered), color = highlight.applyAsInt(tile);
             double fraction = deal == null ? 1 : deal.dealProgress(owner, i, now);
             if (fraction < 1 && source != null) {
                 if (fraction <= 0) continue;
                 double progress = ImmersiveMotion.smooth(fraction);
                 int movingWidth = (int) Math.round(20 + (tileWidth - 20) * progress);
-                int movingHeight = Math.round(movingWidth * TileDimensions.of(variant).ratio());
+                int movingHeight = Math.round(movingWidth * tileDimensions.ratio());
                 int movingX = (int) Math.round(source.x() + (x(i) + tileWidth / 2.0 - source.x()) * progress);
                 int movingY = (int) Math.round(source.y() + (top + tileHeight / 2.0 - source.y()) * progress
                     - Math.sin(Math.PI * fraction) * 22);
                 TileGui.tileArtwork(graphics, tile, movingX - movingWidth / 2, movingY - movingHeight / 2, movingWidth,
-                    fraction < .45, false, false, false, Math.max(2, movingWidth / 8), preset, material, dye, backPreset, artwork, TileDimensions.of(variant));
+                    fraction < .45, false, false, false, Math.max(2, movingWidth / 8), preset, material, dye, backPreset, artwork, tileDimensions);
                 continue;
             }
             if (tile != suppressedTile) {
                 TileGui.tileArtwork(graphics, tile, x(i), top, tileWidth, tile < 0, false, false, false,
-                    perspective ? standingDepth(tileWidth) : 0, preset, material, dye, backPreset, artwork, TileDimensions.of(variant));
+                    perspective ? standingDepth(tileWidth) : 0, preset, material, dye, backPreset, artwork, tileDimensions);
                 if (color != 0) graphics.renderOutline(x(i), top, tileWidth, tileHeight, color);
             }
         }
@@ -213,7 +239,7 @@ final class TableHand {
         int meldAvailable = right - left - span - 8;
         while (meldTileWidth > 2 && meldWidth(meldTileWidth) > meldAvailable) meldTileWidth--;
         int meldX = right;
-        int meldHeight = Math.round(meldTileWidth * TileDimensions.of(variant).ratio());
+        int meldHeight = Math.round(meldTileWidth * tileDimensions.ratio());
         int meldY = y + tileHeight - meldHeight;
         for (var meld : melds) {
             meldX -= TileGui.meldWidth(meld, meldTileWidth);

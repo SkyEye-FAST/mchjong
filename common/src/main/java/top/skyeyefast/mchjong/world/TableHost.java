@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import top.skyeyefast.mchjong.engine.ExternalBot;
+import top.skyeyefast.mchjong.engine.FreePlaySession;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.RedFives;
 import top.skyeyefast.mchjong.engine.RiichiSession;
@@ -52,6 +53,15 @@ final class TableHost {
                         riichi.configureStockRedFives(reds);
                         break;
                     }
+        } else if (session instanceof FreePlaySession freePlay && freePlay.lobby()
+            && !equipment.canSupply(freePlay.requiredTiles())) {
+            var sets = freePlay.profile().tileSets();
+            for (int index = 0; index < sets.size(); index++) {
+                if (index != freePlay.tileSet() && equipment.canSupply(sets.get(index).tiles())) {
+                    freePlay.configureTileSet(index);
+                    break;
+                }
+            }
         }
         boolean appearanceChanged = equipment.selectSession(session);
         session.configureDeal(automatic && equipment.quickDeal());

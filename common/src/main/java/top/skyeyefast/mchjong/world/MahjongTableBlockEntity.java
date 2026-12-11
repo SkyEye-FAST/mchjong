@@ -18,6 +18,9 @@ import net.minecraft.world.phys.AABB;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import top.skyeyefast.mchjong.client.ClientTableState;
+import top.skyeyefast.mchjong.engine.FreePlayDefinition;
+import top.skyeyefast.mchjong.engine.FreePlaySession;
+import top.skyeyefast.mchjong.engine.PaymentMedium;
 import top.skyeyefast.mchjong.engine.RiichiGame;
 import top.skyeyefast.mchjong.engine.RiichiSession;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
@@ -27,6 +30,7 @@ import top.skyeyefast.mchjong.engine.TableSession;
 import top.skyeyefast.mchjong.engine.TableSignals;
 import top.skyeyefast.mchjong.engine.TimeControl;
 import top.skyeyefast.mchjong.engine.VariantApi;
+import top.skyeyefast.mchjong.network.FreePlayActionPayload;
 import top.skyeyefast.mchjong.network.NextHandPayload;
 import top.skyeyefast.mchjong.network.RiichiActionPayload;
 import top.skyeyefast.mchjong.network.TableActionPayload;
@@ -82,6 +86,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     private long lastObservedRevision = -1;
     private boolean lastPlaying;
     private boolean lastHandInPlay;
+    private boolean lastDealing;
     private TableSignals lastObservedSignals;
     private boolean syncingEquipment;
     private java.util.List<Long> debugPaymentChanges;
@@ -109,7 +114,19 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
 
     public TableEquipment equipment() { return equipment; }
     public boolean automatic() { return getBlockState().is(MahjongContent.AUTO_TABLE); }
-    public boolean manualPayments() { return !automatic() || equipment.manualPayments(); }
+    public boolean manualPayments() {
+        return !automatic() || equipment.effectiveManualPayments() || isFreePlay();
+    }
+    public boolean isFreePlay() {
+        return host != null ? host.session() instanceof FreePlaySession
+            : clientRoom() != null && clientRoom().variant() == FreePlayDefinition.FREE_PLAY;
+    }
+    public boolean hasFreePlayCentre() {
+        return !equipmentEditable() && equipment.matchActive() && !equipment.cards() && isFreePlay();
+    }
+    public int seatCapacity() {
+        return host != null ? host.session().capacity() : clientRoom() != null ? clientRoom().seats().size() : 4;
+    }
     public boolean hasElectronicScorer() { return automatic() || equipment.hasScorer(); }
 
     /** Server-only public state snapshot for match monitors; never creates a session. */
@@ -374,6 +391,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
                 if (player.containerMenu instanceof top.skyeyefast.mchjong.item.PointStickMenu menu && menu.belongsTo(this)) player.closeContainer();
             if (active) {
                 if (!equipment.prepareMatch(automatic())) throw new IllegalStateException("Starting match without its reserved supplies");
+                updateFreePlayHoldings();
             }
             else {
                 equipment.endMatch();
@@ -514,6 +532,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         table.observeHandTransition(host.session());
         table.flushExperience();
         table.synchronizeEquipment();
+        table.updateFreePlayHoldings();
         table.updateDebugPayments();
         table.ticks++;
         table.tickSeatHints();
@@ -559,8 +578,17 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         sentBotState = botState;
     }
 
+    void updateFreePlayHoldings() {
+        if (host == null || !(host.session() instanceof FreePlaySession freePlay) || freePlay.lobby()) return;
+        var points = new java.util.ArrayList<Long>(freePlay.capacity());
+        for (int seat = 0; seat < freePlay.capacity(); seat++) points.add((long) equipment.drawerPoints(seat));
+        int centre = freePlay.paymentMedium() == PaymentMedium.POINT_STICKS ? equipment.centreSticks() : 0;
+        freePlay.updateHoldings(points, centre);
+    }
+
     private boolean automatedDrawerPayments() {
-        return manualPayments() && (host.session().botOnlyMatch() || TableDebugCommands.settings(level.getServer()).autoplay);
+        return manualPayments() && !(host.session() instanceof FreePlaySession)
+            && (host.session().botOnlyMatch() || TableDebugCommands.settings(level.getServer()).autoplay);
     }
 
     private void updateDebugPayments() {
@@ -665,6 +693,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             lastObservedRevision = -1;
             lastPlaying = false;
             lastHandInPlay = false;
+            lastDealing = false;
             lastObservedSignals = null;
             handStartingWall = 0;
             loadedStartingWall = 0;
@@ -706,14 +735,22 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             lastObservedIncarnation = incarnation;
             lastPlaying = playing;
             lastHandInPlay = handInPlay;
+            lastDealing = session.dealing();
             // A session renews its incarnation when its match starts, so the table saw that first hand begin.
             handStartPoints = sameSession && handInPlay ? currentSignals.points() : null;
             lastHandChanges = List.of();
             return;
         }
+        boolean dealing = session.dealing();
+        boolean freePlayCollectDeal = session instanceof FreePlaySession && !lastDealing && dealing;
+        lastDealing = dealing;
         boolean newHand = lastPlaying && playing && !lastHandInPlay && handInPlay;
         lastPlaying = playing;
         lastHandInPlay = handInPlay;
+        if (freePlayCollectDeal) {
+            if (automatic() && equipment.alternateBoxes()) equipment.advanceActiveBox();
+            return;
+        }
         if (!newHand) return;
         // Points rest between a settlement and the next deal, so the new starting points close the previous hand.
         var points = currentSignals.points();
@@ -797,7 +834,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
 
     public int pointScore(int side) {
         TableSession session = serverSession();
-        return session == null ? 0 : session.paymentBalance(side);
+        return session == null || session instanceof FreePlaySession ? 0 : session.paymentBalance(side);
     }
 
     public void openSticks(ServerPlayer player, int side) {
@@ -1113,6 +1150,20 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             invalidateViews();
             setChanged();
             flushReplays();
+        }
+        sendView(player, false, false);
+    }
+
+    /** Applies a physical free play table action or proposal vote. */
+    public void freePlayAction(ServerPlayer player, FreePlayActionPayload payload) {
+        TableSession session = serverSession();
+        if (!(session instanceof FreePlaySession freePlay) || !freePlay.tableId().equals(payload.tableId())
+            || !authorizedPlayer(player)) return;
+        observeHandTransition(freePlay);
+        if (freePlay.act(player.getUUID(), payload.tableId(), payload.incarnation(), payload.action())) {
+            observeHandTransition(freePlay);
+            invalidateViews();
+            setChanged();
         }
         sendView(player, false, false);
     }

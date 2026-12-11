@@ -138,6 +138,10 @@ public final class TableSessionCodec {
     }
 
     private static void restoreHistory(JsonObject state, VariantDefinition definition, JsonObject histories) {
+        if (!definition.keepsRecords()) {
+            if (histories.size() != 0) throw new IllegalArgumentException("Unreferenced table replay history");
+            return;
+        }
         var used = new HashSet<String>();
         var pending = new JsonArray();
         for (var reference : state.getAsJsonArray("archiveQueue")) pending.add(resolve(reference, histories, used));

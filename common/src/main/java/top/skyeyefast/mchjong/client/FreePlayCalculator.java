@@ -1,0 +1,192 @@
+package top.skyeyefast.mchjong.client;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import top.skyeyefast.mchjong.engine.CalculatorImports;
+import top.skyeyefast.mchjong.engine.CalculatorInput;
+import top.skyeyefast.mchjong.engine.FreePlayView;
+import top.skyeyefast.mchjong.engine.HandCalculators;
+import top.skyeyefast.mchjong.engine.MahjongVariant;
+import top.skyeyefast.mchjong.engine.Meld;
+import top.skyeyefast.mchjong.engine.RiichiRules;
+import top.skyeyefast.mchjong.engine.Tile;
+import top.skyeyefast.mchjong.engine.VariantDefinitions;
+import top.skyeyefast.mchjong.network.CalculatorContext;
+import top.skyeyefast.mchjong.network.FreePlayTablePayloads;
+
+/** Builds calculator inputs and table contexts from live free play views. */
+final class FreePlayCalculator {
+    private static final List<String> WINDS = List.of("east", "south", "west", "north");
+
+    private FreePlayCalculator() {}
+
+    static CalculatorContext context(FreePlayView view) {
+        if (view == null || view.viewerSeat() < 0) return new CalculatorContext(null);
+        var profile = VariantDefinitions.freePlayProfile(view.profileId()).orElse(null);
+        if (profile == null) return new CalculatorContext(null);
+        var variant = profile.variant();
+        var rules = FreePlayTablePayloads.calculatorRules(profile, view.tileSet());
+        if (rules == null || HandCalculators.get(variant).isEmpty()) return new CalculatorContext(null);
+        var markers = view.markers();
+        int seats = profile.seats();
+        int seatWind = Math.floorMod(view.viewerSeat() - markers.dealer(), seats);
+        int honba = variant == MahjongVariant.RIICHI ? markers.repeatCount() : 0;
+        int deposits = variant == MahjongVariant.RIICHI ? view.centreSticks() : 0;
+        var points = CalculatorImports.points(view);
+        if (points == null) return new CalculatorContext(null);
+        return new CalculatorContext(new CalculatorContext.Table(variant, rules, seatWind, markers.roundWind(),
+            honba, deposits, points));
+    }
+
+    /**
+     * Imports the viewer's hand and melds when they form a valid calculator hand for the profile's variant and rules;
+     * returns null otherwise so the caller opens an empty calculator with table context.
+     */
+    static CalculatorInput importHand(FreePlayView view) {
+        if (view == null || view.viewerSeat() < 0) return null;
+        var profile = VariantDefinitions.freePlayProfile(view.profileId()).orElse(null);
+        if (profile == null) return null;
+        var variant = profile.variant();
+        var rules = FreePlayTablePayloads.calculatorRules(profile, view.tileSet());
+        if (rules == null || HandCalculators.get(variant).isEmpty()) return null;
+
+        int viewer = view.viewerSeat();
+        int seatCount = view.seatCount();
+        int dealer = view.markers().dealer();
+        var seat = view.seats().get(viewer);
+
+        var hand = new ArrayList<Integer>(seat.hand().size());
+        for (var entry : seat.hand()) {
+            int tile = entry.tile();
+            if (tile < 0 || Tile.isFlower(tile) || !allowedTile(variant, rules, tile)) return null;
+            hand.add(tile);
+        }
+        if (hand.isEmpty()) return null;
+
+        var melds = new ArrayList<Meld>(seat.melds().size());
+        for (var rawMeld : seat.melds()) {
+            var converted = convertMeld(rawMeld, viewer, dealer, seatCount, variant, rules);
+            if (converted == null) return null;
+            melds.add(converted);
+        }
+
+        int totalSlots = hand.size() + 3 * melds.size();
+        int handSize = profile.handSize();
+        if (totalSlots != handSize && totalSlots != handSize + 1) return null;
+        int maxMelds = handSize / 3;
+        if (melds.size() > maxMelds) return null;
+
+        Integer winning = totalSlots == handSize + 1 ? hand.getLast() : null;
+        var concealed = winning == null ? List.copyOf(hand) : List.copyOf(hand.subList(0, hand.size() - 1));
+
+        var flowers = new ArrayList<Integer>(seat.flowers().size());
+        if (variant == MahjongVariant.SICHUAN && !seat.flowers().isEmpty()) return null;
+        for (var flower : seat.flowers()) flowers.add(flower.tile());
+
+        var dora = new ArrayList<Integer>();
+        if (variant == MahjongVariant.RIICHI) {
+            for (int tile : view.wall()) {
+                if (tile >= 0 && !Tile.isFlower(tile) && dora.size() < 5) dora.add(tile);
+            }
+        }
+
+        var owned = new HashSet<Integer>(hand);
+        for (var meld : melds) owned.addAll(meld.tiles());
+        owned.addAll(dora);
+        owned.addAll(flowers);
+        var visible = new HashSet<Integer>();
+        for (int tile : view.wall()) if (tile >= 0 && !Tile.isFlower(tile)) visible.add(tile);
+        for (int s = 0; s < seatCount; s++) {
+            var other = view.seats().get(s);
+            for (var discard : other.river()) if (!Tile.isFlower(discard.tile())) visible.add(discard.tile());
+            for (var meld : other.melds()) {
+                for (var tile : meld.tiles()) {
+                    if (tile.tile() >= 0 && !Tile.isFlower(tile.tile())) visible.add(tile.tile());
+                }
+            }
+            if (s != viewer && other.revealed()) {
+                for (var tile : other.hand()) {
+                    if (tile.tile() >= 0 && !Tile.isFlower(tile.tile())) visible.add(tile.tile());
+                }
+            }
+        }
+        visible.removeAll(owned);
+        var seen = visible.stream().sorted().toList();
+
+        var situation = new HashMap<String, String>();
+        situation.put("seat_wind", WINDS.get(Math.floorMod(viewer - dealer, seatCount)));
+        situation.put("round_wind", WINDS.get(view.markers().roundWind()));
+        situation.put("discarder", "none");
+        if (winning != null) situation.put("method", "self_draw");
+        if (variant == MahjongVariant.RIICHI) {
+            situation.put("riichi", "none");
+            situation.put("honba", Integer.toString(view.markers().repeatCount()));
+            situation.put("deposits", Integer.toString(view.centreSticks()));
+        }
+
+        try {
+            return new CalculatorInput(variant, rules, concealed, melds, winning, dora, List.of(), flowers, List.of(),
+                situation, seen);
+        } catch (IllegalArgumentException invalid) {
+            return null;
+        }
+    }
+
+    private static boolean allowedTile(MahjongVariant variant, Object rules, int tile) {
+        int kind = Tile.kind(tile);
+        if (variant == MahjongVariant.SICHUAN && kind >= 27) return false;
+        if (variant == MahjongVariant.RIICHI && rules instanceof RiichiRules riichi && riichi.sanma()
+            && kind >= 1 && kind <= 7) return false;
+        return true;
+    }
+
+    private static Meld convertMeld(FreePlayView.Meld meld, int viewer, int dealer, int seatCount,
+                                    MahjongVariant variant, Object rules) {
+        var raw = meld.tiles();
+        if (raw.size() != 3 && raw.size() != 4) return null;
+        var tiles = new ArrayList<Integer>(raw.size());
+        int sourceSeat = -1;
+        int calledTile = Tile.ABSENT;
+        boolean hasFaceDown = false;
+        boolean hasAdded = false;
+        for (var tile : raw) {
+            if (tile.tile() < 0 || Tile.isFlower(tile.tile()) || !allowedTile(variant, rules, tile.tile())) return null;
+            tiles.add(tile.tile());
+            if (!tile.faceUp()) hasFaceDown = true;
+            if (tile.added()) hasAdded = true;
+            if (sourceSeat < 0 && tile.sourceSeat() >= 0 && tile.sourceSeat() != viewer) {
+                sourceSeat = tile.sourceSeat();
+                calledTile = tile.tile();
+            }
+        }
+        var sorted = new ArrayList<>(tiles);
+        sorted.sort(Tile.ORDER);
+        if (raw.size() == 3) {
+            int k0 = Tile.kind(sorted.get(0)), k1 = Tile.kind(sorted.get(1)), k2 = Tile.kind(sorted.get(2));
+            Meld.Type type;
+            if (k0 == k1 && k1 == k2) {
+                type = Meld.Type.TRIPLET;
+            } else if (k0 < 27 && k0 / 9 == k2 / 9 && k1 == k0 + 1 && k2 == k0 + 2
+                && variant != MahjongVariant.SICHUAN) {
+                type = Meld.Type.SEQUENCE;
+            } else {
+                return null;
+            }
+            int from = sourceSeat >= 0 ? sourceSeat : Math.floorMod(viewer - 1, seatCount);
+            if (type == Meld.Type.SEQUENCE) from = Math.floorMod(viewer - 1, seatCount);
+            int called = calledTile >= 0 ? calledTile : sorted.get(0);
+            return new Meld(type, sorted, Math.floorMod(from - dealer, seatCount), called);
+        }
+        int k0 = Tile.kind(sorted.get(0));
+        for (int tile : sorted) if (Tile.kind(tile) != k0) return null;
+        if (hasFaceDown) {
+            return new Meld(Meld.Type.CONCEALED_QUAD, sorted, Math.floorMod(viewer - dealer, seatCount), Tile.ABSENT);
+        }
+        int from = sourceSeat >= 0 ? sourceSeat : Math.floorMod(viewer - 1, seatCount);
+        int called = calledTile >= 0 ? calledTile : sorted.get(0);
+        return new Meld(hasAdded ? Meld.Type.ADDED_QUAD : Meld.Type.OPEN_QUAD,
+            sorted, Math.floorMod(from - dealer, seatCount), called);
+    }
+}

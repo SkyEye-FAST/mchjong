@@ -15,6 +15,8 @@ class BotScenarioTest {
         for (var variant : MahjongVariant.values()) {
             String name = variant.name();
             var lobby = VariantDefinitions.createDebugSession(tableId, 42, variant, null);
+            lobby.configureWorld(companionsOnly);
+            if (!lobby.allowsCompanionPlayers()) continue;
             assertTrue(lobby.join(owner, "Owner", 1), name);
             assertTrue(lobby.join(new UUID(0, 4), "Guest 1", 2), name);
             assertTrue(lobby.join(new UUID(0, 5), "Guest 2", 3), name);

@@ -36,6 +36,9 @@ final class ForgeNetworking {
             .addMain(TableActionPayload.TYPE, TableActionPayload.CODEC, (payload, context) -> {
                 if (context.getSender() != null) TableNetworking.receive(context.getSender(), payload);
             })
+            .addMain(FreePlayActionPayload.TYPE, FreePlayActionPayload.CODEC, (payload, context) -> {
+                if (context.getSender() != null) TableNetworking.receive(context.getSender(), payload);
+            })
             .addMain(NextHandPayload.TYPE, NextHandPayload.CODEC, (payload, context) -> {
                 if (context.getSender() != null) TableNetworking.receive(context.getSender(), payload);
             })

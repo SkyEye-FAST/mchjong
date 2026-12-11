@@ -31,6 +31,7 @@ public final class AdvancementFacts {
 
     static boolean eligible(TableSession session) {
         return session.advancementObserver != null && !session.debugTainted
+            && VariantDefinitions.get(session.variant()).keepsRecords()
             && (!(session instanceof RiichiSession riichi)
                 || !riichi.openHands() && riichi.playerHandVisibility() == PlayerHandVisibility.SELF);
     }

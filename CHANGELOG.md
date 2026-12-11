@@ -9,6 +9,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- Add Free Play, a variant for ordinary and automatic mahjong tables that enforces no rules. Players handle the tiles themselves with the equipment of a built-in variant preset, change the dealer, round wind and dealer repeats as table markers, undo the last action or collect all tiles with everyone's approval, pay through the drawers and score hands with a mahjong calculator.
+- Add `VariantDefinition.freePlayProfiles()` and `FreePlayProfile` to the Variant API, through which a variant offers its presets as Free Play equipment presets.
 - Add Ponder scenes for the automatic mahjong table and the match monitor, and, with Create on NeoForge, for producing the table components and showing a match on a display board through a display link.
 - With Create on NeoForge, a display link attached to a match monitor can show each player's points, the round and the tiles remaining, the point changes of the last hand, the tiles remaining in the wall or the number of seated players.
 - Add each seat's points to `TableSignals` and a round caption to `TablePayloadVariants.Variant` in the Variant API.

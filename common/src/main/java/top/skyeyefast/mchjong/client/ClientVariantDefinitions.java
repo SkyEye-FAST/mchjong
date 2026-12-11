@@ -30,6 +30,7 @@ public final class ClientVariantDefinitions {
         register(new TaiwanClientDefinition());
         register(new HongKongClientDefinition());
         register(new ZungJungClientDefinition());
+        register(new FreePlayClientDefinition());
     }
 
     private ClientVariantDefinitions() {}
