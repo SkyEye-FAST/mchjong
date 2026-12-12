@@ -128,7 +128,7 @@ final class FreePlayCalculator {
             if (wallIndicators.size() <= setup.maxDoraIndicators()) dora.addAll(wallIndicators);
         }
 
-        var owned = new HashSet<Integer>(hand);
+        var owned = new HashSet<>(hand);
         for (var meld : melds) owned.addAll(meld.tiles());
         owned.addAll(dora);
         owned.addAll(flowers);

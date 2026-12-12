@@ -47,7 +47,7 @@ public record CalculatorOpenPayload(CalculatorContext context) implements Custom
                     TaiwanCodec.MAX_RULES_CHARS);
                 case SichuanRules rules -> SichuanTablePayloads.writeBaseRules(buffer, rules);
                 case HongKongRules rules -> buffer.writeBoolean(rules.flowers());
-                case FixedRules ignored -> {}
+                case FixedRules _ -> {}
                 default -> throw new IllegalArgumentException("Unsupported calculator rules");
             }
             buffer.writeVarInt(table.seatWind());

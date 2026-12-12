@@ -34,7 +34,6 @@ import top.skyeyefast.mchjong.world.TableGeometry;
 /** Non-pausing table controls with seated world interaction and an independent immersive play surface. */
 public final class RiichiTableScreen extends Screen implements TableScreen {
     private final TableViewController presentation = new TableViewController();
-    private static final String[] WINDS = {"east", "south", "west", "north"};
     private final BlockPos pos;
     private final List<CalloutButton> callouts = new ArrayList<>();
     private final List<AbstractWidget> decisionButtons = new ArrayList<>();
@@ -931,7 +930,6 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         graphics.pose().pushMatrix();
         graphics.pose().translate(bounds.left(), bounds.top());
         graphics.pose().scale(scale, scale);
-        long now = Util.getMillis();
         for (int line = 0; line < captions.size(); line++) {
             long started = calls.get(line);
             if (started >= 0) {

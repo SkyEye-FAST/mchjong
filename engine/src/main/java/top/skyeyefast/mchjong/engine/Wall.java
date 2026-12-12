@@ -160,7 +160,7 @@ final class Wall {
     }
 
     List<Integer> publicTiles(boolean includeUra) {
-        var result = new ArrayList<Integer>(Collections.nCopies(tiles.size(), Tile.HIDDEN));
+        var result = new ArrayList<>(Collections.nCopies(tiles.size(), Tile.HIDDEN));
         for (int i = 0; i < tiles.size(); i++) if (tiles.get(i) < 0) result.set(i, Tile.ABSENT);
         for (int i = 0; i < revealed; i++) {
             result.set(dora.get(i), tiles.get(dora.get(i)));

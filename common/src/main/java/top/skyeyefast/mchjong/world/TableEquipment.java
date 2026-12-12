@@ -724,22 +724,16 @@ public final class TableEquipment {
         }
     }
 
-    private static List<ItemStack> readItems(ValueInput.ValueInputList list) {
-        return list.stream().map(entry -> entry.getString("id").isEmpty()
-            ? ItemStack.EMPTY : entry.read(ItemStack.MAP_CODEC).orElse(ItemStack.EMPTY)).toList();
-    }
-
     public void load(ValueInput input) {
-        var storedBoxes = input.childrenList("boxes");
-        var storedPot = input.childrenList("riichi_pot");
+        var storedBoxes = input.list("boxes", ItemStack.OPTIONAL_CODEC);
+        var storedPot = input.list("riichi_pot", ItemStack.OPTIONAL_CODEC);
         if (storedBoxes.isPresent() || storedPot.isPresent()) {
             loading = true;
             try {
                 centrePot.clearContent();
                 if (storedPot.isPresent()) {
-                    var potItems = readItems(storedPot.orElseThrow());
                     int dest = 0;
-                    for (var parsed : potItems) {
+                    for (var parsed : storedPot.orElseThrow()) {
                         if (parsed.isEmpty()) continue;
                         var stack = parsed.copy();
                         for (int slot = 0; slot < dest && !stack.isEmpty(); slot++) {
@@ -755,26 +749,26 @@ public final class TableEquipment {
                 }
             } finally { loading = false; }
         }
-        var storedMatchSticks = input.childrenList("match_sticks");
+        var storedMatchSticks = input.list("match_sticks", ItemStack.OPTIONAL_CODEC);
         if (storedMatchSticks.isPresent()) {
-            var stored = readItems(storedMatchSticks.orElseThrow());
+            var stored = storedMatchSticks.orElseThrow().stream().toList();
             if (!stored.isEmpty() && stored.size() != 4 * STICK_SLOTS) throw new IllegalArgumentException("Invalid match drawers");
-            matchSticks = java.util.List.copyOf(stored);
+            matchSticks = stored;
         }
         // Update packets contain only the appearance fields, never an item stack.
         if (storedBoxes.isPresent()) {
             loading = true;
             try {
-                var stored = readItems(storedBoxes.orElseThrow());
+                var stored = storedBoxes.orElseThrow().stream().toList();
                 for (int slot = 0; slot < BOX_SLOTS; slot++)
                     boxes.setItem(slot, slot < stored.size() ? stored.get(slot) : ItemStack.EMPTY);
             } finally { loading = false; }
         }
-        var storedDrawers = input.childrenList("stick_drawers");
+        var storedDrawers = input.list("stick_drawers", ItemStack.OPTIONAL_CODEC);
         if (storedDrawers.isPresent()) {
             loading = true;
             try {
-                var stored = readItems(storedDrawers.orElseThrow());
+                var stored = storedDrawers.orElseThrow().stream().toList();
                 for (int side = 0; side < drawers.length; side++) for (int slot = 0; slot < STICK_SLOTS; slot++) {
                     int index = side * STICK_SLOTS + slot;
                     drawers[side].setItem(slot, index < stored.size() ? stored.get(index) : ItemStack.EMPTY);

@@ -2,7 +2,6 @@ package top.skyeyefast.mchjong.client;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
 import java.util.Objects;
-import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientPacketListener;

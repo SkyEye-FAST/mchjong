@@ -1,7 +1,5 @@
 package top.skyeyefast.mchjong.client;
 
-import top.skyeyefast.mchjong.text.CountedText;
-
 import java.util.ArrayList;
 import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
