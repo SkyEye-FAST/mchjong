@@ -19,6 +19,25 @@ class GameLifecycleTest {
         return started(rules, seed, false);
     }
 
+    @Test void calculatorRejectsRobbingAKongWhenTheWinnerAlreadyHasACopy() {
+        for (var variant : List.of(MahjongVariant.RIICHI, MahjongVariant.MCR, MahjongVariant.SICHUAN, MahjongVariant.TAIWAN)) {
+            var calculator = HandCalculators.get(variant).orElseThrow();
+            var rules = calculator.presets().getFirst().rules();
+            var situation = switch (variant.key()) {
+                case "riichi" -> Map.of("method", "discard", "chankan", "true");
+                case "mcr" -> Map.of("method", "discard", "kong_win", "robbed");
+                default -> Map.of("method", "robbing_kong");
+            };
+            var tiles = TestHands.tiles(variant == MahjongVariant.TAIWAN ? "123m123456789p12344s"
+                : variant == MahjongVariant.RIICHI ? "123789m123p12344s" : "123456789p12344s");
+            var input = new CalculatorInput(variant, rules, tiles.subList(0, tiles.size() - 1), List.of(),
+                tiles.getLast(), List.of(), List.of(), List.of(), List.of(), situation, List.of());
+            var result = assertInstanceOf(CalculatorResult.Complete.class, calculator.evaluate(input));
+            assertFalse(result.score().qualifies(), variant.key());
+            assertEquals(0, result.score().winnerGain());
+        }
+    }
+
     @Test void calculatorReproducesRiichiSettlementAndReplay() {
         var session = new RiichiSession(new UUID(75, 76), RiichiPreset.MAHJONG_SOUL_4, 75);
         for (int seat = 0; seat < 4; seat++) assertTrue(session.join(new UUID(75, seat), "Player " + seat, seat));

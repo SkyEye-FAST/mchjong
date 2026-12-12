@@ -35,6 +35,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- The mahjong calculator rejects a win by robbing a kong if another copy of the winning tile is already in the winner's hand, melds, extracted North tiles or dora indicators.
 - Players can list and open replays that contain large custom scoring award definitions.
 - Restore the item models for the shuffling mechanism, tile elevator, electronic scorer, box magazine and match monitor on Minecraft 26.1.2 and 26.4. On Minecraft 26.4, match monitors now follow the same explosion drop rules as mahjong tables.
 - Close the lobby screen of every mahjong variant when the mahjong table is removed or the player moves out of reach, close the MCR, Sichuan mahjong and Zung Jung mahjong rules screens when the mahjong table is removed or changes to another mahjong variant, and change the Cancel button on the Hong Kong mahjong rules screen to Back after a rejected rules proposal.
