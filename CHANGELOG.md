@@ -28,6 +28,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed
 
+- Taiwanese mahjong computer players evaluate discards and kong replacements faster and allocate less memory. Scoring now counts each distinct hand decomposition once.
 - `TablePayloadVariants.Variant.project` now receives a `TablePayloadVariants.Projection` with the viewer and table context.
 - Publish `top.skyeyefast:mchjong-engine` to Maven Central under the MChjong version `x.y.z` without a `+<Minecraft version>` suffix.
 - At automatic mahjong tables of every variant, computer players and move clocks now wait for the deal at the start of each hand, as at Riichi mahjong tables.

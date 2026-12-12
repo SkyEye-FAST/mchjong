@@ -197,7 +197,13 @@ object TaiwanHandAnalyzer {
         top.skyeyefast.taiwan.OpeningWin.valueOf(c.opening.name), top.skyeyefast.taiwan.ReadyDeclaration.valueOf(c.ready.name),
     )
 
-    private fun libraryRules(r: TaiwanRules) = TaiwanScoringProfile(r.name,
+    // One immutable rules snapshot serves many candidate hands during a bot decision.
+    private val profiles = java.util.WeakHashMap<TaiwanRules, TaiwanScoringProfile>()
+    private fun libraryRules(rules: TaiwanRules) = synchronized(profiles) {
+        profiles.getOrPut(rules) { buildProfile(rules) }
+    }
+
+    private fun buildProfile(r: TaiwanRules) = TaiwanScoringProfile(r.name,
         r.values.mapValues { r.value(it.key) }.mapKeys { top.skyeyefast.taiwan.Pattern.valueOf(it.key.name) },
         r.exclusions.mapKeys { top.skyeyefast.taiwan.Pattern.valueOf(it.key.name) }.mapValues { entry ->
             entry.value.map { top.skyeyefast.taiwan.Pattern.valueOf(it.name) }.toSet()
