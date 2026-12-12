@@ -88,14 +88,14 @@ final class SurvivalRecipes {
                                Map<String, ?> key, Map<String, ?> result) throws IOException {
         var stack = new LinkedHashMap<>(result);
         Object nbt = stack.remove("nbt");
-        var recipe = new LinkedHashMap<String, Object>(Map.of("type", "mchjong:shaped",
+        var recipe = new LinkedHashMap<>(Map.of("type", "mchjong:shaped",
             "category", "misc", "pattern", pattern, "key", key, "result", stack));
         if (nbt != null) recipe.put("result_nbt", nbt);
         output.write("data/mchjong/recipes/" + name + ".json", recipe);
     }
     private static void stonecutting(GenerateData output, String name, Map<String, ?> ingredient,
                                     Map<String, ?> result) throws IOException {
-        var recipe = new LinkedHashMap<String, Object>(Map.of("type", "mchjong:stonecutting",
+        var recipe = new LinkedHashMap<>(Map.of("type", "mchjong:stonecutting",
             "ingredient", ingredient, "result", result.get("item"), "count", result.get("count")));
         if (result.containsKey("nbt")) recipe.put("result_nbt", result.get("nbt"));
         output.write("data/mchjong/recipes/" + name + ".json", recipe);

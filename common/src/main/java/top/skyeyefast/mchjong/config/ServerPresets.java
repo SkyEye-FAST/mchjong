@@ -1,6 +1,5 @@
 package top.skyeyefast.mchjong.config;
 
-import top.skyeyefast.mchjong.platform.ResourceIds;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;

@@ -1,6 +1,5 @@
 package top.skyeyefast.mchjong.client;
 
-import top.skyeyefast.mchjong.platform.ResourceIds;
 import com.electronwill.nightconfig.core.Config;
 import java.io.IOException;
 import java.nio.file.Path;

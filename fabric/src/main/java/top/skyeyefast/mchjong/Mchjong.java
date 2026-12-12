@@ -19,8 +19,6 @@ import top.skyeyefast.mchjong.item.MahjongSupplies;
 import top.skyeyefast.mchjong.item.TileData;
 import top.skyeyefast.mchjong.item.TileMaterial;
 import top.skyeyefast.mchjong.network.BotAdviceNetworking;
-import top.skyeyefast.mchjong.network.BotAdviceReply;
-import top.skyeyefast.mchjong.network.CalculatorOpenPayload;
 import top.skyeyefast.mchjong.network.BotAdviceRequest;
 import top.skyeyefast.mchjong.network.FreePlayActionPayload;
 import top.skyeyefast.mchjong.network.RiichiControlPayload;

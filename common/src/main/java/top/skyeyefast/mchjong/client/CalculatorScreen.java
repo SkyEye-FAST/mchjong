@@ -308,7 +308,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
 
     /** The tiles in play, so the palette offers only unused copies. */
     private Set<Integer> used() {
-        var used = new HashSet<Integer>(concealed);
+        var used = new HashSet<>(concealed);
         for (var meld : melds) used.addAll(meld.tiles());
         if (winning != null) used.add(winning);
         used.addAll(dora); used.addAll(ura); used.addAll(norths); used.addAll(flowers); used.addAll(seen);
