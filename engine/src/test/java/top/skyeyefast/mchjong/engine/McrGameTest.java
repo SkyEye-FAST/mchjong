@@ -549,6 +549,7 @@ class McrGameTest {
                 case INITIAL_FLOWERS, REPLACE_FLOWER -> play(game, game.turn(), REPLACE_FLOWER);
                 case REACTION -> passAll(game);
                 case HAND_END, MATCH_END -> { return; }
+                case SHUFFLE, BUILD_WALL, DEAL -> fail("Unexpected setup phase: " + game.phase());
             }
         }
         fail("MCR hand did not finish");

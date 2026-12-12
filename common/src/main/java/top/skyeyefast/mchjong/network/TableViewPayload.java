@@ -63,7 +63,7 @@ public record TableViewPayload(BlockPos pos, TableRoomView room, DeckAdmission.A
             }
             var room = readJson(buffer, ROOM_LIMIT, TableRoomView.class);
             var deck = readDeck(buffer);
-            var cloth = buffer.readEnum(DyeColor.class);
+            var cloth = TablePayloadCodecs.readEnum(buffer, DyeColor.class);
             boolean open = TablePayloadCodecs.readBoolean(buffer);
             boolean controlReply = TablePayloadCodecs.readBoolean(buffer);
             boolean leaveDecision = TablePayloadCodecs.readBoolean(buffer);
@@ -78,7 +78,7 @@ public record TableViewPayload(BlockPos pos, TableRoomView room, DeckAdmission.A
             TablePayloadCodecs.writeVariant(buffer, value.variant());
             buffer.writeUtf(TableNetworking.JSON.toJson(value.room()), ROOM_LIMIT);
             writeDeck(buffer, value.deck());
-            buffer.writeEnum(value.cloth());
+            TablePayloadCodecs.writeEnum(buffer, value.cloth());
             buffer.writeBoolean(value.open());
             buffer.writeBoolean(value.controlReply());
             buffer.writeBoolean(value.leaveDecision());
@@ -100,8 +100,8 @@ public record TableViewPayload(BlockPos pos, TableRoomView room, DeckAdmission.A
 
     private static DeckAdmission.Appearance readDeck(RegistryFriendlyByteBuf buffer) {
         if (!TablePayloadCodecs.readBoolean(buffer)) return null;
-        var material = buffer.readEnum(TileMaterial.class);
-        var back = TablePayloadCodecs.readBoolean(buffer) ? buffer.readEnum(DyeColor.class) : null;
+        var material = TablePayloadCodecs.readEnum(buffer, TileMaterial.class);
+        var back = TablePayloadCodecs.readBoolean(buffer) ? TablePayloadCodecs.readEnum(buffer, DyeColor.class) : null;
         var face = new TileFacePreset(Identifier.parse(buffer.readUtf(RESOURCE_ID_LIMIT)));
         var backPreset = Identifier.parse(buffer.readUtf(RESOURCE_ID_LIMIT));
         return new DeckAdmission.Appearance(material, back, face, backPreset);
@@ -110,9 +110,9 @@ public record TableViewPayload(BlockPos pos, TableRoomView room, DeckAdmission.A
     private static void writeDeck(RegistryFriendlyByteBuf buffer, DeckAdmission.Appearance deck) {
         buffer.writeBoolean(deck != null);
         if (deck == null) return;
-        buffer.writeEnum(deck.material());
+        TablePayloadCodecs.writeEnum(buffer, deck.material());
         buffer.writeBoolean(deck.back() != null);
-        if (deck.back() != null) buffer.writeEnum(deck.back());
+        if (deck.back() != null) TablePayloadCodecs.writeEnum(buffer, deck.back());
         buffer.writeUtf(deck.face().id().toString(), RESOURCE_ID_LIMIT);
         buffer.writeUtf(deck.backPreset().toString(), RESOURCE_ID_LIMIT);
     }

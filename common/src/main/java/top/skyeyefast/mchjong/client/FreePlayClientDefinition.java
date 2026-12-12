@@ -2,7 +2,6 @@ package top.skyeyefast.mchjong.client;
 
 import static top.skyeyefast.mchjong.engine.FreePlayDefinition.FREE_PLAY;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -16,7 +15,6 @@ import top.skyeyefast.mchjong.engine.FreePlayCodec;
 import top.skyeyefast.mchjong.engine.FreePlayProfile;
 import top.skyeyefast.mchjong.engine.FreePlayRules;
 import top.skyeyefast.mchjong.engine.FreePlaySession;
-import top.skyeyefast.mchjong.engine.FreePlayView;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.Meld;
 import top.skyeyefast.mchjong.engine.ReplayMatch;

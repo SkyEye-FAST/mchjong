@@ -16,7 +16,7 @@ public record BotAdviceReply(UUID requestId, Kind kind, String error, BotPositio
     public static final StreamCodec<RegistryFriendlyByteBuf, BotAdviceReply> CODEC = new StreamCodec<>() {
         @Override public BotAdviceReply decode(RegistryFriendlyByteBuf buffer) {
             UUID requestId = buffer.readUUID();
-            Kind kind = buffer.readEnum(Kind.class);
+            Kind kind = TablePayloadCodecs.readEnum(buffer, Kind.class);
             var reply = switch (kind) {
                 case ERROR -> error(requestId, buffer.readUtf(32));
                 case POSITION -> position(requestId, TableNetworking.JSON.fromJson(
@@ -28,7 +28,7 @@ public record BotAdviceReply(UUID requestId, Kind kind, String error, BotPositio
 
         @Override public void encode(RegistryFriendlyByteBuf buffer, BotAdviceReply value) {
             buffer.writeUUID(value.requestId());
-            buffer.writeEnum(value.kind());
+            TablePayloadCodecs.writeEnum(buffer, value.kind());
             switch (value.kind()) {
                 case ERROR -> buffer.writeUtf(value.error(), 32);
                 case POSITION -> buffer.writeUtf(TableNetworking.JSON.toJson(value.position()), TableNetworking.VIEW_LIMIT);

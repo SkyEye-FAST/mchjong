@@ -90,7 +90,7 @@ public final class RiichiTablePayloads implements TablePayloadVariants.Variant {
     }
 
     @Override public Rules readRules(RegistryFriendlyByteBuf buffer) {
-        var preset = buffer.readEnum(RiichiPreset.class);
+        var preset = TablePayloadCodecs.readEnum(buffer, RiichiPreset.class);
         var values = new EnumMap<RiichiRuleOption, Integer>(RiichiRuleOption.class);
         for (var option : RiichiRuleOption.values()) values.put(option, buffer.readVarInt());
         return new Rules(preset, values, YakuSelectionRequest.read(buffer));
@@ -98,7 +98,7 @@ public final class RiichiTablePayloads implements TablePayloadVariants.Variant {
 
     @Override public void writeRules(RegistryFriendlyByteBuf buffer, TableRulesPayload.Proposal proposal) {
         var rules = (Rules) proposal;
-        buffer.writeEnum(rules.preset());
+        TablePayloadCodecs.writeEnum(buffer, rules.preset());
         for (var option : RiichiRuleOption.values()) buffer.writeVarInt(rules.settings().get(option));
         rules.selection().write(buffer);
     }

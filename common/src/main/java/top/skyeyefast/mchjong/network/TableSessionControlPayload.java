@@ -14,11 +14,11 @@ public record TableSessionControlPayload(BlockPos pos, UUID tableId, Operation o
     public static final Type<TableSessionControlPayload> TYPE = new Type<>(MahjongContent.id("table_session_control"));
     public static final StreamCodec<RegistryFriendlyByteBuf, TableSessionControlPayload> CODEC = new StreamCodec<>() {
         @Override public TableSessionControlPayload decode(RegistryFriendlyByteBuf buffer) {
-            return new TableSessionControlPayload(buffer.readBlockPos(), buffer.readUUID(), buffer.readEnum(Operation.class),
+            return new TableSessionControlPayload(buffer.readBlockPos(), buffer.readUUID(), TablePayloadCodecs.readEnum(buffer, Operation.class),
                 buffer.readVarLong(), buffer.readBoolean());
         }
         @Override public void encode(RegistryFriendlyByteBuf buffer, TableSessionControlPayload value) {
-            buffer.writeBlockPos(value.pos()); buffer.writeUUID(value.tableId()); buffer.writeEnum(value.operation());
+            buffer.writeBlockPos(value.pos()); buffer.writeUUID(value.tableId()); TablePayloadCodecs.writeEnum(buffer, value.operation());
             buffer.writeVarLong(value.token()); buffer.writeBoolean(value.enabled());
         }
     };

@@ -310,7 +310,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
 
     /** The tiles in play, so the palette offers only unused copies. */
     private Set<Integer> used() {
-        var used = new HashSet<Integer>(concealed);
+        var used = new HashSet<>(concealed);
         for (var meld : melds) used.addAll(meld.tiles());
         if (winning != null) used.add(winning);
         used.addAll(dora); used.addAll(ura); used.addAll(norths); used.addAll(flowers); used.addAll(seen);
@@ -866,7 +866,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
                 case "void_suit", "flower_event" -> "calculator.mchjong.invalid." + invalid.reason();
                 default -> "calculator.mchjong.invalid";
             }), x, middle, width, MahjongUi.NEGATIVE, false, true);
-            case CalculatorResult.Incomplete ignored -> MahjongUi.text(graphics, font, text("calculator.mchjong.incomplete",
+            case CalculatorResult.Incomplete _ -> MahjongUi.text(graphics, font, text("calculator.mchjong.incomplete",
                 Math.max(1, setup.handSize() - handCount())), x, middle, width, MahjongUi.MUTED, false, true);
             case CalculatorResult.NotReady progress -> renderProgress(graphics, progress, mouseX, mouseY);
             case CalculatorResult.NotWinning choices when choices.discards().isEmpty() -> MahjongUi.text(graphics, font,

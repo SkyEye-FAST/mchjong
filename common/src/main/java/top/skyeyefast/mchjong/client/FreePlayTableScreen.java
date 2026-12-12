@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -62,7 +61,7 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
     private int hoveredImmersiveMeld = -1;
     private final List<ScreenRectangle> informationBounds = new ArrayList<>();
     private final List<AbstractWidget> decisionControls = new ArrayList<>();
-    private int actionTop, actionHeight;
+    private int actionTop;
 
     private final TableDice dice = new TableDice(() -> sendAction(FreePlayAction.Type.PICK_UP_DICE));
     private final TableAutomation automation = new TableAutomation(this, this::automationOptions, this::rebuild);
@@ -223,7 +222,7 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
             var ordered = orderedHand(sessionView).stream().map(FreePlayView.HandTile::tile).toList();
             hand = new TableHand(ordered, Tile.ABSENT, player.meldLayouts(viewerSeat, viewerSeat, tableView.seatCount()), player.norths(), viewerSeat,
                 TableCanvas.WIDTH, TableHand.LIVE_IMMERSIVE_BOTTOM, TableHand.IMMERSIVE_TILE_WIDTH, true,
-                profile.variant(), FreePlayTableScene.dimensions(profile), tableView.handSize(),
+                FreePlayTableScene.dimensions(profile), tableView.handSize(),
                 ClientVariantDefinitions.get(profile.variant()).usesChinesePublicArea(),
                 automation.immersiveHandClearance(uiWidth()));
         }
@@ -263,7 +262,6 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
             var grid = TableActionLayout.of(specs.size(), uiWidth(), uiHeight(), hand == null ? -1 : hand.top(),
                 immersive(), automation.available() && !immersive() ? automation.width(uiWidth()) + 8 : 0);
             actionTop = grid.top();
-            actionHeight = grid.spanHeight();
             for (int slot = 0; slot < specs.size(); slot++) {
                 var spec = specs.get(slot);
                 var button = new ActionButton(grid.x(slot), grid.y(slot), grid.width(), grid.height(), spec, profile);
@@ -273,7 +271,6 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
             }
         } else {
             actionTop = uiHeight() - 24;
-            actionHeight = 0;
         }
 
         addRenderableWidget(calculator);

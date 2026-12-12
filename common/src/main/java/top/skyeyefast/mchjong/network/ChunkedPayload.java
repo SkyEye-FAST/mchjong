@@ -25,13 +25,13 @@ public record ChunkedPayload(UUID transfer, Kind kind, int part, int parts, Stri
         .fromNamespaceAndPath(MahjongContent.MOD_ID, "chunked_data"));
     public static final StreamCodec<RegistryFriendlyByteBuf, ChunkedPayload> CODEC = new StreamCodec<>() {
         @Override public ChunkedPayload decode(RegistryFriendlyByteBuf buffer) {
-            return new ChunkedPayload(buffer.readUUID(), buffer.readEnum(Kind.class), buffer.readVarInt(),
+            return new ChunkedPayload(buffer.readUUID(), TablePayloadCodecs.readEnum(buffer, Kind.class), buffer.readVarInt(),
                 buffer.readVarInt(), buffer.readUtf(CHUNK_SIZE));
         }
 
         @Override public void encode(RegistryFriendlyByteBuf buffer, ChunkedPayload value) {
             buffer.writeUUID(value.transfer());
-            buffer.writeEnum(value.kind());
+            TablePayloadCodecs.writeEnum(buffer, value.kind());
             buffer.writeVarInt(value.part());
             buffer.writeVarInt(value.parts());
             buffer.writeUtf(value.text(), CHUNK_SIZE);

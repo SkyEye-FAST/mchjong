@@ -42,4 +42,17 @@ public final class TablePayloadCodecs {
         if (buffer.isReadable()) throw new IllegalArgumentException("Trailing bytes in table payload");
         return payload;
     }
+
+    static <T extends Enum<T>> T readEnum(RegistryFriendlyByteBuf buffer, Class<T> type) {
+        T[] values = type.getEnumConstants();
+        int ordinal = buffer.readVarInt();
+        if (ordinal < 0 || ordinal >= values.length) {
+            throw new IllegalArgumentException("Invalid " + type.getSimpleName() + " ordinal: " + ordinal);
+        }
+        return values[ordinal];
+    }
+
+    static void writeEnum(RegistryFriendlyByteBuf buffer, Enum<?> value) {
+        buffer.writeVarInt(value.ordinal());
+    }
 }

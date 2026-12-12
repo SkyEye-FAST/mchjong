@@ -15,11 +15,11 @@ public record MatchAutomationPayload(BlockPos pos, UUID tableId, UUID incarnatio
     public static final StreamCodec<RegistryFriendlyByteBuf, MatchAutomationPayload> CODEC = new StreamCodec<>() {
         @Override public MatchAutomationPayload decode(RegistryFriendlyByteBuf buffer) {
             return new MatchAutomationPayload(buffer.readBlockPos(), buffer.readUUID(), buffer.readUUID(),
-                buffer.readVarLong(), buffer.readEnum(MatchAutomation.Option.class), buffer.readBoolean());
+                buffer.readVarLong(), TablePayloadCodecs.readEnum(buffer, MatchAutomation.Option.class), buffer.readBoolean());
         }
         @Override public void encode(RegistryFriendlyByteBuf buffer, MatchAutomationPayload value) {
             buffer.writeBlockPos(value.pos()); buffer.writeUUID(value.tableId()); buffer.writeUUID(value.incarnation());
-            buffer.writeVarLong(value.decision()); buffer.writeEnum(value.option()); buffer.writeBoolean(value.enabled());
+            buffer.writeVarLong(value.decision()); TablePayloadCodecs.writeEnum(buffer, value.option()); buffer.writeBoolean(value.enabled());
         }
     };
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }

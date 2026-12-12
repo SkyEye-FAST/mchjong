@@ -14,11 +14,11 @@ public record RiichiControlPayload(BlockPos pos, UUID tableId, Operation operati
     public static final Type<RiichiControlPayload> TYPE = new Type<>(MahjongContent.id("riichi_control"));
     public static final StreamCodec<RegistryFriendlyByteBuf, RiichiControlPayload> CODEC = new StreamCodec<>() {
         @Override public RiichiControlPayload decode(RegistryFriendlyByteBuf buffer) {
-            return new RiichiControlPayload(buffer.readBlockPos(), buffer.readUUID(), buffer.readEnum(Operation.class),
+            return new RiichiControlPayload(buffer.readBlockPos(), buffer.readUUID(), TablePayloadCodecs.readEnum(buffer, Operation.class),
                 buffer.readVarLong(), buffer.readBoolean());
         }
         @Override public void encode(RegistryFriendlyByteBuf buffer, RiichiControlPayload value) {
-            buffer.writeBlockPos(value.pos()); buffer.writeUUID(value.tableId()); buffer.writeEnum(value.operation());
+            buffer.writeBlockPos(value.pos()); buffer.writeUUID(value.tableId()); TablePayloadCodecs.writeEnum(buffer, value.operation());
             buffer.writeVarLong(value.token()); buffer.writeBoolean(value.enabled());
         }
     };

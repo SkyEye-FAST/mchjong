@@ -17,11 +17,11 @@ public record PresetBundlePayload(PresetArchives.Kind kind, UUID transfer, int p
     public static final Type<PresetBundlePayload> TYPE = new Type<>(MahjongContent.id("preset_bundle"));
     public static final StreamCodec<RegistryFriendlyByteBuf, PresetBundlePayload> CODEC = new StreamCodec<>() {
         @Override public PresetBundlePayload decode(RegistryFriendlyByteBuf buffer) {
-            return new PresetBundlePayload(buffer.readEnum(PresetArchives.Kind.class), buffer.readUUID(),
+            return new PresetBundlePayload(TablePayloadCodecs.readEnum(buffer, PresetArchives.Kind.class), buffer.readUUID(),
                 buffer.readVarInt(), buffer.readVarInt(), buffer.readByteArray(CHUNK_SIZE));
         }
         @Override public void encode(RegistryFriendlyByteBuf buffer, PresetBundlePayload value) {
-            buffer.writeEnum(value.kind()); buffer.writeUUID(value.transfer()); buffer.writeVarInt(value.part()); buffer.writeVarInt(value.parts());
+            TablePayloadCodecs.writeEnum(buffer, value.kind()); buffer.writeUUID(value.transfer()); buffer.writeVarInt(value.part()); buffer.writeVarInt(value.parts());
             buffer.writeByteArray(value.data());
         }
     };

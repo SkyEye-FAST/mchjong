@@ -15,11 +15,11 @@ public record RiichiVisibilityPayload(BlockPos pos, UUID tableId, long decision,
     public static final StreamCodec<RegistryFriendlyByteBuf, RiichiVisibilityPayload> CODEC = new StreamCodec<>() {
         @Override public RiichiVisibilityPayload decode(RegistryFriendlyByteBuf buffer) {
             return new RiichiVisibilityPayload(buffer.readBlockPos(), buffer.readUUID(), buffer.readVarLong(),
-                buffer.readEnum(PlayerHandVisibility.class));
+                TablePayloadCodecs.readEnum(buffer, PlayerHandVisibility.class));
         }
         @Override public void encode(RegistryFriendlyByteBuf buffer, RiichiVisibilityPayload value) {
             buffer.writeBlockPos(value.pos()); buffer.writeUUID(value.tableId()); buffer.writeVarLong(value.decision());
-            buffer.writeEnum(value.visibility());
+            TablePayloadCodecs.writeEnum(buffer, value.visibility());
         }
     };
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
