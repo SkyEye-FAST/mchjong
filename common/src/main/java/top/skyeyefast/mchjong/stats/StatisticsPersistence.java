@@ -56,6 +56,7 @@ final class StatisticsPersistence {
     }
 
     private record PendingWork(Path file, Work work, Progress progress) {}
+    private record ReplayRetry(FileTime modified, long retryAt) {}
 
     private static final class Progress {
         Revision journaled;
@@ -99,6 +100,7 @@ final class StatisticsPersistence {
     private final Object replayJournal = new Object();
     private final Set<Path> failed = new HashSet<>();
     private final Map<Path, FileTime> unavailable = new HashMap<>();
+    private final Map<Path, ReplayRetry> replayRetries = new HashMap<>();
     private boolean initialized;
     private long nextImportRetry = System.nanoTime();
     private volatile boolean stopped;
@@ -417,6 +419,11 @@ final class StatisticsPersistence {
                 seen.add(file);
                 try {
                     FileTime modified = Files.getLastModifiedTime(file);
+                    var retry = replayRetries.get(file);
+                    if (retry != null) {
+                        if (modified.equals(retry.modified()) && System.nanoTime() - retry.retryAt() < 0) continue;
+                        replayRetries.remove(file);
+                    }
                     FileTime cached = unavailable.get(file);
                     if (cached != null && cached.equals(modified)) continue;
                     ReplayMatch match = readPendingReplay(file);
@@ -430,6 +437,9 @@ final class StatisticsPersistence {
                         LOGGER.warn("Cannot archive oversized pending mahjong replay {}", match.id(), failure);
                         deleteUnchangedPendingReplay(file, modified);
                         failed.remove(file);
+                    } catch (IOException | RuntimeException failure) {
+                        replayRetries.put(file, new ReplayRetry(modified, System.nanoTime() + REPLAY_RETRY_NANOS));
+                        logFailure(file, failure);
                     }
                 } catch (IOException | RuntimeException failure) {
                     logFailure(file, failure);
@@ -440,6 +450,7 @@ final class StatisticsPersistence {
             return;
         }
         failed.remove(replayQueue);
+        replayRetries.keySet().retainAll(seen);
         unavailable.keySet().removeIf(path -> replayQueue.equals(path.getParent()) && !seen.contains(path));
     }
 

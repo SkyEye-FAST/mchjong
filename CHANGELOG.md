@@ -35,6 +35,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- After an archive write fails, the server waits a minute before retrying an unchanged replay from a removed table.
 - Retrying a replay save no longer restores deleted replays or replaces newer hands with an older snapshot.
 - The mahjong calculator rejects a win by robbing a kong if another copy of the winning tile is already in the winner's hand, melds, extracted North tiles or dora indicators.
 - Players can list and open replays that contain large custom scoring award definitions.
