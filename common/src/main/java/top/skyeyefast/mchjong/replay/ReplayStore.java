@@ -33,12 +33,25 @@ public final class ReplayStore {
     private static final int PAGE_SIZE = 12;
     private static final int MAX_PER_PLAYER = 200;
     private static final int CACHED_PLAYERS = 64;
+    private static final Comparator<ReplayMatch.Header> REVISION = Comparator.comparingInt(ReplayMatch.Header::hands)
+        .thenComparing(ReplayMatch.Header::complete).thenComparingLong(ReplayMatch.Header::updatedAt);
     private static final long DELETED_MARKER_MAX_AGE_MILLIS = TimeUnit.DAYS.toMillis(30);
     private static final Logger LOGGER = LoggerFactory.getLogger("mchjong");
 
-    private record CachedHeader(FileTime modified, long size, ReplayMatch.Header header) {}
+    private record CachedHeader(FileTime modified, long size, ReplayMatch.Header header) {
+        boolean matches(BasicFileAttributes attrs) {
+            return modified.equals(attrs.lastModifiedTime()) && size == attrs.size();
+        }
+    }
 
     private final Path root;
+    // The persistence worker serializes saves. Remember recent writes to avoid decoding a growing
+    // archive again on every hand. Participant indexes can lag behind the archive after a failed write.
+    private final Map<UUID, CachedHeader> lastWrites = new LinkedHashMap<>() {
+        @Override protected boolean removeEldestEntry(Map.Entry<UUID, CachedHeader> eldest) {
+            return size() > 64;
+        }
+    };
     private final Map<UUID, Map<String, CachedHeader>> headerCache = Collections.synchronizedMap(
         new LinkedHashMap<>(16, 0.75f, true) {
             @Override protected boolean removeEldestEntry(Map.Entry<UUID, Map<String, CachedHeader>> eldest) {
@@ -57,27 +70,35 @@ public final class ReplayStore {
         if (!VariantDefinitions.keepsRecords(match.variant()))
             throw new IllegalArgumentException("Variant does not keep replays: " + match.variant());
         if (match.handCount() == 0) throw new IllegalArgumentException("Only completed hands can be archived");
-        if (match.participants().stream().filter(player -> !player.bot())
-                .allMatch(player -> Files.exists(deleted(player.id(), match.id())))) {
-            Files.deleteIfExists(root.resolve(match.id() + ".json"));
-            if (match.complete()) clearDeletedMarkers(match);
+        String fileName = match.id() + ".json";
+        Path archive = root.resolve(fileName);
+        var readers = match.participants().stream().filter(player -> !player.bot())
+            .map(ReplayMatch.Participant::id).filter(id -> !Files.exists(deleted(id, match.id()))).toList();
+        if (readers.isEmpty()) {
+            // The table and the removal journal can submit the same final snapshot independently.
+            // Leave deletion markers for the normal orphan cleanup after both writes have settled.
+            Files.deleteIfExists(archive);
             return;
         }
-        byte[] contents = ReplayCodec.encode(match).getBytes(StandardCharsets.UTF_8);
         var headerValue = match.header();
+        if (Files.isRegularFile(archive)) {
+            var cached = lastWrites.get(match.id());
+            var stored = cached != null && cached.matches(Files.readAttributes(archive, BasicFileAttributes.class))
+                ? cached.header() : read(archive, ReplayMatch.class, MAX_BYTES).header();
+            // Equal revisions must still repair missing participant indexes after a partial write.
+            if (REVISION.compare(stored, headerValue) > 0) return;
+        }
+        byte[] contents = ReplayCodec.encode(match).getBytes(StandardCharsets.UTF_8);
         byte[] header = ReplayCodec.encode(headerValue).getBytes(StandardCharsets.UTF_8);
         if (contents.length > MAX_BYTES || header.length > MAX_HEADER_BYTES) throw new Oversized();
-        atomicWrite(root.resolve(match.id() + ".json"), contents);
-        String fileName = match.id() + ".json";
-        var written = new ArrayList<UUID>();
-        for (var player : match.participants()) {
-            if (player.bot() || Files.exists(deleted(player.id(), match.id()))) continue;
-            Path indexFile = index(player.id()).resolve(fileName);
+        atomicWrite(archive, contents);
+        lastWrites.put(match.id(), new CachedHeader(Files.getLastModifiedTime(archive), contents.length, headerValue));
+        for (UUID player : readers) {
+            Path indexFile = index(player).resolve(fileName);
             atomicWrite(indexFile, header);
-            updateCachedHeader(player.id(), indexFile, fileName, headerValue);
-            written.add(player.id());
+            updateCachedHeader(player, indexFile, fileName, headerValue);
         }
-        for (UUID playerId : written) enforceRetention(playerId);
+        for (UUID player : readers) enforceRetention(player);
     }
 
     public ReplayMatch load(UUID player, UUID matchId) throws IOException {
@@ -97,13 +118,12 @@ public final class ReplayStore {
 
     /** Removal is private to a participant; a durable marker prevents later hands from restoring it. */
     public void delete(UUID player, UUID matchId) throws IOException {
-        ReplayMatch match = load(player, matchId);
+        load(player, matchId);
         atomicWrite(deleted(player, matchId), new byte[0]);
         Files.deleteIfExists(index(player).resolve(matchId + ".json"));
         invalidateCachedHeader(player, matchId + ".json");
         if (!isReferencedAnywhere(matchId + ".json")) {
             Files.deleteIfExists(root.resolve(matchId + ".json"));
-            if (match.complete()) removeDeletedMarkersForMatch(matchId + ".deleted");
         }
     }
 
@@ -180,7 +200,7 @@ public final class ReplayStore {
                     entry = cache.get(name);
                 }
                 ReplayMatch.Header header;
-                if (entry != null && entry.modified().equals(attrs.lastModifiedTime()) && entry.size() == attrs.size()) {
+                if (entry != null && entry.matches(attrs)) {
                     header = entry.header();
                 } else {
                     try {
@@ -241,7 +261,6 @@ public final class ReplayStore {
             invalidateCachedHeader(player, fileName);
             if (!isReferencedAnywhere(fileName)) {
                 Files.deleteIfExists(root.resolve(fileName));
-                if (header.complete()) removeDeletedMarkersForMatch(matchId + ".deleted");
             }
         }
     }
@@ -253,20 +272,6 @@ public final class ReplayStore {
             for (Path dir : players) if (Files.exists(dir.resolve(fileName))) return true;
         }
         return false;
-    }
-
-    private void removeDeletedMarkersForMatch(String markerName) throws IOException {
-        Path byPlayer = root.resolve("by-player");
-        if (!Files.isDirectory(byPlayer)) return;
-        try (var players = Files.newDirectoryStream(byPlayer, Files::isDirectory)) {
-            for (Path dir : players) Files.deleteIfExists(dir.resolve(markerName));
-        }
-    }
-
-    private void clearDeletedMarkers(ReplayMatch match) throws IOException {
-        for (var participant : match.participants()) {
-            if (!participant.bot()) Files.deleteIfExists(deleted(participant.id(), match.id()));
-        }
     }
 
     private Path index(UUID player) { return root.resolve("by-player").resolve(player.toString()); }

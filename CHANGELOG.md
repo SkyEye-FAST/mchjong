@@ -35,6 +35,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- Retrying a replay save no longer restores deleted replays or replaces newer hands with an older snapshot.
 - The mahjong calculator rejects a win by robbing a kong if another copy of the winning tile is already in the winner's hand, melds, extracted North tiles or dora indicators.
 - Players can list and open replays that contain large custom scoring award definitions.
 - Restore the item models for the shuffling mechanism, tile elevator, electronic scorer, box magazine and match monitor on Minecraft 26.1.2 and 26.4. On Minecraft 26.4, match monitors now follow the same explosion drop rules as mahjong tables.
