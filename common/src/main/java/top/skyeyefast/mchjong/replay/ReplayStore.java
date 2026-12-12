@@ -28,6 +28,8 @@ import top.skyeyefast.mchjong.engine.VariantDefinitions;
 /** One canonical replay, plus small per-participant indexes. No live hand is persisted here. */
 public final class ReplayStore {
     public static final int MAX_BYTES = 8 * 1024 * 1024;
+    // Headers include custom award descriptions. A full page must fit in one transfer.
+    private static final int MAX_HEADER_BYTES = 512 * 1024;
     private static final int PAGE_SIZE = 12;
     private static final int MAX_PER_PLAYER = 200;
     private static final int CACHED_PLAYERS = 64;
@@ -62,10 +64,10 @@ public final class ReplayStore {
             return;
         }
         byte[] contents = ReplayCodec.encode(match).getBytes(StandardCharsets.UTF_8);
-        if (contents.length > MAX_BYTES) throw new Oversized();
-        atomicWrite(root.resolve(match.id() + ".json"), contents);
         var headerValue = match.header();
         byte[] header = ReplayCodec.encode(headerValue).getBytes(StandardCharsets.UTF_8);
+        if (contents.length > MAX_BYTES || header.length > MAX_HEADER_BYTES) throw new Oversized();
+        atomicWrite(root.resolve(match.id() + ".json"), contents);
         String fileName = match.id() + ".json";
         var written = new ArrayList<UUID>();
         for (var player : match.participants()) {
@@ -83,7 +85,7 @@ public final class ReplayStore {
         Path headerFile = index(player).resolve(matchId + ".json");
         if (Files.exists(deleted(player, matchId)) || !Files.isRegularFile(headerFile))
             throw new IOException("Replay is not available to this player");
-        var header = read(headerFile, ReplayMatch.Header.class, 16 * 1024);
+        var header = read(headerFile, ReplayMatch.Header.class, MAX_HEADER_BYTES);
         ReplayMatch match = read(root.resolve(matchId + ".json"), ReplayMatch.class, MAX_BYTES);
         if (!header.id().equals(matchId) || header.variant() != match.variant()
             || !match.id().equals(matchId) || !match.permits(player) || match.handCount() == 0)
@@ -182,7 +184,7 @@ public final class ReplayStore {
                     header = entry.header();
                 } else {
                     try {
-                        header = read(file, ReplayMatch.Header.class, 16 * 1024);
+                        header = read(file, ReplayMatch.Header.class, MAX_HEADER_BYTES);
                     } catch (IOException invalid) {
                         if (!MahjongVariant.UnknownName.caused(invalid))
                             LOGGER.warn("Skipping unreadable replay index file {}", file, invalid);

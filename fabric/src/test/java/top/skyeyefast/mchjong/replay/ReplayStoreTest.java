@@ -32,6 +32,9 @@ import top.skyeyefast.mchjong.engine.TaiwanGameState;
 import top.skyeyefast.mchjong.engine.TaiwanPreset;
 import top.skyeyefast.mchjong.engine.TaiwanReplay;
 import top.skyeyefast.mchjong.engine.TaiwanReplayRecorder;
+import top.skyeyefast.mchjong.engine.YakuCondition;
+import top.skyeyefast.mchjong.engine.YakuSelection;
+import top.skyeyefast.mchjong.engine.YakuSet;
 import top.skyeyefast.mchjong.engine.stats.MatchSummary;
 import top.skyeyefast.mchjong.stats.StatisticsStore;
 import static org.junit.jupiter.api.Assertions.*;
@@ -88,6 +91,26 @@ class ReplayStoreTest {
         assertThrows(IOException.class, () -> store.delete(bot, match.id()));
         assertFalse(Files.exists(forged.resolveSibling(match.id() + ".deleted")));
         assertEquals(match, store.load(owner, match.id()));
+    }
+
+    @Test void largeCustomAwardDefinitionsSurviveListingAndLoadingAfterRestart() throws Exception {
+        var base = match(UUID.randomUUID(), 1);
+        var replay = base.payload(RiichiReplay.class);
+        var name = new YakuSet.Text("Award", "Award", "Award", "Award");
+        var text = "Description ".repeat(25);
+        var description = new YakuSet.Text(text, text, text, text);
+        var closed = new YakuCondition(YakuCondition.Type.CLOSED, List.of(), List.of("true"), 0, 0);
+        var reward = new YakuSet.Reward(YakuSet.RewardType.HAN, 1, 0);
+        var awards = IntStream.range(0, 12).mapToObj(i ->
+            new YakuSet.Definition("test:award" + i, name, description, closed, reward, List.of())).toList();
+        var selection = YakuSelection.of(new YakuSet("test:large", base.variant(), name, awards));
+        var match = new ReplayMatch(base.id(), base.tableId(), base.startedAt(), base.updatedAt(),
+            base.participants(), base.variant(), false, new RiichiReplay(replay.rules().withYakuSelection(selection),
+                replay.initialDealer(), replay.redFives(), replay.hands()));
+        new ReplayStore(directory).save(match);
+        var restarted = new ReplayStore(directory);
+        assertEquals(List.of(match.header()), restarted.list(owner, 0, "", false).matches());
+        assertEquals(match, restarted.load(owner, match.id()));
     }
 
     @Test void aLaterFinishedHandReplacesTheArchiveWithoutLeakingAnActiveHand() throws Exception {
