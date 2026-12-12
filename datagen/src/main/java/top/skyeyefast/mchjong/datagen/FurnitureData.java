@@ -19,7 +19,7 @@ final class FurnitureData {
         output.write("data/mchjong/loot_table/blocks/match_monitor.json", Map.of(
             "type", "minecraft:block", "pools", List.of(Map.of("rolls", 1,
                 "entries", List.of(Map.of("type", "minecraft:item", "name", "mchjong:match_monitor")),
-                "conditions", List.of(Map.of("condition", "minecraft:survives_explosion"))))));
+                "condition", Map.of("type", "minecraft:survives_explosion")))));
         output.write("data/minecraft/tags/block/mineable/axe.json", Map.of("replace", false,
             "values", List.of("mchjong:mahjong_table", "mchjong:mahjong_stool", "mchjong:table_space")));
         output.write("data/minecraft/tags/block/mineable/pickaxe.json", Map.of("replace", false,
