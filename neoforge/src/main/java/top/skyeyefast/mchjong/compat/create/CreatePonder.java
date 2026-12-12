@@ -389,11 +389,6 @@ public final class CreatePonder implements PonderPlugin {
         scene.world().modifyBlockEntity(pos, DepotBlockEntity.class, depot -> depot.setHeldItem(stack));
     }
 
-    private static void sayAt(SceneBuilder scene, String text, Vec3 target) {
-        scene.overlay().showText(110).text(text).pointAt(target).placeNearTarget().attachKeyFrame();
-        scene.idle(120);
-    }
-
     private static void sayAtRight(SceneBuilder scene, String text, Vec3 target) {
         scene.overlay().showText(110).text(text).pointAt(target).attachKeyFrame();
         scene.idle(120);

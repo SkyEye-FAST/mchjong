@@ -199,7 +199,7 @@ final class TableAnimation implements TableDeal {
                 var tiles = new java.util.ArrayList<>(before.hand());
                 if (before.drawn() >= 0 && tiles.remove(Integer.valueOf(before.drawn()))) tiles.add(before.drawn());
                 var old = new TableHand(tiles, before.drawn(), before.meldLayouts(discard.seat(), previous.viewerSeat(), previous.players()), before.norths(), discard.seat(),
-                    TableCanvas.WIDTH, handHeight, TableHand.IMMERSIVE_TILE_WIDTH, true, before.variant(),
+                    TableCanvas.WIDTH, handHeight, TableHand.IMMERSIVE_TILE_WIDTH, true,
                     hand.dimensions(), hand.concealedHandSize(),
                     ClientVariantDefinitions.get(before.variant()).usesChinesePublicArea(), hand.leftClearance());
                 source = old.point(discard.tile()); width = old.tileWidth();

@@ -246,7 +246,7 @@ public final class ReplayStore {
         Path directory = index(player);
         int count = 0;
         try (var files = Files.newDirectoryStream(directory, "*.json")) {
-            for (Path ignored : files) count++;
+            for (var it = files.iterator(); it.hasNext(); it.next()) count++;
         }
         if (count <= MAX_PER_PLAYER) return;
         var headers = new ArrayList<>(readPlayerHeaders(player, directory));

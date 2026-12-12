@@ -26,7 +26,6 @@ final class TableHand {
     private final int publicHeight;
     private final boolean perspective;
     private final boolean chinesePublicArea;
-    private final MahjongVariant variant;
     private final TileDimensions tileDimensions;
 
     TableHand(RiichiView.Seat player, int owner, int players, int width, int height, int maxTileWidth, boolean perspective, int leftClearance) {
@@ -38,15 +37,15 @@ final class TableHand {
               int owner, int players, int width, int height, int maxTileWidth, boolean perspective, MahjongVariant variant,
               boolean exposed, int leftClearance) {
         this(tiles, drawn, melds.stream().map(meld -> MeldLayout.onBoard(meld, owner, owner, players, variant, !perspective || exposed)).toList(),
-            bonusTiles, owner, width, height, maxTileWidth, perspective, variant,
+            bonusTiles, owner, width, height, maxTileWidth, perspective,
             TileDimensions.of(variant), ClientVariantDefinitions.get(variant).concealedHandSize(),
             ClientVariantDefinitions.get(variant).usesChinesePublicArea(), leftClearance);
     }
 
     TableHand(List<Integer> tiles, int drawn, List<MeldLayout> melds, List<Integer> bonusTiles,
-              int owner, int width, int height, int maxTileWidth, boolean perspective, MahjongVariant variant,
+              int owner, int width, int height, int maxTileWidth, boolean perspective,
               TileDimensions tileDimensions, int concealedHandSize, boolean chinesePublicArea, int leftClearance) {
-        this.owner = owner; this.variant = variant;
+        this.owner = owner;
         this.concealedHandSize = concealedHandSize;
         this.tileDimensions = tileDimensions;
         this.melds = List.copyOf(melds);

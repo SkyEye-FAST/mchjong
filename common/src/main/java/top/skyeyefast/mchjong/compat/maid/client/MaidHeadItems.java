@@ -1,6 +1,5 @@
 package top.skyeyefast.mchjong.compat.maid.client;
 
-import com.github.tartaricacid.touhoulittlemaid.client.model.bedrock.BedrockModel;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.EntityMaidRenderer;
 import com.github.tartaricacid.touhoulittlemaid.client.renderer.entity.GeckoEntityMaidRenderer;
 import com.github.tartaricacid.touhoulittlemaid.geckolib3.geo.GeoLayerRenderer;
@@ -24,7 +23,7 @@ public final class MaidHeadItems {
 
     public static void add(EntityMaidRenderer renderer) {
         // TLM backpack layers modify the shared pose without restoring it; run before them.
-        ((top.skyeyefast.mchjong.mixin.LivingRendererAccessor) renderer).mchjong$layers().add(0, new RenderLayer<Mob, BedrockModel<Mob>>(renderer) {
+        ((top.skyeyefast.mchjong.mixin.LivingRendererAccessor) renderer).mchjong$layers().add(0, new RenderLayer<>(renderer) {
             @Override public void render(PoseStack pose, MultiBufferSource buffers, int light, Mob maid,
                     float limb, float amount, float partial, float age, float yaw, float pitch) {
                 if (!renderer.getMainInfo().isShowCustomHead() || !getParentModel().hasHead()) return;

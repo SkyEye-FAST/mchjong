@@ -34,7 +34,6 @@ import top.skyeyefast.mchjong.world.TableGeometry;
 /** Non-pausing table controls with seated world interaction and an independent immersive play surface. */
 public final class RiichiTableScreen extends Screen implements TableScreen {
     private final TableViewController presentation = new TableViewController();
-    private static final String[] WINDS = {"east", "south", "west", "north"};
     private final BlockPos pos;
     private final List<CalloutButton> callouts = new ArrayList<>();
     private final List<AbstractWidget> decisionButtons = new ArrayList<>();
