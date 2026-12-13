@@ -1,7 +1,6 @@
 package top.skyeyefast.mchjong.client;
 
 import java.util.List;
-import java.util.function.IntConsumer;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -29,12 +28,12 @@ final class HongKongRulesScreen extends AbstractRulesScreen<HongKongRules> {
     }
 
     @Override protected List<Component> categories() { return List.of(); }
-    @Override protected int contentHeight(int rowCount) { return 64; }
+    @Override protected int contentHeight(int bodyHeight) { return 64; }
 
-    @Override protected List<IntConsumer> buildRows() {
-        return List.of(
+    @Override protected Section buildContent() {
+        return new Section(List.of(
             y -> {
-                flowers = bind(addRenderableWidget(MahjongButton.create(flowerLabel(), ignored -> {
+                flowers = bind(addKeyedWidget("flowers", MahjongButton.create(flowerLabel(), ignored -> {
                     draft = new HongKongRules(!draft.flowers());
                     rejected = false;
                     flowers.setMessage(flowerLabel());
@@ -43,7 +42,7 @@ final class HongKongRulesScreen extends AbstractRulesScreen<HongKongRules> {
                 }).bounds(layout.bodyLeft(), y, layout.bodyWidth(), 20).build().selected(draft.flowers())),
                     () -> editReason(room()), null);
             },
-            y -> addRenderableWidget(MahjongButton.create(Component.translatable("rules.mchjong.templates"), ignored ->
+            y -> addKeyedWidget("templates", MahjongButton.create(Component.translatable("rules.mchjong.templates"), ignored ->
                 minecraft.setScreen(new RuleTemplatesScreen<>(this, definition.variant(), HongKongRules.class, () -> draft,
                     loaded -> {
                         draft = loaded;
@@ -51,7 +50,7 @@ final class HongKongRulesScreen extends AbstractRulesScreen<HongKongRules> {
                     },
                     loaded -> editReason(room()))))
                 .bounds(layout.bodyLeft(), y, layout.bodyWidth(), 20).build())
-        );
+        ));
     }
 
     @Override protected void sendRules(HongKongRules proposed) {
