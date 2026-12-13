@@ -2,7 +2,6 @@ package top.skyeyefast.mchjong.compat.create;
 
 import com.simibubi.create.content.processing.sequenced.SequencedAssemblyItem;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -28,7 +27,7 @@ public final class CreateCompat {
         CreateDisplaySources.register(bus);
         NeoForge.EVENT_BUS.addListener(CreateProcessing::deployerRecipe);
         bus.addListener((net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent event) -> {
-            if (event.getTabKey() != MahjongContent.TAB_KEY && event.getTabKey() != CreativeModeTabs.FUNCTIONAL_BLOCKS) return;
+            if (event.getTabKey() != MahjongContent.TAB_KEY) return;
             event.accept(PRINTING_PLATE.get());
         });
     }
