@@ -224,6 +224,25 @@ class StatisticsFlushTest {
         assertEquals("Player 0", profile.name());
     }
 
+    @Test void failedReplayWritesWaitForRetryUnlessTheJournalChanges() throws Exception {
+        var session = pendingSession();
+        var match = session.pendingReplays().getFirst();
+        var store = new StatisticsStore(directory.resolve("statistics"), json);
+        var persistence = new StatisticsPersistence(directory, json, store, new StatisticsIndex(store), Runnable::run);
+        var blocked = Files.createFile(directory.resolve("replays"));
+        var replays = new ReplayStore(blocked);
+        persistence.retainOnRemoval(session, replays);
+        persistence.drain();
+        Files.delete(blocked);
+        persistence.drain();
+        var pending = directory.resolve("replays-pending").resolve(match.id() + ".json");
+        assertTrue(Files.exists(pending));
+        Files.setLastModifiedTime(pending, java.nio.file.attribute.FileTime.fromMillis(1000));
+        persistence.drain();
+        assertFalse(Files.exists(pending));
+        assertEquals(match, replays.load(match.participants().getFirst().id(), match.id()));
+    }
+
     @Test void removalJournalsPendingReplayForDrainAfterTableRemoval() throws Exception {
         var session = pendingSession();
         var match = session.pendingReplays().getFirst();

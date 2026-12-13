@@ -2,7 +2,6 @@ package top.skyeyefast.mchjong;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
-import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -14,9 +13,9 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.CreativeModeTabs;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import top.skyeyefast.mchjong.engine.Tile;
 import top.skyeyefast.mchjong.variant.VariantModules;
 import top.skyeyefast.mchjong.item.MahjongSupplies;
 import top.skyeyefast.mchjong.item.TileData;
@@ -40,7 +39,7 @@ public class Mchjong implements ModInitializer {
     public static final String MOD_ID = "mchjong";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
     public static final CreativeModeTab TAB = FabricCreativeModeTab.builder()
-        .icon(() -> MahjongSupplies.tile(new TileData(32, TileMaterial.BONE, false), 1))
+        .icon(() -> MahjongSupplies.tile(new TileData(Tile.RED, TileMaterial.BONE, false), 1))
         .title(Component.translatable("itemGroup.mchjong"))
         .displayItems((params, output) -> top.skyeyefast.mchjong.item.MahjongCatalog.entries().forEach(output::accept))
         .build();
@@ -110,9 +109,6 @@ public class Mchjong implements ModInitializer {
                 .clientTrackingRange(10).updateInterval(10)
                 .build(ResourceKey.create(net.minecraft.core.registries.Registries.ENTITY_TYPE, MahjongContent.id("seat"))));
         Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, MahjongContent.TAB_KEY, TAB);
-        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(entries -> {
-            top.skyeyefast.mchjong.item.MahjongCatalog.entries().forEach(entries::accept);
-        });
         PayloadTypeRegistry.serverboundPlay().register(BotAdviceRequest.TYPE, BotAdviceRequest.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(BotAdviceReply.TYPE, BotAdviceReply.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(BotAdviceRequest.TYPE,

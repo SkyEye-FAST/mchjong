@@ -1,8 +1,14 @@
 package top.skyeyefast.mchjong.world;
 
+import java.util.function.Consumer;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -47,10 +53,10 @@ public final class MahjongContent {
     public static final Item RED_DORA_DYE = new Item(item("red_dora_dye").stacksTo(64));
     public static final Item UNDO_DYE = new Item(item("undo_dye").stacksTo(64));
     public static final Item CREATIVE_MAHJONG_DYE = new Item(item("creative_mahjong_dye").stacksTo(1).rarity(net.minecraft.world.item.Rarity.EPIC));
-    public static final Item SHUFFLING_MECHANISM = new Item(item("shuffling_mechanism").stacksTo(64));
-    public static final Item TILE_ELEVATOR = new Item(item("tile_elevator").stacksTo(64));
-    public static final Item ELECTRONIC_SCORER = new Item(item("electronic_scorer").stacksTo(64));
-    public static final Item BOX_MAGAZINE = new Item(item("box_magazine").stacksTo(64));
+    public static final Item SHUFFLING_MECHANISM = componentItem("shuffling_mechanism", "item.mchjong.shuffling_mechanism.description");
+    public static final Item TILE_ELEVATOR = componentItem("tile_elevator", "item.mchjong.tile_elevator.description");
+    public static final Item ELECTRONIC_SCORER = componentItem("electronic_scorer", "item.mchjong.electronic_scorer.description");
+    public static final Item BOX_MAGAZINE = componentItem("box_magazine", "item.mchjong.box_magazine.description");
     public static final java.util.Map<String, Item> SUPPLIES = java.util.Map.ofEntries(
         java.util.Map.entry("table_cloth", CLOTH_ITEM),
         java.util.Map.entry("mahjong_tile", TILE_ITEM),
@@ -80,6 +86,16 @@ public final class MahjongContent {
         new net.minecraft.world.inventory.MenuType<>(top.skyeyefast.mchjong.item.MatchMonitorMenu::new, net.minecraft.world.flag.FeatureFlags.VANILLA_SET);
 
     private MahjongContent() {}
+
+    private static Item componentItem(String name, String descriptionKey) {
+        return new Item(item(name).stacksTo(64)) {
+            @SuppressWarnings("deprecation")
+            @Override public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,
+                    Consumer<Component> tooltip, TooltipFlag flag) {
+                tooltip.accept(Component.translatable(descriptionKey).withStyle(ChatFormatting.GRAY));
+            }
+        };
+    }
 
     private static Item.Properties furniture(String name) {
         return item(name).useBlockDescriptionPrefix().component(MahjongComponents.WOOD, FurnitureWood.OAK);

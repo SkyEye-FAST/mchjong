@@ -94,15 +94,31 @@ public final class RuleHelp {
     private static void open(Screen parent, Component label, Component description, Topic topic) {
         Minecraft.getInstance().gui.setScreen(new TableHelpScreen(parent, label, () -> List.of(description), topic == null ? null : topic.diagram()));
     }
-    static MahjongButton setting(Screen parent, Component label, Component description, String target, int x, int y) {
+    private static MahjongButton settingButton(Screen parent, Component label, Component description, String target, int x, int y, int size) {
         var topic = target == null ? null : pages.get(target);
-        var name = Component.translatable("rules.mchjong.explanation", label);
-        var button = new MahjongButton(x, y, 20, 20, name, ignored -> open(parent, label, description, topic)).shortCaption(Component.literal("?"));
+        var button = size == CheckFlow.LINE_HEIGHT
+            ? CheckFlow.helpButton(x, y, label, ignored -> open(parent, label, description, topic))
+            : new MahjongButton(x, y, size, size, Component.translatable("rules.mchjong.explanation", label),
+                ignored -> open(parent, label, description, topic)).shortCaption(Component.literal("?"));
         button.setTooltip(Tooltip.create(label.copy().append("\n").append(description)));
         return button;
     }
+    static MahjongButton setting(Screen parent, Component label, Component description, String target, int x, int y) {
+        return settingButton(parent, label, description, target, x, y, 20);
+    }
+    /** Builds a check-line-sized square {@code ?} help button opening the same help and handbook topic as {@link #setting}. */
+    static MahjongButton checkSetting(Screen parent, Component label, Component description, String target, int x, int y) {
+        return settingButton(parent, label, description, target, x, y, CheckFlow.LINE_HEIGHT);
+    }
     static MahjongButton setting(Screen parent, RiichiRuleOption option, Component label, Component description, int x, int y) {
-        String target = switch (option) {
+        return setting(parent, label, description, target(option), x, y);
+    }
+    /** Builds a check-line-sized square {@code ?} help button for {@code option} sharing its topic mapping with {@link #setting}. */
+    static MahjongButton checkSetting(Screen parent, RiichiRuleOption option, Component label, Component description, int x, int y) {
+        return checkSetting(parent, label, description, target(option), x, y);
+    }
+    private static String target(RiichiRuleOption option) {
+        return switch (option) {
             case STARTING_POINTS, RETURN_POINTS, UMA_1, UMA_2, UMA_3, UMA_4 -> "manual.mchjong.entry.riichi_presets.scores";
             case TARGET_POINTS, AGARI_YAME, EXTENSION, BANKRUPTCY, TRIPLE_RON_DRAW -> "manual.mchjong.entry.riichi_presets.online";
             case HEAD_BUMP, AWARD_FINAL_DEPOSITS -> "manual.mchjong.entry.riichi_presets.competition";
@@ -126,7 +142,6 @@ public final class RuleHelp {
             case ROB_NORTH_WITHOUT_KOKUSHI -> "manual.mchjong.entry.riichi_sanma.north";
             default -> "manual.mchjong.entry.riichi_presets.floating"; // Floating placement, shared ranks and the uma matrix.
         };
-        return setting(parent, label, description, target, x, y);
     }
     static Component pageDescription(String target) { return pages.get(target).description(false); }
 }

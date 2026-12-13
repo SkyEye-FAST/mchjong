@@ -398,7 +398,8 @@ public final class UiPreview implements ClientModInitializer {
         }
         if (List.of("riichi", "mcr", "sichuan", "taiwan").contains(variant)) {
             captures.add(new ScreenCapture("rules-help", "TableHelpScreen", () -> {
-                if (!variant.equals("mcr")) client.gui.screen().onClose();
+                closeDropdown(client);
+                if (client.gui.screen().getClass().getSimpleName().equals("YakuSelectionScreen")) client.gui.screen().onClose();
                 requirePress(client, "rules.mchjong.explanation");
             }));
         }
@@ -487,7 +488,13 @@ public final class UiPreview implements ClientModInitializer {
             client.gui.setScreen(null);
             CalculatorScreen.open(null, calculatorHand(room(client).variant(), true));
         }));
-        captures.add(new ScreenCapture("calculator-details", "Details", () -> requirePress(client, "calculator.mchjong.details")));
+        captures.add(new ScreenCapture("calculator-situation", "CalculatorScreen",
+            () -> pressCalculatorPage(client, "situation"),
+            () -> pressCalculatorPage(client, "situation")));
+        captures.add(new ScreenCapture("calculator-details", "Details", () -> {
+            pressCalculatorPage(client, "tiles");
+            requirePress(client, "calculator.mchjong.details");
+        }));
         captures.add(new ScreenCapture("calculator-standings", "CalculatorStandingsScreen", () -> {
             client.gui.setScreen(null);
             var variant = room(client).variant();
@@ -705,6 +712,11 @@ public final class UiPreview implements ClientModInitializer {
         // The GUI scale option rejects values above what the current window allows, so set it after resizing.
         client.options.guiScale().set(size.guiScale());
         client.resizeGui();
+    }
+
+    private void pressCalculatorPage(Minecraft client, String page) {
+        if (!press(client, "calculator.mchjong." + variant + ".page." + page))
+            press(client, "calculator.mchjong.page." + page);
     }
 
     /** Presses the screen's button labelled with the translation key; the view toggle names the view it switches to. */

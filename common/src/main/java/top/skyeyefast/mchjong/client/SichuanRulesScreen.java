@@ -49,7 +49,6 @@ final class SichuanRulesScreen extends AbstractRulesScreen<SichuanRules> {
     }
 
     @Override protected List<Component> categories() { return CATEGORIES; }
-    @Override protected int contentHeight(int rowCount) { return 24 + rowCount * 24 + 14; }
 
     @Override protected Component editReason(TableRoomView room) {
         var reason = baseEditReason(room);
@@ -69,16 +68,17 @@ final class SichuanRulesScreen extends AbstractRulesScreen<SichuanRules> {
         return false;
     }
 
-    @Override protected List<IntConsumer> buildRows() {
+    @Override protected Section buildContent() {
         reset = null;
         var group = SichuanRuleOption.Group.values()[category];
         var rows = new ArrayList<IntConsumer>();
+        var checks = new ArrayList<CheckItem>();
         if (group == SichuanRuleOption.Group.BASIC) {
             rows.add(y -> {
                 var matched = SichuanPreset.match(draft);
                 var label = Component.translatable("rules.mchjong.preset",
                     Component.translatable(matched == null ? "sichuan.mchjong.rules.custom" : matched.translationKey()));
-                addRenderableWidget(MahjongButton.create(label, pressed ->
+                addKeyedWidget("preset", MahjongButton.create(label, pressed ->
                     MahjongDropdown.open(this, (MahjongButton) pressed, Component.translatable("rules.mchjong.choose_preset"),
                         Arrays.stream(SichuanPreset.values()).map(value -> (Component) Component.translatable(value.translationKey())).toList(),
                         selectedPreset == null ? -1 : selectedPreset.ordinal(), value -> {
@@ -92,15 +92,15 @@ final class SichuanRulesScreen extends AbstractRulesScreen<SichuanRules> {
                         }, value -> editReason(room())))
                     .bounds(layout.bodyLeft(), y, layout.bodyWidth(), 20).build().dropdown());
             });
-            rows.add(y -> reset = addRenderableWidget(MahjongButton.create(Component.translatable("rules.mchjong.restore_defaults"), ignored -> {
+            rows.add(y -> reset = addKeyedWidget("restore_defaults", MahjongButton.create(Component.translatable("rules.mchjong.restore_defaults"), ignored -> {
                 if (selectedPreset != null) {
                     draft = selectedPreset.config();
                     numbers.clear();
                     rejected = false;
-                    init();
+                    rebuildWidgets();
                 }
             }).bounds(layout.bodyLeft(), y, layout.bodyWidth(), 20).build()));
-            rows.add(y -> addRenderableWidget(MahjongButton.create(Component.translatable("rules.mchjong.templates"), ignored ->
+            rows.add(y -> addKeyedWidget("templates", MahjongButton.create(Component.translatable("rules.mchjong.templates"), ignored ->
                 minecraft.gui.setScreen(new RuleTemplatesScreen<>(this, MahjongVariant.SICHUAN, SichuanRules.class, () -> draft,
                     loaded -> {
                         draft = loaded;
@@ -111,10 +111,23 @@ final class SichuanRulesScreen extends AbstractRulesScreen<SichuanRules> {
                     loaded -> editReason(room()))))
                 .bounds(layout.bodyLeft(), y, layout.bodyWidth(), 20).build()));
         }
-        Arrays.stream(SichuanRuleOption.values())
-            .filter(option -> option.group() == group)
-            .forEach(option -> rows.add(y -> optionRow(option, y)));
-        return rows;
+        for (var option : SichuanRuleOption.values()) {
+            if (option.group() != group) continue;
+            if (option.toggle()) checks.add(optionCheck(option));
+            else rows.add(y -> optionRow(option, y));
+        }
+        return new Section(rows, checks);
+    }
+
+    private CheckItem optionCheck(SichuanRuleOption option) {
+        var caption = Component.translatable(option.translationKey());
+        var description = Component.translatable(option.descriptionKey());
+        boolean enabled = option.get(draft) != 0;
+        return new CheckItem("option:" + option.name(), caption, enabled,
+            () -> editReason(room()), description, () -> {
+                draft = option.with(draft, enabled ? 0 : 1);
+                rejected = false;
+            }, (x, y) -> RuleHelp.checkSetting(this, caption, description, helpTarget(option), x, y));
     }
 
     private void optionRow(SichuanRuleOption option, int y) {
@@ -123,33 +136,23 @@ final class SichuanRulesScreen extends AbstractRulesScreen<SichuanRules> {
         int contentWidth = span - 24;
         var caption = Component.translatable(option.translationKey());
         var description = Component.translatable(option.descriptionKey());
-        addRenderableWidget(settingHelp(this, option, caption, description, left + span - 20, y));
         addLabel(caption, caption.copy().append("\n").append(description), left, y + 6, contentWidth - 64);
-        if (option.toggle()) {
-            boolean enabled = option.get(draft) != 0;
-            bind(addRenderableWidget(MahjongButton.create(Component.translatable(enabled ? "rules.mchjong.yes" : "rules.mchjong.no"), ignored -> {
-                draft = option.with(draft, enabled ? 0 : 1);
-                rejected = false;
-                init();
-            }).bounds(left + contentWidth - 56, y, 56, 20).build().selected(enabled)),
-                () -> editReason(room()), description);
-        } else {
-            var field = new MahjongEditBox(font, left + contentWidth - 56, y, 56, 20, caption);
-            field.setMaxLength(3);
-            field.setFilter(value -> value.matches("[0-9]*"));
-            field.setValue(numbers.getOrDefault(option, Integer.toString(option.get(draft))));
-            var rangeTip = Component.translatable("rules.mchjong.range", caption, option.min(), option.max(), 1);
-            field.setResponder(value -> {
-                numbers.put(option, value);
-                try {
-                    int number = Integer.parseInt(value);
-                    if (option.valid(number)) draft = option.with(draft, number);
-                } catch (NumberFormatException ignored) {}
-                rejected = false;
-                updateControls();
-            });
-            bind(addRenderableWidget(field), () -> editReason(room()), rangeTip);
-        }
+        var field = new MahjongEditBox(font, left + contentWidth - 56, y, 56, 20, caption);
+        field.setMaxLength(3);
+        field.setFilter(value -> value.matches("[0-9]*"));
+        field.setValue(numbers.getOrDefault(option, Integer.toString(option.get(draft))));
+        var rangeTip = Component.translatable("rules.mchjong.range", caption, option.min(), option.max(), 1);
+        field.setResponder(value -> {
+            numbers.put(option, value);
+            try {
+                int number = Integer.parseInt(value);
+                if (option.valid(number)) draft = option.with(draft, number);
+            } catch (NumberFormatException ignored) {}
+            rejected = false;
+            updateControls();
+        });
+        bind(addKeyedWidget("option:" + option.name(), field), () -> editReason(room()), rangeTip);
+        addKeyedWidget("help:option:" + option.name(), RuleHelp.setting(this, caption, description, helpTarget(option), left + span - 20, y));
     }
     @Override protected void updateControls() {
         super.updateControls();
@@ -166,8 +169,8 @@ final class SichuanRulesScreen extends AbstractRulesScreen<SichuanRules> {
             baseline.incarnation(), baseline.decision(), new SichuanTablePayloads.Rules(proposed))));
     }
 
-    private static MahjongButton settingHelp(Screen parent, SichuanRuleOption option, Component label, Component description, int x, int y) {
-        String target = switch (option) {
+    private static String helpTarget(SichuanRuleOption option) {
+        return switch (option) {
             case FAN_CAP, SELF_DRAW_BONUS -> "manual.mchjong.entry.sichuan_fan.base";
             case MATCH_HANDS -> "manual.mchjong.entry.sichuan_dealer.dealer";
             case SELECT_FIRST_DISCARD -> "manual.mchjong.entry.sichuan_void.void";
@@ -179,6 +182,5 @@ final class SichuanRulesScreen extends AbstractRulesScreen<SichuanRules> {
             case REFUND_KONG_WHEN_NOT_READY -> "manual.mchjong.entry.sichuan_draws.draws";
             case ACTIVE_FLOWER_PIG_PENALTY -> "manual.mchjong.entry.sichuan_draws.flower_pig";
         };
-        return RuleHelp.setting(parent, label, description, target, x, y);
     }
 }

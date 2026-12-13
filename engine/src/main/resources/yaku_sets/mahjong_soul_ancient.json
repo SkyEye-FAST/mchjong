@@ -16,7 +16,7 @@
         "zh_tw": "燕返"
       },
       "description": {
-        "en_us": "Win on another player's first Riichi declaration discard.",
+        "en_us": "Win on another player's first riichi declaration discard.",
         "ja_jp": "他家の最初の立直宣言牌でロン。",
         "zh_cn": "荣和他家的第一张立直宣言牌。",
         "zh_tw": "榮和他家的第一張立直宣言牌。"
@@ -43,7 +43,7 @@
         "zh_tw": "槓振"
       },
       "description": {
-        "en_us": "Win on the discard immediately following another player's Kan.",
+        "en_us": "Win on the discard immediately following another player's kan.",
         "ja_jp": "他家の槓直後の打牌でロン。",
         "zh_cn": "荣和他家开杠后的舍牌。",
         "zh_tw": "榮和他家開槓後的捨牌。"
@@ -70,7 +70,7 @@
         "zh_tw": "十二落抬"
       },
       "description": {
-        "en_us": "Win with four open melds; concealed Kans do not count.",
+        "en_us": "Win with four open melds; concealed kans do not count.",
         "ja_jp": "暗槓を除く四副露で和了。",
         "zh_cn": "四副露后和牌，暗杠不计入副露数。",
         "zh_tw": "四副露後和牌，暗槓不計入副露數。"
@@ -95,7 +95,7 @@
         "zh_tw": "五門齊"
       },
       "description": {
-        "en_us": "Use all three suits, a wind, and a dragon.",
+        "en_us": "Use all three suits, a wind and a dragon.",
         "ja_jp": "萬子・筒子・索子・風牌・三元牌をすべて含む。",
         "zh_cn": "和牌中同时含有万、筒、索、风牌和三元牌。",
         "zh_tw": "和牌中同時含有萬、筒、索、風牌和三元牌。"
@@ -125,10 +125,10 @@
         "zh_tw": "三連刻"
       },
       "description": {
-        "en_us": "Use three consecutive triplets or Kans in one suit.",
+        "en_us": "Use three consecutive triplets or kans in one suit.",
         "ja_jp": "同じ種類の連続する三つの刻子または槓子を含む。",
-        "zh_cn": "同一花色中有三组点数连续的刻子或杠子。",
-        "zh_tw": "同一花色中有三組點數連續的刻子或槓子。"
+        "zh_cn": "同一花色中有三组数字连续的刻子或杠子。",
+        "zh_tw": "同一花色中有三組數字連續的刻子或槓子。"
       },
       "when": {
         "type": "consecutive_triplets"
@@ -148,8 +148,8 @@
         "zh_tw": "一色三同順"
       },
       "description": {
-        "en_us": "Use three identical sequences. Open hands lose one Han.",
-        "ja_jp": "同じ順子を三組含む。食い下がり一飜。",
+        "en_us": "Use three identical sequences. Open hands lose 1 han.",
+        "ja_jp": "同じ順子を3組含む。食い下がり1飜。",
         "zh_cn": "有三组完全相同的顺子，副露减1番。",
         "zh_tw": "有三組完全相同的順子，副露減 1 番。"
       },
@@ -176,10 +176,10 @@
         "zh_tw": "一筒摸月"
       },
       "description": {
-        "en_us": "Draw the final live-wall tile and win on 1-Pin.",
+        "en_us": "Draw the final live-wall tile and win on One of Circles.",
         "ja_jp": "海底の一筒でツモ和了。",
-        "zh_cn": "以最后一张海底牌一筒自摸和牌。",
-        "zh_tw": "以最後一張海底牌一筒自摸和牌。"
+        "zh_cn": "摸到海底牌一筒自摸和牌。",
+        "zh_tw": "摸到海底牌一筒自摸和牌。"
       },
       "when": {
         "all": [
@@ -216,10 +216,10 @@
         "zh_tw": "九筒撈魚"
       },
       "description": {
-        "en_us": "Win by Ron on a final discard of 9-Pin.",
+        "en_us": "Win by ron on the final discard when it is Nine of Circles.",
         "ja_jp": "河底の九筒でロン和了。",
-        "zh_cn": "以九筒河底荣和。",
-        "zh_tw": "以九筒河底榮和。"
+        "zh_cn": "荣和他家河底打出的九筒。",
+        "zh_tw": "榮和他家河底打出的九筒。"
       },
       "when": {
         "all": [
@@ -256,7 +256,7 @@
         "zh_tw": "人和"
       },
       "description": {
-        "en_us": "As a non-dealer, win by Ron before your first draw and before any call.",
+        "en_us": "As a non-dealer, win by ron before your first draw and before any call.",
         "ja_jp": "子が鳴きのない第一巡、自分の最初のツモ前にロン。",
         "zh_cn": "闲家在无人鸣牌的第一巡、自己首次摸牌前荣和。",
         "zh_tw": "閒家在無人鳴牌的第一巡、自己首次摸牌前榮和。"
@@ -293,7 +293,7 @@
         "zh_tw": "大數鄰"
       },
       "description": {
-        "en_us": "Seven pairs from 2 through 8 in Man.",
+        "en_us": "Seven pairs from 2 through 8 of Characters.",
         "ja_jp": "萬子の二から八を各二枚使う七対子。",
         "zh_cn": "万子二至八各两张组成七对子。",
         "zh_tw": "萬子二至八各兩張組成七對子。"
@@ -343,7 +343,7 @@
         "zh_tw": "大車輪"
       },
       "description": {
-        "en_us": "Seven pairs from 2 through 8 in Pin.",
+        "en_us": "Seven pairs from 2 through 8 of Circles.",
         "ja_jp": "筒子の二から八を各二枚使う七対子。",
         "zh_cn": "筒子二至八各两张组成七对子。",
         "zh_tw": "筒子二至八各兩張組成七對子。"
@@ -393,7 +393,7 @@
         "zh_tw": "大竹林"
       },
       "description": {
-        "en_us": "Seven pairs from 2 through 8 in Sou.",
+        "en_us": "Seven pairs from 2 through 8 of Bamboo.",
         "ja_jp": "索子の二から八を各二枚使う七対子。",
         "zh_cn": "索子二至八各两张组成七对子。",
         "zh_tw": "索子二至八各兩張組成七對子。"
