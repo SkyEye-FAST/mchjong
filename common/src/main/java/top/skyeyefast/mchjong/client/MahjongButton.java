@@ -89,7 +89,8 @@ public class MahjongButton extends Button {
     public MahjongButton textScale(float value) { textScale = value; return this; }
 
     protected final MahjongUi.Style style() {
-        if (choice) return selected ? MahjongUi.Style.TILE : active ? MahjongUi.Style.DOWN : MahjongUi.Style.DOWN_DISABLED;
+        if (choice) return selected ? (active ? MahjongUi.Style.TILE : MahjongUi.Style.DISABLED)
+            : (active ? MahjongUi.Style.DOWN : MahjongUi.Style.DOWN_DISABLED);
         if (!active) return MahjongUi.Style.DISABLED;
         if (primary) return MahjongUi.Style.PRIMARY;
         return danger ? MahjongUi.Style.DANGER : MahjongUi.Style.TILE;

@@ -60,6 +60,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Show an MCR hand's points without a second "Total" label on the settlement receipt and the profile's best win.
 - Count the unseen copies in the Chinese waits hint with the tile counter 张/張 instead of 枚.
 - Keep the room's Convenience Hints setting when `/mchjong debug start` starts a match from the lobby.
+- A selected choice that cannot be changed, such as a rule on the rules screen of a player who is not the host, now looks disabled instead of available.
 
 ## [0.13.1] - 2026-12-09
 
