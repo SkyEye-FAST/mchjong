@@ -43,7 +43,11 @@ materials and from tile thickness, not from staggered or slanted layouts:
 - **Check items.** Several independent on and off switches that apply to one
   subject, such as the conditions of a winning hand, are check items: a
   checkbox followed by its label, sized to the label and packed left to right
-  in a fixed order (`MahjongButton.check`, `CheckFlow`). An item with an
+  in a fixed order (`MahjongButton.check`, `CheckFlow`). A group of seven or
+  more items is aligned to equal columns that share the width, as many as
+  leave each column wide enough for at least three quarters of the items. A
+  longer item spans two or more columns, so every item starts at a column edge
+  and one long label does not widen the whole group. An item with an
   explanation carries a small `?` help button after its label. A switch that
   does not apply stays in its place and is disabled, so the layout never moves
   when a value changes.
