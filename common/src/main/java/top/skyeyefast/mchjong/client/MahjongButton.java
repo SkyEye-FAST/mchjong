@@ -1,10 +1,12 @@
 package top.skyeyefast.mchjong.client;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import top.skyeyefast.mchjong.engine.VariantApi;
 
 /**
@@ -16,6 +18,7 @@ import top.skyeyefast.mchjong.engine.VariantApi;
 @VariantApi
 public class MahjongButton extends Button {
     static final int CAPTION_PADDING = 8;
+    static final int CHECK_PAD = 2, CHECK_OVERHEAD = CHECK_PAD + 10 + 4 + CHECK_PAD;
 
     private boolean choice;
     private boolean selected;
@@ -27,6 +30,8 @@ public class MahjongButton extends Button {
     private Component shortCaption;
     private Component optionLabel;
     private Component optionValue;
+    private Component checkLabel;
+    private Component narration;
     private Boolean checked;
     private float textScale = 1;
     private Tooltip labelTooltip, explicitTooltip;
@@ -90,10 +95,28 @@ public class MahjongButton extends Button {
     public MahjongButton shortCaption(Component value) { shortCaption = value; return this; }
     public MahjongButton option(Component label, Component value) { optionLabel = label; optionValue = value; return this; }
     public MahjongButton checked(boolean value) { checked = value; return this; }
+    /**
+     * Renders this button as a compact check item: a ten-pixel checkbox at the left followed four pixels later by
+     * {@code label}, vertically centered, with no underline when idle and the option-row hover and focus chrome when
+     * active. The button's message remains the narration text; when the item is narrower than
+     * {@link #checkWidth(Font, Component)}, {@code label} is truncated and offered in full as the automatic tooltip.
+     */
+    MahjongButton check(Component label, boolean value) {
+        checkLabel = label;
+        checked = value;
+        labelTooltip = Tooltip.create(label);
+        refreshTooltip();
+        return this;
+    }
+    /** Natural width in GUI pixels of a compact check item displaying {@code label}, including checkbox, gap and padding. */
+    static int checkWidth(Font font, Component label) { return CHECK_OVERHEAD + font.width(label); }
+    /** Sets the message narrated for this button instead of its visible caption without changing the caption or tooltip. */
+    MahjongButton narration(Component value) { narration = value; return this; }
     public MahjongButton textScale(float value) { textScale = value; return this; }
 
     protected final MahjongUi.Style style() {
-        if (choice) return selected ? MahjongUi.Style.TILE : active ? MahjongUi.Style.DOWN : MahjongUi.Style.DOWN_DISABLED;
+        if (choice) return selected ? (active ? MahjongUi.Style.TILE : MahjongUi.Style.DISABLED)
+            : (active ? MahjongUi.Style.DOWN : MahjongUi.Style.DOWN_DISABLED);
         if (!active) return MahjongUi.Style.DISABLED;
         if (primary) return MahjongUi.Style.PRIMARY;
         return danger ? MahjongUi.Style.DANGER : MahjongUi.Style.TILE;
@@ -101,9 +124,13 @@ public class MahjongButton extends Button {
 
     protected final boolean lifted() { return choice && selected; }
 
+    @Override protected MutableComponent createNarrationMessage() {
+        return narration != null ? wrapDefaultNarrationMessage(narration) : super.createNarrationMessage();
+    }
+
     @Override public void setMessage(Component message) {
         super.setMessage(message);
-        labelTooltip = Tooltip.create(message);
+        labelTooltip = Tooltip.create(checkLabel != null ? checkLabel : message);
         refreshTooltip();
     }
 
@@ -111,6 +138,14 @@ public class MahjongButton extends Button {
         if (alpha <= 0.03f) return;
         renderSurface(g);
         var font = Minecraft.getInstance().font;
+        if (checkLabel != null) {
+            int color = active ? MahjongUi.TEXT : MahjongUi.DISABLED;
+            int available = Math.max(0, width - CHECK_OVERHEAD);
+            captionFits(font.width(checkLabel) <= available);
+            checkbox(g, getX() + CHECK_PAD, getY() + (height - 10) / 2, Boolean.TRUE.equals(checked), active);
+            MahjongUi.text(g, font, checkLabel, getX() + CHECK_PAD + 14, getY() + (height - 8) / 2, available, color, false, true);
+            return;
+        }
         if (optionLabel != null) {
             int color = active ? MahjongUi.TEXT : MahjongUi.DISABLED;
             int mark = dropdown ? 14 : 0;
@@ -149,7 +184,7 @@ public class MahjongButton extends Button {
     }
 
     /** A ten-pixel box: a groove when off, a bone square with an ink check when on. */
-    private static void checkbox(GuiGraphicsExtractor g, int x, int y, boolean on, boolean active) {
+    static void checkbox(GuiGraphicsExtractor g, int x, int y, boolean on, boolean active) {
         if (!on) {
             MahjongUi.groove(g, x, y, 10, 10);
             return;
@@ -163,13 +198,13 @@ public class MahjongButton extends Button {
     }
 
     protected final void renderSurface(GuiGraphicsExtractor g) {
-        if (optionLabel != null) {
+        if (optionLabel != null || checkLabel != null) {
             boolean lit = active && (isHovered() || isFocused());
             if (lit) {
                 g.fill(getX(), getY(), getX() + width, getY() + height, MahjongUi.HOVER);
                 g.outline(getX(), getY(), width, height,
                     isFocused() ? MahjongUi.BRASS : MahjongUi.mix(MahjongUi.HOVER, 0xffffffff, 0.14f));
-            } else {
+            } else if (optionLabel != null) {
                 g.fill(getX() + 4, getY() + height - 1, getX() + width - 4, getY() + height, MahjongUi.INPUT);
             }
             return;

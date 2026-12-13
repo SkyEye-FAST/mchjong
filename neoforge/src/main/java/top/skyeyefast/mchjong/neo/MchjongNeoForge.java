@@ -6,17 +6,16 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import top.skyeyefast.mchjong.client.ClientVariantDefinitions;
 import top.skyeyefast.mchjong.client.ClientVariantModule;
+import top.skyeyefast.mchjong.engine.Tile;
 import top.skyeyefast.mchjong.item.MahjongSupplies;
 import top.skyeyefast.mchjong.item.TileData;
 import top.skyeyefast.mchjong.item.TileMaterial;
@@ -148,13 +147,12 @@ public final class MchjongNeoForge {
         entities.register(bus);
         DeferredRegister<CreativeModeTab> tabs = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MahjongContent.MOD_ID);
         tabs.register("mchjong", () -> CreativeModeTab.builder()
-            .icon(() -> MahjongSupplies.tile(new TileData(32, TileMaterial.BONE, false), 1))
+            .icon(() -> MahjongSupplies.tile(new TileData(Tile.RED, TileMaterial.BONE, false), 1))
             .title(Component.translatable("itemGroup.mchjong"))
             .displayItems((params, output) -> top.skyeyefast.mchjong.item.MahjongCatalog.entries().forEach(output::accept))
             .build());
         tabs.register(bus);
         bus.addListener(this::payloads);
-        bus.addListener(this::creativeTab);
     }
 
     private void payloads(RegisterPayloadHandlersEvent event) {
@@ -242,11 +240,5 @@ public final class MchjongNeoForge {
             (payload, context) -> top.skyeyefast.mchjong.client.TileFacePresets.receive(payload));
         registrar.playToClient(top.skyeyefast.mchjong.network.StickAppearancePayload.TYPE, top.skyeyefast.mchjong.network.StickAppearancePayload.CODEC,
             (payload, context) -> top.skyeyefast.mchjong.client.RiichiStickPresets.receive(payload));
-    }
-
-    private void creativeTab(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
-            top.skyeyefast.mchjong.item.MahjongCatalog.entries().forEach(event::accept);
-        }
     }
 }

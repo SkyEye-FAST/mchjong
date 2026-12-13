@@ -48,6 +48,9 @@ public final class MatchMonitorItem extends BlockItem {
             BlockPos pos = linked.pos();
             lines.accept(Component.translatable("monitor.mchjong.linked_table", pos.getX(), pos.getY(), pos.getZ())
                 .withStyle(ChatFormatting.GRAY));
+        } else {
+            lines.accept(Component.translatable("monitor.mchjong.unlinked_hint")
+                .withStyle(ChatFormatting.GRAY));
         }
     }
 

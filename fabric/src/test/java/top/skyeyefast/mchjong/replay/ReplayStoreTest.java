@@ -32,6 +32,9 @@ import top.skyeyefast.mchjong.engine.TaiwanGameState;
 import top.skyeyefast.mchjong.engine.TaiwanPreset;
 import top.skyeyefast.mchjong.engine.TaiwanReplay;
 import top.skyeyefast.mchjong.engine.TaiwanReplayRecorder;
+import top.skyeyefast.mchjong.engine.YakuCondition;
+import top.skyeyefast.mchjong.engine.YakuSelection;
+import top.skyeyefast.mchjong.engine.YakuSet;
 import top.skyeyefast.mchjong.engine.stats.MatchSummary;
 import top.skyeyefast.mchjong.stats.StatisticsStore;
 import static org.junit.jupiter.api.Assertions.*;
@@ -42,6 +45,10 @@ class ReplayStoreTest {
     private final UUID owner = new UUID(1, 1), other = new UUID(1, 2), bot = new UUID(1, 3);
 
     private ReplayMatch match(UUID id, int hands) {
+        return match(id, hands, false);
+    }
+
+    private ReplayMatch match(UUID id, int hands, boolean complete) {
         var players = List.of(new ReplayMatch.Participant(owner, "Owner", false),
             new ReplayMatch.Participant(other, "Guest", false), new ReplayMatch.Participant(bot, "Bot", true));
         List<List<Integer>> dealt = new ArrayList<>();
@@ -56,8 +63,10 @@ class ReplayStoreTest {
         var wall = wall();
         var records = IntStream.range(0, hands).mapToObj(number -> new ReplayHand(number + 1, 0, 0, number, 0,
             List.of(35000,35000,35000), dealt, List.of(132), wall, List.of(), List.of(), seats, List.of(), "nine_terminals",
-            List.of(0,0,0), List.of(132), List.of(), List.of(), List.of(), List.of())).toList();
-        return new ReplayMatch(id, new UUID(2, 1), 1, 2, players, MahjongVariant.RIICHI, false,
+            List.of(0,0,0), List.of(132), List.of(),
+            complete && number + 1 == hands ? List.of(10.0, 0.0, -10.0) : List.of(),
+            complete && number + 1 == hands ? List.of(1, 2, 3) : List.of(), List.of())).toList();
+        return new ReplayMatch(id, new UUID(2, 1), 1, 2, players, MahjongVariant.RIICHI, complete,
             new RiichiReplay(RiichiPreset.TENHOU_3.config(), 0, top.skyeyefast.mchjong.engine.RedFives.THREE, records));
     }
 
@@ -88,6 +97,26 @@ class ReplayStoreTest {
         assertThrows(IOException.class, () -> store.delete(bot, match.id()));
         assertFalse(Files.exists(forged.resolveSibling(match.id() + ".deleted")));
         assertEquals(match, store.load(owner, match.id()));
+    }
+
+    @Test void largeCustomAwardDefinitionsSurviveListingAndLoadingAfterRestart() throws Exception {
+        var base = match(UUID.randomUUID(), 1);
+        var replay = base.payload(RiichiReplay.class);
+        var name = new YakuSet.Text("Award", "Award", "Award", "Award");
+        var text = "Description ".repeat(25);
+        var description = new YakuSet.Text(text, text, text, text);
+        var closed = new YakuCondition(YakuCondition.Type.CLOSED, List.of(), List.of("true"), 0, 0);
+        var reward = new YakuSet.Reward(YakuSet.RewardType.HAN, 1, 0);
+        var awards = IntStream.range(0, 12).mapToObj(i ->
+            new YakuSet.Definition("test:award" + i, name, description, closed, reward, List.of())).toList();
+        var selection = YakuSelection.of(new YakuSet("test:large", base.variant(), name, awards));
+        var match = new ReplayMatch(base.id(), base.tableId(), base.startedAt(), base.updatedAt(),
+            base.participants(), base.variant(), false, new RiichiReplay(replay.rules().withYakuSelection(selection),
+                replay.initialDealer(), replay.redFives(), replay.hands()));
+        new ReplayStore(directory).save(match);
+        var restarted = new ReplayStore(directory);
+        assertEquals(List.of(match.header()), restarted.list(owner, 0, "", false).matches());
+        assertEquals(match, restarted.load(owner, match.id()));
     }
 
     @Test void aLaterFinishedHandReplacesTheArchiveWithoutLeakingAnActiveHand() throws Exception {
@@ -218,6 +247,29 @@ class ReplayStoreTest {
         assertFalse(Files.exists(directory.resolve(original.id() + ".json")), "Last reference releases the shared archive");
         restarted.save(match(original.id(), 3));
         assertFalse(Files.exists(directory.resolve(original.id() + ".json")));
+    }
+
+    @Test void retryingAFinalSnapshotCannotRestoreDeletedReplaysOrRollBackHands() throws Exception {
+        var store = new ReplayStore(directory);
+        var id = UUID.randomUUID();
+        var completed = match(id, 2, true);
+        store.save(completed);
+        // A crash can leave the canonical archive ahead of every participant index.
+        for (UUID player : List.of(owner, other))
+            Files.delete(directory.resolve("by-player").resolve(player.toString()).resolve(id + ".json"));
+        var restarted = new ReplayStore(directory);
+        restarted.save(match(id, 1));
+        restarted.save(match(id, 2));
+        assertEquals(completed, ReplayCodec.decode(Files.readString(directory.resolve(id + ".json")), ReplayMatch.class));
+        restarted.save(completed);
+        assertEquals(completed, restarted.load(owner, id));
+        restarted.delete(owner, id);
+        restarted.delete(other, id);
+        restarted.save(completed);
+        new ReplayStore(directory).save(completed);
+        assertFalse(Files.exists(directory.resolve(id + ".json")));
+        assertTrue(restarted.list(owner, 0, "", false).matches().isEmpty());
+        assertTrue(restarted.list(other, 0, "", false).matches().isEmpty());
     }
 
     @Test void searchingAndSortingUseMatchMetadataBeforePagination() throws Exception {

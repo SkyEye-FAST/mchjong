@@ -9,6 +9,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
@@ -17,8 +18,36 @@ import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 
 /** Shared draft, server acknowledgement, category rail and footer chrome for editable rule screens. */
 abstract class AbstractRulesScreen<R> extends Screen implements TableChildScreen {
+    private static final int ROW_HEIGHT = 24, FLOW_GAP = 4, NOTICE_HEIGHT = 14;
+
     protected record Label(Component text, Component tooltip, int x, int y, int width) {}
-    protected record Binding(AbstractWidget widget, Supplier<Component> reason, Component help) {}
+    protected record Binding(AbstractWidget widget, Supplier<Component> reason, Component help, Component prefix) {}
+
+    /** Creates the square check-line help button positioned at {@code (x, y)}. */
+    @FunctionalInterface
+    protected interface HelpFactory {
+        MahjongButton create(int x, int y);
+    }
+
+    /**
+     * One compact switch packed into a category's check flow. {@code key} identifies the control for
+     * {@link KeyedFocus}; {@code label} is constant across values; {@code reason} returns why editing is blocked or
+     * {@code null}; {@code toggle} updates the draft without rebuilding; {@code help} is optional.
+     */
+    protected record CheckItem(String key, Component label, boolean enabled, Supplier<Component> reason,
+                               Component description, Runnable toggle, HelpFactory help) {}
+
+    /**
+     * Content of the active category laid out as leading rows, one check flow of switches, and trailing action rows,
+     * each preserving its relative order.
+     */
+    protected record Section(List<IntConsumer> rows, List<CheckItem> checks, List<IntConsumer> trailingRows) {
+        Section(List<IntConsumer> rows) { this(rows, List.of(), List.of()); }
+        Section(List<IntConsumer> rows, List<CheckItem> checks) { this(rows, checks, List.of()); }
+    }
+
+    private enum LineKind { ROW, CHECK, TRAILING }
+    private record PageLine(LineKind kind, int index, int yOffset) {}
 
     protected final Screen parent;
     protected final BlockPos pos;
@@ -37,6 +66,7 @@ abstract class AbstractRulesScreen<R> extends Screen implements TableChildScreen
     protected MahjongButton cancel;
     private final List<Binding> bindings = new ArrayList<>();
     private final List<Label> labels = new ArrayList<>();
+    private final KeyedFocus focus = new KeyedFocus();
 
     AbstractRulesScreen(Component title, Screen parent, BlockPos pos) {
         super(title);
@@ -52,11 +82,12 @@ abstract class AbstractRulesScreen<R> extends Screen implements TableChildScreen
     abstract MahjongVariant variant();
     protected abstract R confirmedRules();
     protected abstract List<Component> categories();
-    protected abstract List<IntConsumer> buildRows();
+    /** Builds the active category's leading rows, check items and trailing action rows. */
+    protected abstract Section buildContent();
     protected abstract void sendRules(R proposed);
 
     protected boolean paginated() { return !categories().isEmpty(); }
-    protected int contentHeight(int rowCount) { return rowCount * 24 + 14; }
+    protected int contentHeight(int bodyHeight) { return bodyHeight + NOTICE_HEIGHT; }
     protected boolean invalid() { return false; }
     protected boolean canApply(TableRoomView room) { return !invalid(); }
     protected Component extraNotice(TableRoomView room) { return null; }
@@ -109,8 +140,29 @@ abstract class AbstractRulesScreen<R> extends Screen implements TableChildScreen
         return baseEditReason(room);
     }
 
+    @Override protected void rebuildWidgets() {
+        String focusedKey = focus.beforeRebuild(this);
+        super.rebuildWidgets();
+        focus.restore(this, focusedKey);
+    }
+
+    @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (!super.mouseClicked(event, doubleClick)) return false;
+        focus.afterClick(this);
+        return true;
+    }
+
+    /** Registers {@code widget} under {@code key} for {@link KeyedFocus} restoration across rebuilds. */
+    protected final <W extends AbstractWidget> W addKeyedWidget(String key, W widget) {
+        return addRenderableWidget(focus.track(key, widget));
+    }
+
     protected final <W extends AbstractWidget> W bind(W widget, Supplier<Component> reason, Component help) {
-        bindings.add(new Binding(widget, reason, help));
+        return bind(widget, reason, help, null);
+    }
+
+    private <W extends AbstractWidget> W bind(W widget, Supplier<Component> reason, Component help, Component prefix) {
+        bindings.add(new Binding(widget, reason, help, prefix));
         return widget;
     }
 
@@ -135,60 +187,143 @@ abstract class AbstractRulesScreen<R> extends Screen implements TableChildScreen
 
     @Override protected void init() {
         clearWidgets();
+        focus.clear();
         bindings.clear();
         labels.clear();
         if (draft == null) return;
         var categoryLabels = categories();
-        var rows = buildRows();
-        layout = SettingsLayout.of(width, height, categoryLabels.size() * 22, contentHeight(rows.size()));
+        int navigationHeight = categoryLabels.size() * 22;
+        var probe = SettingsLayout.of(width, height, navigationHeight, 0);
+        var section = buildContent();
+        var checkLabels = section.checks().stream().map(CheckItem::label).toList();
+        var checkFlow = CheckFlow.layout(font, checkLabels,
+            index -> section.checks().get(index).help() != null, probe.bodyWidth());
+        int targetHeight;
+        if (paginated()) {
+            // A full-height panel keeps every control in place when the category or a rule value changes the content.
+            targetHeight = height;
+        } else {
+            int leadGap = !section.rows().isEmpty() && checkFlow.lines() > 0 ? FLOW_GAP : 0;
+            int trailGap = checkFlow.lines() > 0 && !section.trailingRows().isEmpty() ? FLOW_GAP : 0;
+            int tailGap = checkFlow.lines() > 0 && section.trailingRows().isEmpty() ? FLOW_GAP : 0;
+            int bodyHeight = (section.rows().size() + section.trailingRows().size()) * ROW_HEIGHT
+                + leadGap + checkFlow.lines() * CheckFlow.LINE_HEIGHT + trailGap + tailGap;
+            targetHeight = contentHeight(bodyHeight);
+        }
+        layout = SettingsLayout.of(width, height, navigationHeight, targetHeight);
         for (int i = 0; i < categoryLabels.size(); i++) {
             int selected = i;
-            addRenderableWidget(MahjongButton.create(categoryLabels.get(i), ignored -> {
+            addKeyedWidget("category:" + i, MahjongButton.create(categoryLabels.get(i), ignored -> {
                 category = selected;
                 page = 0;
-                init();
+                rebuildWidgets();
             }).bounds(layout.left(), layout.contentTop() + i * 22, layout.rail(), 20)
                 .build().navigation().selected(category == i));
         }
-        int capacity = Math.max(1, (layout.paging() - layout.contentTop() - 14) / 24);
-        pages = paginated() ? Math.max(1, (rows.size() + capacity - 1) / capacity) : 1;
-        page = Math.clamp(page, 0, pages - 1);
-        int start = paginated() ? page * capacity : 0;
-        int end = paginated() ? Math.min(rows.size(), start + capacity) : rows.size();
-        for (int i = start; i < end; i++) {
-            rows.get(i).accept(layout.contentTop() + (i - start) * 24);
-        }
         int left = layout.bodyLeft();
         int span = layout.bodyWidth();
+        int pageHeight = paginated()
+            ? Math.max(ROW_HEIGHT, layout.paging() - layout.contentTop() - NOTICE_HEIGHT)
+            : Integer.MAX_VALUE;
+        var pageLines = paginate(section.rows().size(), checkFlow.lines(), section.trailingRows().size(), pageHeight);
+        pages = pageLines.size();
+        page = Math.clamp(page, 0, pages - 1);
+        for (var line : pageLines.get(page)) {
+            int y = layout.contentTop() + line.yOffset();
+            if (line.kind() == LineKind.ROW) {
+                section.rows().get(line.index()).accept(y);
+            } else if (line.kind() == LineKind.TRAILING) {
+                section.trailingRows().get(line.index()).accept(y);
+            } else {
+                for (int i = 0; i < section.checks().size(); i++) {
+                    var place = checkFlow.items().get(i);
+                    if (place.line() != line.index()) continue;
+                    var item = section.checks().get(i);
+                    Component narration = Component.translatable("settings.mchjong.toggle", item.label(),
+                        Component.translatable(item.enabled() ? "rules.mchjong.yes" : "rules.mchjong.no"));
+                    var button = addKeyedWidget(item.key(), MahjongButton.create(narration, ignored -> {
+                        item.toggle().run();
+                        rebuildWidgets();
+                    }).bounds(left + place.x(), y, place.width(), CheckFlow.LINE_HEIGHT)
+                        .build().check(item.label(), item.enabled()));
+                    Component prefix = place.width() < MahjongButton.checkWidth(font, item.label()) ? item.label() : null;
+                    bind(button, item.reason(), item.description(), prefix);
+                    if (place.help()) {
+                        addKeyedWidget("help:" + item.key(), item.help().create(left + place.helpX(), y));
+                    }
+                }
+            }
+        }
         if (paginated()) {
-            var previous = addRenderableWidget(MahjongButton.create(Component.translatable("rules.mchjong.previous"),
-                ignored -> { page--; init(); })
+            var previous = addKeyedWidget("page:prev", MahjongButton.create(Component.translatable("rules.mchjong.previous"),
+                ignored -> { page--; rebuildWidgets(); })
                 .bounds(left, layout.paging(), 30, 20).build().shortCaption(Component.literal("‹")));
             previous.active = page > 0;
-            var next = addRenderableWidget(MahjongButton.create(Component.translatable("rules.mchjong.next"),
-                ignored -> { page++; init(); })
-                .bounds(left + span - 30, layout.paging(), 30, 20).build().shortCaption(Component.literal("›")));
-            next.active = page + 1 < pages;
-            reload = addRenderableWidget(MahjongButton.create(Component.translatable("rules.mchjong.reload"),
+            reload = addKeyedWidget("reload", MahjongButton.create(Component.translatable("rules.mchjong.reload"),
                 ignored -> reloadConfirmed())
                 .bounds(left + 34, layout.paging(), span - 68, 20).build());
+            var next = addKeyedWidget("page:next", MahjongButton.create(Component.translatable("rules.mchjong.next"),
+                ignored -> { page++; rebuildWidgets(); })
+                .bounds(left + span - 30, layout.paging(), 30, 20).build().shortCaption(Component.literal("›")));
+            next.active = page + 1 < pages;
         } else {
-            reload = addRenderableWidget(MahjongButton.create(Component.translatable("rules.mchjong.reload"),
+            reload = addKeyedWidget("reload", MahjongButton.create(Component.translatable("rules.mchjong.reload"),
                 ignored -> reloadConfirmed())
                 .bounds(left, layout.paging(), span, 20).build());
         }
         int half = (layout.span() - 4) / 2;
-        apply = addRenderableWidget(MahjongButton.create(Component.translatable("rules.mchjong.apply"),
+        apply = addKeyedWidget("apply", MahjongButton.create(Component.translatable("rules.mchjong.apply"),
             ignored -> submit()).bounds(layout.left(), layout.footer(), half, 20).build().primary());
-        cancel = addRenderableWidget(MahjongButton.create(Component.translatable("gui.cancel"),
+        cancel = addKeyedWidget("cancel", MahjongButton.create(Component.translatable("gui.cancel"),
             ignored -> onClose()).bounds(layout.left() + half + 4, layout.footer(), half, 20).build());
         updateControls();
+    }
+
+    private static List<List<PageLine>> paginate(int leadingRows, int checkLines, int trailingRows, int pageHeight) {
+        var result = new ArrayList<List<PageLine>>();
+        var current = new ArrayList<PageLine>();
+        int y = 0;
+        for (int i = 0; i < leadingRows; i++) {
+            if (y > 0 && y + ROW_HEIGHT > pageHeight) {
+                result.add(current);
+                current = new ArrayList<>();
+                y = 0;
+            }
+            current.add(new PageLine(LineKind.ROW, i, y));
+            y += ROW_HEIGHT;
+        }
+        for (int line = 0; line < checkLines; line++) {
+            int gap = line == 0 && y > 0 ? FLOW_GAP : 0;
+            if (y > 0 && y + gap + CheckFlow.LINE_HEIGHT + FLOW_GAP > pageHeight) {
+                result.add(current);
+                current = new ArrayList<>();
+                y = 0;
+                gap = 0;
+            }
+            y += gap;
+            current.add(new PageLine(LineKind.CHECK, line, y));
+            y += CheckFlow.LINE_HEIGHT;
+        }
+        for (int i = 0; i < trailingRows; i++) {
+            int gap = i == 0 && checkLines > 0 && y > 0 ? FLOW_GAP : 0;
+            if (y > 0 && y + gap + ROW_HEIGHT > pageHeight) {
+                result.add(current);
+                current = new ArrayList<>();
+                y = 0;
+                gap = 0;
+            }
+            y += gap;
+            current.add(new PageLine(LineKind.TRAILING, i, y));
+            y += ROW_HEIGHT;
+        }
+        if (!current.isEmpty() || result.isEmpty()) result.add(current);
+        return result;
     }
 
     private void reloadConfirmed() {
         if (pending != null) return;
         loadConfirmed();
-        init();
+        rebuildWidgets();
     }
 
     protected void updateControls() {
@@ -199,6 +334,9 @@ abstract class AbstractRulesScreen<R> extends Screen implements TableChildScreen
             binding.widget().active = reason == null;
             if (binding.widget() instanceof MahjongEditBox field) field.setEditable(reason == null);
             Component tip = reason == null ? binding.help() : reason;
+            if (binding.prefix() != null) {
+                tip = tip == null ? binding.prefix() : binding.prefix().copy().append("\n").append(tip);
+            }
             if (tip != null) binding.widget().setTooltip(Tooltip.create(tip));
             else if (binding.widget() instanceof MahjongButton button) button.clearTooltip();
             else binding.widget().setTooltip(null);

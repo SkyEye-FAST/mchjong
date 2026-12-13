@@ -1,17 +1,23 @@
 package top.skyeyefast.mchjong.client;
 
 import java.io.IOException;
-import java.util.Locale;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.components.AbstractWidget;
+import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 public final class TableSettingsScreen extends Screen implements TableChildScreen {
+    private static final int ROW_HEIGHT = 22, FLOW_GAP = 4;
+
+    private record RowItem(String key, AbstractWidget widget) {}
+    private record CheckItem(String key, Component label, boolean enabled, boolean active, Component tooltip, Runnable toggle) {}
+    private record PageLine(boolean checkLine, int index, int yOffset) {}
+
     private final Screen parent;
     private final TableSettings settings = TableSettings.get();
     private int tab;
@@ -19,7 +25,9 @@ public final class TableSettingsScreen extends Screen implements TableChildScree
     private boolean saveFailed;
     private int pages;
     private SettingsLayout layout;
-    private final List<AbstractWidget> options = new ArrayList<>();
+    private final List<RowItem> rows = new ArrayList<>();
+    private final List<CheckItem> checks = new ArrayList<>();
+    private final KeyedFocus focus = new KeyedFocus();
 
     public TableSettingsScreen(Screen parent) {
         super(Component.translatable("settings.mchjong.title"));
@@ -29,100 +37,179 @@ public final class TableSettingsScreen extends Screen implements TableChildScree
     @Override public boolean isPauseScreen() { return false; }
     @Override public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {}
 
+    @Override protected void rebuildWidgets() {
+        String focusedKey = focus.beforeRebuild(this);
+        super.rebuildWidgets();
+        focus.restore(this, focusedKey);
+    }
+
+    @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (!super.mouseClicked(event, doubleClick)) return false;
+        focus.afterClick(this);
+        return true;
+    }
+
+    private <T extends AbstractWidget> T addKeyedWidget(String key, T widget) {
+        return addRenderableWidget(focus.track(key, widget));
+    }
+
     @Override protected void init() {
         clearWidgets();
-        options.clear();
-        int count = switch (tab) {
-            case 0 -> TableSettings.Information.values().length;
-            case 1 -> 7;
-            case 2 -> 5;
-            default -> 5;
-        };
-        layout = SettingsLayout.of(width, height, 4 * 22, count * 22);
-        int left = layout.bodyLeft(), span = layout.bodyWidth();
-        for (int i = 0; i < 4; i++) {
-            final int index = i;
-            var button = MahjongButton.create(Component.translatable("settings.mchjong.tab." + i), ignored -> {
-                tab = index; page = 0; init();
-            }).bounds(layout.left() + 4, layout.contentTop() + i * 22, layout.rail() - 4, 20).build().navigation();
-            button.selected(tab == i);
-            addRenderableWidget(button);
-        }
+        focus.clear();
+        rows.clear();
+        checks.clear();
+        var probe = SettingsLayout.of(width, height, 4 * ROW_HEIGHT, 0);
+        int left = probe.bodyLeft(), span = probe.bodyWidth();
         if (tab == 0) {
             for (var information : TableSettings.Information.values()) {
-                var toggle = addToggle(information.key(), settings.show(information), () -> settings.toggle(information));
-                if (information == TableSettings.Information.REMAINING && !settings.showRiver) {
-                    toggle.active = false;
-                }
+                addCheck(information.key(), settings.show(information),
+                    information != TableSettings.Information.REMAINING || settings.showRiver,
+                    null, () -> settings.toggle(information));
             }
         } else if (tab == 1) {
-            addChoice("settings.mchjong.discard", settings.discardMode, value -> settings.discardMode = value);
-            addChoice("settings.mchjong.guides", settings.guideLines, value -> settings.guideLines = value);
-            addToggle("settings.mchjong.action_tiles", settings.actionTiles, () -> settings.actionTiles = !settings.actionTiles);
-            addToggle("settings.mchjong.highlight", settings.highlightTiles, () -> settings.highlightTiles = !settings.highlightTiles);
-            addToggle("settings.mchjong.animations", settings.animations, () -> settings.animations = !settings.animations);
-            addChoice("settings.mchjong.tile_labels", settings.tileLabels, value -> settings.tileLabels = value);
-            addToggle("settings.mchjong.auto_seat", settings.autoSeat,
-                () -> settings.autoSeat = !settings.autoSeat)
-                .setTooltip(Tooltip.create(Component.translatable("settings.mchjong.auto_seat_help")));
+            addChoice("settings.mchjong.discard", left, span, settings.discardMode, value -> settings.discardMode = value);
+            addChoice("settings.mchjong.guides", left, span, settings.guideLines, value -> settings.guideLines = value);
+            addChoice("settings.mchjong.tile_labels", left, span, settings.tileLabels, value -> settings.tileLabels = value);
+            addCheck("settings.mchjong.action_tiles", settings.actionTiles, true, null,
+                () -> settings.actionTiles = !settings.actionTiles);
+            addCheck("settings.mchjong.highlight", settings.highlightTiles, true, null,
+                () -> settings.highlightTiles = !settings.highlightTiles);
+            addCheck("settings.mchjong.animations", settings.animations, true, null,
+                () -> settings.animations = !settings.animations);
+            addCheck("settings.mchjong.auto_seat", settings.autoSeat, true,
+                Component.translatable("settings.mchjong.auto_seat_help"),
+                () -> settings.autoSeat = !settings.autoSeat);
         } else if (tab == 2) {
-            options.add(new CameraSlider(left, 0, span, true));
-            options.add(new CameraSlider(left, 0, span, false));
-            addAction("settings.mchjong.reset_view", this::resetView);
-            addToggle("settings.mchjong.river", settings.showRiver, () -> settings.showRiver = !settings.showRiver);
-            addChoice("settings.mchjong.panel_text", settings.panelText, value -> settings.panelText = value)
+            rows.add(new RowItem("camera_distance", new CameraSlider(left, 0, span, true)));
+            rows.add(new RowItem("camera_height", new CameraSlider(left, 0, span, false)));
+            addAction("settings.mchjong.reset_view", left, span, this::resetView);
+            addToggle("settings.mchjong.river", left, span, settings.showRiver, () -> settings.showRiver = !settings.showRiver);
+            addChoice("settings.mchjong.panel_text", left, span, settings.panelText, value -> settings.panelText = value)
                 .setTooltip(Tooltip.create(Component.translatable("settings.mchjong.panel_text.help")));
         } else {
-            options.add(new VolumeSlider(left, 0, span, false));
-            addToggle("settings.mchjong.countdown", settings.countdownSounds, () -> settings.countdownSounds = !settings.countdownSounds);
-            addAction("settings.mchjong.audio_preview", RiichiAudio::preview);
-            addChoice("settings.mchjong.voice", settings.voiceSource, value -> {
+            rows.add(new RowItem("effects_volume", new VolumeSlider(left, 0, span, false)));
+            addToggle("settings.mchjong.countdown", left, span, settings.countdownSounds, () -> settings.countdownSounds = !settings.countdownSounds);
+            addAction("settings.mchjong.audio_preview", left, span, RiichiAudio::preview);
+            addChoice("settings.mchjong.voice", left, span, settings.voiceSource, value -> {
                 settings.voiceSource = value; RiichiAudio.settingsChanged();
             }).setTooltip(Tooltip.create(Component.translatable("settings.mchjong.voice_preset_note")));
             var voiceVolume = new VolumeSlider(left, 0, span, true);
             voiceVolume.active = settings.voiceSource == TableSettings.VoiceSource.SELECTED;
-            options.add(voiceVolume);
+            rows.add(new RowItem("voice_volume", voiceVolume));
         }
-        int rows = layout.rows();
-        pages = Math.max(1, (options.size() + rows - 1) / rows);
+
+        var checkLabels = checks.stream().map(CheckItem::label).toList();
+        var checkFlow = CheckFlow.layout(font, checkLabels, span);
+        int flowGap = !rows.isEmpty() && checkFlow.lines() > 0 ? FLOW_GAP : 0;
+        int tailGap = checkFlow.lines() > 0 ? FLOW_GAP : 0;
+        int contentHeight = rows.size() * ROW_HEIGHT + flowGap + checkFlow.lines() * CheckFlow.LINE_HEIGHT + tailGap;
+        layout = SettingsLayout.of(width, height, 4 * ROW_HEIGHT, contentHeight);
+        left = layout.bodyLeft();
+        span = layout.bodyWidth();
+
+        for (int i = 0; i < 4; i++) {
+            final int index = i;
+            var button = MahjongButton.create(Component.translatable("settings.mchjong.tab." + i), ignored -> {
+                tab = index; page = 0; rebuildWidgets();
+            }).bounds(layout.left() + 4, layout.contentTop() + i * ROW_HEIGHT, layout.rail() - 4, 20).build().navigation();
+            button.selected(tab == i);
+            addKeyedWidget("tab:" + i, button);
+        }
+
+        int pageHeight = Math.max(ROW_HEIGHT, layout.paging() - layout.contentTop());
+        var pageLines = paginate(rows.size(), checkFlow.lines(), pageHeight);
+        pages = pageLines.size();
         page = Math.clamp(page, 0, pages - 1);
-        for (int i = 0; i < rows && page * rows + i < options.size(); i++) {
-            var option = options.get(page * rows + i);
-            option.setY(layout.contentTop() + i * 22);
-            addRenderableWidget(option);
+        for (var line : pageLines.get(page)) {
+            int y = layout.contentTop() + line.yOffset();
+            if (!line.checkLine()) {
+                var row = rows.get(line.index());
+                row.widget().setY(y);
+                addKeyedWidget(row.key(), row.widget());
+            } else {
+                for (int i = 0; i < checks.size(); i++) {
+                    var place = checkFlow.items().get(i);
+                    if (place.line() != line.index()) continue;
+                    var item = checks.get(i);
+                    Component narration = Component.translatable("settings.mchjong.toggle", item.label(),
+                        Component.translatable(item.enabled() ? "options.on" : "options.off"));
+                    Tooltip tooltip = item.tooltip() == null ? null : Tooltip.create(
+                        place.width() < MahjongButton.checkWidth(font, item.label())
+                            ? item.label().copy().append("\n").append(item.tooltip())
+                            : item.tooltip());
+                    var button = MahjongButton.create(narration, ignored -> { item.toggle().run(); rebuildWidgets(); })
+                        .bounds(left + place.x(), y, place.width(), CheckFlow.LINE_HEIGHT)
+                        .tooltip(tooltip).build().check(item.label(), item.enabled());
+                    button.active = item.active();
+                    addKeyedWidget(item.key(), button);
+                }
+            }
         }
         if (pages > 1) {
-            var previous = MahjongButton.create(Component.literal("<"), ignored -> { page--; init(); })
+            var previous = MahjongButton.create(Component.literal("<"), ignored -> { page--; rebuildWidgets(); })
                 .bounds(left, layout.paging(), 30, 20).build().navigation();
             previous.active = page > 0;
-            addRenderableWidget(previous);
-            var next = MahjongButton.create(Component.literal(">"), ignored -> { page++; init(); })
+            addKeyedWidget("page:prev", previous);
+            var next = MahjongButton.create(Component.literal(">"), ignored -> { page++; rebuildWidgets(); })
                 .bounds(left + span - 30, layout.paging(), 30, 20).build().navigation();
             next.active = page + 1 < pages;
-            addRenderableWidget(next);
+            addKeyedWidget("page:next", next);
         }
         int column = (span - 6) / 2;
-        addRenderableWidget(MahjongButton.create(Component.translatable("settings.mchjong.reset_category"), ignored -> {
+        addKeyedWidget("reset", MahjongButton.create(Component.translatable("settings.mchjong.reset_category"), ignored -> {
             settings.reset(TableSettings.Category.values()[tab]);
             if (tab == 3) RiichiAudio.settingsChanged();
             if (tab == 2) resetView();
-            init();
+            rebuildWidgets();
         }).bounds(left, layout.footer(), column, 20).build());
-        addRenderableWidget(MahjongButton.create(Component.translatable("gui.done"), ignored -> onClose())
+        addKeyedWidget("done", MahjongButton.create(Component.translatable("gui.done"), ignored -> onClose())
             .bounds(left + column + 6, layout.footer(), column, 20).build().primary());
     }
 
-    private Button addToggle(String key, boolean enabled, Runnable toggle) {
+    private static List<List<PageLine>> paginate(int rowCount, int checkLines, int pageHeight) {
+        var result = new ArrayList<List<PageLine>>();
+        var current = new ArrayList<PageLine>();
+        int y = 0;
+        for (int i = 0; i < rowCount; i++) {
+            if (y > 0 && y + ROW_HEIGHT > pageHeight) {
+                result.add(current);
+                current = new ArrayList<>();
+                y = 0;
+            }
+            current.add(new PageLine(false, i, y));
+            y += ROW_HEIGHT;
+        }
+        for (int line = 0; line < checkLines; line++) {
+            int gap = line == 0 && y > 0 ? FLOW_GAP : 0;
+            if (y > 0 && y + gap + CheckFlow.LINE_HEIGHT + FLOW_GAP > pageHeight) {
+                result.add(current);
+                current = new ArrayList<>();
+                y = 0;
+                gap = 0;
+            }
+            y += gap;
+            current.add(new PageLine(true, line, y));
+            y += CheckFlow.LINE_HEIGHT;
+        }
+        if (!current.isEmpty() || result.isEmpty()) result.add(current);
+        return result;
+    }
+
+    private void addCheck(String key, boolean enabled, boolean active, Component tooltip, Runnable toggle) {
+        checks.add(new CheckItem(key, Component.translatable(key), enabled, active, tooltip, toggle));
+    }
+
+    private MahjongButton addToggle(String key, int left, int span, boolean enabled, Runnable toggle) {
         Component label = Component.translatable("settings.mchjong.toggle", Component.translatable(key),
             Component.translatable(enabled ? "options.on" : "options.off"));
-        var button = MahjongButton.create(label, ignored -> { toggle.run(); init(); })
-            .bounds(layout.bodyLeft(), 0, layout.bodyWidth(), 20).build()
+        var button = MahjongButton.create(label, ignored -> { toggle.run(); rebuildWidgets(); })
+            .bounds(left, 0, span, 20).build()
             .option(Component.translatable(key), Component.empty()).checked(enabled);
-        options.add(button);
+        rows.add(new RowItem(key, button));
         return button;
     }
 
-    private <E extends Enum<E>> MahjongButton addChoice(String key, E value, java.util.function.Consumer<E> choose) {
+    private <E extends Enum<E>> MahjongButton addChoice(String key, int left, int span, E value, java.util.function.Consumer<E> choose) {
         Component label = Component.translatable(key);
         Component current = Component.translatable(key + "." + value.name().toLowerCase(Locale.ROOT));
         var values = value.getDeclaringClass().getEnumConstants();
@@ -130,15 +217,15 @@ public final class TableSettingsScreen extends Screen implements TableChildScree
         var button = MahjongButton.create(Component.translatable("settings.mchjong.toggle", label, current),
             pressed -> MahjongDropdown.open(this, (MahjongButton) pressed, label, captions, value.ordinal(),
                 index -> choose.accept(values[index]), index -> null))
-            .bounds(layout.bodyLeft(), 0, layout.bodyWidth(), 20).build().option(label, current).dropdown();
-        options.add(button);
+            .bounds(left, 0, span, 20).build().option(label, current).dropdown();
+        rows.add(new RowItem(key, button));
         return button;
     }
 
-    private void addAction(String key, Runnable action) {
+    private void addAction(String key, int left, int span, Runnable action) {
         Component label = Component.translatable(key);
-        options.add(MahjongButton.create(label, ignored -> action.run()).bounds(layout.bodyLeft(), 0, layout.bodyWidth(), 20)
-            .build().option(label, Component.literal("›")));
+        rows.add(new RowItem(key, MahjongButton.create(label, ignored -> action.run()).bounds(left, 0, span, 20)
+            .build().option(label, Component.literal("›"))));
     }
 
     private void resetView() {

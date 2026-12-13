@@ -28,13 +28,23 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed
 
+- Add item descriptions to table components and unlinked match monitors, shorten Ponder scene captions across keyframes, and show bound keys and item highlights in the Mahjong Handbook's equipment and playing entries.
+- Taiwanese mahjong computer players evaluate discards and kong replacements faster and allocate less memory. Scoring now counts each distinct hand decomposition once.
 - `TablePayloadVariants.Variant.project` now receives a `TablePayloadVariants.Projection` with the viewer and table context.
 - Publish `top.skyeyefast:mchjong-engine` to Maven Central under the MChjong version `x.y.z` without a `+<Minecraft version>` suffix.
 - At automatic mahjong tables of every variant, computer players and move clocks now wait for the deal at the start of each hand, as at Riichi mahjong tables.
 - Automatic mahjong tables now raise the walls of every variant out of lift openings in the cloth at the start of each hand, and their base shows the four lift arms.
+- MChjong items now appear only on their own creative inventory tab, marked by a Red Dragon tile, instead of also in Functional Blocks.
+- Scoring cards are redrawn with a band in their dye color, key-fret corners and bolder numerals.
+- Personal Settings, Yaku Selection and the Riichi mahjong and Sichuan mahjong rules screens show their switches as check items side by side, so the Information settings, the yaku list and the rule categories need far fewer pages. Groups of seven or more check items, on these screens and in the calculator, are aligned in columns. Rules screens with categories keep one panel height across categories.
 
 ### Fixed
 
+- After an archive write fails, the server waits a minute before retrying an unchanged replay from a removed table.
+- Retrying a replay save no longer restores deleted replays or replaces newer hands with an older snapshot.
+- The mahjong calculator rejects a win by robbing a kong if another copy of the winning tile is already in the winner's hand, melds, extracted North tiles or dora indicators.
+- Players can list and open replays that contain large custom scoring award definitions.
+- Restore the item models for the shuffling mechanism, tile elevator, electronic scorer, box magazine and match monitor on Minecraft 26.1.2 and 26.4. On Minecraft 26.4, match monitors now follow the same explosion drop rules as mahjong tables.
 - Close the lobby screen of every mahjong variant when the mahjong table is removed or the player moves out of reach, close the MCR, Sichuan mahjong and Zung Jung mahjong rules screens when the mahjong table is removed or changes to another mahjong variant, and change the Cancel button on the Hong Kong mahjong rules screen to Back after a rejected rules proposal.
 - A mahjong table whose saved match cannot reserve its payment supplies after loading now ends that match instead of crashing the server.
 - A mahjong table whose saved match has lost its cloth or a complete tile set now ends that match, so players can replace the equipment, instead of staying locked.
@@ -51,6 +61,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Show an MCR hand's points without a second "Total" label on the settlement receipt and the profile's best win.
 - Count the unseen copies in the Chinese waits hint with the tile counter 张/張 instead of 枚.
 - Keep the room's Convenience Hints setting when `/mchjong debug start` starts a match from the lobby.
+- A selected choice that cannot be changed, such as a rule on the rules screen of a player who is not the host, now looks disabled instead of available.
 
 ## [0.13.1] - 2026-12-09
 

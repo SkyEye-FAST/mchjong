@@ -146,6 +146,31 @@ other variants are not a model for the manual.
 9. Break pages between paragraphs, never inside a single thought, and prefer
    shortening an entry to splitting it so that its conclusion lands on another page.
 
+## Ponder scenes, equipment chapters and item tooltips
+
+Separate static reference prose from animated captions and inventory hover hints so
+that each medium carries only what belongs there:
+
+- **Item tooltips.** Pure table components and unlinked blocks that have no self-evident
+  container state carry a single grey description line stating what they build or where
+  they attach. Keep complete head nouns, and leave recipes, option lists and edge cases
+  to the recipe viewer and handbook.
+- **Ponder scenes.** Keep each Ponder caption to one visual beat (roughly 16-40 Chinese
+  characters or 55-100 English characters) without a trailing period, and split two-step
+  actions across consecutive keyframes with `...` (`……` in Chinese). Do not recite full
+  crafting ingredient counts, enumerate every option in a screen or add worked examples
+  when the scene already shows the items or controls. Use Title Case for `en_us` scene
+  headers, and never replace tile names in English prose with replay shorthand such as
+  `5m`, `5p` or `5s`.
+- **Equipment and playing chapters.** In the Mahjong Handbook's equipment and playing
+  entries, mark the first mention of a physical item or block with `$(item)...$()`,
+  reserving `$(bold)...$()` for interface options and rule terms. Reference registered
+  key mappings through Patchouli's `$(k:...)` macro (`$(k:sneak)`,
+  `$(k:mchjong.toggle_view)`, `$(k:mchjong.pass)`), while keeping literal names for
+  screen-local keys that are not registered in Minecraft's key binds. In `zh_cn`, use
+  `右击` for world interactions on blocks or entities and `点击“……”按钮` for screen
+  controls.
+
 ## Chinese register
 
 Chinese text uses standard modern written Chinese, the register of published
