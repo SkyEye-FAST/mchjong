@@ -9,6 +9,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- Poplar mahjong tables, mahjong stools and tile material with matching crafting and stonecutting recipes for Minecraft 26.4.
 - Add Free Play, a variant for ordinary and automatic mahjong tables that enforces no rules. Players handle the tiles themselves with the equipment of a built-in variant preset, change the dealer, round wind and dealer repeats as table markers, undo the last action or collect all tiles with everyone's approval, pay through the drawers and score hands with a mahjong calculator.
 - Add `VariantDefinition.freePlayProfiles()` and `FreePlayProfile` to the Variant API, through which a variant offers its presets as Free Play equipment presets.
 - Add Ponder scenes for the automatic mahjong table and the match monitor, and, with Create on NeoForge, for producing the table components and showing a match on a display board through a display link.
