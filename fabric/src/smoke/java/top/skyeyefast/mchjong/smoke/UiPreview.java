@@ -399,7 +399,8 @@ public final class UiPreview implements ClientModInitializer {
         }
         if (List.of("riichi", "mcr", "sichuan", "taiwan").contains(variant)) {
             captures.add(new ScreenCapture("rules-help", "TableHelpScreen", () -> {
-                if (!variant.equals("mcr")) client.screen.onClose();
+                closeDropdown(client);
+                if (client.screen.getClass().getSimpleName().equals("YakuSelectionScreen")) client.screen.onClose();
                 requirePress(client, "rules.mchjong.explanation");
             }));
         }
