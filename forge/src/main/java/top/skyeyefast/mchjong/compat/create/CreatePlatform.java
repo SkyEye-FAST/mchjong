@@ -9,7 +9,6 @@ import com.simibubi.create.content.kinetics.deployer.DeployerRecipeSearchEvent;
 import com.simibubi.create.content.processing.basin.BasinBlockEntity;
 import com.simibubi.create.content.processing.recipe.ProcessingInventory;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
@@ -40,7 +39,7 @@ public final class CreatePlatform {
         MinecraftForge.EVENT_BUS.addListener((DeployerRecipeSearchEvent event) -> event.addRecipe(() -> Optional.ofNullable(
             CreateProcessing.deploying(event.getInventory().getItem(0), event.getInventory().getItem(1))), 100));
         bus.addListener((BuildCreativeModeTabContentsEvent event) -> {
-            if (event.getTabKey() != MahjongContent.TAB_KEY && event.getTabKey() != CreativeModeTabs.FUNCTIONAL_BLOCKS) return;
+            if (event.getTabKey() != MahjongContent.TAB_KEY) return;
             event.accept(new ItemStack(CreateCompat.PRINTING_PLATE));
         });
     }

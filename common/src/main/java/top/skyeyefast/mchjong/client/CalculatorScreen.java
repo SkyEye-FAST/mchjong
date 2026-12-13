@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.IntUnaryOperator;
@@ -15,9 +16,18 @@ import java.util.function.Supplier;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.locale.Language;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.Style;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
+import net.minecraft.util.StringDecomposer;
 import org.lwjgl.glfw.GLFW;
 import top.skyeyefast.mchjong.engine.CalculatorField;
 import top.skyeyefast.mchjong.engine.CalculatorInput;
@@ -55,7 +65,10 @@ import top.skyeyefast.mchjong.network.CalculatorContext;
  * thread because a hand with many interpretations can take longer than a frame.
  */
 public final class CalculatorScreen extends Screen implements TableChildScreen {
-    private static final int GAP = 6, SUMMARY = 46, ROW = 22, OPTION = 20, PAD = 5;
+    private static final int GAP = 6, PAD = 5, GRID_PAD = 2, HEADER_HEIGHT = 22, TOOL_HEIGHT = 18,
+        SUMMARY_BAR_HEIGHT = 18, SCROLLBAR = 6, MIN_GRID_ROW = 16, MAX_GRID_ROW = 22,
+        CHECK_FLOW_INSET = 6,
+        MIN_FULL_TILE = 16, MAX_PALETTE_TILE = 26, MIN_PALETTE_TILE = 10, THREE_COL_MIN = 190;
     static final List<String> WINDS = List.of("east", "south", "west", "north");
     /** The last calculation, restored when the calculator next opens away from a table. */
     private static Draft last;
@@ -84,11 +97,19 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
     private record Hit(int x, int y, int width, int height, Runnable action, Component tooltip) {
         boolean contains(double px, double py) { return px >= x && px < x + width && py >= y && py < y + height; }
     }
-    private record Group(Component caption, List<Integer> tiles, int capacity) {}
-    /** One tile of the summary's row with its count; a click runs {@code action} when it is not null. */
-    private record Cell(int tile, int count, boolean dimmed, Runnable action, Component tooltip) {}
+    private record Group(Component caption, List<Integer> tiles, int capacity, Target target) {}
+    /** Drawn label and optional value for an inline-choice cell or stepper cell in the situation grid. */
+    private record GridText(int x, int y, int width, int height, Component label, int labelWidth,
+                            Component value, int valueX, int valueWidth, boolean active) {}
+    /** Cut-off line peeking at the bottom of a scrolling situation area: a grid cell label or a check item. */
+    private record PeekItem(int x, int y, int width, int height, Component label, boolean active, Boolean checked) {}
+    /** Active count row that responds to the mouse wheel. */
+    private record CountRow(int x, int y, int width, int height, CalculatorField field, int value, int max) {
+        boolean contains(double px, double py) { return px >= x && px < x + width && py >= y && py < y + height; }
+    }
     /** A result with the Riichi details of a qualifying Riichi win, which are null otherwise. */
     private record Evaluation(CalculatorResult result, NextHan nextHan, FuBreakdown fu) {}
+    private record Glyph(int codePoint, Style style) {}
 
     private final Screen parent;
     /** The player's hand at the table the calculator was opened from, offered again by the import button; null elsewhere. */
@@ -116,12 +137,22 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
     private NextHan nextHan;
     private FuBreakdown fu;
     private CalculatorInput evaluated;
-    private int generation, situationFirst;
+    private int generation;
+    /** Active page in compact mode; survives rebuilds and resizing while the screen stays open. */
+    private boolean situationPage;
+    private int situationRowFirst, maxSituationScroll, resultsScroll, maxResultsScroll, resultsContentHeight;
+    private boolean draggingResults, draggingSituation;
     private final List<Hit> hits = new ArrayList<>();
+    private final List<GridText> gridTexts = new ArrayList<>();
+    private final List<PeekItem> gridPeekItems = new ArrayList<>();
+    private final List<CountRow> countRows = new ArrayList<>();
+    private final KeyedFocus focus = new KeyedFocus();
 
-    private int panelX, panelY, panelWidth, panelHeight, left, span, titleRoom, handTop, handHeight, handTile, middleTop, middleHeight,
-        paletteWidth, paletteTile, summaryTop;
-    private boolean bigTitle;
+    private int panelX, panelY, panelWidth, panelHeight, left, span, titleRoom, handTop, handHeight, handTile,
+        bodyTop, toolTop, areaTop, areaHeight, inputWidth, paletteTile, paletteGap, paletteHeight,
+        gridX, gridY, gridWidth, gridHeight, situationTotalHeight,
+        summaryBarY, resultsX, resultsWidth, resultsBoxY, resultsBoxHeight;
+    private boolean bigTitle, compact, showGrid, showTiles, bonusSecondLine;
 
     private CalculatorScreen(Screen parent) {
         super(Component.translatable("item.mchjong.mahjong_calculator"));
@@ -203,6 +234,8 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         flowers.addAll(input.flowers());
         seen.addAll(input.seen());
         target = Target.HAND;
+        situationRowFirst = 0;
+        resultsScroll = 0;
         fit();
     }
 
@@ -220,8 +253,10 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         var live = tablePoints.get();
         return live != null && live.size() == seats() ? live : null;
     }
-    private TileFacePreset preset() { return ReplayScreen.defaultPreset(variant()); }
-    private IntUnaryOperator artwork() { return ClientVariantDefinitions.get(variant())::replayArtwork; }
+    private TileFacePreset preset() { return preset(variant()); }
+    private TileFacePreset preset(MahjongVariant variant) { return ReplayScreen.defaultPreset(variant); }
+    private IntUnaryOperator artwork() { return artwork(variant()); }
+    private IntUnaryOperator artwork(MahjongVariant variant) { return ClientVariantDefinitions.get(variant)::replayArtwork; }
     private float ratio() { return TileDimensions.of(variant()).ratio(); }
 
     /**
@@ -240,7 +275,15 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         if (fromMatch) matchRules = calculator.presets().stream().anyMatch(p -> Objects.equals(p.rules(), rules)) ? null : rules;
         this.rules = rules;
         setup = calculator.setup(rules);
+        clearResult();
         fit();
+    }
+
+    private void clearResult() {
+        result = null;
+        nextHan = null;
+        fu = null;
+        evaluated = null;
     }
 
     private void restore(Draft draft) {
@@ -281,6 +324,17 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         while (melds.size() * 3 > setup.handSize()) melds.remove(melds.size() - 1);
         while (handCount() > setup.handSize()) concealed.remove(concealed.size() - 1);
         if (!targets().contains(target)) target = Target.HAND;
+        if (target.meld != null && handCount() + 3 > setup.handSize()) target = Target.HAND;
+        if (bonusFull(target)) target = Target.HAND;
+    }
+
+    private boolean bonusFull(Target value) {
+        return switch (value) {
+            case DORA -> dora.size() >= setup.maxDoraIndicators();
+            case URA -> ura.size() >= Math.min(setup.maxUraIndicators(), dora.size());
+            case NORTH -> norths.size() >= setup.maxNorths();
+            default -> false;
+        };
     }
 
     private Draft draft() {
@@ -304,6 +358,14 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
             if (offered) targets.add(value);
         }
         return targets;
+    }
+
+    private List<Target> meldTargets() {
+        var list = new ArrayList<Target>();
+        for (var value : Target.values()) {
+            if (value.meld != null && setup.meldTypes().contains(value.meld)) list.add(value);
+        }
+        return list;
     }
 
     /** The tiles in play, so the palette offers only unused copies. */
@@ -372,9 +434,13 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
             case DORA -> dora.add(tiles.get(0));
             case URA -> ura.add(tiles.get(0));
             case NORTH -> norths.add(tiles.get(0));
-            default -> melds.add(new MeldEntry(target.meld, List.copyOf(tiles),
-                target.meld == Meld.Type.CONCEALED_QUAD ? Tile.ABSENT : tiles.get(0),
-                target.meld == Meld.Type.CONCEALED_QUAD ? 0 : -1));
+            default -> {
+                melds.add(new MeldEntry(target.meld, List.copyOf(tiles),
+                    target.meld == Meld.Type.CONCEALED_QUAD ? Tile.ABSENT : tiles.get(0),
+                    target.meld == Meld.Type.CONCEALED_QUAD ? 0 : -1));
+                // Each meld button adds one meld, then returns input focus to the hand.
+                target = Target.HAND;
+            }
         }
         changed();
     }
@@ -382,10 +448,14 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
     private void clearHand() {
         concealed.clear(); melds.clear(); winning = null;
         dora.clear(); ura.clear(); norths.clear(); flowers.clear(); seen.clear();
+        target = Target.HAND;
+        resultsScroll = 0;
         changed();
     }
 
     private void changed() {
+        if (target.meld != null && handCount() + 3 > setup.handSize()) target = Target.HAND;
+        if (bonusFull(target)) target = Target.HAND;
         evaluate();
         if (minecraft != null && minecraft.screen == this) rebuildWidgets();
     }
@@ -422,6 +492,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
             })
             .thenAcceptAsync(value -> {
                 if (ticket != generation) return;
+                if (result == null || result.getClass() != value.result().getClass()) resultsScroll = 0;
                 result = value.result();
                 nextHan = value.nextHan();
                 fu = value.fu();
@@ -432,7 +503,36 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
 
     // Layout and widgets.
 
+    @Override protected void rebuildWidgets() {
+        String focusedKey = focus.beforeRebuild(this);
+        super.rebuildWidgets();
+        focus.restore(this, focusedKey, CalculatorScreen::stepperFallback);
+    }
+
+    private void scrollSituation(int next) {
+        if (next == situationRowFirst) return;
+        situationRowFirst = next;
+        rebuildWidgets();
+    }
+
+    private <T extends AbstractWidget> T addKeyedWidget(String key, T widget) {
+        return addRenderableWidget(focus.track(key, widget));
+    }
+
+    private static String stepperFallback(String key) {
+        if (key != null && key.startsWith("count:")) {
+            if (key.endsWith(":-")) return key.substring(0, key.length() - 1) + "+";
+            if (key.endsWith(":+")) return key.substring(0, key.length() - 1) + "-";
+        }
+        return null;
+    }
+
     @Override protected void init() {
+        focus.clear();
+        gridTexts.clear();
+        gridPeekItems.clear();
+        countRows.clear();
+
         int margin = MahjongUi.PANEL_MARGIN;
         panelWidth = Math.min(width - 2 * margin, 720 + 2 * MahjongUi.INSET);
         panelHeight = Math.min(height - 2 * margin, 420);
@@ -440,24 +540,596 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         panelY = (height - panelHeight) / 2;
         left = panelX + MahjongUi.INSET;
         span = panelWidth - 2 * MahjongUi.INSET;
-        int headerHeight = titleControls();
-        int contentTop = panelY + MahjongUi.INSET + headerHeight, bottom = panelY + panelHeight - MahjongUi.INSET;
 
-        handTile = net.minecraft.util.Mth.clamp(span / 28, 16, 24);
-        handHeight = Math.round(handTile * ratio()) + Math.max(2, handTile / 8) + 2 * PAD;
+        int contentTop = panelY + MahjongUi.INSET + HEADER_HEIGHT;
+        int bottom = panelY + panelHeight - MahjongUi.INSET;
+        handTile = Mth.clamp(span / 28, 16, 24);
+        int handTileH = Math.round(handTile * ratio());
+        int handDepth = Math.max(2, handTile / 8);
+        int smallTile = Math.max(9, handTile * 3 / 4);
+        int smallH = Math.round(smallTile * ratio());
+        int smallDepth = Math.max(2, smallTile / 8);
+        bonusSecondLine = !bonusGroupsFitBesideHand(smallTile);
+        int singleHandH = Math.max(handTileH + handDepth + 2 * PAD + 2, smallH + 14 + PAD + 2);
+        int twoLineHandH = PAD + (handTileH + handDepth + 3) + 2 + (smallH + Math.max(smallDepth, 3)) + PAD - 1;
+        handHeight = bonusSecondLine ? twoLineHandH : singleHandH;
         handTop = contentTop;
-        summaryTop = bottom - SUMMARY;
-        middleTop = handTop + handHeight + GAP;
-        middleHeight = summaryTop - GAP - middleTop;
-        layoutPalette();
+        bodyTop = handTop + handHeight + GAP;
+        toolTop = bodyTop;
+        areaTop = toolTop + TOOL_HEIGHT + GAP;
+        areaHeight = bottom - areaTop;
 
-        int columnX = left + paletteWidth + GAP, columnWidth = span - paletteWidth - GAP;
-        targetControl(columnX, columnWidth);
-        int listTop = middleTop + OPTION + 4, listBottom = middleTop + middleHeight - OPTION - 4;
-        situationList(columnX, listTop, columnWidth, listBottom - listTop);
-        addRenderableWidget(MahjongButton.create(text("calculator.mchjong.standings"), ignored -> openStandings())
-            .bounds(columnX, listBottom + 4, columnWidth, OPTION).build());
-        summaryControls();
+        compact = !fitsFullMode();
+        headerControls();
+
+        showTiles = !compact || !situationPage;
+        showGrid = !compact || situationPage;
+
+        if (showTiles) {
+            toolRow();
+            layoutInputAndResults();
+        }
+        if (showGrid) {
+            if (compact) {
+                summaryBarY = bottom - SUMMARY_BAR_HEIGHT;
+                gridX = left;
+                gridY = bodyTop;
+                gridWidth = span;
+                gridHeight = summaryBarY - 4 - gridY;
+            }
+            buildSituationGrid();
+        } else {
+            maxSituationScroll = 0;
+        }
+        if (showTiles) resultsFooterControls();
+    }
+
+    /**
+     * Full mode holds the tool row, the palette at tiles at least {@link #MIN_FULL_TILE} wide, and every situation field
+     * of the variant in the input area. The layout depends only on the variant's fields, their labels and the available
+     * size so editing a field never switches between full mode and compact mode.
+     */
+    private boolean fitsFullMode() {
+        int fullInputW = Math.max(paletteNaturalWidth(MIN_FULL_TILE, 2), span * 56 / 100);
+        if (fullInputW < 280 || span - fullInputW - GAP < 150) return false;
+        int minGridH = minSituationHeight(fullInputW);
+        int minPaletteH = paletteHeight(MIN_FULL_TILE, paletteRows().size());
+        return minPaletteH + GAP + minGridH <= areaHeight;
+    }
+
+    private int gridColumns(int width) {
+        return (width - 2 * GRID_PAD - 2 * GAP) / 3 >= THREE_COL_MIN ? 3 : 2;
+    }
+
+    private int checkFlowWidth(int areaWidth, int scrollW) {
+        return Math.max(1, areaWidth - 2 * GRID_PAD - scrollW - 2 * CHECK_FLOW_INSET);
+    }
+
+    private int minSituationHeight(int width) {
+        int nonToggles = 0;
+        var toggleLabels = new ArrayList<Component>();
+        for (var field : setup.fields()) {
+            if (field.type() == CalculatorField.Type.TOGGLE) toggleLabels.add(text("calculator.mchjong.field." + field.id()));
+            else nonToggles++;
+        }
+        int cols = gridColumns(width);
+        int gridRows = nonToggles == 0 ? 0 : (nonToggles + cols - 1) / cols;
+        int checkLines = CheckFlow.layout(font, toggleLabels, checkFlowWidth(width, 0)).lines();
+        return gridRows * MIN_GRID_ROW + checkLines * CheckFlow.LINE_HEIGHT + 2 * GRID_PAD;
+    }
+
+    private void headerControls() {
+        int rowY = panelY + MahjongUi.INSET - 1, height = 18;
+        var calculators = HandCalculators.all();
+        var variantLabels = calculators.stream().map(c -> ClientVariantDefinitions.get(c.variant()).name()).toList();
+        int variantIndex = calculators.indexOf(calculator);
+        int variantWidth = font.width(variantLabels.get(variantIndex)) + 26;
+        var ruleLabels = ruleLabels();
+        int ruleIndex = ruleIndex();
+        int rulesIdeal = font.width(ruleLabels.get(ruleIndex)) + 26;
+
+        var tilesLabel = text("calculator.mchjong.page.tiles");
+        var situationLabel = text("calculator.mchjong.page.situation");
+        int tilesTabW = font.width(tilesLabel) + 12;
+        int situationTabW = font.width(situationLabel) + 12;
+        int tabsWidth = compact ? tilesTabW + 4 + situationTabW : 0;
+        int gaps = compact ? 6 + 6 + 4 : 8 + 4;
+
+        int fullTitle = font.width(title);
+        boolean allowBig = panelHeight >= 300;
+        bigTitle = allowBig && fullTitle * 2 + tabsWidth + variantWidth + rulesIdeal + gaps <= span;
+
+        int rulesWidth;
+        if (bigTitle) {
+            titleRoom = fullTitle * 2;
+            rulesWidth = rulesIdeal;
+        } else {
+            int avail = span - tabsWidth - variantWidth - gaps;
+            if (fullTitle + rulesIdeal <= avail) {
+                titleRoom = fullTitle;
+                rulesWidth = rulesIdeal;
+            } else {
+                // Omit the title rather than truncating it, freeing its width and gap for the rest of the header.
+                titleRoom = 0;
+                int availNoTitle = span - tabsWidth - variantWidth - (compact ? 6 + 4 : 4);
+                int minRules = Math.min(rulesIdeal, 52);
+                rulesWidth = Math.min(rulesIdeal, Math.max(minRules, availNoTitle));
+            }
+        }
+
+        if (compact) {
+            int tabsX = left + (titleRoom > 0 ? titleRoom + 6 : 0);
+            addKeyedWidget("page:tiles", MahjongButton.create(tilesLabel, ignored -> {
+                if (!situationPage) return;
+                situationPage = false;
+                rebuildWidgets();
+            }).bounds(tabsX, rowY, tilesTabW, height).build().selected(!situationPage));
+            addKeyedWidget("page:situation", MahjongButton.create(situationLabel, ignored -> {
+                if (situationPage) return;
+                situationPage = true;
+                rebuildWidgets();
+            }).bounds(tabsX + tilesTabW + 4, rowY, situationTabW, height).build().selected(situationPage));
+        }
+
+        int rulesX = left + span - rulesWidth;
+        int maxVariantW = Math.max(26, rulesX - 4 - (compact ? left + tabsWidth + 6 : left));
+        variantWidth = Math.min(variantWidth, maxVariantW);
+        int variantX = rulesX - 4 - variantWidth;
+
+        addKeyedWidget("variant", MahjongButton.create(variantLabels.get(variantIndex), pressed -> MahjongDropdown.open(this,
+                (MahjongButton) pressed, Component.translatable("calculator.mchjong.variant"), variantLabels, variantIndex, index -> {
+                    var chosen = calculators.get(index);
+                    if (chosen == calculator) return;
+                    matchRules = null;
+                    seen.clear();
+                    situationRowFirst = 0;
+                    resultsScroll = 0;
+                    select(chosen.variant(), chosen.presets().get(0).rules(), false);
+                    evaluate();
+                }, index -> null))
+            .bounds(variantX, rowY, variantWidth, height).build().dropdown());
+        addKeyedWidget("rules", MahjongButton.create(ruleLabels.get(ruleIndex), pressed -> MahjongDropdown.open(this,
+                (MahjongButton) pressed, Component.translatable("calculator.mchjong.rules"), ruleLabels, ruleIndex, this::chooseRules,
+                index -> null))
+            .bounds(rulesX, rowY, rulesWidth, height).build().dropdown());
+    }
+
+    private void toolRow() {
+        var clearFull = Component.translatable("calculator.mchjong.clear");
+        var clearShort = Component.translatable("calculator.mchjong.clear.short");
+        var loadFull = Component.translatable("calculator.mchjong.import_hand");
+        var loadShort = Component.translatable("calculator.mchjong.import_hand.short");
+
+        int clearFullW = font.width(clearFull) + 14;
+        int clearShortW = font.width(clearShort) + 14;
+        int loadFullW = current == null ? 0 : font.width(loadFull) + 14;
+        int loadShortW = current == null ? 0 : font.width(loadShort) + 14;
+        int actionsFullW = clearFullW + (current == null ? 0 : loadFullW + 4);
+        int actionsShortW = clearShortW + (current == null ? 0 : loadShortW + 4);
+
+        var meldsOffered = meldTargets();
+        var meldLabels = meldsOffered.stream().map(t -> text("calculator.mchjong.target." + t.key())).toList();
+        int[] meldWidths = new int[meldsOffered.size()];
+        int meldsW = 0;
+        for (int i = 0; i < meldsOffered.size(); i++) {
+            meldWidths[i] = Math.max(26, font.width(meldLabels.get(i)) + 12);
+            meldsW += meldWidths[i] + (i > 0 ? 4 : 0);
+        }
+
+        boolean shortActions;
+        boolean collapseMelds;
+        if (meldsW + 8 + actionsFullW <= span) {
+            shortActions = false;
+            collapseMelds = false;
+        } else if (meldsW + 8 + actionsShortW <= span) {
+            shortActions = true;
+            collapseMelds = false;
+        } else {
+            shortActions = true;
+            collapseMelds = true;
+        }
+
+        int clearW = shortActions ? clearShortW : clearFullW;
+        int loadW = shortActions ? loadShortW : loadFullW;
+        int clearX = left + span - clearW;
+        int loadX = clearX - 4 - loadW;
+        int actionsLeft = current != null ? loadX : clearX;
+
+        boolean canAddMeld = handCount() + 3 <= setup.handSize();
+        if (!collapseMelds) {
+            int mx = left;
+            for (int i = 0; i < meldsOffered.size(); i++) {
+                var value = meldsOffered.get(i);
+                var btn = MahjongButton.create(meldLabels.get(i), ignored -> {
+                    target = target == value ? Target.HAND : value;
+                    rebuildWidgets();
+                }).bounds(mx, toolTop, meldWidths[i], TOOL_HEIGHT).build().selected(target == value);
+                btn.active = canAddMeld || target == value;
+                addKeyedWidget("meld:" + value.key(), btn);
+                mx += meldWidths[i] + 4;
+            }
+        } else {
+            var offered = targets().stream()
+                .filter(t -> t == Target.HAND || t == target
+                    || (t.meld != null ? canAddMeld : !bonusFull(t)))
+                .toList();
+            var labels = offered.stream().map(t -> text("calculator.mchjong.target." + t.key())).toList();
+            var label = Component.translatable("calculator.mchjong.target");
+            int index = offered.indexOf(target);
+            int dropdownW = Math.max(60, actionsLeft - 8 - left);
+            addKeyedWidget("target", MahjongButton.create(labels.get(index),
+                    pressed -> MahjongDropdown.open(this, (MahjongButton) pressed, label, labels, index, chosen -> {
+                        target = offered.get(chosen);
+                        rebuildWidgets();
+                    }, i -> null))
+                .bounds(left, toolTop, dropdownW, TOOL_HEIGHT).build().dropdown());
+        }
+
+        if (current != null) {
+            var loadBtn = MahjongButton.create(loadFull, ignored -> {
+                var hand = current.get();
+                if (hand == null) return;
+                load(hand);
+                changed();
+            }).bounds(loadX, toolTop, loadW, TOOL_HEIGHT).build();
+            if (shortActions) loadBtn.shortCaption(loadShort);
+            addKeyedWidget("load", loadBtn);
+        }
+
+        var clearBtn = MahjongButton.create(clearFull, ignored -> clearHand())
+            .bounds(clearX, toolTop, clearW, TOOL_HEIGHT).build();
+        if (shortActions) clearBtn.shortCaption(clearShort);
+        addKeyedWidget("clear", clearBtn);
+    }
+
+    private void layoutInputAndResults() {
+        var rows = paletteRows();
+        int rowCount = rows.size(), columns = hasRed() ? 10 : 9, redGap = hasRed() ? 4 : 0;
+        if (!compact) {
+            int targetInputW = Math.max(paletteNaturalWidth(MIN_FULL_TILE, 2), span * 56 / 100);
+            int minGridH = minSituationHeight(targetInputW);
+            int maxPaletteH = areaHeight - GAP - minGridH;
+            int fromH = paletteTileForHeight(maxPaletteH, rowCount);
+            int fromW = (targetInputW - 2 * PAD - (columns - 1) * 2 - redGap) / columns;
+            paletteTile = Mth.clamp(Math.min(fromH, fromW), MIN_FULL_TILE, MAX_PALETTE_TILE);
+            paletteHeight = paletteHeight(paletteTile, rowCount);
+            inputWidth = Math.max(paletteNaturalWidth(paletteTile, 2), targetInputW);
+            paletteGap = Mth.clamp((inputWidth - 2 * PAD - columns * paletteTile - redGap) / Math.max(1, columns - 1), 2, 6);
+
+            gridX = left;
+            gridY = areaTop + paletteHeight + GAP;
+            gridWidth = inputWidth;
+            gridHeight = areaTop + areaHeight - gridY;
+        } else {
+            int maxInputW = span * 55 / 100;
+            int fromH = paletteTileForHeight(areaHeight, rowCount);
+            int fromW = (maxInputW - 2 * PAD - (columns - 1) * 2 - redGap) / columns;
+            paletteTile = Mth.clamp(Math.min(fromH, fromW), MIN_PALETTE_TILE, MAX_PALETTE_TILE);
+            paletteGap = 2;
+            inputWidth = paletteNaturalWidth(paletteTile, paletteGap);
+            paletteHeight = areaHeight;
+        }
+        resultsX = left + inputWidth + GAP;
+        resultsWidth = span - inputWidth - GAP;
+    }
+
+    private void resultsFooterControls() {
+        boolean hasDetails = result instanceof CalculatorResult.Complete complete && complete.score().qualifies() && evaluated != null;
+        int btnH = areaHeight >= 180 ? 20 : 18;
+        var standingsLabel = text("calculator.mchjong.standings");
+        var detailsLabel = Component.translatable("calculator.mchjong.details");
+        int standingsNeed = font.width(standingsLabel) + MahjongButton.CAPTION_PADDING + 4;
+        int detailsNeed = font.width(detailsLabel) + MahjongButton.CAPTION_PADDING + 4;
+
+        int footerBottom = areaTop + areaHeight;
+        int footerTop;
+        if (!hasDetails) {
+            footerTop = footerBottom - btnH;
+            addKeyedWidget("standings", MahjongButton.create(standingsLabel, ignored -> openStandings())
+                .bounds(resultsX, footerTop, resultsWidth, btnH).build());
+        } else if (standingsNeed + 4 + detailsNeed <= resultsWidth) {
+            footerTop = footerBottom - btnH;
+            int extra = resultsWidth - 4 - standingsNeed - detailsNeed;
+            int sw = standingsNeed + extra / 2;
+            int dw = resultsWidth - 4 - sw;
+            addKeyedWidget("standings", MahjongButton.create(standingsLabel, ignored -> openStandings())
+                .bounds(resultsX, footerTop, sw, btnH).build());
+            addKeyedWidget("details", detailsButton(detailsLabel, resultsX + sw + 4, footerTop, dw, btnH));
+        } else {
+            footerTop = footerBottom - 2 * btnH - 4;
+            addKeyedWidget("details", detailsButton(detailsLabel, resultsX, footerTop, resultsWidth, btnH));
+            addKeyedWidget("standings", MahjongButton.create(standingsLabel, ignored -> openStandings())
+                .bounds(resultsX, footerTop + btnH + 4, resultsWidth, btnH).build());
+        }
+        resultsBoxY = areaTop;
+        resultsBoxHeight = Math.max(24, footerTop - 4 - resultsBoxY);
+    }
+
+    private MahjongButton detailsButton(Component label, int x, int y, int width, int height) {
+        var score = ((CalculatorResult.Complete) result).score();
+        var input = evaluated;
+        var breakdown = fu;
+        return MahjongButton.create(label, ignored -> {
+            var details = details(input, score);
+            minecraft.setScreen(new Details(this, details, breakdown == null ? null : fuDetails(input, details, breakdown),
+                preset(input.variant()), artwork(input.variant())));
+        }).bounds(x, y, width, height).build();
+    }
+
+    private void buildSituationGrid() {
+        var gridFields = new ArrayList<CalculatorField>();
+        var toggleFields = new ArrayList<CalculatorField>();
+        for (var field : setup.fields()) {
+            if (field.type() == CalculatorField.Type.TOGGLE) toggleFields.add(field);
+            else gridFields.add(field);
+        }
+        var currentMelds = melds(owner());
+        var constrained = setup.constrain(situation, currentMelds);
+        int gridCols = gridColumns(gridWidth);
+        int gridRows = gridFields.isEmpty() ? 0 : (gridFields.size() + gridCols - 1) / gridCols;
+        int innerH = Math.max(1, gridHeight - 2 * GRID_PAD);
+
+        var toggleLabels = toggleFields.stream().map(f -> text("calculator.mchjong.field." + f.id())).toList();
+        var checkFlow = CheckFlow.layout(font, toggleLabels, checkFlowWidth(gridWidth, 0));
+        int minTotalH = gridRows * MIN_GRID_ROW + checkFlow.lines() * CheckFlow.LINE_HEIGHT;
+
+        int scrollW;
+        int gridRowHeight;
+        if (minTotalH <= innerH) {
+            scrollW = 0;
+            gridRowHeight = gridRows == 0 ? MIN_GRID_ROW
+                : Mth.clamp((innerH - checkFlow.lines() * CheckFlow.LINE_HEIGHT) / gridRows, MIN_GRID_ROW, MAX_GRID_ROW);
+            situationTotalHeight = gridRows * gridRowHeight + checkFlow.lines() * CheckFlow.LINE_HEIGHT;
+            maxSituationScroll = 0;
+            situationRowFirst = 0;
+        } else {
+            scrollW = SCROLLBAR;
+            checkFlow = CheckFlow.layout(font, toggleLabels, checkFlowWidth(gridWidth, scrollW));
+            gridRowHeight = MIN_GRID_ROW;
+            int totalLines = gridRows + checkFlow.lines();
+            situationTotalHeight = gridRows * gridRowHeight + checkFlow.lines() * CheckFlow.LINE_HEIGHT;
+            int sum = 0;
+            int maxFirst = Math.max(0, totalLines - 1);
+            for (int line = totalLines - 1; line >= 0; line--) {
+                int h = line < gridRows ? gridRowHeight : CheckFlow.LINE_HEIGHT;
+                if (sum + h > innerH) break;
+                sum += h;
+                maxFirst = line;
+            }
+            maxSituationScroll = Math.max(0, maxFirst);
+            situationRowFirst = Mth.clamp(situationRowFirst, 0, maxSituationScroll);
+        }
+
+        int totalLines = gridRows + checkFlow.lines();
+        if (totalLines == 0) return;
+
+        int usedH = 0;
+        int lastLine = situationRowFirst;
+        for (int line = situationRowFirst; line < totalLines; line++) {
+            int h = line < gridRows ? gridRowHeight : CheckFlow.LINE_HEIGHT;
+            if (line > situationRowFirst && usedH + h > innerH) break;
+            usedH += h;
+            lastLine = line;
+        }
+        int peekLine = lastLine + 1;
+
+        int colW = (gridWidth - 2 * GRID_PAD - scrollW - (gridCols - 1) * GAP) / gridCols;
+        int flowX = gridX + GRID_PAD + CHECK_FLOW_INSET;
+        int y = gridY + GRID_PAD;
+
+        for (int line = situationRowFirst; line <= Math.min(totalLines - 1, peekLine); line++) {
+            boolean peek = line == peekLine;
+            if (peek && y >= gridY + gridHeight - GRID_PAD) break;
+            if (line < gridRows) {
+                int start = line * gridCols;
+                int end = Math.min(gridFields.size(), start + gridCols);
+                for (int index = start; index < end; index++) {
+                    int col = index - start;
+                    int cellX = gridX + GRID_PAD + col * (colW + GAP);
+                    int cellW = col == gridCols - 1 ? gridWidth - 2 * GRID_PAD - scrollW - col * (colW + GAP) : colW;
+                    var field = gridFields.get(index);
+                    String value = constrained.values().get(field.id());
+                    boolean applicable = !constrained.inapplicable().contains(field.id());
+                    if (!peek) {
+                        addSituationField(field, value, applicable, constrained, currentMelds, cellX, y, cellW, gridRowHeight);
+                    } else {
+                        var label = text("calculator.mchjong.field." + field.id());
+                        boolean peekActive = field.type() == CalculatorField.Type.CHOICE
+                            ? countValidOptions(field, choiceOptions(field, constrained), currentMelds) >= 2
+                            : applicable;
+                        gridPeekItems.add(new PeekItem(cellX, y, cellW, gridRowHeight, label, peekActive, null));
+                    }
+                }
+                y += gridRowHeight;
+            } else {
+                int checkLine = line - gridRows;
+                for (int i = 0; i < toggleFields.size(); i++) {
+                    var place = checkFlow.items().get(i);
+                    if (place.line() != checkLine) continue;
+                    var field = toggleFields.get(i);
+                    String id = field.id();
+                    var label = toggleLabels.get(i);
+                    boolean on = constrained.values().get(id).equals("true");
+                    boolean applicable = !constrained.inapplicable().contains(id);
+                    int itemX = flowX + place.x();
+                    if (!peek) {
+                        var btn = MahjongButton.create(Component.translatable("settings.mchjong.toggle", label,
+                                Component.translatable(on ? "options.on" : "options.off")), ignored -> {
+                                situation.put(id, Boolean.toString(!on));
+                                changed();
+                            }).bounds(itemX, y, place.width(), CheckFlow.LINE_HEIGHT).build().check(label, on);
+                        btn.active = applicable;
+                        addKeyedWidget("toggle:" + id, btn);
+                    } else {
+                        gridPeekItems.add(new PeekItem(itemX, y, place.width(), CheckFlow.LINE_HEIGHT, label, applicable, on));
+                    }
+                }
+                y += CheckFlow.LINE_HEIGHT;
+            }
+        }
+    }
+
+    private Map<String, String> withOption(String id, String option) {
+        var probe = new HashMap<>(situation);
+        probe.put(id, option);
+        return probe;
+    }
+
+    private static boolean seatChoiceField(String id) {
+        return id.equals("discarder") || id.equals("flower_payer") || id.equals("responsible_seat");
+    }
+
+    private int tileWidth(Component label) {
+        return Math.max(18, font.width(label) + MahjongButton.CAPTION_PADDING + 2);
+    }
+
+    private int maxWindTileWidth(CalculatorField field) {
+        int max = 18;
+        for (var opt : field.options()) {
+            if (WINDS.contains(opt)) max = Math.max(max, tileWidth(option(field, opt)));
+        }
+        return max;
+    }
+
+    private List<String> choiceOptions(CalculatorField field, CalculatorSetup.Constrained constrained) {
+        String id = field.id();
+        // A seat chosen as discarder, flower payer or liable player is never the winner's own.
+        String own = constrained.values().get("seat_wind");
+        return !seatChoiceField(id) ? field.options() : field.options().stream()
+            .filter(option -> !option.equals(own) && (id.equals("responsible_seat") || !option.equals("none"))).toList();
+    }
+
+    private int countValidOptions(CalculatorField field, List<String> options, List<Meld> currentMelds) {
+        String id = field.id();
+        int valid = 0;
+        for (var opt : options) {
+            if (!setup.constrain(withOption(id, opt), currentMelds).inapplicable().contains(id)) valid++;
+        }
+        return valid;
+    }
+
+    private void addSituationField(CalculatorField field, String value, boolean applicable,
+                                   CalculatorSetup.Constrained constrained, List<Meld> currentMelds,
+                                   int x, int y, int width, int height) {
+        String id = field.id();
+        var label = text("calculator.mchjong.field." + id);
+        if (field.type() == CalculatorField.Type.COUNT) {
+            int effectiveMax = applicable
+                ? parseCount(setup.constrain(withOption(id, Integer.toString(field.max())), currentMelds).values().get(id),
+                    field.min(), field.max())
+                : field.max();
+            int currentVal = parseCount(value, field.min(), effectiveMax);
+            int btnH = Math.max(14, Math.min(height - 2, 18));
+            int btnW = Math.max(15, btnH);
+            int btnY = y + (height - btnH) / 2;
+            var valueText = Component.literal(Integer.toString(currentVal));
+            int valueW = Math.max(18, font.width(valueText) + 8);
+            int plusX = x + width - 2 - btnW;
+            int valueX = plusX - valueW;
+            int minusX = valueX - btnW;
+            int labelW = Math.max(0, minusX - (x + 8) - 4);
+
+            var countNarration = Component.translatable("settings.mchjong.toggle", label, valueText);
+            var minus = MahjongButton.create(Component.literal("-"), ignored ->
+                stepCount(field, currentVal, -(Screen.hasShiftDown() ? 10 : 1), effectiveMax))
+                .bounds(minusX, btnY, btnW, btnH).build()
+                .narration(CommonComponents.joinForNarration(countNarration, Component.literal("-")));
+            minus.active = applicable && currentVal > field.min();
+            addKeyedWidget("count:" + id + ":-", minus);
+
+            var plus = MahjongButton.create(Component.literal("+"), ignored ->
+                stepCount(field, currentVal, Screen.hasShiftDown() ? 10 : 1, effectiveMax))
+                .bounds(plusX, btnY, btnW, btnH).build()
+                .narration(CommonComponents.joinForNarration(countNarration, Component.literal("+")));
+            plus.active = applicable && currentVal < effectiveMax;
+            addKeyedWidget("count:" + id + ":+", plus);
+
+            gridTexts.add(new GridText(x, y, width, height, label, labelW, valueText, valueX, valueW, applicable));
+            if (applicable) countRows.add(new CountRow(minusX, btnY, plusX + btnW - minusX, btnH, field, currentVal, effectiveMax));
+            return;
+        }
+
+        var options = choiceOptions(field, constrained);
+        boolean[] optApplicable = new boolean[options.size()];
+        int validCount = 0;
+        for (int i = 0; i < options.size(); i++) {
+            optApplicable[i] = !setup.constrain(withOption(id, options.get(i)), currentMelds).inapplicable().contains(id);
+            if (optApplicable[i]) validCount++;
+        }
+        boolean rowApplicable = validCount >= 2;
+        var labels = options.stream().map(opt -> option(field, opt)).toList();
+
+        if (options.size() >= 2 && options.size() <= 4) {
+            boolean seatField = seatChoiceField(id);
+            int maxSeatWindW = seatField ? maxWindTileWidth(field) : 0;
+            int[] tileWidths = new int[options.size()];
+            int totalTilesW = 0;
+            for (int i = 0; i < options.size(); i++) {
+                tileWidths[i] = seatField && WINDS.contains(options.get(i))
+                    ? maxSeatWindW
+                    : tileWidth(labels.get(i));
+                totalTilesW += tileWidths[i] + (i > 0 ? 2 : 0);
+            }
+            int labelW = font.width(label);
+            if (8 + labelW + 6 + totalTilesW + 2 <= width) {
+                int btnH = Math.max(14, Math.min(height - 2, 18));
+                int btnY = y + Math.max(2, (height - btnH) / 2 + 1);
+                int tx = x + width - 2 - totalTilesW;
+                for (int i = 0; i < options.size(); i++) {
+                    int idx = i;
+                    var btn = MahjongButton.create(labels.get(i), ignored -> {
+                        situation.put(id, options.get(idx));
+                        changed();
+                    }).bounds(tx, btnY, tileWidths[i], btnH).build()
+                        .selected(options.get(i).equals(value))
+                        .narration(Component.translatable("settings.mchjong.toggle", label, labels.get(i)));
+                    btn.active = rowApplicable && optApplicable[i];
+                    addKeyedWidget("choice:" + id + ":" + options.get(i), btn);
+                    tx += tileWidths[i] + 2;
+                }
+                gridTexts.add(new GridText(x, y, width, height, label, width - 2 - totalTilesW - 12,
+                    Component.empty(), 0, 0, rowApplicable));
+                return;
+            }
+        }
+
+        var dropdownOptions = new ArrayList<String>();
+        var dropdownLabels = new ArrayList<Component>();
+        for (int i = 0; i < options.size(); i++) {
+            if (optApplicable[i] || options.get(i).equals(value)) {
+                dropdownOptions.add(options.get(i));
+                dropdownLabels.add(labels.get(i));
+            }
+        }
+        int index = dropdownOptions.indexOf(value);
+        Component shownValue = index >= 0 ? dropdownLabels.get(index)
+            : "none".equals(value) ? Component.translatable("settings.mchjong.none")
+            : option(field, value);
+        int dropdownSelected = Math.max(0, index);
+        var dropdown = MahjongButton.create(Component.translatable("settings.mchjong.toggle", label, shownValue),
+                pressed -> MahjongDropdown.open(this, (MahjongButton) pressed, label, dropdownLabels, dropdownSelected, chosen -> {
+                    situation.put(id, dropdownOptions.get(chosen));
+                    evaluate();
+                }, i -> null))
+            .bounds(x, y, width, height).build().option(label, shownValue).dropdown();
+        dropdown.active = rowApplicable;
+        addKeyedWidget("choice:" + id, dropdown);
+    }
+
+    private int parseCount(String value, int min, int max) {
+        try {
+            return (int) Math.max(min, Math.min(max, Long.parseLong(value)));
+        } catch (NumberFormatException ignored) {
+            return min;
+        }
+    }
+
+    private boolean stepCount(CalculatorField field, int currentVal, int delta, int max) {
+        int next = (int) Math.max(field.min(), Math.min(max, (long) currentVal + delta));
+        if (next == currentVal) return false;
+        situation.put(field.id(), Integer.toString(next));
+        changed();
+        return true;
     }
 
     /** Opens the point differences, starting from the table's points or the rules' starting points the first time. */
@@ -468,90 +1140,6 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
                 : new ArrayList<>(Collections.nCopies(seats(), CalculatorStandings.startingPoints(variant(), rules)));
         }
         minecraft.setScreen(new CalculatorStandingsScreen(this));
-    }
-
-    private int titleControls() {
-        int row0 = panelY + MahjongUi.INSET - 3, row1 = row0 + 21, height = 18;
-        var clear = Component.translatable("calculator.mchjong.clear");
-        int clearWidth = font.width(clear) + 16;
-        var calculators = HandCalculators.all();
-        var variantLabels = calculators.stream().map(c -> ClientVariantDefinitions.get(c.variant()).name()).toList();
-        int variantWidth = variantLabels.stream().mapToInt(font::width).max().orElse(60) + 26;
-        var ruleLabels = ruleLabels();
-        int rulesWidth = ruleLabels.stream().mapToInt(font::width).max().orElse(60) + 26;
-        var load = Component.translatable("calculator.mchjong.import_hand");
-        int loadWidth = current == null ? 0 : font.width(load) + 16;
-        int loadSpan = loadWidth == 0 ? 0 : loadWidth + 4;
-        int controls = loadSpan + variantWidth + 4 + rulesWidth + 4 + clearWidth;
-        int singleRoom = span - controls - 12;
-        if (singleRoom >= font.width(title)) {
-            bigTitle = singleRoom >= font.width(title) * 2;
-            titleRoom = singleRoom;
-            placeHeaderControls(row0, height, clear, clearWidth, calculators, variantLabels, variantWidth,
-                ruleLabels, rulesWidth, load, loadWidth, true, true, true, true, row0);
-            return 24;
-        }
-        if (controls <= span) {
-            bigTitle = font.width(title) * 2 <= span;
-            titleRoom = span;
-            placeHeaderControls(row1, height, clear, clearWidth, calculators, variantLabels, variantWidth,
-                ruleLabels, rulesWidth, load, loadWidth, false, false, false, false, row1);
-            return 45;
-        }
-        bigTitle = false;
-        int row0Room = span - font.width(title) - 12;
-        boolean variantTop = variantWidth + 4 + clearWidth <= row0Room;
-        boolean clearTop = variantTop || clearWidth <= row0Room;
-        int row0Used = (variantTop ? variantWidth + 4 : 0) + (clearTop ? clearWidth : 0);
-        titleRoom = Math.max(0, span - (row0Used > 0 ? row0Used + 12 : 0));
-        int row1Used = loadSpan + (variantTop ? 0 : variantWidth + 4) + (clearTop ? 0 : 4 + clearWidth);
-        rulesWidth = Math.max(40, Math.min(rulesWidth, span - row1Used));
-        placeHeaderControls(row0, height, clear, clearWidth, calculators, variantLabels, variantWidth,
-            ruleLabels, rulesWidth, load, loadWidth, false, variantTop, false, clearTop, row1);
-        return 45;
-    }
-
-    private void placeHeaderControls(int row0, int height, Component clear, int clearWidth, List<HandCalculator> calculators,
-                                     List<Component> variantLabels, int variantWidth, List<Component> ruleLabels, int rulesWidth,
-                                     Component load, int loadWidth, boolean loadTop, boolean variantTop, boolean rulesTop,
-                                     boolean clearTop, int row1) {
-        int[] xs = { left + span, left + span };
-        int clearX = (xs[clearTop ? 0 : 1] -= clearWidth);
-        addRenderableWidget(MahjongButton.create(clear, ignored -> clearHand())
-            .bounds(clearX, clearTop ? row0 : row1, clearWidth, height).build());
-        xs[clearTop ? 0 : 1] -= 4;
-        int rulesRow = rulesTop ? 0 : 1;
-        int rulesX = xs[rulesRow] - rulesWidth;
-        xs[rulesRow] = rulesX - 4;
-        int ruleIndex = ruleIndex();
-        addRenderableWidget(MahjongButton.create(ruleLabels.get(ruleIndex), pressed -> MahjongDropdown.open(this,
-                (MahjongButton) pressed, Component.translatable("calculator.mchjong.rules"), ruleLabels, ruleIndex, this::chooseRules,
-                index -> null))
-            .bounds(rulesX, rulesTop ? row0 : row1, rulesWidth, height).build().dropdown());
-        int variantRow = variantTop ? 0 : 1;
-        int variantX = xs[variantRow] - variantWidth;
-        xs[variantRow] = variantX - 4;
-        int variantIndex = calculators.indexOf(calculator);
-        addRenderableWidget(MahjongButton.create(variantLabels.get(variantIndex), pressed -> MahjongDropdown.open(this,
-                (MahjongButton) pressed, Component.translatable("calculator.mchjong.variant"), variantLabels, variantIndex, index -> {
-                    var chosen = calculators.get(index);
-                    if (chosen == calculator) return;
-                    matchRules = null;
-                    seen.clear();
-                    select(chosen.variant(), chosen.presets().get(0).rules(), false);
-                    evaluate();
-                }, index -> null))
-            .bounds(variantX, variantTop ? row0 : row1, variantWidth, height).build().dropdown());
-        if (current != null) {
-            int loadRow = loadTop ? 0 : 1;
-            int loadX = xs[loadRow] - loadWidth;
-            addRenderableWidget(MahjongButton.create(load, ignored -> {
-                var hand = current.get();
-                if (hand == null) return;
-                load(hand);
-                changed();
-            }).bounds(loadX, loadTop ? row0 : row1, loadWidth, height).build());
-        }
     }
 
     private List<Component> ruleLabels() {
@@ -573,97 +1161,17 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         int offset = matchRules == null ? 0 : 1;
         rules = index < offset ? matchRules : calculator.presets().get(index - offset).rules();
         setup = calculator.setup(rules);
+        situationRowFirst = 0;
+        resultsScroll = 0;
+        clearResult();
         fit();
         changed();
-    }
-
-    private void targetControl(int x, int width) {
-        var targets = targets();
-        var labels = targets.stream().map(t -> text("calculator.mchjong.target." + t.key())).toList();
-        int each = (width - 4 * (targets.size() - 1)) / targets.size();
-        boolean tiles = labels.stream().allMatch(label -> font.width(label) + MahjongButton.CAPTION_PADDING + 4 <= each);
-        if (tiles) {
-            for (int i = 0; i < targets.size(); i++) {
-                var value = targets.get(i);
-                addRenderableWidget(MahjongButton.create(labels.get(i), ignored -> { target = value; rebuildWidgets(); })
-                    .bounds(x + i * (each + 4), middleTop + 2, i == targets.size() - 1 ? width - i * (each + 4) : each, OPTION - 2)
-                    .build().selected(value == target));
-            }
-            return;
-        }
-        var label = Component.translatable("calculator.mchjong.target");
-        int index = targets.indexOf(target);
-        addRenderableWidget(MahjongButton.create(Component.translatable("settings.mchjong.toggle", label, labels.get(index)),
-                pressed -> MahjongDropdown.open(this, (MahjongButton) pressed, label, labels, index,
-                    chosen -> target = targets.get(chosen), i -> null))
-            .bounds(x, middleTop, width, OPTION).build().option(label, labels.get(index)).dropdown());
-    }
-
-    private void situationList(int x, int y, int width, int height) {
-        var constrained = setup.constrain(situation, melds(owner()));
-        var buttons = new ArrayList<MahjongButton>();
-        for (var field : setup.fields()) {
-            if (constrained.inapplicable().contains(field.id())) continue;
-            buttons.add(fieldButton(field, constrained.values().get(field.id())));
-        }
-        var list = new ScrollingButtonList(x, y, width, height, ROW, OPTION, buttons, situationFirst, first -> situationFirst = first);
-        addRenderableWidget(list);
-        buttons.forEach(this::addRenderableWidget);
-    }
-
-    private MahjongButton fieldButton(CalculatorField field, String value) {
-        String id = field.id();
-        var label = text("calculator.mchjong.field." + id);
-        if (field.type() == CalculatorField.Type.TOGGLE) {
-            boolean on = value.equals("true");
-            return MahjongButton.create(Component.translatable("settings.mchjong.toggle", label,
-                    Component.translatable(on ? "options.on" : "options.off")), ignored -> {
-                    situation.put(id, Boolean.toString(!on));
-                    changed();
-                }).bounds(0, 0, 100, OPTION).build().option(label, Component.empty()).checked(on);
-        }
-        List<String> options;
-        if (field.type() == CalculatorField.Type.CHOICE) {
-            // A seat chosen as discarder, flower payer or liable player is never the winner's own.
-            String own = setup.constrain(situation).values().get("seat_wind");
-            boolean seat = id.equals("discarder") || id.equals("flower_payer") || id.equals("responsible_seat");
-            options = !seat ? field.options() : field.options().stream()
-                .filter(option -> !option.equals(own) && (id.equals("responsible_seat") || !option.equals("none"))).toList();
-        } else {
-            int cap = field.max() <= 100 ? field.max() : 20;
-            var numbers = new ArrayList<String>();
-            for (int n = field.min(); n <= cap; n++) numbers.add(Integer.toString(n));
-            if (!numbers.contains(value)) numbers.add(value);
-            options = numbers;
-        }
-        var labels = options.stream().map(option -> option(field, option)).toList();
-        int index = Math.max(0, options.indexOf(value));
-        return MahjongButton.create(Component.translatable("settings.mchjong.toggle", label, labels.get(index)),
-                pressed -> MahjongDropdown.open(this, (MahjongButton) pressed, label, labels, index, chosen -> {
-                    situation.put(id, options.get(chosen));
-                    evaluate();
-                }, i -> null))
-            .bounds(0, 0, 100, OPTION).build().option(label, labels.get(index)).dropdown();
     }
 
     private Component option(CalculatorField field, String option) {
         if (field.type() == CalculatorField.Type.COUNT) return Component.literal(option);
         if (WINDS.contains(option)) return Component.translatable("wind.mchjong." + option);
         return text("calculator.mchjong.field." + field.id() + "." + option);
-    }
-
-    private void summaryControls() {
-        if (!(result instanceof CalculatorResult.Complete complete) || !complete.score().qualifies() || evaluated == null) return;
-        var label = Component.translatable("calculator.mchjong.details");
-        int width = font.width(label) + 20;
-        var score = complete.score();
-        var input = evaluated;
-        var breakdown = fu;
-        addRenderableWidget(MahjongButton.create(label, ignored -> {
-                var details = details(input, score);
-                minecraft.setScreen(new Details(this, details, breakdown == null ? null : fuDetails(details, breakdown), preset(), artwork()));
-            })
-            .bounds(left + span - PAD - width, summaryTop + (SUMMARY - 20) / 2, width, 20).build());
     }
 
     // The palette.
@@ -694,13 +1202,22 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
 
     private boolean hasRed() { return setup.tiles().stream().anyMatch(Tile::red); }
 
-    private void layoutPalette() {
-        var rows = paletteRows();
-        int count = rows.size(), columns = hasRed() ? 10 : 9, gap = 2, redGap = hasRed() ? 4 : 0;
-        int fromHeight = (int) (((middleHeight - 2 * PAD - (count - 1) * gap) / (float) count - 2) / ratio());
-        int fromWidth = (span * 45 / 100 - 2 * PAD - (columns - 1) * gap - redGap) / columns;
-        paletteTile = net.minecraft.util.Mth.clamp(Math.min(fromHeight, fromWidth), 8, 26);
-        paletteWidth = 2 * PAD + columns * paletteTile + (columns - 1) * gap + redGap;
+    private int paletteNaturalWidth(int tileWidth, int gap) {
+        int columns = hasRed() ? 10 : 9, redGap = hasRed() ? 4 : 0;
+        return 2 * PAD + columns * tileWidth + (columns - 1) * gap + redGap;
+    }
+
+    private int paletteHeight(int tileWidth, int rowCount) {
+        int tileH = Math.round(tileWidth * ratio());
+        int depth = Math.max(2, tileWidth / 8);
+        return 2 * PAD + rowCount * (tileH + depth + 2) - 2;
+    }
+
+    private int paletteTileForHeight(int availableHeight, int rowCount) {
+        for (int tile = MAX_PALETTE_TILE; tile >= MIN_PALETTE_TILE; tile--) {
+            if (paletteHeight(tile, rowCount) <= availableHeight) return tile;
+        }
+        return MIN_PALETTE_TILE;
     }
 
     // Drawing.
@@ -709,12 +1226,21 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         hits.clear();
         graphics.fill(0, 0, width, height, MahjongUi.BACKDROP);
         MahjongUi.panel(graphics, panelX, panelY, panelWidth, panelHeight);
-        int titleTop = panelY + MahjongUi.INSET - 2;
-        if (bigTitle) MahjongUi.big(graphics, font, title, left, titleTop, MahjongUi.TEXT, 2, -1);
-        else MahjongUi.text(graphics, font, title, left, titleTop + 4, titleRoom, MahjongUi.TEXT, false, true);
+        int titleTop = panelY + MahjongUi.INSET;
+        if (bigTitle) {
+            MahjongUi.big(graphics, font, title, left, titleTop - 1, MahjongUi.TEXT, 2, -1);
+        } else if (titleRoom > 0) {
+            MahjongUi.text(graphics, font, title, left, titleTop + 4, titleRoom, MahjongUi.TEXT, false, true);
+        }
         renderHand(graphics, mouseX, mouseY);
-        renderPalette(graphics, mouseX, mouseY);
-        renderSummary(graphics, mouseX, mouseY);
+        if (showTiles) {
+            renderPalette(graphics, mouseX, mouseY);
+            renderResults(graphics, mouseX, mouseY);
+        }
+        if (showGrid) {
+            renderSituationGrid(graphics);
+            if (compact) renderCompactSummary(graphics);
+        }
         super.render(graphics, mouseX, mouseY, partialTick);
         for (var hit : hits) if (hit.tooltip() != null && hit.contains(mouseX, mouseY)) {
             setTooltipForNextRenderPass(hit.tooltip());
@@ -723,9 +1249,13 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
     }
 
     private Component tileName(int tile) {
+        return tileName(tile, variant());
+    }
+
+    private Component tileName(int tile, MahjongVariant variant) {
         var data = Tile.isFlower(tile) ? new TileData(TileData.FIRST_FLOWER + tile - 136, TileMaterial.BONE, false)
             : new TileData(Tile.kind(tile), TileMaterial.BONE, Tile.red(tile));
-        return data.label(false, preset());
+        return data.label(false, preset(variant));
     }
 
     private void drawTile(GuiGraphics graphics, int tile, int x, int y, int width, boolean marked, boolean dimmed, boolean hover) {
@@ -740,71 +1270,125 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         graphics.fill(x, y, x + width, y + Math.round(width * ratio()), MahjongUi.INPUT);
     }
 
+    private void focusBar(GuiGraphics graphics, int x, int y, int width) {
+        graphics.fill(x, y, x + width, y + 2, MahjongUi.BRASS);
+    }
+
     private static boolean over(int mouseX, int mouseY, int x, int y, int width, int height) {
         return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
     }
 
     private List<Group> bonusGroups() {
+        return bonusGroups(false);
+    }
+
+    private List<Group> bonusGroupCapacities() {
+        return bonusGroups(true);
+    }
+
+    private List<Group> bonusGroups(boolean fullCapacity) {
         var groups = new ArrayList<Group>();
-        if (setup.maxDoraIndicators() > 0) groups.add(new Group(text("calculator.mchjong.target.dora"), dora, setup.maxDoraIndicators()));
+        if (setup.maxDoraIndicators() > 0) groups.add(new Group(text("calculator.mchjong.target.dora"), dora, setup.maxDoraIndicators(), Target.DORA));
         if (setup.maxUraIndicators() > 0) groups.add(new Group(text("calculator.mchjong.target.ura"), ura,
-            Math.min(setup.maxUraIndicators(), Math.max(1, dora.size()))));
-        if (setup.maxNorths() > 0) groups.add(new Group(text("calculator.mchjong.target.north"), norths, setup.maxNorths()));
-        if (setup.flowersAsTiles()) groups.add(new Group(Component.translatable("calculator.mchjong.flowers"), flowers, 8));
+            fullCapacity ? setup.maxUraIndicators() : Math.min(setup.maxUraIndicators(), Math.max(1, dora.size())), Target.URA));
+        if (setup.maxNorths() > 0) groups.add(new Group(text("calculator.mchjong.target.north"), norths, setup.maxNorths(), Target.NORTH));
+        if (setup.flowersAsTiles()) groups.add(new Group(Component.translatable("calculator.mchjong.flowers"), flowers, 8, null));
         return groups;
+    }
+
+    private boolean bonusGroupsFitBesideHand(int smallTile) {
+        var groups = bonusGroupCapacities();
+        if (groups.isEmpty()) return true;
+        int minHandTile = Math.min(handTile, 13);
+        int availWidth = span - 2 * PAD - 2;
+        int captionCap = span >= 500 ? 110 : 64;
+        int bonusWidth = 0;
+        for (var group : groups) {
+            int tilesWidth = group.capacity() * (smallTile + 1) - 1;
+            int groupWidth = Math.max(tilesWidth, Math.min(font.width(group.caption()), captionCap));
+            bonusWidth += groupWidth + 10;
+        }
+        return handWidth(minHandTile, setup.handSize(), List.of(), 0, 0) <= availWidth - bonusWidth;
     }
 
     private void renderHand(GuiGraphics graphics, int mouseX, int mouseY) {
         MahjongUi.groove(graphics, left, handTop, span, handHeight);
-        // Bonus tiles stand at the right in groups, each under its caption, with one empty place while there is room.
         int small = Math.max(9, handTile * 3 / 4), smallHeight = Math.round(small * ratio());
         int right = left + span - PAD - 2;
         var groups = bonusGroups();
-        for (int g = groups.size() - 1; g >= 0; g--) {
-            var group = groups.get(g);
-            int places = Math.max(1, Math.min(group.capacity(), group.tiles().size() + 1));
-            int tilesWidth = places * (small + 1) - 1;
-            int groupWidth = Math.max(tilesWidth, Math.min(font.width(group.caption()), 64));
-            int x = right - groupWidth;
-            MahjongUi.text(graphics, font, group.caption(), x, handTop + 4, groupWidth, MahjongUi.MUTED, false);
-            if (font.width(group.caption()) > groupWidth) hits.add(new Hit(x, handTop + 3, groupWidth, 10, null, group.caption()));
-            int y = handTop + handHeight - PAD - smallHeight;
-            for (int i = 0; i < places; i++) {
-                int tx = x + i * (small + 1);
-                if (i < group.tiles().size()) {
-                    int tile = group.tiles().get(i);
-                    boolean hover = over(mouseX, mouseY, tx, y, small, smallHeight);
-                    drawTile(graphics, tile, tx, y, small, false, false, hover);
-                    var list = group.tiles();
-                    hits.add(new Hit(tx, y, small, smallHeight, () -> remove(list, tile), tileName(tile)));
-                } else slot(graphics, tx, y, small);
+        if (!bonusSecondLine) {
+            // Bonus tiles stand at the right in groups, each under its caption, with one empty place while there is room.
+            for (int g = groups.size() - 1; g >= 0; g--) {
+                var group = groups.get(g);
+                int places = Math.max(1, Math.min(group.capacity(), group.tiles().size() + 1));
+                int tilesWidth = places * (small + 1) - 1;
+                int groupWidth = Math.max(tilesWidth, Math.min(font.width(group.caption()), span >= 500 ? 110 : 64));
+                int x = right - groupWidth;
+                int y = handTop + handHeight - PAD - 2 - smallHeight;
+                renderBonusCaption(graphics, group, x, handTop + 3, groupWidth, handTop + 2, 10);
+                renderBonusPlaces(graphics, mouseX, mouseY, group, x, y, small, smallHeight, places);
+                right = x - 10;
             }
-            right = x - 10;
+        } else if (!groups.isEmpty()) {
+            int line2Y = handTop + PAD + Math.round(handTile * ratio()) + Math.max(2, handTile / 8) + 5;
+            renderSecondLineBonusGroups(graphics, mouseX, mouseY, groups, left + PAD + 1, line2Y,
+                right - (left + PAD + 1), small, smallHeight);
         }
 
-        // The hand: concealed tiles in order with empty places, the winning tile apart, then the melds.
+        // The hand: concealed tiles in order with empty places, the winning tile apart, then the melds and any pending meld.
         int owner = owner();
         var built = melds(owner);
         var sorted = concealed.stream().sorted(Tile.ORDER).toList();
         int empty = Math.max(0, setup.handSize() - handCount());
+        int pendingMeld = target.meld != null && empty >= 3 ? target.tiles : 0;
+        int concealedEmpty = pendingMeld > 0 ? empty - 3 : empty;
         int tile = handTile;
-        while (tile > 8 && handWidth(tile, sorted.size() + empty, built, owner) > right - left - PAD) tile--;
+        while (tile > 8 && handWidth(tile, sorted.size() + concealedEmpty, built, pendingMeld, owner) > right - left - PAD) tile--;
         int separation = Math.max(3, tile / 3), tileHeight = Math.round(tile * ratio()), depth = Math.max(2, tile / 8);
-        int y = handTop + (handHeight - tileHeight - depth) / 2, x = left + PAD + 1;
+        int line1Height = bonusSecondLine
+            ? Math.round(handTile * ratio()) + Math.max(2, handTile / 8) + 2
+            : handHeight;
+        int y = handTop + (bonusSecondLine ? PAD : 0) + (line1Height - tileHeight - depth - 2) / 2, x = left + PAD + 1;
         for (int t : sorted) {
             boolean hover = over(mouseX, mouseY, x, y, tile, tileHeight);
             drawTile(graphics, t, x, y, tile, false, false, hover);
             hits.add(new Hit(x, y, tile, tileHeight, () -> remove(concealed, t), tileName(t)));
             x += tile;
         }
-        for (int i = 0; i < empty; i++, x += tile) slot(graphics, x + 1, y, tile - 2);
+        boolean canFocusHand = target != Target.HAND || compact && situationPage;
+        for (int i = 0; i < concealedEmpty; i++, x += tile) {
+            slot(graphics, x + 1, y, tile - 2);
+            if (canFocusHand && over(mouseX, mouseY, x + 1, y, tile - 2, tileHeight))
+                graphics.fill(x + 1, y, x + tile - 1, y + tileHeight, 0x24ffffff);
+            if (target == Target.HAND && i == 0) focusBar(graphics, x + 1, y + tileHeight + 1, tile - 2);
+            if (canFocusHand) {
+                hits.add(new Hit(x + 1, y, tile - 2, tileHeight, () -> {
+                    target = Target.HAND;
+                    if (compact && situationPage) situationPage = false;
+                    rebuildWidgets();
+                }, null));
+            }
+        }
         x += separation;
         if (winning != null) {
             int t = winning;
             boolean hover = over(mouseX, mouseY, x, y, tile, tileHeight);
             drawTile(graphics, t, x, y, tile, true, false, hover);
+            if (target == Target.HAND && empty == 0) focusBar(graphics, x + 1, y + tileHeight + depth + 1, tile - 2);
             hits.add(new Hit(x, y, tile, tileHeight, () -> { winning = null; changed(); }, tileName(t)));
-        } else slot(graphics, x + 1, y, tile - 2);
+        } else {
+            slot(graphics, x + 1, y, tile - 2);
+            if (canFocusHand && over(mouseX, mouseY, x + 1, y, tile - 2, tileHeight))
+                graphics.fill(x + 1, y, x + tile - 1, y + tileHeight, 0x24ffffff);
+            if (target == Target.HAND && empty == 0) focusBar(graphics, x + 1, y + tileHeight + 1, tile - 2);
+            if (canFocusHand) {
+                hits.add(new Hit(x + 1, y, tile - 2, tileHeight, () -> {
+                    target = Target.HAND;
+                    if (compact && situationPage) situationPage = false;
+                    rebuildWidgets();
+                }, null));
+            }
+        }
         x += tile;
         for (int i = 0; i < built.size(); i++) {
             x += separation;
@@ -817,12 +1401,134 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
             hits.add(new Hit(x, y, meldWidth, tileHeight, () -> { melds.remove(entry); changed(); }, null));
             x += meldWidth;
         }
+        if (pendingMeld > 0) {
+            x += separation;
+            int pendingWidth = pendingMeld * tile;
+            boolean hover = over(mouseX, mouseY, x, y, pendingWidth, tileHeight);
+            for (int p = 0; p < pendingMeld; p++) {
+                int sx = x + p * tile + 1;
+                slot(graphics, sx, y, tile - 2);
+                if (hover) graphics.fill(sx, y, sx + tile - 2, y + tileHeight, 0x24ffffff);
+            }
+            focusBar(graphics, x + 1, y + tileHeight + 1, pendingWidth - 2);
+            hits.add(new Hit(x, y, pendingWidth, tileHeight, () -> {
+                if (compact && situationPage) situationPage = false;
+                else target = Target.HAND;
+                rebuildWidgets();
+            }, null));
+        }
     }
 
-    private int handWidth(int tile, int places, List<Meld> built, int owner) {
+    private void renderSecondLineBonusGroups(GuiGraphics graphics, int mouseX, int mouseY, List<Group> groups,
+                                             int startX, int y, int availWidth, int small, int smallHeight) {
+        int[] places = new int[groups.size()];
+        int[] capW = new int[groups.size()];
+        int fixedWidth = 10 * (groups.size() - 1);
+        int idealCapSum = 0;
+        for (int g = 0; g < groups.size(); g++) {
+            var group = groups.get(g);
+            places[g] = Math.max(1, Math.min(group.capacity(), group.tiles().size() + 1));
+            int tilesWidth = places[g] * (small + 1) - 1;
+            capW[g] = font.width(group.caption());
+            idealCapSum += capW[g];
+            fixedWidth += tilesWidth + (capW[g] > 0 ? 4 : 0);
+        }
+        int captionsAvail = Math.max(0, availWidth - fixedWidth);
+        if (idealCapSum > captionsAvail) {
+            int excess = idealCapSum - captionsAvail;
+            // Shrink only the widest captions first so shorter captions remain full whenever possible.
+            while (excess > 0) {
+                int max = 0;
+                for (int w : capW) if (w > max) max = w;
+                if (max == 0) break;
+                int second = 0, count = 0;
+                for (int w : capW) {
+                    if (w == max) count++;
+                    else if (w > second) second = w;
+                }
+                int drop = Math.min(max - second, (excess + count - 1) / count);
+                for (int g = 0; g < capW.length && excess > 0; g++) {
+                    if (capW[g] == max) {
+                        int d = Math.min(drop, excess);
+                        capW[g] -= d;
+                        excess -= d;
+                    }
+                }
+            }
+        }
+        int captionY = y + (smallHeight - 8) / 2;
+        int gx = startX;
+        for (int g = 0; g < groups.size(); g++) {
+            var group = groups.get(g);
+            if (capW[g] > 0) {
+                renderBonusCaption(graphics, group, gx, captionY, capW[g], y, smallHeight);
+                gx += capW[g] + 4;
+            }
+            renderBonusPlaces(graphics, mouseX, mouseY, group, gx, y, small, smallHeight, places[g]);
+            gx += places[g] * (small + 1) - 1 + 10;
+        }
+    }
+
+    private void renderBonusCaption(GuiGraphics graphics, Group group, int x, int textY, int width, int hitY, int hitHeight) {
+        if (width <= 0) return;
+        var groupTarget = group.target();
+        int captionColor = groupTarget != null && groupTarget == target ? MahjongUi.ACCENT : MahjongUi.MUTED;
+        MahjongUi.text(graphics, font, group.caption(), x, textY, width, captionColor, false);
+        Component captionTip = font.width(group.caption()) > width ? group.caption() : null;
+        boolean canTarget = groupTarget != null && (target == groupTarget || !bonusFull(groupTarget));
+        if (canTarget || captionTip != null) {
+            hits.add(new Hit(x, hitY, width, hitHeight, !canTarget ? null : () -> {
+                if (compact && situationPage) {
+                    target = groupTarget;
+                    situationPage = false;
+                } else {
+                    target = target == groupTarget ? Target.HAND : groupTarget;
+                }
+                rebuildWidgets();
+            }, captionTip));
+        }
+    }
+
+    private void renderBonusPlaces(GuiGraphics graphics, int mouseX, int mouseY, Group group, int x, int y,
+                                   int small, int smallHeight, int places) {
+        for (int i = 0; i < places; i++) {
+            int tx = x + i * (small + 1);
+            if (i < group.tiles().size()) {
+                int tile = group.tiles().get(i);
+                boolean hover = over(mouseX, mouseY, tx, y, small, smallHeight);
+                drawTile(graphics, tile, tx, y, small, false, false, hover);
+                var list = group.tiles();
+                hits.add(new Hit(tx, y, small, smallHeight, () -> remove(list, tile), tileName(tile)));
+            } else {
+                slot(graphics, tx, y, small);
+                if (group.target() != null) {
+                    var groupTarget = group.target();
+                    boolean canTarget = target == groupTarget || !bonusFull(groupTarget);
+                    if (canTarget && over(mouseX, mouseY, tx, y, small, smallHeight) && (compact && situationPage || target != groupTarget))
+                        graphics.fill(tx, y, tx + small, y + smallHeight, 0x24ffffff);
+                    if (groupTarget == target && i == group.tiles().size())
+                        focusBar(graphics, tx, y + smallHeight + 1, small);
+                    if (canTarget) {
+                        hits.add(new Hit(tx, y, small, smallHeight, () -> {
+                            if (compact && situationPage) {
+                                target = groupTarget;
+                                situationPage = false;
+                            } else {
+                                target = target == groupTarget ? Target.HAND : groupTarget;
+                            }
+                            rebuildWidgets();
+                        }, null));
+                    }
+                }
+            }
+        }
+    }
+
+    private int handWidth(int tile, int places, List<Meld> built, int pendingMeld, int owner) {
         int separation = Math.max(3, tile / 3);
         int width = places * tile + separation + tile;
         for (var meld : built) width += separation + TileGui.meldWidth(MeldLayout.of(meld, owner, variant(), true), tile);
+        if (pendingMeld > 0) width += separation + pendingMeld * tile;
         return width;
     }
 
@@ -834,18 +1540,22 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
     }
 
     private void renderPalette(GuiGraphics graphics, int mouseX, int mouseY) {
-        MahjongUi.groove(graphics, left, middleTop, paletteWidth, middleHeight);
+        MahjongUi.groove(graphics, left, areaTop, inputWidth, paletteHeight);
         var rows = paletteRows();
         var used = used();
-        int gap = 2, tileHeight = Math.round(paletteTile * ratio()), step = tileHeight + 2 + gap;
-        int top = middleTop + (middleHeight - rows.size() * step + gap) / 2;
+        int columns = hasRed() ? 10 : 9, redGap = hasRed() ? 4 : 0;
+        int contentW = columns * paletteTile + (columns - 1) * paletteGap + redGap;
+        int startX = left + (inputWidth - contentW) / 2;
+        int tileHeight = Math.round(paletteTile * ratio()), depth = Math.max(2, paletteTile / 8);
+        int step = tileHeight + depth + 2;
+        int top = areaTop + (paletteHeight - (rows.size() * step - 2)) / 2;
         for (int r = 0; r < rows.size(); r++) {
             var row = rows.get(r);
             int y = top + r * step;
             for (int c = 0; c < row.size(); c++) {
                 var entry = row.get(c);
                 if (entry == null) continue;
-                int x = left + PAD + c * (paletteTile + gap) + (c == 9 ? 4 : 0);
+                int x = startX + c * (paletteTile + paletteGap) + (c == 9 ? redGap : 0);
                 boolean possible = placement(entry, used) != null;
                 boolean hover = possible && over(mouseX, mouseY, x, y, paletteTile, tileHeight);
                 drawTile(graphics, entry.tile(), x, y, paletteTile, false, !possible, hover);
@@ -854,85 +1564,554 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         }
     }
 
-    private void renderSummary(GuiGraphics graphics, int mouseX, int mouseY) {
-        MahjongUi.groove(graphics, left, summaryTop, span, SUMMARY);
-        int x = left + 8, middle = summaryTop + (SUMMARY - 8) / 2, width = span - 16;
-        if (result == null) return;
-        if (result instanceof CalculatorResult.Invalid invalid) {
-            MahjongUi.text(graphics, font, text(switch (invalid.reason()) {
-                case "void_suit", "flower_event" -> "calculator.mchjong.invalid." + invalid.reason();
-                default -> "calculator.mchjong.invalid";
-            }), x, middle, width, MahjongUi.NEGATIVE, false, true);
-        } else if (result instanceof CalculatorResult.Incomplete) {
-            MahjongUi.text(graphics, font, text("calculator.mchjong.incomplete",
-                Math.max(1, setup.handSize() - handCount())), x, middle, width, MahjongUi.MUTED, false, true);
-        } else if (result instanceof CalculatorResult.NotReady progress) {
-            renderProgress(graphics, progress, mouseX, mouseY);
-        } else if (result instanceof CalculatorResult.NotWinning choices) {
-            if (choices.discards().isEmpty()) MahjongUi.text(graphics, font,
-                text("calculator.mchjong.not_winning"), x, middle, width, MahjongUi.NEGATIVE, false, true);
-            else renderDiscards(graphics, choices, mouseX, mouseY);
-        } else if (result instanceof CalculatorResult.Ready ready) {
-            renderWaits(graphics, ready, mouseX, mouseY);
-        } else if (result instanceof CalculatorResult.Complete complete) {
-            renderScore(graphics, complete.score());
+    private void renderSituationGrid(GuiGraphics graphics) {
+        MahjongUi.groove(graphics, gridX, gridY, gridWidth, gridHeight);
+        for (var text : gridTexts) {
+            int labelColor = text.active() ? MahjongUi.TEXT : MahjongUi.DISABLED;
+            int ty = text.y() + (text.height() - 8) / 2;
+            graphics.fill(text.x() + 4, text.y() + text.height() - 1, text.x() + text.width() - 4, text.y() + text.height(), MahjongUi.INPUT);
+            MahjongUi.text(graphics, font, text.label(), text.x() + 8, ty, text.labelWidth(), labelColor, false, true);
+            if (font.width(text.label()) > text.labelWidth() && text.labelWidth() > 0)
+                hits.add(new Hit(text.x() + 8, text.y(), text.labelWidth(), text.height(), null, text.label()));
+            if (!text.value().getString().isEmpty())
+                MahjongUi.text(graphics, font, text.value(), text.valueX(), ty, text.valueWidth(), labelColor, true, true);
+        }
+        if (maxSituationScroll > 0) {
+            if (!gridPeekItems.isEmpty()) {
+                MahjongUi.scissor(graphics, gridX + 1, gridY + 1, gridX + gridWidth - SCROLLBAR - 1, gridY + gridHeight - 1);
+                for (var peek : gridPeekItems) {
+                    int ty = peek.y() + (peek.height() - 8) / 2;
+                    int color = peek.active() ? MahjongUi.MUTED : MahjongUi.DISABLED;
+                    if (peek.checked() != null) {
+                        int cy = peek.y() + (peek.height() - 10) / 2;
+                        MahjongButton.checkbox(graphics, peek.x() + MahjongButton.CHECK_PAD, cy, peek.checked(), peek.active());
+                        MahjongUi.text(graphics, font, peek.label(), peek.x() + MahjongButton.CHECK_PAD + 14, ty,
+                            Math.max(0, peek.width() - MahjongButton.CHECK_OVERHEAD), color, false, true);
+                    } else {
+                        MahjongUi.text(graphics, font, peek.label(), peek.x() + 8, ty, Math.max(0, peek.width() - 8), color, false, true);
+                    }
+                }
+                graphics.disableScissor();
+            }
+            int trackY = gridY + GRID_PAD, trackH = Math.max(12, gridHeight - 2 * GRID_PAD);
+            int thumbH = situationThumbHeight(trackH);
+            int thumbY = trackY + situationRowFirst * (trackH - thumbH) / maxSituationScroll;
+            MahjongUi.scrollThumb(graphics, gridX + gridWidth - 4, trackY, trackH, thumbY, thumbH);
         }
     }
 
-    private void renderWaits(GuiGraphics graphics, CalculatorResult.Ready ready, int mouseX, int mouseY) {
+    private int situationThumbHeight(int trackH) {
+        return Math.min(trackH, Math.max(12, trackH * Math.max(1, gridHeight - 2 * GRID_PAD) / Math.max(1, situationTotalHeight)));
+    }
+
+    private void renderCompactSummary(GuiGraphics graphics) {
+        MahjongUi.groove(graphics, left, summaryBarY, span, SUMMARY_BAR_HEIGHT);
+        int x = left + 6, y = summaryBarY + (SUMMARY_BAR_HEIGHT - 8) / 2, w = span - 12;
+        if (result instanceof CalculatorResult.Invalid invalid) {
+            drawSummaryLine(graphics, invalidText(invalid), x, y, w, MahjongUi.NEGATIVE);
+        } else if (result instanceof CalculatorResult.Incomplete) {
+            drawSummaryLine(graphics,
+                text("calculator.mchjong.incomplete", Math.max(1, setup.handSize() - handCount())), x, y, w, MahjongUi.MUTED);
+        } else if (result instanceof CalculatorResult.NotReady progress) {
+            drawSummaryPair(graphics, state(progress.shanten()), effective(progress.effective()), x, y, w);
+        } else if (result instanceof CalculatorResult.NotWinning choices) {
+            if (choices.discards().isEmpty()) {
+                drawSummaryLine(graphics, text("calculator.mchjong.not_winning"), x, y, w, MahjongUi.NEGATIVE);
+            } else {
+                drawSummaryPair(graphics, text("calculator.mchjong.discards"),
+                    text("calculator.mchjong.discards.best", state(choices.discards().get(0).shanten())), x, y, w);
+            }
+        } else if (result instanceof CalculatorResult.Ready ready) {
+            int total = ready.waits().stream().mapToInt(CalculatorResult.Wait::remaining).sum();
+            drawSummaryLine(graphics, text("calculator.mchjong.waits", ready.waits().size(), total), x, y, w, MahjongUi.ACCENT);
+        } else if (result instanceof CalculatorResult.Complete complete) {
+            var score = complete.score();
+            var headline = headline(score.nativeScore());
+            int minW = font.width("…");
+            if (!score.qualifies()) {
+                var unqualified = text("calculator.mchjong.unqualified");
+                boolean incomplete = false;
+                int cx = x;
+                if (headline != null) {
+                    int hw = font.width(headline);
+                    if (hw <= w) {
+                        graphics.drawString(font, headline, cx, y, MahjongUi.MUTED, true);
+                        cx += hw + 10;
+                    } else {
+                        if (w >= minW) MahjongUi.text(graphics, font, headline, cx, y, w, MahjongUi.MUTED, false, true);
+                        cx = x + w;
+                        incomplete = true;
+                    }
+                }
+                int rem = x + w - cx;
+                if (rem >= minW) {
+                    MahjongUi.text(graphics, font, unqualified, cx, y, rem, MahjongUi.NEGATIVE, false, true);
+                    if (font.width(unqualified) > rem) incomplete = true;
+                } else {
+                    incomplete = true;
+                }
+                if (incomplete) {
+                    var full = headline != null ? headline.copy().append("  ").append(unqualified) : unqualified;
+                    hits.add(new Hit(left, summaryBarY, span, SUMMARY_BAR_HEIGHT, null, full));
+                }
+            } else {
+                var grade = score.nativeScore() instanceof HandScore riichi
+                    ? TableResultState.riichiGrade(riichi, owner() == 0) : Component.empty();
+                boolean hasGrade = !grade.getString().isEmpty();
+                boolean incomplete = false;
+                int cx = x;
+                if (headline != null) {
+                    int hw = font.width(headline);
+                    if (cx + hw <= x + w) {
+                        graphics.drawString(font, headline, cx, y, MahjongUi.TEXT, true);
+                        cx += hw + 8;
+                    } else {
+                        if (w >= minW) MahjongUi.text(graphics, font, headline, cx, y, w, MahjongUi.TEXT, false, true);
+                        cx = x + w;
+                        incomplete = true;
+                    }
+                }
+                if (hasGrade) {
+                    int gw = font.width(grade);
+                    if (cx + gw <= x + w) {
+                        graphics.drawString(font, grade, cx, y, MahjongUi.ACCENT, true);
+                        cx += gw + 8;
+                    } else {
+                        incomplete = true;
+                    }
+                }
+                int gainW = MahjongUi.delta(null, font, score.winnerGain(), 0, 0, 1, -1);
+                if (cx + gainW <= x + w) {
+                    MahjongUi.delta(graphics, font, score.winnerGain(), cx, y, 1, -1);
+                } else {
+                    incomplete = true;
+                }
+                if (incomplete) {
+                    var full = Component.empty();
+                    if (headline != null) full.append(headline);
+                    if (hasGrade) {
+                        if (!full.getString().isEmpty()) full.append("  ");
+                        full.append(grade);
+                    }
+                    if (!full.getString().isEmpty()) full.append("  ");
+                    full.append((score.winnerGain() > 0 ? "+" : "") + score.winnerGain());
+                    hits.add(new Hit(left, summaryBarY, span, SUMMARY_BAR_HEIGHT, null, full));
+                }
+            }
+        }
+    }
+
+    private void drawSummaryLine(GuiGraphics graphics, Component text, int x, int y, int width, int color) {
+        if (width >= font.width("…")) MahjongUi.text(graphics, font, text, x, y, width, color, false, true);
+        if (font.width(text) > width) hits.add(new Hit(left, summaryBarY, span, SUMMARY_BAR_HEIGHT, null, text));
+    }
+
+    private void drawSummaryPair(GuiGraphics graphics, Component first, Component second, int x, int y, int width) {
+        int minW = font.width("…");
+        int shift = font.width(first) + 10;
+        if (shift + minW <= width) {
+            graphics.drawString(font, first, x, y, MahjongUi.ACCENT, true);
+            int rem = width - shift;
+            MahjongUi.text(graphics, font, second, x + shift, y, rem, MahjongUi.MUTED, false, true);
+            if (font.width(second) > rem) {
+                hits.add(new Hit(left, summaryBarY, span, SUMMARY_BAR_HEIGHT, null, first.copy().append("  ").append(second)));
+            }
+        } else {
+            if (width >= minW) MahjongUi.text(graphics, font, first, x, y, width, MahjongUi.ACCENT, false, true);
+            hits.add(new Hit(left, summaryBarY, span, SUMMARY_BAR_HEIGHT, null, first.copy().append("  ").append(second)));
+        }
+    }
+
+    private Component invalidText(CalculatorResult.Invalid invalid) {
+        return text(switch (invalid.reason()) {
+            case "void_suit", "flower_event" -> "calculator.mchjong.invalid." + invalid.reason();
+            default -> "calculator.mchjong.invalid";
+        });
+    }
+
+    // Results column.
+
+    private void renderResults(GuiGraphics graphics, int mouseX, int mouseY) {
+        MahjongUi.groove(graphics, resultsX, resultsBoxY, resultsWidth, resultsBoxHeight);
+        int innerX = resultsX + PAD, innerY = resultsBoxY + PAD;
+        int innerH = Math.max(1, resultsBoxHeight - 2 * PAD);
+        int innerW = Math.max(1, resultsWidth - 2 * PAD);
+
+        int measured = measureResults(innerW, innerH);
+        if (measured > innerH) {
+            innerW = Math.max(1, resultsWidth - 2 * PAD - SCROLLBAR);
+            measured = measureResults(innerW, innerH);
+        }
+        resultsContentHeight = measured;
+        maxResultsScroll = Math.max(0, resultsContentHeight - innerH);
+        resultsScroll = Mth.clamp(resultsScroll, 0, maxResultsScroll);
+
+        int clipTop = resultsBoxY + 1, clipBottom = resultsBoxY + resultsBoxHeight - 1;
+        int clipRight = resultsX + resultsWidth - (maxResultsScroll > 0 ? SCROLLBAR : 1);
+        MahjongUi.scissor(graphics, resultsX + 1, clipTop, clipRight, clipBottom);
+        drawResultsContent(graphics, innerX, innerY - resultsScroll, innerW, innerH, clipTop, clipBottom, mouseX, mouseY);
+        graphics.disableScissor();
+
+        if (maxResultsScroll > 0) {
+            int trackY = resultsBoxY + 3, trackH = Math.max(12, resultsBoxHeight - 6);
+            int thumbH = Math.max(12, trackH * innerH / resultsContentHeight);
+            int thumbY = trackY + resultsScroll * (trackH - thumbH) / maxResultsScroll;
+            MahjongUi.scrollThumb(graphics, resultsX + resultsWidth - 4, trackY, trackH, thumbY, thumbH);
+        }
+    }
+
+    private int measureResults(int width, int viewportH) {
+        return drawResultsContent(null, 0, 0, width, viewportH, 0, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE);
+    }
+
+    /** Draws (when {@code graphics != null}) and returns the height of the results column content. */
+    private int drawResultsContent(GuiGraphics graphics, int x, int startY, int width, int viewportH,
+                                   int clipTop, int clipBottom, int mouseX, int mouseY) {
+        if (result == null) return 0;
+        if (result instanceof CalculatorResult.Invalid invalid)
+            return drawWrapped(graphics, invalidText(invalid), x, startY, width, MahjongUi.NEGATIVE) - startY;
+        if (result instanceof CalculatorResult.Incomplete)
+            return drawWrapped(graphics, text("calculator.mchjong.incomplete", Math.max(1, setup.handSize() - handCount())),
+                x, startY, width, MahjongUi.MUTED) - startY;
+        if (result instanceof CalculatorResult.NotReady progress)
+            return drawNotReady(graphics, progress, x, startY, width, clipTop, clipBottom, mouseX, mouseY) - startY;
+        if (result instanceof CalculatorResult.NotWinning choices) {
+            return choices.discards().isEmpty()
+                ? drawWrapped(graphics, text("calculator.mchjong.not_winning"), x, startY, width, MahjongUi.NEGATIVE) - startY
+                : drawDiscards(graphics, choices, x, startY, width, clipTop, clipBottom, mouseX, mouseY) - startY;
+        }
+        if (result instanceof CalculatorResult.Ready ready)
+            return drawWaits(graphics, ready, x, startY, width, clipTop, clipBottom, mouseX, mouseY) - startY;
+        if (result instanceof CalculatorResult.Complete complete)
+            return drawScore(graphics, complete.score(), x, startY, width, viewportH, clipTop, clipBottom) - startY;
+        return 0;
+    }
+
+    private int drawWrapped(GuiGraphics graphics, Component text, int x, int y, int width, int color) {
+        List<FormattedCharSequence> lines = splitPreservingNumbers(text, Math.max(20, width));
+        for (var line : lines) {
+            if (graphics != null) graphics.drawString(font, line, x, y, color, true);
+            y += 10;
+        }
+        return y;
+    }
+
+    private List<FormattedCharSequence> splitPreservingNumbers(Component text, int maxWidth) {
+        var glyphs = new ArrayList<Glyph>();
+        text.visit((style, part) -> {
+            StringDecomposer.iterateFormatted(part, style, (index, resolved, codePoint) -> {
+                glyphs.add(new Glyph(codePoint, resolved));
+                return true;
+            });
+            return Optional.empty();
+        }, Style.EMPTY);
+        if (glyphs.isEmpty()) return List.of();
+
+        var lines = new ArrayList<FormattedCharSequence>();
+        int pos = 0, n = glyphs.size();
+        while (pos < n) {
+            var rawLines = font.split(subText(glyphs, pos), maxWidth);
+            if (rawLines.size() <= 1) {
+                if (!rawLines.isEmpty()) lines.add(rawLines.get(0));
+                break;
+            }
+            int firstLen = codePointCount(rawLines.get(0));
+            int end = pos + firstLen;
+            if (end > pos && end < n
+                    && isNumberPart(glyphs.get(end - 1).codePoint())
+                    && isNumberPart(glyphs.get(end).codePoint())) {
+                int runStart = end - 1;
+                while (runStart > pos && isNumberPart(glyphs.get(runStart - 1).codePoint())) runStart--;
+                int runEnd = end + 1;
+                while (runEnd < n && isNumberPart(glyphs.get(runEnd).codePoint())) runEnd++;
+                if (hasDigit(glyphs, runStart, runEnd)) {
+                    if (runStart > pos) {
+                        lines.add(sliceGlyphs(glyphs, pos, runStart));
+                        pos = runStart;
+                    } else {
+                        lines.add(sliceGlyphs(glyphs, pos, runEnd));
+                        pos = runEnd;
+                        while (pos < n && glyphs.get(pos).codePoint() == ' ') pos++;
+                    }
+                    continue;
+                }
+            }
+            lines.add(rawLines.get(0));
+            int nextPos = advanceAfterSplit(glyphs, end, rawLines.get(1));
+            pos = nextPos > pos ? nextPos : pos + 1;
+        }
+        return lines;
+    }
+
+    private static FormattedText subText(List<Glyph> glyphs, int start) {
+        return new FormattedText() {
+            @Override public <T> Optional<T> visit(ContentConsumer<T> consumer) {
+                var sb = new StringBuilder();
+                for (int i = start; i < glyphs.size(); i++) sb.appendCodePoint(glyphs.get(i).codePoint());
+                return consumer.accept(sb.toString());
+            }
+
+            @Override public <T> Optional<T> visit(StyledContentConsumer<T> consumer, Style base) {
+                int i = start;
+                while (i < glyphs.size()) {
+                    var style = glyphs.get(i).style();
+                    var sb = new StringBuilder();
+                    while (i < glyphs.size() && Objects.equals(glyphs.get(i).style(), style)) {
+                        sb.appendCodePoint(glyphs.get(i).codePoint());
+                        i++;
+                    }
+                    var out = consumer.accept(style, sb.toString());
+                    if (out.isPresent()) return out;
+                }
+                return Optional.empty();
+            }
+        };
+    }
+
+    private static FormattedCharSequence sliceGlyphs(List<Glyph> glyphs, int start, int end) {
+        return sink -> {
+            for (int i = start; i < end; i++) {
+                var glyph = glyphs.get(i);
+                if (!sink.accept(i - start, glyph.style(), glyph.codePoint())) return false;
+            }
+            return true;
+        };
+    }
+
+    private static int codePointCount(FormattedCharSequence line) {
+        int[] count = {0};
+        line.accept((index, style, codePoint) -> {
+            count[0]++;
+            return true;
+        });
+        return count[0];
+    }
+
+    private static int advanceAfterSplit(List<Glyph> glyphs, int end, FormattedCharSequence nextLine) {
+        int n = glyphs.size();
+        if (end < n && glyphs.get(end).codePoint() == '\n') return end + 1;
+        var leading = new boolean[] {true};
+        int[] nextLeadingSpaces = {0};
+        nextLine.accept((index, style, codePoint) -> {
+            if (leading[0] && codePoint == ' ') {
+                nextLeadingSpaces[0]++;
+                return true;
+            }
+            leading[0] = false;
+            return false;
+        });
+        int totalSpaces = 0;
+        while (end + totalSpaces < n && glyphs.get(end + totalSpaces).codePoint() == ' ') totalSpaces++;
+        return end + Math.max(0, totalSpaces - nextLeadingSpaces[0]);
+    }
+
+    private static boolean isNumberPart(int cp) {
+        return Character.isDigit(cp) || cp == '+' || cp == '-' || cp == ',' || cp == '.';
+    }
+
+    private static boolean hasDigit(List<Glyph> glyphs, int start, int end) {
+        for (int i = start; i < end; i++) if (Character.isDigit(glyphs.get(i).codePoint())) return true;
+        return false;
+    }
+
+    private int drawWaits(GuiGraphics graphics, CalculatorResult.Ready ready, int x, int y, int width,
+                          int clipTop, int clipBottom, int mouseX, int mouseY) {
         var waits = ready.waits();
         int total = waits.stream().mapToInt(CalculatorResult.Wait::remaining).sum();
-        MahjongUi.text(graphics, font, text("calculator.mchjong.waits", waits.size(), total), left + 8, summaryTop + 5, span - 16,
-            MahjongUi.ACCENT, false, true);
+        y = drawWrapped(graphics, text("calculator.mchjong.waits", waits.size(), total), x, y, width, MahjongUi.ACCENT) + 2;
+
         var used = used();
         var definition = ClientVariantDefinitions.get(variant());
-        renderCells(graphics, waits.stream().map(wait -> {
+        int tileW = width >= 180 ? 16 : 14;
+        int tileH = Math.round(tileW * ratio()), depth = Math.max(2, tileW / 8);
+        int rowH = Math.max(tileH + depth + 4, 24);
+        int countW = font.width("4") + 5;
+
+        for (var wait : waits) {
             var copies = free(wait.kind(), used);
             int shown = copies.isEmpty() ? wait.kind() * 4 : copies.get(0);
-            var tooltip = tileName(shown).copy()
-                .append("\n").append(gain(definition.discardWin(), wait.discardWin()))
-                .append("\n").append(gain(definition.selfDraw(), wait.selfDraw()));
-            return new Cell(shown, wait.remaining(), wait.remaining() == 0, copies.isEmpty() ? null : () -> {
-                winning = copies.get(0);
-                changed();
-            }, tooltip);
-        }).toList(), mouseX, mouseY);
+            var discardLine = gain(definition.discardWin(), wait.discardWin());
+            var selfDrawLine = gain(definition.selfDraw(), wait.selfDraw());
+            boolean clickable = !copies.isEmpty();
+            boolean insideClip = mouseY >= clipTop && mouseY < clipBottom;
+            boolean hover = clickable && insideClip && over(mouseX, mouseY, x, y, width, rowH);
+            if (graphics != null) {
+                if (hover) graphics.fill(x, y, x + width, y + rowH - 1, MahjongUi.HOVER);
+                graphics.fill(x + 2, y + rowH - 1, x + width - 2, y + rowH, MahjongUi.INPUT);
+                int ty = y + (rowH - tileH - depth) / 2;
+                drawTile(graphics, shown, x + 2, ty, tileW, false, wait.remaining() == 0, hover);
+                int countX = x + 2 + tileW + 3;
+                graphics.drawString(font, Integer.toString(wait.remaining()), countX, y + (rowH - 8) / 2,
+                    wait.remaining() == 0 ? MahjongUi.NEGATIVE : MahjongUi.TEXT, true);
+                int textX = countX + countW;
+                int textW = Math.max(0, x + width - textX - 2);
+                int topLineY = y + (rowH - 18) / 2;
+                MahjongUi.text(graphics, font, discardLine, textX, topLineY, textW,
+                    wait.discardWin() != null ? MahjongUi.TEXT : MahjongUi.MUTED, false, true);
+                MahjongUi.text(graphics, font, selfDrawLine, textX, topLineY + 10, textW,
+                    wait.selfDraw() != null ? MahjongUi.TEXT : MahjongUi.MUTED, false, true);
+                boolean truncated = font.width(discardLine) > textW || font.width(selfDrawLine) > textW;
+                var tip = truncated
+                    ? tileName(shown).copy().append("\n").append(discardLine).append("\n").append(selfDrawLine)
+                    : tileName(shown);
+                addClippedHit(x, y, width, rowH, clipTop, clipBottom, clickable ? () -> {
+                    winning = copies.get(0);
+                    changed();
+                } : null, tip);
+            }
+            y += rowH;
+        }
+        return y;
     }
 
-    /** A hand that is not ready: its distance from a ready hand and the tiles whose draw brings it closer. */
-    private void renderProgress(GuiGraphics graphics, CalculatorResult.NotReady progress, int mouseX, int mouseY) {
-        var effective = progress.effective();
-        renderHeading(graphics, state(progress.shanten()), effective(effective));
+    private int drawNotReady(GuiGraphics graphics, CalculatorResult.NotReady progress, int x, int y, int width,
+                             int clipTop, int clipBottom, int mouseX, int mouseY) {
+        y = drawWrapped(graphics, state(progress.shanten()), x, y, width, MahjongUi.ACCENT);
+        y = drawWrapped(graphics, effective(progress.effective()), x, y, width, MahjongUi.MUTED) + 4;
+
         var used = used();
-        renderCells(graphics, effective.stream().map(tile -> {
+        int tileW = 14, tileH = Math.round(tileW * ratio()), depth = Math.max(2, tileW / 8);
+        int countW = font.width("4") + 3;
+        int cellW = tileW + 2 + countW + 4;
+        int cellH = tileH + depth + 4;
+        int perRow = Math.max(1, (width + 4) / cellW);
+        int col = 0;
+        boolean insideClip = mouseY >= clipTop && mouseY < clipBottom;
+
+        for (var tile : progress.effective()) {
+            if (col >= perRow) { col = 0; y += cellH; }
+            int cx = x + col * cellW;
             var copies = free(tile.kind(), used);
             int shown = copies.isEmpty() ? tile.kind() * 4 : copies.get(0);
-            return new Cell(shown, tile.remaining(), tile.remaining() == 0, copies.isEmpty() ? null : () -> {
-                winning = copies.get(0);
-                changed();
-            }, tileName(shown));
-        }).toList(), mouseX, mouseY);
+            boolean clickable = !copies.isEmpty();
+            boolean hover = clickable && insideClip && over(mouseX, mouseY, cx, y, cellW - 4, tileH + depth);
+            if (graphics != null) {
+                drawTile(graphics, shown, cx, y, tileW, false, tile.remaining() == 0, hover);
+                graphics.drawString(font, Integer.toString(tile.remaining()), cx + tileW + 2, y + tileH - 8,
+                    tile.remaining() == 0 ? MahjongUi.NEGATIVE : MahjongUi.TEXT, true);
+                addClippedHit(cx, y, cellW - 4, tileH + depth, clipTop, clipBottom, clickable ? () -> {
+                    winning = copies.get(0);
+                    changed();
+                } : null, tileName(shown));
+            }
+            col++;
+        }
+        return progress.effective().isEmpty() ? y : y + cellH;
     }
 
-    /**
-     * A hand holding one tile too many: every discard, best first, with the tiles that would then complete or improve the
-     * hand. Discards that leave the hand further from ready than the best are dimmed.
-     */
-    private void renderDiscards(GuiGraphics graphics, CalculatorResult.NotWinning choices, int mouseX, int mouseY) {
+    private int drawDiscards(GuiGraphics graphics, CalculatorResult.NotWinning choices, int x, int y, int width,
+                             int clipTop, int clipBottom, int mouseX, int mouseY) {
         var discards = choices.discards();
         int best = discards.get(0).shanten();
-        renderHeading(graphics, text("calculator.mchjong.discards"), text("calculator.mchjong.discards.best", state(best)));
-        // The result may still describe the previous edit, so the tiles come from the input it was evaluated for.
+        y = drawWrapped(graphics, text("calculator.mchjong.discards"), x, y, width, MahjongUi.ACCENT);
+        y = drawWrapped(graphics, text("calculator.mchjong.discards.best", state(best)), x, y, width, MahjongUi.MUTED) + 2;
         var held = new ArrayList<>(evaluated.concealed());
         if (evaluated.winningTile() != null) held.add(evaluated.winningTile());
-        renderCells(graphics, discards.stream().map(choice -> {
+        int tileW = width >= 180 ? 16 : 14;
+        int tileH = Math.round(tileW * ratio()), depth = Math.max(2, tileW / 8);
+        int rowH = Math.max(tileH + depth + 4, 24);
+        boolean insideClip = mouseY >= clipTop && mouseY < clipBottom;
+
+        for (var choice : discards) {
             int tile = held.stream().filter(t -> Tile.kind(t) == choice.kind()).min(Comparator.comparing(Tile::red)).orElseThrow();
             int count = choice.effective().stream().mapToInt(CalculatorResult.Effective::remaining).sum();
-            var tooltip = text("calculator.mchjong.discard", tileName(tile)).copy().append("\n").append(choice.shanten() == 0
+            boolean dimmed = choice.shanten() > best;
+            var stateLine = state(choice.shanten());
+            var summaryLine = choice.shanten() == 0
                 ? text("calculator.mchjong.waits", choice.effective().size(), count)
-                : state(choice.shanten()).copy().append("\n").append(effective(choice.effective())));
-            return new Cell(tile, count, choice.shanten() > best, () -> discard(tile), tooltip);
-        }).toList(), mouseX, mouseY);
+                : effective(choice.effective());
+            boolean hover = insideClip && over(mouseX, mouseY, x, y, width, rowH);
+            if (graphics != null) {
+                if (hover) graphics.fill(x, y, x + width, y + rowH - 1, MahjongUi.HOVER);
+                graphics.fill(x + 2, y + rowH - 1, x + width - 2, y + rowH, MahjongUi.INPUT);
+                drawTile(graphics, tile, x + 2, y + (rowH - tileH - depth) / 2, tileW, false, dimmed, hover);
+                int textX = x + 2 + tileW + 5;
+                int textW = Math.max(0, x + width - textX - 2);
+                int topLineY = y + (rowH - 18) / 2;
+                MahjongUi.text(graphics, font, stateLine, textX, topLineY, textW, dimmed ? MahjongUi.MUTED : MahjongUi.ACCENT, false, true);
+                MahjongUi.text(graphics, font, summaryLine, textX, topLineY + 10, textW, dimmed ? MahjongUi.DISABLED : MahjongUi.TEXT, false, true);
+                boolean truncated = font.width(stateLine) > textW || font.width(summaryLine) > textW;
+                var tip = text("calculator.mchjong.discard", tileName(tile)).copy();
+                if (truncated) tip.append("\n").append(stateLine).append("\n").append(summaryLine);
+                addClippedHit(x, y, width, rowH, clipTop, clipBottom, () -> discard(tile), tip);
+            }
+            y += rowH;
+        }
+        return y;
+    }
+
+    private int drawScore(GuiGraphics graphics, CalculatorScore score, int x, int y, int width, int viewportH,
+                          int clipTop, int clipBottom) {
+        var headline = headline(score.nativeScore());
+        if (!score.qualifies()) {
+            if (headline != null) {
+                if (font.width(headline) > width) {
+                    y = drawWrapped(graphics, headline, x, y, width, MahjongUi.MUTED) + 2;
+                } else {
+                    int scale = font.width(headline) * 2 <= width ? 2 : 1;
+                    if (graphics != null) MahjongUi.big(graphics, font, headline, x, y, MahjongUi.MUTED, scale, -1);
+                    y += scale * 8 + 4;
+                }
+            }
+            return drawWrapped(graphics, text("calculator.mchjong.unqualified"), x, y, width, MahjongUi.NEGATIVE);
+        }
+
+        var grade = score.nativeScore() instanceof HandScore riichi
+            ? TableResultState.riichiGrade(riichi, owner() == 0) : Component.empty();
+        boolean hasGrade = !grade.getString().isEmpty();
+
+        if (headline != null) {
+            if (font.width(headline) > width) {
+                y = drawWrapped(graphics, headline, x, y, width, MahjongUi.TEXT) + 2;
+            } else {
+                int headScale = font.width(headline) * 2 <= width ? 2 : 1;
+                int headW = MahjongUi.big(graphics, font, headline, x, y, MahjongUi.TEXT, headScale, -1);
+                if (hasGrade && headW + 8 + font.width(grade) <= width) {
+                    if (graphics != null) graphics.drawString(font, grade, x + headW + 8, y + (headScale == 2 ? 6 : 0), MahjongUi.ACCENT, true);
+                    hasGrade = false;
+                }
+                y += headScale * 8 + 4;
+            }
+        }
+        if (hasGrade) {
+            y = drawWrapped(graphics, grade, x, y, width, MahjongUi.ACCENT) + 2;
+        }
+
+        String gainText = (score.winnerGain() > 0 ? "+" : "") + score.winnerGain();
+        int gainScale = font.width(gainText) * 2 <= width && viewportH >= 96 ? 2 : 1;
+        if (graphics != null) MahjongUi.delta(graphics, font, score.winnerGain(), x, y, gainScale, -1);
+        y += gainScale * 8 + 4;
+
+        if (nextHan != null) {
+            var limit = nextHan.limit() == null ? Component.translatable("ui.mchjong.han_fu", nextHan.han(), nextHan.fu())
+                : Component.translatable(ScoreAnnouncements.SUBTITLES.get(nextHan.limit()));
+            var next = Component.translatable("calculator.mchjong.next_han", limit, nextHan.gain());
+            y = drawWrapped(graphics, next, x, y, width, MahjongUi.MUTED) + 2;
+        }
+
+        if (graphics != null) graphics.fill(x, y, x + width, y + 1, MahjongUi.INPUT);
+        y += 5;
+
+        int owner = owner();
+        int seatStep = viewportH >= 110 ? 12 : 10;
+        for (int seat = 0; seat < score.deltas().size(); seat++) {
+            var name = Component.translatable("calculator.mchjong.seat", Component.translatable("wind.mchjong." + WINDS.get(seat)));
+            int deltaW = MahjongUi.delta(null, font, score.deltas().get(seat), 0, 0, 1, 1);
+            int nameW = Math.max(0, width - deltaW - 4);
+            if (graphics != null) {
+                MahjongUi.text(graphics, font, name, x, y, nameW, seat == owner ? MahjongUi.ACCENT : MahjongUi.MUTED, false, true);
+                if (font.width(name) > nameW && nameW > 0) addClippedHit(x, y, nameW, 10, clipTop, clipBottom, null, name);
+                MahjongUi.delta(graphics, font, score.deltas().get(seat), x + width, y, 1, 1);
+            }
+            y += seat == score.deltas().size() - 1 ? 9 : seatStep;
+        }
+        return y;
+    }
+
+    private void addClippedHit(int x, int y, int width, int height, int clipTop, int clipBottom, Runnable action, Component tooltip) {
+        int top = Math.max(y, clipTop);
+        int bottom = Math.min(y + height, clipBottom);
+        if (bottom > top) hits.add(new Hit(x, top, width, bottom - top, action, tooltip));
     }
 
     /** A ready hand or the distance from one, in the variant's words. */
@@ -958,74 +2137,9 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         changed();
     }
 
-    /** The summary's first line: {@code state} in the accent color, then {@code detail}. */
-    private void renderHeading(GuiGraphics graphics, Component state, Component detail) {
-        int x = left + 8, y = summaryTop + 5, shift = font.width(state) + 12;
-        graphics.drawString(font, state, x, y, MahjongUi.ACCENT, true);
-        MahjongUi.text(graphics, font, detail, x + shift, y, span - 16 - shift, MahjongUi.MUTED, false, true);
-    }
-
-    /** The summary's tile row; tiles shrink and close up until the row fits. */
-    private void renderCells(GuiGraphics graphics, List<Cell> cells, int mouseX, int mouseY) {
-        int countWidth = cells.stream().mapToInt(cell -> font.width(Integer.toString(cell.count()))).max().orElse(0) + 2;
-        int tile = 14, gap = 8;
-        while (cells.size() * (tile + 2 + countWidth + gap) > span - 16 && (tile > 8 || gap > 3)) {
-            if (tile > 10 || gap <= 3) tile--;
-            else gap--;
-        }
-        int cell = tile + 2 + countWidth, tileHeight = Math.round(tile * ratio());
-        int x = left + 8, y = summaryTop + 17 + (SUMMARY - 17 - tileHeight) / 2 - 1;
-        for (var entry : cells) {
-            boolean hover = entry.action() != null && over(mouseX, mouseY, x, y, cell, tileHeight);
-            drawTile(graphics, entry.tile(), x, y, tile, false, entry.dimmed(), hover);
-            graphics.drawString(font, Integer.toString(entry.count()), x + tile + 2, y + tileHeight - 8,
-                entry.count() == 0 ? MahjongUi.NEGATIVE : entry.dimmed() ? MahjongUi.MUTED : MahjongUi.TEXT, true);
-            hits.add(new Hit(x, y, cell, tileHeight, entry.action(), entry.tooltip()));
-            x += cell + gap;
-        }
-    }
-
     private Component gain(Component method, CalculatorScore score) {
         return score == null ? text("calculator.mchjong.wait.no_win", method)
             : text("calculator.mchjong.wait.gain", method, score.winnerGain());
-    }
-
-    private void renderScore(GuiGraphics graphics, CalculatorScore score) {
-        int x = left + 8, top = summaryTop + 6;
-        var headline = headline(score.nativeScore());
-        if (!score.qualifies()) {
-            int shift = 0;
-            if (headline != null) shift = MahjongUi.big(graphics, font, headline, x, top, MahjongUi.MUTED, 2, -1) + 12;
-            MahjongUi.text(graphics, font, text("calculator.mchjong.unqualified"), x + shift, top + 4, span - 16 - shift,
-                MahjongUi.NEGATIVE, false, true);
-            return;
-        }
-        int headlineWidth = MahjongUi.big(graphics, font, headline, x, top, MahjongUi.TEXT, 2, -1);
-        var grade = score.nativeScore() instanceof HandScore riichi
-            ? TableResultState.riichiGrade(riichi, owner() == 0) : Component.empty();
-        int gx = x + headlineWidth + 10;
-        if (!grade.getString().isEmpty()) {
-            graphics.drawString(font, grade, gx, top + 4, MahjongUi.ACCENT, true);
-            gx += font.width(grade) + 10;
-        }
-        gx += MahjongUi.delta(graphics, font, score.winnerGain(), gx, top, 2, -1) + 14;
-        if (nextHan != null) {
-            var limit = nextHan.limit() == null ? Component.translatable("ui.mchjong.han_fu", nextHan.han(), nextHan.fu())
-                : Component.translatable(ScoreAnnouncements.SUBTITLES.get(nextHan.limit()));
-            var next = Component.translatable("calculator.mchjong.next_han", limit, nextHan.gain());
-            int details = font.width(Component.translatable("calculator.mchjong.details")) + 20;
-            int room = left + span - PAD - details - 8 - gx;
-            MahjongUi.text(graphics, font, next, gx, top + 4, room, MahjongUi.MUTED, false, true);
-            if (font.width(next) > room) hits.add(new Hit(gx, top + 3, Math.max(0, room), 10, null, next));
-        }
-        // Every seat's change, the winner's first after East as the table counts them.
-        int sx = x, sy = summaryTop + SUMMARY - 14;
-        for (int seat = 0; seat < score.deltas().size(); seat++) {
-            var name = Component.translatable("calculator.mchjong.seat", Component.translatable("wind.mchjong." + WINDS.get(seat)));
-            graphics.drawString(font, name, sx, sy, seat == owner() ? MahjongUi.ACCENT : MahjongUi.MUTED, true);
-            sx += font.width(name) + 4;
-            sx += MahjongUi.delta(graphics, font, score.deltas().get(seat), sx, sy, 1, -1) + 14;
-        }
     }
 
     /** The hand's value in the variant's own unit, or null when the scorer kept no score. */
@@ -1043,11 +2157,12 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
     // The scoring details reuse the settlement's receipt.
 
     private TableResultState details(CalculatorInput input, CalculatorScore score) {
-        var facts = setup.constrain(input.situation(), input.melds()).values();
+        var inputSetup = HandCalculators.get(input.variant()).orElseThrow().setup(input.rules());
+        var facts = inputSetup.constrain(input.situation(), input.melds()).values();
         int winner = Math.max(0, WINDS.indexOf(facts.get("seat_wind")));
         int supplier = WINDS.indexOf(facts.get("discarder"));
         String method = facts.get("method");
-        int seats = seats();
+        int seats = input.rules() instanceof RiichiRules riichi ? riichi.players() : 4;
         var names = new ArrayList<Component>();
         for (int seat = 0; seat < seats; seat++)
             names.add(Component.translatable("calculator.mchjong.seat", Component.translatable("wind.mchjong." + WINDS.get(seat))));
@@ -1058,17 +2173,17 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         for (int seat = 0; seat < seats; seat++) {
             boolean own = seat == winner;
             seatList.add(new TableResultState.Seat(0, own ? hand : List.of(), own ? input.melds() : List.of(), own, names.get(seat),
-                false, false, false, Component.empty(), variant()));
+                false, false, false, Component.empty(), input.variant()));
         }
-        Component source = method.equals("self_draw") ? source(true, null)
-            : source(false, supplier >= 0 ? names.get(supplier) : Component.empty());
+        Component source = method.equals("self_draw") ? source(input.variant(), true, null)
+            : source(input.variant(), false, supplier >= 0 ? names.get(supplier) : Component.empty());
         List<TableResultState.Row> rows;
         Component grade = Component.empty();
         List<Integer> indicators = List.of(), uraIndicators = List.of();
         List<Component> notes = List.of();
         Object nativeScore = score.nativeScore();
         if (nativeScore instanceof HandScore riichi) {
-            var riichiRules = (RiichiRules) rules;
+            var riichiRules = (RiichiRules) input.rules();
             indicators = input.doraIndicators();
             if (!"none".equals(facts.get("riichi"))) uraIndicators = input.uraIndicators();
             // The bonus tiles are counted as the settlement counts them, so both receipts split the same dora rows.
@@ -1092,14 +2207,14 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         } else if (nativeScore instanceof McrHandScore mcr) {
             rows = McrTableAdapter.rows(mcr);
         } else if (nativeScore instanceof SichuanSettlement.Score sichuan) {
-            rows = SichuanTableAdapter.rows((SichuanRules) rules, sichuan);
+            rows = SichuanTableAdapter.rows((SichuanRules) input.rules(), sichuan);
         } else if (nativeScore instanceof TaiwanHandAnalyzer.Score taiwan) {
-            rows = TaiwanTableAdapter.rows(taiwan.getAwards(), ((TaiwanRules) rules).getYakuSelection());
+            rows = TaiwanTableAdapter.rows(taiwan.getAwards(), ((TaiwanRules) input.rules()).getYakuSelection());
         } else if (nativeScore instanceof TaiwanHandAnalyzer.FlowerScore flower) {
             var awards = new ArrayList<TaiwanHandAnalyzer.Award>();
             if (flower.getHandScore() != null) awards.addAll(flower.getHandScore().getAwards());
             awards.add(flower.getAward());
-            rows = TaiwanTableAdapter.rows(awards, ((TaiwanRules) rules).getYakuSelection());
+            rows = TaiwanTableAdapter.rows(awards, ((TaiwanRules) input.rules()).getYakuSelection());
         } else if (nativeScore instanceof HongKongHandScore hongKong) {
             rows = HongKongTableAdapter.rows(hongKong);
         } else if (nativeScore instanceof ZungJungHandScore zungJung) {
@@ -1115,11 +2230,12 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
     }
 
     /** The receipt of {@code details} with the fu items as its rows, then the rounding up to the scored fu. */
-    private TableResultState fuDetails(TableResultState details, FuBreakdown breakdown) {
+    private TableResultState fuDetails(CalculatorInput input, TableResultState details, FuBreakdown breakdown) {
         var rows = new ArrayList<TableResultState.Row>();
         for (var item : breakdown.items()) {
             String key = "calculator.mchjong.fu." + item.kind().name().toLowerCase(java.util.Locale.ROOT);
-            var label = item.tile() == Tile.ABSENT ? Component.translatable(key) : Component.translatable(key, tileName(item.tile() * 4));
+            var label = item.tile() == Tile.ABSENT ? Component.translatable(key)
+                : Component.translatable(key, tileName(item.tile() * 4, input.variant()));
             rows.add(new TableResultState.Row(label, Component.translatable("calculator.mchjong.fu", item.fu()), null));
         }
         if (breakdown.fu() > breakdown.raw()) rows.add(new TableResultState.Row(Component.translatable("calculator.mchjong.fu.rounding"),
@@ -1134,8 +2250,8 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
     }
 
     /** How the hand was won, in the words the variant's settlement uses. */
-    private Component source(boolean selfDraw, Component supplier) {
-        String key = variantKey();
+    private static Component source(MahjongVariant variant, boolean selfDraw, Component supplier) {
+        String key = variant.key();
         if (selfDraw) return Component.translatable(switch (key) {
             case "riichi" -> "result.mchjong.tsumo";
             case "mcr" -> "mcr.mchjong.action.self_drawn";
@@ -1154,16 +2270,99 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
 
     // Input.
 
+    private void scrollResultsAt(double y) {
+        int trackY = resultsBoxY + 3, trackH = Math.max(12, resultsBoxHeight - 6);
+        int innerH = Math.max(1, resultsBoxHeight - 2 * PAD);
+        int thumbH = Math.max(12, trackH * innerH / Math.max(1, resultsContentHeight));
+        if (trackH <= thumbH) return;
+        resultsScroll = Mth.clamp((int) Math.round((y - trackY - thumbH / 2.0) * maxResultsScroll / (trackH - thumbH)),
+            0, maxResultsScroll);
+    }
+
+    private void scrollSituationAt(double y) {
+        int trackY = gridY + GRID_PAD, trackH = Math.max(12, gridHeight - 2 * GRID_PAD);
+        int thumbH = situationThumbHeight(trackH);
+        if (trackH <= thumbH) return;
+        int next = Mth.clamp((int) Math.round((y - trackY - thumbH / 2.0) * maxSituationScroll / (trackH - thumbH)),
+            0, maxSituationScroll);
+        scrollSituation(next);
+    }
+
     @Override public boolean mouseClicked(double x, double y, int button) {
-        if (super.mouseClicked(x, y, button)) return true;
+        if (super.mouseClicked(x, y, button)) {
+            focus.afterClick(this, CalculatorScreen::stepperFallback);
+            return true;
+        }
         if (button != 0) return false;
+        if (showTiles && maxResultsScroll > 0 && x >= resultsX + resultsWidth - SCROLLBAR && x < resultsX + resultsWidth
+            && y >= resultsBoxY && y < resultsBoxY + resultsBoxHeight) {
+            draggingResults = true;
+            scrollResultsAt(y);
+            return true;
+        }
+        if (showGrid && maxSituationScroll > 0 && x >= gridX + gridWidth - SCROLLBAR && x < gridX + gridWidth
+            && y >= gridY && y < gridY + gridHeight) {
+            draggingSituation = true;
+            scrollSituationAt(y);
+            return true;
+        }
+        if (showGrid && maxSituationScroll > 0 && !gridPeekItems.isEmpty()
+            && x >= gridX && x < gridX + gridWidth - SCROLLBAR
+            && y >= gridPeekItems.get(0).y() && y < gridY + gridHeight) {
+            scrollSituation(Math.min(maxSituationScroll, situationRowFirst + 1));
+            return true;
+        }
         for (var hit : List.copyOf(hits)) if (hit.action() != null && hit.contains(x, y)) {
             hit.action().run();
-            minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1));
+            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1));
             return true;
         }
         return false;
+    }
+
+    @Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        if (button == 0 && draggingResults && maxResultsScroll > 0) {
+            scrollResultsAt(y);
+            return true;
+        }
+        if (button == 0 && draggingSituation && maxSituationScroll > 0) {
+            scrollSituationAt(y);
+            return true;
+        }
+        return super.mouseDragged(x, y, button, dx, dy);
+    }
+
+    @Override public boolean mouseReleased(double x, double y, int button) {
+        if (button == 0 && (draggingResults || draggingSituation)) {
+            draggingResults = draggingSituation = false;
+            return true;
+        }
+        return super.mouseReleased(x, y, button);
+    }
+
+    @Override public boolean mouseScrolled(double x, double y, double vertical) {
+        if (vertical != 0) {
+            for (var row : countRows) {
+                if (row.contains(x, y)) {
+                    int delta = (vertical > 0 ? 1 : -1) * (Screen.hasShiftDown() ? 10 : 1);
+                    if (stepCount(row.field(), row.value(), delta, row.max())) return true;
+                    break;
+                }
+            }
+            if (showTiles && maxResultsScroll > 0 && x >= resultsX && x < resultsX + resultsWidth
+                && y >= resultsBoxY && y < resultsBoxY + resultsBoxHeight) {
+                int step = (int) Math.copySign(Math.max(18, Math.abs(Math.round(vertical)) * 18), vertical);
+                resultsScroll = Mth.clamp(resultsScroll - step, 0, maxResultsScroll);
+                return true;
+            }
+            if (showGrid && maxSituationScroll > 0 && x >= gridX && x < gridX + gridWidth
+                && y >= gridY && y < gridY + gridHeight) {
+                int step = (int) Math.copySign(Math.max(1, Math.abs(Math.round(vertical))), vertical);
+                scrollSituation(Mth.clamp(situationRowFirst - step, 0, maxSituationScroll));
+                return true;
+            }
+        }
+        return super.mouseScrolled(x, y, vertical);
     }
 
     @Override public boolean keyPressed(int key, int scanCode, int modifiers) {

@@ -163,7 +163,7 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
             && p.presetKey().equals(draft.preset().presetKey())).findFirst();
         if (corresponding.isPresent()) {
             selectPreset(corresponding.get());
-            init();
+            rebuildWidgets();
         } else {
             choosePreset(anchor, count);
         }
@@ -178,43 +178,47 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
         return presets.stream().anyMatch(p -> presetReason(p) == null) ? null : presetReason(presets.get(0));
     }
 
-    @Override protected List<IntConsumer> buildRows() {
+    @Override protected Section buildContent() {
         var group = Category.values()[category];
         var rows = new ArrayList<IntConsumer>();
+        var checks = new ArrayList<CheckItem>();
+        var trailing = new ArrayList<IntConsumer>();
         if (group == Category.BASIC) {
             rows.add(this::playerRow);
             rows.add(y -> {
                 var label = text("rules.mchjong.preset", presetName());
-                var button = addRenderableWidget(MahjongButton.create(label, pressed -> choosePreset((MahjongButton) pressed, draft.players()))
+                var button = addKeyedWidget("preset", MahjongButton.create(label, pressed -> choosePreset((MahjongButton) pressed, draft.players()))
                     .bounds(layout.bodyLeft(), y, layout.bodyWidth(), 20).build().dropdown());
                 bind(button, () -> null, text("rules.mchjong.preset_help"));
             });
         }
         if (group == Category.SCORING) {
-            rows.add(y -> addRenderableWidget(MahjongButton.create(ClientYakuSets.selectionLabel(draft.yakuSelection()), ignored ->
+            rows.add(y -> addKeyedWidget("yaku_selection", MahjongButton.create(ClientYakuSets.selectionLabel(draft.yakuSelection()), ignored ->
                 minecraft.setScreen(new YakuSelectionScreen(this, draft.yakuSelection(), set -> {
                     draft = draft.withYakuSelection(set);
                     rejected = false;
                 }, () -> customReason(room()) == null, !draft.sanma())))
                 .bounds(layout.bodyLeft(), y, layout.bodyWidth(), 20).build()));
         }
-        Arrays.stream(RiichiRuleOption.values())
-            .filter(group::contains)
-            .filter(o -> o.visible(draft))
-            .forEach(option -> rows.add(y -> optionRow(option, y)));
+        for (var option : RiichiRuleOption.values()) {
+            if (!group.contains(option) || !option.visible(draft)) continue;
+            if (option.toggle()) checks.add(optionCheck(option));
+            else if (option.group() == RiichiRuleOption.Group.UMA) trailing.add(y -> optionRow(option, y));
+            else rows.add(y -> optionRow(option, y));
+        }
         if (group == Category.BASIC) {
-            rows.add(y -> {
-                var reset = addRenderableWidget(MahjongButton.create(text("rules.mchjong.restore_defaults"), ignored -> {
+            trailing.add(y -> {
+                var reset = addKeyedWidget("restore_defaults", MahjongButton.create(text("rules.mchjong.restore_defaults"), ignored -> {
                     draft = draft.preset().config();
                     numbers.clear();
                     rejected = false;
-                    init();
+                    rebuildWidgets();
                 }).bounds(layout.bodyLeft(), y, layout.bodyWidth(), 20).build());
                 bind(reset, () -> editReason(room()) != null ? editReason(room())
                     : !canSupplyReds(draft.sanma(), draft.preset().defaultRedFives())
                         ? text("rules.mchjong.insufficient_reds") : null, null);
             });
-            rows.add(y -> addRenderableWidget(MahjongButton.create(text("rules.mchjong.templates"), ignored ->
+            trailing.add(y -> addKeyedWidget("templates", MahjongButton.create(text("rules.mchjong.templates"), ignored ->
                 minecraft.setScreen(new RuleTemplatesScreen<>(this, MahjongVariant.RIICHI, RiichiRules.class, () -> draft,
                     loaded -> {
                         draft = loaded;
@@ -228,7 +232,7 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
                     })))
                 .bounds(layout.bodyLeft(), y, layout.bodyWidth(), 20).build()));
         }
-        return rows;
+        return new Section(rows, checks, trailing);
     }
 
     private void playerRow(int y) {
@@ -239,33 +243,50 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
         addLabel(text("rules.mchjong.players"), text("rules.mchjong.players"), left, y + 6, caption - 4);
         for (int i = 0; i < 2; i++) {
             int count = 4 - i;
-            var button = addRenderableWidget(MahjongButton.create(text("ui.mchjong.players." + count),
+            var button = addKeyedWidget("players:" + count, MahjongButton.create(text("ui.mchjong.players." + count),
                 pressed -> chooseCount((MahjongButton) pressed, count))
                 .bounds(left + caption + i * (cell + 4), y, cell, 20).build().selected(count == draft.players()));
             bind(button, () -> countAvailability(count), null);
         }
     }
 
+    private static Component optionLabel(RiichiRuleOption option) {
+        return option.floatingPlayers() < 0 ? Component.translatable(option.translationKey(), option.placementRank())
+            : Component.translatable(option.translationKey(), option.floatingPlayers(), option.placementRank());
+    }
+
+    private static Component optionDescription(RiichiRuleOption option) {
+        return option.floatingPlayers() < 0 ? Component.translatable(option.descriptionKey(), option.placementRank())
+            : Component.translatable(option.descriptionKey(), option.floatingPlayers(), option.placementRank());
+    }
+
+    private CheckItem optionCheck(RiichiRuleOption option) {
+        var label = optionLabel(option);
+        var description = optionDescription(option);
+        return new CheckItem("option:" + option.name(), label, draft.enabled(option),
+            () -> optionReason(option), description, () -> {
+                draft = draft.with(option, (draft.get(option) + 1) % (option.max() + 1));
+                rejected = false;
+            }, (x, y) -> RuleHelp.checkSetting(this, option, label, description, x, y));
+    }
+
     private void optionRow(RiichiRuleOption option, int y) {
         int left = layout.bodyLeft();
         int span = layout.bodyWidth();
         int optionSpan = span - 24;
-        var label = option.floatingPlayers() < 0 ? Component.translatable(option.translationKey(), option.placementRank())
-            : Component.translatable(option.translationKey(), option.floatingPlayers(), option.placementRank());
-        var description = option.floatingPlayers() < 0 ? Component.translatable(option.descriptionKey(), option.placementRank())
-            : Component.translatable(option.descriptionKey(), option.floatingPlayers(), option.placementRank());
-        addRenderableWidget(RuleHelp.setting(this, option, label, description, left + span - 20, y));
+        var label = optionLabel(option);
+        var description = optionDescription(option);
         if (option == RiichiRuleOption.RED_FIVES) {
             int caption = Math.min(92, optionSpan / 4);
             int choiceWidth = (optionSpan - caption - 8) / 3;
             addLabel(label, description, left, y + 6, caption - 4);
             for (var reds : RedFives.values()) {
                 var captionText = Component.translatable(reds.translationKey());
-                var choice = addRenderableWidget(MahjongButton.create(captionText, ignored -> {
+                var choice = addKeyedWidget("option:" + option.name() + ":" + reds.name(), MahjongButton.create(captionText, ignored -> {
                     if (canSupplyReds(draft.sanma(), reds)) {
                         draft = draft.with(option, reds.ordinal());
                         rejected = false;
-                        init();
+                        rebuildWidgets();
                     }
                 }).bounds(left + caption + reds.ordinal() * (choiceWidth + 4), y, choiceWidth, 20)
                     .build().selected(draft.redFives() == reds));
@@ -281,23 +302,14 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
             for (int index = 0; index < choices.size(); index++) {
                 int value = choices.get(index);
                 var captionText = Component.translatable(option.translationKey() + "." + value);
-                bind(addRenderableWidget(MahjongButton.create(captionText, ignored -> {
+                bind(addKeyedWidget("option:" + option.name() + ":" + value, MahjongButton.create(captionText, ignored -> {
                     draft = draft.with(option, value);
                     rejected = false;
-                    init();
+                    rebuildWidgets();
                 }).bounds(left + caption + index * (choiceWidth + 4), y, choiceWidth, 20)
                     .tooltip(Tooltip.create(Component.translatable("settings.mchjong.toggle", label, captionText)))
                     .build().selected(draft.get(option) == value)), () -> optionReason(option), description);
             }
-        } else if (option.toggle()) {
-            var value = Component.translatable(draft.enabled(option) ? "rules.mchjong.yes" : "rules.mchjong.no");
-            var captionText = Component.translatable("settings.mchjong.toggle", label, value);
-            var toggle = addRenderableWidget(MahjongButton.create(captionText, ignored -> {
-                draft = draft.with(option, (draft.get(option) + 1) % (option.max() + 1));
-                rejected = false;
-                init();
-            }).bounds(left, y, optionSpan, 20).tooltip(Tooltip.create(description)).build().selected(draft.enabled(option)));
-            bind(toggle, () -> optionReason(option), description);
         } else {
             int captionWidth = Math.max(36, optionSpan / 2);
             addLabel(label, description, left, y + 6, captionWidth - 4);
@@ -315,8 +327,9 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
                 } catch (NumberFormatException ignored) { /* Incomplete edits stay in the draft field. */ }
                 rejected = false;
             });
-            bind(addRenderableWidget(field), () -> optionReason(option), rangeTip);
+            bind(addKeyedWidget("option:" + option.name(), field), () -> optionReason(option), rangeTip);
         }
+        addKeyedWidget("help:option:" + option.name(), RuleHelp.setting(this, option, label, description, left + span - 20, y));
     }
 
     @Override protected void sendRules(RiichiRules proposed) {

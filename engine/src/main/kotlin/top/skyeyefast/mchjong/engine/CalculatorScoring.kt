@@ -10,10 +10,19 @@ internal fun scoreCalculatorWin(input: CalculatorInput, tile: Int, facts: Map<St
     val hand = input.concealed()
     val melds = input.melds()
     val flowers = input.flowers().map { checkNotNull(FlowerTile.of(it)) }
-    fun ownsWinningKind(): Boolean =
-        (hand + melds.flatMap(Meld::tiles)).any { Tile.kind(it) == Tile.kind(tile) }
     fun unqualified(score: Any? = null) = CalculatorScore(score, false, List(seats) { 0L }, 0L)
     fun paid(score: Any, deltas: List<Long>) = CalculatorScore(score, true, deltas, deltas[winner])
+    val robbingKong = facts.flag("chankan") || facts["kong_win"] == "robbed" || when (facts["method"]) {
+        "robbing_kong", "rob_added_kong", "rob_concealed_kong" -> true
+        else -> false
+    }
+    if (robbingKong) {
+        // The declarer must have all four copies, including the tile being claimed.
+        val kind = Tile.kind(tile)
+        if (hand.any { Tile.kind(it) == kind } || melds.any { meld -> meld.tiles().any { Tile.kind(it) == kind } }
+            || input.norths().any { Tile.kind(it) == kind } || input.doraIndicators().any { Tile.kind(it) == kind }
+            || input.uraIndicators().any { Tile.kind(it) == kind }) return unqualified()
+    }
     return when (input.variant()) {
         MahjongVariant.RIICHI -> {
             val win = riichiWin(input, tile, facts) ?: return unqualified()
@@ -66,7 +75,6 @@ internal fun scoreCalculatorWin(input: CalculatorInput, tile: Int, facts: Map<St
             val context = HongKongWinContext(facts.option("method"), Tile.EAST + winner, Tile.EAST + round,
                 rules.flowers(), facts.flag("last_draw"), facts.number("consecutive_kongs"),
                 facts.option("opening"), facts.flag("east_concealed_kong"))
-            if (context.method().robbingKong() && ownsWinningKind()) return unqualified()
             val score = (if (Tile.isFlower(tile)) HongKongHandAnalyzer.scoreFlowerWin(flowers, context)
                 else HongKongHandAnalyzer.score(hand + tile, melds, tile, context, flowers)) ?: return unqualified()
             if (!score.meetsMinimum()) return unqualified(score)
@@ -77,7 +85,6 @@ internal fun scoreCalculatorWin(input: CalculatorInput, tile: Int, facts: Map<St
             val context = ZungJungWinContext(facts.option("method"), Tile.EAST + winner,
                 facts.flag("last_draw"), facts.flag("last_discard"), facts.flag("kong_replacement"),
                 facts.option("opening"), facts.flag("east_concealed_kong"))
-            if (context.method() == ZungJungWinContext.Method.ROBBING_KONG && ownsWinningKind()) return unqualified()
             val score = ZungJungHandAnalyzer.score(hand + tile, melds, tile, context) ?: return unqualified()
             val win = ZungJungSettlement.Win(winner, supplier, facts.wind("responsible_seat"), tile, context, score)
             paid(score, ZungJungSettlement(win).deltas().map(Int::toLong))

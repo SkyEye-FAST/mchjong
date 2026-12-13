@@ -398,7 +398,8 @@ public final class UiPreview implements ClientModInitializer {
         }
         if (List.of("riichi", "mcr", "sichuan", "taiwan").contains(variant)) {
             captures.add(new ScreenCapture("rules-help", "TableHelpScreen", () -> {
-                if (!variant.equals("mcr")) client.screen.onClose();
+                closeDropdown(client);
+                if (client.screen.getClass().getSimpleName().equals("YakuSelectionScreen")) client.screen.onClose();
                 requirePress(client, "rules.mchjong.explanation");
             }));
         }
@@ -487,7 +488,13 @@ public final class UiPreview implements ClientModInitializer {
             client.setScreen(null);
             CalculatorScreen.open(null, calculatorHand(room(client).variant(), true));
         }));
-        captures.add(new ScreenCapture("calculator-details", "Details", () -> requirePress(client, "calculator.mchjong.details")));
+        captures.add(new ScreenCapture("calculator-situation", "CalculatorScreen",
+            () -> pressCalculatorPage(client, "situation"),
+            () -> pressCalculatorPage(client, "situation")));
+        captures.add(new ScreenCapture("calculator-details", "Details", () -> {
+            pressCalculatorPage(client, "tiles");
+            requirePress(client, "calculator.mchjong.details");
+        }));
         captures.add(new ScreenCapture("calculator-standings", "CalculatorStandingsScreen", () -> {
             client.setScreen(null);
             var variant = room(client).variant();
@@ -502,7 +509,7 @@ public final class UiPreview implements ClientModInitializer {
     /** A pure-characters hand waiting on the one and four of characters, which every variant scores. */
     private static CalculatorInput calculatorHand(MahjongVariant variant, boolean won) {
         var calculator = HandCalculators.get(variant).orElseThrow();
-        var rules = calculator.presets().getFirst().rules();
+        var rules = calculator.presets().get(0).rules();
         var setup = calculator.setup(rules);
         var tiles = new ArrayList<>(List.of(0, 4, 8, 12, 17, 20, 24, 28, 32, 5, 9, 18, 19));
         if (setup.handSize() == 16) tiles.addAll(List.of(40, 44, 48));
@@ -703,6 +710,11 @@ public final class UiPreview implements ClientModInitializer {
         // The GUI scale option rejects values above what the current window allows, so set it after resizing.
         client.options.guiScale().set(size.guiScale());
         client.resizeDisplay();
+    }
+
+    private void pressCalculatorPage(Minecraft client, String page) {
+        if (!press(client, "calculator.mchjong." + variant + ".page." + page))
+            press(client, "calculator.mchjong.page." + page);
     }
 
     /** Presses the screen's button labelled with the translation key; the view toggle names the view it switches to. */

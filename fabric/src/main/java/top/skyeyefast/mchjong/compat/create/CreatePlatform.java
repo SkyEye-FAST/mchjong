@@ -12,7 +12,6 @@ import net.fabricmc.fabric.api.recipe.v1.ingredient.DefaultCustomIngredients;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import top.skyeyefast.mchjong.world.MahjongContent;
@@ -31,10 +30,9 @@ public final class CreatePlatform {
         CreateDisplaySources.bindBlock();
         DeployerRecipeSearchEvent.EVENT.register(event -> event.addRecipe(() -> Optional.ofNullable(
             CreateProcessing.deploying(event.getInventory().getItem(0), event.getInventory().getItem(1))), 100));
-        for (var tab : List.of(MahjongContent.TAB_KEY, CreativeModeTabs.FUNCTIONAL_BLOCKS))
-            ItemGroupEvents.modifyEntriesEvent(tab).register(entries -> {
-                entries.accept(new ItemStack(CreateCompat.PRINTING_PLATE));
-            });
+        ItemGroupEvents.modifyEntriesEvent(MahjongContent.TAB_KEY).register(entries -> {
+            entries.accept(new ItemStack(CreateCompat.PRINTING_PLATE));
+        });
     }
 
     public static Ingredient exact(ItemStack stack) { return DefaultCustomIngredients.nbt(stack, true); }
