@@ -72,28 +72,28 @@ public final class CreatePonder implements PonderPlugin {
         items.addStoryBoard(MahjongContent.MATCH_MONITOR_ITEM, "workshop", CreatePonder::displayLink, TAG);
     }
     @Override public void registerTags(PonderTagRegistrationHelper<ResourceLocation> helper) {
-        helper.registerTag(TAG).title("Mahjong workshop").description("Automated printing, dyeing and packing")
+        helper.registerTag(TAG).title("Mahjong Workshop").description("Automated printing, dyeing and packing")
             .item(CreateCompat.PRINTING_PLATE.get()).addToIndex().register();
         for (var item : entries()) helper.addTagToComponent(BuiltInRegistries.ITEM.getKey(item), TAG);
         for (var item : componentEntries()) helper.addTagToComponent(BuiltInRegistries.ITEM.getKey(item), TAG);
     }
 
     private static void production(SceneBuilder scene, SceneBuildingUtil util) {
-        base(scene, util, "workshop_production", "Producing mahjong supplies", false);
+        base(scene, util, "workshop_production", "Producing Mahjong Supplies", false);
         scene.world().setBlock(new BlockPos(1, 1, 3), AllBlocks.MECHANICAL_SAW.getDefaultState()
             .setValue(com.simibubi.create.content.kinetics.saw.SawBlock.FACING, Direction.UP), false);
         scene.world().showSection(util.select().position(1, 1, 3), Direction.DOWN);
         new com.simibubi.create.foundation.ponder.CreateSceneBuilder(scene).world().setKineticSpeed(util.select().position(1, 1, 3), 32);
         show(scene, new ItemStack(Items.BONE_BLOCK, 6));
-        say(scene, "A mechanical saw cuts 24 blank tiles per material. Six materials make 144 tiles. A bone block also yields 32 blank point sticks.");
+        say(scene, "A mechanical saw cuts 24 unengraved tiles per block (6 make 144), or 32 blank point sticks from a bone block");
         show(scene, new ItemStack(MahjongContent.MAHJONG_DYE, 2));
-        say(scene, "Mix black, red, green, blue and white dyes for two mahjong dyes. Mixing a red or black dye yields eight red dora or undo dyes.");
+        say(scene, "Mix five dye colors into two Mahjong Dyes, or dilute red and black into Red Dora and Undo Dyes");
         scene.world().setBlock(new BlockPos(5, 3, 3), AllBlocks.DEPLOYER.getDefaultState()
             .setValue(com.simibubi.create.content.kinetics.deployer.DeployerBlock.FACING, Direction.DOWN), false);
         scene.world().setBlock(new BlockPos(5, 1, 3), AllBlocks.DEPOT.getDefaultState(), false);
         scene.world().showSection(util.select().fromTo(5, 1, 3, 5, 3, 3), Direction.DOWN);
         show(scene, new ItemStack(CreateCompat.INCOMPLETE_BOX.get()));
-        say(scene, "To assemble a box, apply leather to a chest with a deployer, apply an iron nugget, then press it. This route saves the wooden slabs.");
+        say(scene, "Deployers add leather and an iron nugget to a chest, then a mechanical press forms a mahjong box without wooden slabs");
         var blank = MahjongSupplies.tile(new TileData(-1, TileMaterial.BONE, false), 64);
         var plate = new ItemStack(CreateCompat.PRINTING_PLATE.get());
         var inputs = List.of(blank, blank.copy(), blank.copyWithCount(16), new ItemStack(MahjongContent.BOX_ITEM),
@@ -102,7 +102,7 @@ public final class CreatePonder implements PonderPlugin {
             for (int i = 0; i < inputs.size(); i++) basin.inputInventory.setStackInSlot(i, inputs.get(i).copy());
         });
         show(scene, plate);
-        say(scene, "Under a mechanical press, supply one empty box, 144 identical blank tiles, one mahjong dye and a printing plate. The press prints Kansai faces.");
+        say(scene, "Under a mechanical press, an empty mahjong box, 144 matching blanks, Mahjong Dye and a printing plate print Kansai faces...");
         var printed = CreateProcessing.pressing(inputs).outputs().getFirst();
         scene.world().modifyBlockEntity(BASIN.above(2), com.simibubi.create.content.kinetics.press.MechanicalPressBlockEntity.class,
             press -> press.getPressingBehaviour().start(com.simibubi.create.content.kinetics.press.PressingBehaviour.Mode.BASIN));
@@ -113,13 +113,13 @@ public final class CreatePonder implements PonderPlugin {
             basin.getOutputInventory().setStackInSlot(1, plate.copy());
         });
         show(scene, printed);
-        say(scene, "The press returns the printing plate with the complete 144-tile box. Route the plate back for the next batch. Material, backs and names are retained.");
-        say(scene, "A press and basin can also pack tiles, marked sticks and dice into a box. Existing slot limits apply. Route the finished box directly to the table.");
+        say(scene, "...outputting the filled mahjong box and returning the printing plate for the next batch");
+        say(scene, "A mechanical press and basin also pack tiles, marked point sticks and dice into a mahjong box");
         scene.markAsFinished();
     }
 
     private static void dyeing(SceneBuilder scene, SceneBuildingUtil util) {
-        base(scene, util, "workshop_dyeing", "Dyeing tiles and point sticks", true);
+        base(scene, util, "workshop_dyeing", "Dyeing Tiles and Point Sticks", true);
         var box = MahjongSupplies.completeBox(TileMaterial.BONE);
         scene.world().modifyBlockEntity(BASIN, BasinBlockEntity.class, basin -> {
             basin.inputInventory.setStackInSlot(0, box.copy());
@@ -127,30 +127,30 @@ public final class CreatePonder implements PonderPlugin {
             basin.inputInventory.setStackInSlot(2, new ItemStack(Items.BLUE_DYE));
         });
         show(scene, new ItemStack(Items.BLUE_DYE));
-        say(scene, "One dye colors two targets in a mixer and basin. Each target is a whole tile stack or one box. Two boxes and one blue dye color both complete sets.");
+        say(scene, "In a basin, a mechanical mixer uses one dye to color two tile stacks or two mahjong boxes");
         var dyed = MahjongSupplies.dyeBatch(List.of(box, box.copy()), DyeColor.BLUE);
         scene.world().modifyBlockEntity(BASIN, BasinBlockEntity.class, basin -> {
             basin.inputInventory.clearContent();
             for (int i = 0; i < dyed.size(); i++) basin.getOutputInventory().setStackInSlot(i, dyed.get(i).copy());
         });
         show(scene, dyed.getFirst());
-        say(scene, "Only the tile backs change. Faces, red fives, material, names, point sticks and dice remain intact. Glass tiles become tinted glass.");
+        say(scene, "Only tile backs change; glass tiles become stained glass while faces and contents stay");
         show(scene, new ItemStack(MahjongContent.UNDO_DYE));
-        say(scene, "One undo dye removes back coloring from two targets. Both targets must actually change; an unchanged batch does not start or consume dye.");
+        say(scene, "One Undo Dye clears the back color from two dyed tile stacks or mahjong boxes");
         scene.world().setBlock(BASIN.above(2), AllBlocks.DEPLOYER.getDefaultState()
             .setValue(com.simibubi.create.content.kinetics.deployer.DeployerBlock.FACING, Direction.DOWN), false);
         scene.world().setBlock(BASIN, AllBlocks.DEPOT.getDefaultState(), false);
         show(scene, MahjongSupplies.tile(new TileData(13, TileMaterial.BONE, true), 1));
-        say(scene, "On a belt or depot, a deployer applies red dora dye to one ordinary five at a time. Undo dye restores one red five without changing its back.");
+        say(scene, "Deployers apply Red Dora Dye to 5s of Characters, Circles and Bamboo, and Undo Dye restores them");
         scene.world().setBlock(BASIN, AllBlocks.BASIN.getDefaultState(), false);
         scene.world().setBlock(BASIN.above(2), AllBlocks.MECHANICAL_MIXER.getDefaultState(), false);
         show(scene, new ItemStack(MahjongContent.POINT_STICK, 16));
-        say(scene, "A mixer marks 16 identical blank sticks with one dye: white 100, blue 1000, yellow 5000, red 10000 or black -10000.");
+        say(scene, "A mechanical mixer marks 16 blank point sticks per dye (white, blue, yellow, red or black)");
         scene.markAsFinished();
     }
 
     private static void components(SceneBuilder scene, SceneBuildingUtil util) {
-        base(scene, util, "workshop_components", "Producing table components", false);
+        base(scene, util, "workshop_components", "Producing Table Components", false);
         var create = new CreateSceneBuilder(scene);
         var compactInputs = List.of(new ItemStack(Items.PISTON), new ItemStack(Items.COPPER_INGOT),
             new ItemStack(Items.IRON_INGOT), new ItemStack(Items.REDSTONE));
@@ -159,13 +159,13 @@ public final class CreatePonder implements PonderPlugin {
         });
         scene.world().modifyBlockEntity(BASIN.above(2), MechanicalPressBlockEntity.class,
             press -> press.getPressingBehaviour().start(PressingBehaviour.Mode.BASIN));
-        scene.overlay().showControls(TARGET.add(1.25, 0.7, -1.25), Pointing.DOWN, 90)
+        scene.overlay().showControls(TARGET.add(1.25, 0.7, -1.25), Pointing.DOWN, 80)
             .withItem(new ItemStack(MahjongContent.TILE_ELEVATOR));
-        scene.overlay().showControls(TARGET.add(0, 0.7, 0), Pointing.DOWN, 90)
+        scene.overlay().showControls(TARGET.add(0, 0.7, 0), Pointing.DOWN, 80)
             .withItem(new ItemStack(MahjongContent.BOX_MAGAZINE));
-        scene.overlay().showControls(TARGET.add(-1.25, 0.7, 1.25), Pointing.DOWN, 90)
+        scene.overlay().showControls(TARGET.add(-1.25, 0.7, 1.25), Pointing.DOWN, 80)
             .withItem(new ItemStack(MahjongContent.MATCH_MONITOR_ITEM));
-        say(scene, "A mechanical press compacts materials in a basin into a tile elevator, a box magazine or a match monitor.");
+        say(scene, "A mechanical press compacts basin ingredients into a tile elevator, box magazine or match monitor");
         scene.world().modifyBlockEntity(BASIN, BasinBlockEntity.class, basin -> {
             basin.inputInventory.clearContent();
             basin.getOutputInventory().setStackInSlot(0, new ItemStack(MahjongContent.TILE_ELEVATOR));
@@ -198,8 +198,8 @@ public final class CreatePonder implements PonderPlugin {
             .withItem(new ItemStack(CreateCompat.INCOMPLETE_SHUFFLING_MECHANISM.get()));
         scene.overlay().showControls(new Vec3(5.5, 2.0, 3.5), Pointing.DOWN, 85)
             .withItem(new ItemStack(MahjongContent.SHUFFLING_MECHANISM));
-        scene.overlay().showText(110)
-            .text("A shuffling mechanism starts from a hopper. Deployers add an iron ingot, a copper ingot and redstone dust, then a mechanical press shapes it. The sequence runs twice.")
+        scene.overlay().showText(95)
+            .text("Assemble a shuffling mechanism on a hopper with deployers and a mechanical press across two passes")
             .pointAt(new Vec3(4.0, 1.5, 3.5)).attachKeyFrame();
         for (int x = 2; x <= 4; x++) {
             BlockPos deployerPos = new BlockPos(x, 3, 3);
@@ -210,7 +210,7 @@ public final class CreatePonder implements PonderPlugin {
         }
         scene.world().modifyBlockEntity(new BlockPos(5, 3, 3), MechanicalPressBlockEntity.class,
             press -> press.getPressingBehaviour().start(PressingBehaviour.Mode.BELT));
-        scene.idle(54);
+        scene.idle(39);
 
         var scorerParts = new Item[] {Items.COPPER_INGOT, Items.REDSTONE, Items.REDSTONE_TORCH, Items.GLASS_PANE};
         for (int x = 2; x <= 6; x++) {
@@ -238,8 +238,8 @@ public final class CreatePonder implements PonderPlugin {
             .withItem(new ItemStack(CreateCompat.INCOMPLETE_ELECTRONIC_SCORER.get()));
         scene.overlay().showControls(new Vec3(6.5, 2.0, 3.5), Pointing.DOWN, 85)
             .withItem(new ItemStack(MahjongContent.ELECTRONIC_SCORER));
-        scene.overlay().showText(110)
-            .text("An electronic scorer starts from an iron ingot. Deployers add a copper ingot, redstone dust, a redstone torch and a glass pane, then a mechanical press finishes it in a single pass.")
+        scene.overlay().showText(95)
+            .text("Assemble an electronic scorer on an iron ingot with deployers and a mechanical press in one pass")
             .pointAt(new Vec3(4.5, 1.5, 3.5)).attachKeyFrame();
         for (int x = 2; x <= 5; x++) {
             BlockPos deployerPos = new BlockPos(x, 3, 3);
@@ -250,7 +250,7 @@ public final class CreatePonder implements PonderPlugin {
         }
         scene.world().modifyBlockEntity(new BlockPos(6, 3, 3), MechanicalPressBlockEntity.class,
             press -> press.getPressingBehaviour().start(PressingBehaviour.Mode.BELT));
-        scene.idle(40);
+        scene.idle(25);
 
         for (int x : new int[] {2, 4, 5, 6}) {
             scene.world().setBlock(new BlockPos(x, 1, 3), Blocks.AIR.defaultBlockState(), false);
@@ -260,11 +260,11 @@ public final class CreatePonder implements PonderPlugin {
         scene.world().modifyBlockEntityNBT(util.select().position(BASIN.above(2)), DeployerBlockEntity.class,
             tag -> tag.put("HeldItem", tile.saveOptional(scene.world().getHolderLookupProvider())));
         setDepot(scene, BASIN, new ItemStack(MahjongContent.ELECTRONIC_SCORER));
-        scene.overlay().showControls(TARGET.add(0.9, 0.7, -0.9), Pointing.DOWN, 85).withItem(tile);
-        scene.overlay().showControls(TARGET.add(-0.9, 0.7, 0.9), Pointing.DOWN, 85)
+        scene.overlay().showControls(TARGET.add(0.9, 0.7, -0.9), Pointing.DOWN, 80).withItem(tile);
+        scene.overlay().showControls(TARGET.add(-0.9, 0.7, 0.9), Pointing.DOWN, 80)
             .withItem(new ItemStack(MahjongContent.CALCULATOR));
-        scene.overlay().showText(110)
-            .text("A deployer applies a mahjong tile to an electronic scorer to make a mahjong calculator.")
+        scene.overlay().showText(95)
+            .text("A deployer attaches a mahjong tile to an electronic scorer to make a mahjong calculator")
             .pointAt(TARGET).attachKeyFrame();
         create.world().moveDeployer(BASIN.above(2), 1, 15);
         scene.idle(16);
@@ -275,7 +275,7 @@ public final class CreatePonder implements PonderPlugin {
     }
 
     private static void displayLink(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("monitor_display_link", "Showing a match with a display link");
+        scene.title("monitor_display_link", "Showing a Match with a Display Link");
         scene.configureBasePlate(0, 0, 7);
         scene.scaleSceneView(0.75f);
         scene.setSceneOffsetY(-0.95f);
@@ -320,26 +320,30 @@ public final class CreatePonder implements PonderPlugin {
         scene.showBasePlate();
         scene.world().showSection(util.select().position(tablePos), Direction.DOWN);
         scene.world().showSection(util.select().fromTo(1, 1, 6, 4, 2, 6), Direction.DOWN);
-        scene.world().showSection(util.select().fromTo(5, 1, 2, 5, 2, 2), Direction.DOWN);
+        scene.world().showSection(util.select().position(monitorPos), Direction.DOWN);
         scene.idle(15);
 
         List<String> players = List.of("Alex", "Steve", "Noor", "Kai");
-        scene.overlay().showControls(new Vec3(2.5, 2.85, 6.0), Pointing.DOWN, 55)
+        scene.overlay().showControls(new Vec3(2.5, 2.85, 6.0), Pointing.DOWN, 65)
             .rightClick().withItem(AllBlocks.DISPLAY_LINK.asStack());
-        scene.overlay().showControls(new Vec3(5.5, 2.5, 2.5), Pointing.DOWN, 75)
+        sayAtRight(scene, "First, right-click the target display board with a display link...",
+            new Vec3(2.5, 2.3, 6.0), 75);
+
+        scene.world().showSection(util.select().position(linkPos), Direction.DOWN);
+        scene.overlay().showControls(new Vec3(5.5, 2.5, 2.5), Pointing.DOWN, 65)
             .rightClick().withItem(AllBlocks.DISPLAY_LINK.asStack());
         create.world().flashDisplayLink(linkPos);
         setBoardRows(scene, boardController, players, List.of("32400", "25000", "23600", "19000"));
-        sayAtRight(scene, "Right-click a display board with a display link, then attach the link to a match monitor. The board shows the table that the monitor reads.",
-            new Vec3(5.5, 2.1, 2.5));
+        sayAtRight(scene, "...then attach it to the match monitor to display that mahjong table",
+            new Vec3(5.5, 2.1, 2.5), 75);
 
-        scene.overlay().showControls(new Vec3(5.5, 2.5, 2.5), Pointing.DOWN, 80).rightClick();
-        sayAtRight(scene, "Open the display link to choose what to show: Player Points, Round and Tiles Remaining, Tiles Remaining in the Wall, Seated Players or Point Changes of the Last Hand.",
+        scene.overlay().showControls(new Vec3(5.5, 2.5, 2.5), Pointing.DOWN, 75).rightClick();
+        sayAtRight(scene, "Open the display link to select player scores, round status or remaining tiles",
             new Vec3(5.5, 2.2, 2.5));
 
         create.world().flashDisplayLink(linkPos);
         setBoardRows(scene, boardController, players, List.of("+8000", "0", "-2000", "-6000"));
-        sayAtRight(scene, "Player Points and Point Changes of the Last Hand list one player per line, from the highest value down.",
+        sayAtRight(scene, "Score and point-change modes list one player per line from highest to lowest",
             new Vec3(3.0, 2.0, 6.0));
 
         BlockPos pedestalPos = new BlockPos(5, 1, 5);
@@ -356,7 +360,7 @@ public final class CreatePonder implements PonderPlugin {
             tag.putString("CustomText", nixieJson);
             tag.putInt("CustomTextIndex", 0);
         });
-        sayAtRight(scene, "Tiles Remaining in the Wall and Seated Players send a single number, which also fits on a nixie tube.",
+        sayAtRight(scene, "Single-number modes such as remaining wall tiles or seated players also fit nixie tubes",
             new Vec3(5.5, 1.9, 5.5));
         scene.markAsFinished();
     }
@@ -390,8 +394,12 @@ public final class CreatePonder implements PonderPlugin {
     }
 
     private static void sayAtRight(SceneBuilder scene, String text, Vec3 target) {
-        scene.overlay().showText(110).text(text).pointAt(target).attachKeyFrame();
-        scene.idle(120);
+        sayAtRight(scene, text, target, 90);
+    }
+
+    private static void sayAtRight(SceneBuilder scene, String text, Vec3 target, int duration) {
+        scene.overlay().showText(duration).text(text).pointAt(target).attachKeyFrame();
+        scene.idle(duration + 10);
     }
 
     private static void base(SceneBuilder scene, SceneBuildingUtil util, String id, String title, boolean mixer) {
@@ -408,10 +416,10 @@ public final class CreatePonder implements PonderPlugin {
         scene.idle(15);
     }
     private static void show(SceneBuilder scene, ItemStack stack) {
-        scene.overlay().showControls(TARGET, Pointing.DOWN, 90).withItem(stack);
+        scene.overlay().showControls(TARGET, Pointing.DOWN, 80).withItem(stack);
     }
     private static void say(SceneBuilder scene, String text) {
-        scene.overlay().showText(110).text(text).pointAt(TARGET).placeNearTarget().attachKeyFrame();
-        scene.idle(120);
+        scene.overlay().showText(90).text(text).pointAt(TARGET).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
     }
 }

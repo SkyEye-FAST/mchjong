@@ -31,120 +31,122 @@ final class MahjongScenes {
     private static final BlockPos TABLE = new BlockPos(3, 1, 3);
     private static final Vec3 FELT = new Vec3(3.5, 2.05, 3.5);
     private static final Vec3 CONTROLS = FELT.add(-2, 1.6, 2);
-    private static final int TEXT_TIME = 100;
+    private static final int TEXT_TIME = 85;
 
     private MahjongScenes() {}
 
     static void placement(SceneBuilder scene, SceneBuildingUtil util) {
-        base(scene, "table_placement", "Placing a mahjong table");
+        base(scene, "table_placement", "Placing a Mahjong Table");
         scene.overlay().chaseBoundingBoxOutline(PonderPalette.GREEN, "footprint",
             new AABB(2, 1, 2, 5, 2, 5), TEXT_TIME);
-        say(scene, "Leave a clear 3 x 3 area for the table, with room above its playing surface.", FELT);
+        say(scene, "Leave a clear 3x3 flat area with room above the tabletop", FELT);
         scene.world().showSection(util.select().position(TABLE), Direction.DOWN);
-        say(scene, "Place the table at the center of this area. Its frame fills the surrounding space.", FELT);
+        say(scene, "Place the mahjong table at the center so its frame fills the area", FELT);
         for (int seat = 0; seat < 4; seat++) {
             scene.world().showSection(util.select().position(TableGeometry.stool(TABLE, seat)), Direction.DOWN);
             scene.idle(8);
         }
-        say(scene, "Place stools two blocks from the center, on the sides used by your game.",
+        say(scene, "Place mahjong stools two blocks from the center on each active side",
             Vec3.atCenterOf(TableGeometry.stool(TABLE, 0)));
         scene.rotateCameraY(90);
-        say(scene, "Both ordinary and automatic tables use this compact arrangement.", FELT);
+        say(scene, "Ordinary and automatic mahjong tables share this compact layout", FELT);
         scene.markAsFinished();
     }
 
     static void equipment(SceneBuilder scene, SceneBuildingUtil util) {
-        base(scene, "table_equipment", "Preparing the table");
+        base(scene, "table_equipment", "Preparing the Table");
         scene.world().showSection(util.select().fromTo(1, 1, 1, 5, 1, 5), Direction.DOWN);
         ItemStack box = MahjongSupplies.completeBox(TileMaterial.BONE, DyeColor.BLUE);
-        scene.overlay().showControls(CONTROLS, Pointing.DOWN, 80).rightClick().withItem(box);
-        say(scene, "Prepare the tiles required by the rules: 136 for four players or 108 for three, with matching material, backs and face design. Spare tiles may stay in the box.", FELT);
+        scene.overlay().showControls(CONTROLS, Pointing.DOWN, 75).rightClick().withItem(box);
+        say(scene, "Fill a mahjong box with a matching set: 136 tiles for four players or 108 for three", FELT);
         scene.world().modifyBlockEntity(TABLE, MahjongTableBlockEntity.class,
             table -> table.equipment().boxes().setItem(0, box.copy()));
-        scene.overlay().showControls(CONTROLS, Pointing.DOWN, 80).rightClick();
-        say(scene, "Right-click the table to open its storage. It holds up to two mahjong boxes inside.", FELT);
+        scene.overlay().showControls(CONTROLS, Pointing.DOWN, 75).rightClick();
+        say(scene, "Right-click the mahjong table to open storage for up to two mahjong boxes", FELT);
         ItemStack cloth = new ItemStack(MahjongContent.CLOTH_ITEM);
         cloth.set(DataComponents.BASE_COLOR, DyeColor.CYAN);
-        scene.overlay().showControls(CONTROLS, Pointing.DOWN, 80).rightClick().withItem(cloth);
+        scene.overlay().showControls(CONTROLS, Pointing.DOWN, 75).rightClick().withItem(cloth);
         scene.world().modifyBlockEntity(TABLE, MahjongTableBlockEntity.class,
             table -> table.equipment().installCloth(cloth));
-        say(scene, "Use a cloth on the table. A cloth and a complete set make the table ready for play.", FELT);
+        say(scene, "Right-click the table with a table cloth to spread it for play", FELT);
         ItemStack stick = new ItemStack(MahjongContent.POINT_STICK);
         stick.set(MahjongComponents.POINTS, 1000);
         scene.world().modifyBlockEntity(TABLE, MahjongTableBlockEntity.class,
             table -> table.equipment().drawer(0).setItem(0, stick.copy()));
         Vec3 drawer = TableGeometry.world(TABLE, TableGeometry.drawerBounds(0).getCenter());
-        scene.overlay().showControls(CONTROLS, Pointing.DOWN, 80).rightClick().withItem(stick);
-        say(scene, "Open the side drawers to store point sticks and hand payments to the other players.", drawer);
-        say(scene, "Manage boxes through table storage in the lobby. Crouch-click the tabletop with empty hands to collect the cloth.", FELT);
+        scene.overlay().showControls(CONTROLS, Pointing.DOWN, 75).rightClick().withItem(stick);
+        say(scene, "Use the side drawers to store point sticks and pay other players", drawer);
+        scene.overlay().showControls(CONTROLS, Pointing.DOWN, 75).rightClick().whileSneaking();
+        say(scene, "Sneak and right-click the tabletop with empty hands to retrieve the table cloth", FELT);
         scene.markAsFinished();
     }
 
     static void playing(SceneBuilder scene, SceneBuildingUtil util) {
-        base(scene, "table_playing", "Taking your seat");
+        base(scene, "table_playing", "Taking Your Seat");
         scene.world().showSection(util.select().fromTo(1, 1, 1, 5, 1, 5), Direction.DOWN);
         scene.world().modifyBlockEntity(TABLE, MahjongTableBlockEntity.class, table -> {
             table.equipment().installCloth(new ItemStack(MahjongContent.CLOTH_ITEM));
             table.equipment().boxes().setItem(0, MahjongSupplies.completeBox(TileMaterial.BONE, DyeColor.BLUE));
         });
         Vec3 stool = Vec3.atCenterOf(TableGeometry.stool(TABLE, 0));
-        scene.overlay().showControls(CONTROLS, Pointing.DOWN, 80).rightClick();
-        say(scene, "Click a stool to sit and open the table controls. Click it again to reopen the controls while seated.", stool);
-        say(scene, "Choose three- or four-player mahjong and a rule preset in the lobby, then have every player ready up.", FELT);
-        say(scene, "On an ordinary table, sweep the loose tiles to shuffle, drag them toward your wall, then pull wall tiles toward your hand.", FELT);
+        scene.overlay().showControls(CONTROLS, Pointing.DOWN, 75).rightClick();
+        say(scene, "Right-click a mahjong stool to sit down and open the table screen", stool);
+        say(scene, "Choose the variant and rule preset in the lobby, then have everyone click Ready", FELT);
+        say(scene, "On an ordinary mahjong table, drag tiles to shuffle, build walls and draw", FELT);
         scene.world().setBlock(TABLE, MahjongContent.AUTO_TABLE.defaultBlockState(), false);
         scene.world().modifyBlockEntity(TABLE, MahjongTableBlockEntity.class, table -> {
             table.equipment().installCloth(new ItemStack(MahjongContent.CLOTH_ITEM));
             table.equipment().boxes().setItem(0, MahjongSupplies.completeBox(TileMaterial.BONE, DyeColor.BLUE));
         });
-        say(scene, "An automatic table handles shuffling, wall construction, dealing and drawing for you.", FELT);
-        say(scene, "Select tiles on the table to discard. The controls offer legal calls, riichi and winning actions.", FELT);
-        say(scene, "Close the overlay to look around while seated. Use Minecraft's sneak control after closing it to dismount.", stool);
+        say(scene, "An automatic mahjong table shuffles, builds walls, deals and draws by itself", FELT);
+        say(scene, "Click a hand tile to discard, or use the action buttons for calls and wins", FELT);
+        say(scene, "Close the screen to look around while seated, then press Sneak to stand up", stool);
         scene.markAsFinished();
     }
 
     static void automaticTable(SceneBuilder scene, SceneBuildingUtil util) {
-        base(scene, "automatic_table", "Using an automatic mahjong table");
+        base(scene, "automatic_table", "Using an Automatic Mahjong Table");
         scene.world().showSection(util.select().fromTo(1, 1, 1, 5, 1, 5), Direction.DOWN);
         scene.idle(15);
-        scene.overlay().showControls(FELT.add(1.00, 0.48, -1.00), Pointing.DOWN, 85)
+        scene.overlay().showControls(FELT.add(1.00, 0.48, -1.00), Pointing.DOWN, 75)
             .withItem(new ItemStack(MahjongContent.SHUFFLING_MECHANISM));
-        scene.overlay().showControls(FELT.add(-0.82, 0.90, 0.82), Pointing.DOWN, 85)
+        scene.overlay().showControls(FELT.add(-0.82, 0.90, 0.82), Pointing.DOWN, 75)
             .withItem(new ItemStack(MahjongContent.TILE_ELEVATOR));
-        scene.overlay().showControls(FELT.add(-1.82, 0.48, 1.82), Pointing.DOWN, 85)
+        scene.overlay().showControls(FELT.add(-1.82, 0.48, 1.82), Pointing.DOWN, 75)
             .withItem(new ItemStack(MahjongContent.ELECTRONIC_SCORER));
         scene.overlay().showText(TEXT_TIME)
-            .text("In a crafting table, upgrade an empty ordinary mahjong table with a shuffling mechanism, two tile elevators, an electronic scorer, two iron ingots and two copper ingots. It keeps its wood and name.")
+            .text("Upgrade an empty ordinary mahjong table with table components; its wood and name stay")
             .pointAt(FELT).placeNearTarget().attachKeyFrame();
-        scene.idle(30);
+        scene.idle(25);
         scene.world().setBlock(TABLE, MahjongContent.AUTO_TABLE.defaultBlockState(), false);
-        scene.idle(TEXT_TIME - 20);
+        scene.idle(TEXT_TIME - 15);
 
         ItemStack cloth = new ItemStack(MahjongContent.CLOTH_ITEM);
         cloth.set(DataComponents.BASE_COLOR, DyeColor.CYAN);
         ItemStack blueBox = MahjongSupplies.completeBox(TileMaterial.BONE, DyeColor.BLUE);
-        scene.overlay().showControls(FELT.add(0.95, 0.48, -0.95), Pointing.DOWN, 80).rightClick().withItem(cloth);
-        scene.overlay().showControls(FELT.add(-0.95, 0.48, 0.95), Pointing.DOWN, 80).withItem(blueBox);
+        scene.overlay().showControls(FELT.add(0.95, 0.48, -0.95), Pointing.DOWN, 75).rightClick().withItem(cloth);
+        scene.overlay().showControls(FELT.add(-0.95, 0.48, 0.95), Pointing.DOWN, 75).withItem(blueBox);
         scene.world().modifyBlockEntity(TABLE, MahjongTableBlockEntity.class, table -> {
             table.equipment().installCloth(cloth);
             table.equipment().boxes().setItem(0, blueBox.copy());
         });
-        sayNear(scene, "An automatic mahjong table shuffles, builds the wall and deals by itself. It needs only a table cloth and a complete set of tiles in a mahjong box, without dice or scoring supplies.", FELT);
+        sayNear(scene, "Spread a table cloth and load one complete mahjong box; dice and sticks are unnecessary", FELT);
 
         ItemStack magazine = new ItemStack(MahjongContent.BOX_MAGAZINE);
-        scene.overlay().showControls(FELT.add(-0.85, 0.90, 0.85), Pointing.DOWN, 80).withItem(magazine);
+        scene.overlay().showControls(FELT.add(-0.85, 0.90, 0.85), Pointing.DOWN, 75).withItem(magazine);
         scene.world().modifyBlockEntity(TABLE, MahjongTableBlockEntity.class,
             table -> table.equipment().magazine().setItem(0, magazine.copy()));
-        sayNear(scene, "A box magazine in the table storage adds Box 3 and Box 4. Empty both before removing it.", FELT);
+        sayNear(scene, "Install a box magazine in table storage to unlock Box 3 and Box 4", FELT);
 
         ItemStack redBox = MahjongSupplies.completeBox(TileMaterial.BONE, DyeColor.RED);
         scene.world().modifyBlockEntity(TABLE, MahjongTableBlockEntity.class, table -> {
             table.equipment().boxes().setItem(1, redBox.copy());
             table.equipment().setAlternateBoxes(true);
         });
-        scene.overlay().showControls(FELT.add(0.95, 0.48, -0.95), Pointing.DOWN, 80).withItem(blueBox);
-        scene.overlay().showControls(FELT.add(-0.95, 0.48, 0.95), Pointing.DOWN, 80).withItem(redBox);
-        sayNear(scene, "With Alternate Boxes turned on, each new hand uses the next box that holds a complete set for the current rules. That box was shuffled during the previous hand, so the deal takes about 1 second instead of about 3 seconds.", FELT);
+        scene.overlay().showControls(FELT.add(0.95, 0.48, -0.95), Pointing.DOWN, 70).withItem(blueBox);
+        scene.overlay().showControls(FELT.add(-0.95, 0.48, 0.95), Pointing.DOWN, 70).withItem(redBox);
+        sayNear(scene, "With Alternate Boxes enabled, each new hand switches to the next pre-shuffled set...", FELT, 75);
+        sayNear(scene, "...cutting the deal from about 3 seconds down to about 1 second", FELT, 75);
 
         ItemStack stick = new ItemStack(MahjongContent.POINT_STICK);
         stick.set(MahjongComponents.POINTS, 1000);
@@ -153,22 +155,22 @@ final class MahjongScenes {
             table.equipment().drawer(2).setItem(0, stick.copy());
         });
         Vec3 drawer = TableGeometry.world(TABLE, TableGeometry.drawerBounds(2).getCenter());
-        scene.overlay().showControls(drawer.add(0, 0.55, 0), Pointing.DOWN, 80).rightClick().withItem(stick);
-        sayNear(scene, "Turn on Physical Payments to settle each hand with point sticks or scoring cards from the drawers, as at an ordinary mahjong table.", drawer);
+        scene.overlay().showControls(drawer.add(0, 0.55, 0), Pointing.DOWN, 75).rightClick().withItem(stick);
+        sayNear(scene, "Enable Physical Payments to settle hands manually with sticks or cards from the drawers", drawer);
 
         scene.world().setBlock(TABLE, MahjongContent.TABLE.defaultBlockState(), false);
         scene.world().modifyBlockEntity(TABLE, MahjongTableBlockEntity.class, table -> {
             table.equipment().installCloth(cloth);
             table.equipment().scorer().setItem(0, new ItemStack(MahjongContent.ELECTRONIC_SCORER));
         });
-        scene.overlay().showControls(FELT.add(-0.85, 0.90, 0.85), Pointing.DOWN, 80)
+        scene.overlay().showControls(FELT.add(-0.85, 0.90, 0.85), Pointing.DOWN, 75)
             .withItem(new ItemStack(MahjongContent.ELECTRONIC_SCORER));
-        sayNear(scene, "An electronic scorer also fits into the table storage of an ordinary mahjong table. During a match, the center of the table then shows each player's points, the round and the tiles remaining in the wall.", FELT);
+        sayNear(scene, "An electronic scorer in an ordinary mahjong table shows points, the round and wall tiles", FELT);
         scene.markAsFinished();
     }
 
     static void matchMonitor(SceneBuilder scene, SceneBuildingUtil util) {
-        base(scene, "match_monitor", "Reading a mahjong table with redstone");
+        base(scene, "match_monitor", "Reading a Mahjong Table with Redstone");
         ElementLink<WorldSectionElement> tableSection = scene.world().showIndependentSection(
             util.select().fromTo(1, 1, 1, 5, 1, 5), Direction.DOWN);
         scene.idle(15);
@@ -180,9 +182,9 @@ final class MahjongScenes {
             .setValue(MatchMonitorBlock.FACING, Direction.NORTH), false);
         Vec3 belowTop = Vec3.atCenterOf(below).add(0, 0.45, 0);
         scene.overlay().chaseBoundingBoxOutline(PonderPalette.GREEN, "below_monitor", new AABB(below), TEXT_TIME);
-        scene.overlay().showControls(belowTop.add(0, 0.15, 0), Pointing.DOWN, 80)
+        scene.overlay().showControls(belowTop.add(0, 0.15, 0), Pointing.DOWN, 75)
             .withItem(new ItemStack(MahjongContent.MATCH_MONITOR_ITEM));
-        say(scene, "A match monitor turns the public state of a mahjong table into redstone signals. Place it directly below the center of the table to read that table.", belowTop);
+        say(scene, "Place a match monitor directly below a mahjong table's center to read its public state", belowTop);
 
         scene.world().setBlock(below, Blocks.SMOOTH_STONE.defaultBlockState(), false);
         scene.world().moveSection(tableSection, new Vec3(0, -1.3, 0), 12);
@@ -195,19 +197,19 @@ final class MahjongScenes {
         scene.world().setBlock(monitorPos, MahjongContent.MATCH_MONITOR.defaultBlockState()
             .setValue(MatchMonitorBlock.FACING, Direction.NORTH), false);
         scene.world().showSection(util.select().position(monitorPos), Direction.DOWN);
-        say(scene, "Or hold the monitor, sneak and right-click the table to link it, then place it within 32 blocks in the same dimension.", monitorCenter);
+        say(scene, "Or sneak and right-click a mahjong table to link it within 32 blocks", monitorCenter);
 
         BlockPos lampPos = new BlockPos(6, 1, 1);
         Vec3 lampCenter = Vec3.atCenterOf(lampPos);
         scene.world().setBlock(lampPos, Blocks.REDSTONE_LAMP.defaultBlockState().setValue(RedstoneLampBlock.LIT, true), false);
         scene.world().showSection(util.select().position(lampPos), Direction.DOWN);
         scene.world().modifyBlock(monitorPos, s -> s.setValue(MatchMonitorBlock.POWERED, true), false);
-        scene.overlay().showControls(monitorCenter.add(0, 0.65, 0), Pointing.DOWN, 80).rightClick();
-        say(scene, "Right-click the monitor to choose its redstone signal. Match in Progress, Turn to Act and Dealer stay on while they apply.", lampCenter);
+        scene.overlay().showControls(monitorCenter.add(0, 0.65, 0), Pointing.DOWN, 75).rightClick();
+        say(scene, "Right-click the monitor to choose a signal; ongoing states output continuous power...", lampCenter);
 
         scene.world().modifyBlock(monitorPos, s -> s.setValue(MatchMonitorBlock.POWERED, false), false);
         scene.world().modifyBlock(lampPos, s -> s.setValue(RedstoneLampBlock.LIT, false), false);
-        scene.overlay().showText(TEXT_TIME).text("Win, Drawn Hand and Match End send a 1-second pulse.")
+        scene.overlay().showText(TEXT_TIME).text("...while hand and match completions emit a 1-second pulse")
             .pointAt(lampCenter).attachKeyFrame();
         scene.idle(15);
         scene.world().modifyBlock(monitorPos, s -> s.setValue(MatchMonitorBlock.POWERED, true), false);
@@ -221,7 +223,7 @@ final class MahjongScenes {
         scene.world().modifyBlock(monitorPos, s -> s.setValue(MatchMonitorBlock.POWERED, true), false);
         scene.world().modifyBlock(lampPos, s -> s.setValue(RedstoneLampBlock.LIT, true), false);
         scene.overlay().chaseBoundingBoxOutline(PonderPalette.BLUE, "seat_side", new AABB(frontStool), TEXT_TIME);
-        say(scene, "Turn to Act, Dealer and Win follow the chosen seat, named by its side of the table. With All Seats, any seat counts.", Vec3.atCenterOf(frontStool));
+        say(scene, "Seat-specific signals watch one side of the table, or any seat under All Seats", Vec3.atCenterOf(frontStool));
 
         BlockPos comparatorPos = new BlockPos(5, 1, 0);
         scene.world().setBlock(comparatorPos, Blocks.COMPARATOR.defaultBlockState()
@@ -234,7 +236,7 @@ final class MahjongScenes {
                 .setValue(RedStoneWireBlock.POWER, 9 - dx), false);
         }
         scene.world().showSection(util.select().fromTo(0, 1, 0, 5, 1, 0), Direction.DOWN);
-        say(scene, "In the same screen, choose the comparator output: the share of the wall left to draw, from 15 at the start of a hand down to 0, or the number of occupied seats.", new Vec3(5.5, 1.15, 0.5));
+        say(scene, "A comparator reads either the remaining wall ratio (15 down to 0) or seated players", new Vec3(5.5, 1.15, 0.5));
         scene.markAsFinished();
     }
 
@@ -252,7 +254,11 @@ final class MahjongScenes {
     }
 
     private static void sayNear(SceneBuilder scene, String text, Vec3 target) {
-        scene.overlay().showText(TEXT_TIME).text(text).pointAt(target).placeNearTarget().attachKeyFrame();
-        scene.idle(TEXT_TIME + 10);
+        sayNear(scene, text, target, TEXT_TIME);
+    }
+
+    private static void sayNear(SceneBuilder scene, String text, Vec3 target, int duration) {
+        scene.overlay().showText(duration).text(text).pointAt(target).placeNearTarget().attachKeyFrame();
+        scene.idle(duration + 10);
     }
 }
