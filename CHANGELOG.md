@@ -34,6 +34,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - At automatic mahjong tables of every variant, computer players and move clocks now wait for the deal at the start of each hand, as at Riichi mahjong tables.
 - Automatic mahjong tables now raise the walls of every variant out of lift openings in the cloth at the start of each hand, and their base shows the four lift arms.
 - MChjong items now appear only on their own creative inventory tab, marked by a Red Dragon tile, instead of also in Functional Blocks.
+- Scoring cards are redrawn with a band in their dye color, key-fret corners and bolder numerals.
 
 ### Fixed
 
