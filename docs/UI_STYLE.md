@@ -43,9 +43,10 @@ materials and from tile thickness, not from staggered or slanted layouts:
 - **Check items.** Several independent on and off switches that apply to one
   subject, such as the conditions of a winning hand, are check items: a
   checkbox followed by its label, sized to the label and packed left to right
-  in a fixed order (`MahjongButton.check`, `CheckFlow`). A switch that does not
-  apply stays in its place and is disabled, so the layout never moves when a
-  value changes.
+  in a fixed order (`MahjongButton.check`, `CheckFlow`). An item with an
+  explanation carries a small `?` help button after its label. A switch that
+  does not apply stays in its place and is disabled, so the layout never moves
+  when a value changes.
 - **Text.** Text stands on its own: never give a single word or number its own
   box, fill or chip. Large text is the vanilla font scaled by whole numbers with
   the vanilla drop shadow (`big`), never outlined. Distinguish statuses and

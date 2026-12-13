@@ -5,7 +5,6 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -67,7 +66,7 @@ import top.skyeyefast.mchjong.network.CalculatorContext;
 public final class CalculatorScreen extends Screen implements TableChildScreen {
     private static final int GAP = 6, PAD = 5, GRID_PAD = 2, HEADER_HEIGHT = 22, TOOL_HEIGHT = 18,
         SUMMARY_BAR_HEIGHT = 18, SCROLLBAR = 6, MIN_GRID_ROW = 16, MAX_GRID_ROW = 22,
-        CHECK_LINE_HEIGHT = 14, CHECK_FLOW_INSET = 6,
+        CHECK_FLOW_INSET = 6,
         MIN_FULL_TILE = 16, MAX_PALETTE_TILE = 26, MIN_PALETTE_TILE = 10, THREE_COL_MIN = 190;
     static final List<String> WINDS = List.of("east", "south", "west", "north");
     /** The last calculation, restored when the calculator next opens away from a table. */
@@ -146,8 +145,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
     private final List<GridText> gridTexts = new ArrayList<>();
     private final List<PeekItem> gridPeekItems = new ArrayList<>();
     private final List<CountRow> countRows = new ArrayList<>();
-    private final Map<AbstractWidget, String> widgetKeys = new IdentityHashMap<>();
-    private Map<AbstractWidget, String> previousWidgetKeys = Map.of();
+    private final KeyedFocus focus = new KeyedFocus();
 
     private int panelX, panelY, panelWidth, panelHeight, left, span, titleRoom, handTop, handHeight, handTile,
         bodyTop, toolTop, areaTop, areaHeight, inputWidth, paletteTile, paletteGap, paletteHeight,
@@ -505,10 +503,9 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
     // Layout and widgets.
 
     @Override protected void rebuildWidgets() {
-        String focusedKey = getFocused() instanceof AbstractWidget widget ? widgetKeys.get(widget) : null;
-        previousWidgetKeys = new IdentityHashMap<>(widgetKeys);
+        String focusedKey = focus.beforeRebuild(this);
         super.rebuildWidgets();
-        restoreFocus(focusedKey);
+        focus.restore(this, focusedKey, CalculatorScreen::stepperFallback);
     }
 
     private void scrollSituation(int next) {
@@ -518,32 +515,19 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
     }
 
     private <T extends AbstractWidget> T addKeyedWidget(String key, T widget) {
-        widgetKeys.put(widget, key);
-        return addRenderableWidget(widget);
+        return addRenderableWidget(focus.track(key, widget));
     }
 
-    private void restoreFocus(String key) {
-        var target = findWidget(key);
-        if (target == null && key != null && key.startsWith("count:")) {
-            if (key.endsWith(":-")) target = findWidget(key.substring(0, key.length() - 1) + "+");
-            else if (key.endsWith(":+")) target = findWidget(key.substring(0, key.length() - 1) + "-");
-        }
-        setFocused(target);
-    }
-
-    private AbstractWidget findWidget(String key) {
-        if (key == null) return null;
-        for (var child : children()) {
-            if (child instanceof AbstractWidget widget && widget.isActive() && widget.visible
-                    && key.equals(widgetKeys.get(widget))) {
-                return widget;
-            }
+    private static String stepperFallback(String key) {
+        if (key != null && key.startsWith("count:")) {
+            if (key.endsWith(":-")) return key.substring(0, key.length() - 1) + "+";
+            if (key.endsWith(":+")) return key.substring(0, key.length() - 1) + "-";
         }
         return null;
     }
 
     @Override protected void init() {
-        widgetKeys.clear();
+        focus.clear();
         gridTexts.clear();
         gridPeekItems.clear();
         countRows.clear();
@@ -630,7 +614,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         int cols = gridColumns(width);
         int gridRows = nonToggles == 0 ? 0 : (nonToggles + cols - 1) / cols;
         int checkLines = CheckFlow.layout(font, toggleLabels, checkFlowWidth(width, 0)).lines();
-        return gridRows * MIN_GRID_ROW + checkLines * CHECK_LINE_HEIGHT + 2 * GRID_PAD;
+        return gridRows * MIN_GRID_ROW + checkLines * CheckFlow.LINE_HEIGHT + 2 * GRID_PAD;
     }
 
     private void headerControls() {
@@ -886,15 +870,15 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
 
         var toggleLabels = toggleFields.stream().map(f -> text("calculator.mchjong.field." + f.id())).toList();
         var checkFlow = CheckFlow.layout(font, toggleLabels, checkFlowWidth(gridWidth, 0));
-        int minTotalH = gridRows * MIN_GRID_ROW + checkFlow.lines() * CHECK_LINE_HEIGHT;
+        int minTotalH = gridRows * MIN_GRID_ROW + checkFlow.lines() * CheckFlow.LINE_HEIGHT;
 
         int scrollW;
         int gridRowHeight;
         if (minTotalH <= innerH) {
             scrollW = 0;
             gridRowHeight = gridRows == 0 ? MIN_GRID_ROW
-                : Math.clamp((innerH - checkFlow.lines() * CHECK_LINE_HEIGHT) / gridRows, MIN_GRID_ROW, MAX_GRID_ROW);
-            situationTotalHeight = gridRows * gridRowHeight + checkFlow.lines() * CHECK_LINE_HEIGHT;
+                : Math.clamp((innerH - checkFlow.lines() * CheckFlow.LINE_HEIGHT) / gridRows, MIN_GRID_ROW, MAX_GRID_ROW);
+            situationTotalHeight = gridRows * gridRowHeight + checkFlow.lines() * CheckFlow.LINE_HEIGHT;
             maxSituationScroll = 0;
             situationRowFirst = 0;
         } else {
@@ -902,11 +886,11 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
             checkFlow = CheckFlow.layout(font, toggleLabels, checkFlowWidth(gridWidth, scrollW));
             gridRowHeight = MIN_GRID_ROW;
             int totalLines = gridRows + checkFlow.lines();
-            situationTotalHeight = gridRows * gridRowHeight + checkFlow.lines() * CHECK_LINE_HEIGHT;
+            situationTotalHeight = gridRows * gridRowHeight + checkFlow.lines() * CheckFlow.LINE_HEIGHT;
             int sum = 0;
             int maxFirst = Math.max(0, totalLines - 1);
             for (int line = totalLines - 1; line >= 0; line--) {
-                int h = line < gridRows ? gridRowHeight : CHECK_LINE_HEIGHT;
+                int h = line < gridRows ? gridRowHeight : CheckFlow.LINE_HEIGHT;
                 if (sum + h > innerH) break;
                 sum += h;
                 maxFirst = line;
@@ -921,7 +905,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         int usedH = 0;
         int lastLine = situationRowFirst;
         for (int line = situationRowFirst; line < totalLines; line++) {
-            int h = line < gridRows ? gridRowHeight : CHECK_LINE_HEIGHT;
+            int h = line < gridRows ? gridRowHeight : CheckFlow.LINE_HEIGHT;
             if (line > situationRowFirst && usedH + h > innerH) break;
             usedH += h;
             lastLine = line;
@@ -972,14 +956,14 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
                                 Component.translatable(on ? "options.on" : "options.off")), ignored -> {
                                 situation.put(id, Boolean.toString(!on));
                                 changed();
-                            }).bounds(itemX, y, place.width(), CHECK_LINE_HEIGHT).build().check(label, on);
+                            }).bounds(itemX, y, place.width(), CheckFlow.LINE_HEIGHT).build().check(label, on);
                         btn.active = applicable;
                         addKeyedWidget("toggle:" + id, btn);
                     } else {
-                        gridPeekItems.add(new PeekItem(itemX, y, place.width(), CHECK_LINE_HEIGHT, label, applicable, on));
+                        gridPeekItems.add(new PeekItem(itemX, y, place.width(), CheckFlow.LINE_HEIGHT, label, applicable, on));
                     }
                 }
-                y += CHECK_LINE_HEIGHT;
+                y += CheckFlow.LINE_HEIGHT;
             }
         }
     }
@@ -2296,9 +2280,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
 
     @Override public boolean mouseClicked(double x, double y, int button) {
         if (super.mouseClicked(x, y, button)) {
-            if (getFocused() instanceof AbstractWidget widget && !children().contains(widget)) {
-                restoreFocus(previousWidgetKeys.get(widget));
-            }
+            focus.afterClick(this, CalculatorScreen::stepperFallback);
             return true;
         }
         if (button != 0) return false;
