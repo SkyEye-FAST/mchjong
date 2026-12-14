@@ -3,11 +3,6 @@ package top.skyeyefast.mchjong.engine
 import mahjongutils.hora.ChitoiHoraHandPattern
 import mahjongutils.hora.HoraHandPattern
 import mahjongutils.hora.RegularHoraHandPattern
-import mahjongutils.models.FuroType
-import mahjongutils.models.MentsuType
-import mahjongutils.models.TatsuType
-import mahjongutils.models.isSangen
-import mahjongutils.models.isYaochu
 
 /** Riichi details for the calculator, derived from the interpretation the calculator scored. */
 object RiichiCalculatorDetails {
@@ -17,8 +12,11 @@ object RiichiCalculatorDetails {
         val win = qualifiedRiichiWin(input) ?: return null
         if (win.score.yakuman() > 0) return null
         return when (val pattern = win.pattern) {
-            is ChitoiHoraHandPattern -> FuBreakdown(listOf(FuItem(FuKind.SEVEN_PAIRS, 25, Tile.ABSENT)), 25, win.score.fu())
-            is RegularHoraHandPattern -> regularFu(pattern, win.score, win.rules)
+            is ChitoiHoraHandPattern -> FuBreakdown(listOf(FuItem(FuKind.SEVEN_PAIRS, 25)), 25, win.score.fu())
+            is RegularHoraHandPattern -> {
+                val items = regularFuItems(pattern, win.rules)
+                FuBreakdown(items, items.sumOf(FuItem::fu), win.score.fu())
+            }
             else -> null
         }
     }
@@ -39,19 +37,6 @@ object RiichiCalculatorDetails {
         if (gain <= win.gain) return null
         return NextHan(next.han(), next.fu(), gain, ScoreAnnouncements.limit(next, dealer))
     }
-}
-
-/** Fu items in receipt order; [raw] is their sum before rounding and [fu] the scored fu. */
-@JvmRecord
-data class FuBreakdown(val items: List<FuItem>, val raw: Int, val fu: Int)
-
-/** One fu source; [tile] is the tile kind of the meld, the pair or the winning tile, or [Tile.ABSENT]. */
-@JvmRecord
-data class FuItem(val kind: FuKind, val fu: Int, val tile: Int)
-
-enum class FuKind {
-    BASE, CLOSED_RON, SELF_DRAW, OPEN_TRIPLET, CLOSED_TRIPLET, OPEN_QUAD, CLOSED_QUAD, PAIR,
-    EDGE_WAIT, CLOSED_WAIT, PAIR_WAIT, SEVEN_PAIRS, OPEN_PINFU
 }
 
 /** A one-more-han projection: [gain] excludes honba and deposits like [CalculatorScore.winnerGain]. */
@@ -111,49 +96,4 @@ private fun qualifiedRiichiWin(input: CalculatorInput): RiichiCalculatedWin? {
     val tile = input.winningTile() ?: return null
     val facts = calculator.setup(input.rules()).constrain(input.situation(), input.melds()).values
     return riichiWin(input, tile, facts)
-}
-
-/** Mirrors mahjong-utils' regular-hand fu count item by item; the scored fu stays the library's own result. */
-private fun regularFu(pattern: RegularHoraHandPattern, score: HandScore, rules: RiichiRules): FuBreakdown {
-    val kind = RiichiHandAnalyzer::kind
-    val melds = buildList {
-        for (furo in pattern.furo) {
-            val factor = if (furo.tile.isYaochu) 2 else 1
-            when (furo.type) {
-                FuroType.Chi -> null
-                FuroType.Pon -> FuKind.OPEN_TRIPLET to 2
-                FuroType.Kan -> FuKind.OPEN_QUAD to 8
-                FuroType.Ankan -> FuKind.CLOSED_QUAD to 16
-            }?.let { (type, fu) -> add(FuItem(type, fu * factor, kind(furo.tile))) }
-        }
-        pattern.menzenMentsu.forEachIndexed { index, mentsu ->
-            if (mentsu.type != MentsuType.Kotsu) return@forEachIndexed
-            val factor = if (mentsu.tile.isYaochu) 2 else 1
-            // The library appends the winning group last; a triplet completed by a discard counts as open.
-            val open = !pattern.tsumo && pattern.agariTatsu?.type == TatsuType.Toitsu && index == pattern.menzenMentsu.lastIndex
-            add(if (open) FuItem(FuKind.OPEN_TRIPLET, 2 * factor, kind(mentsu.tile))
-                else FuItem(FuKind.CLOSED_TRIPLET, 4 * factor, kind(mentsu.tile)))
-        }
-    }
-    val pair = pattern.jyantou
-    val windPairs = listOfNotNull(pattern.selfWind, pattern.roundWind).count { it.tile == pair }
-    val pairFu = 2 * (if (rules.doubleWindPairFu()) windPairs else windPairs.coerceAtMost(1)) + if (pair.isSangen) 2 else 0
-    val wait = when (pattern.agariTatsu?.type) {
-        null -> FuKind.PAIR_WAIT
-        TatsuType.Penchan -> FuKind.EDGE_WAIT
-        TatsuType.Kanchan -> FuKind.CLOSED_WAIT
-        else -> null
-    }
-    val pinfuShape = melds.isEmpty() && pairFu == 0 && wait == null
-    val items = buildList {
-        add(FuItem(FuKind.BASE, 20, Tile.ABSENT))
-        if (pattern.menzen && !pattern.tsumo) add(FuItem(FuKind.CLOSED_RON, 10, Tile.ABSENT))
-        // A closed pinfu-shaped self-draw keeps 20 fu; an open one takes the self-draw fu and rounds up to 30.
-        if (pattern.tsumo && !(pattern.menzen && pinfuShape)) add(FuItem(FuKind.SELF_DRAW, 2, Tile.ABSENT))
-        addAll(melds)
-        if (pairFu > 0) add(FuItem(FuKind.PAIR, pairFu, kind(pair)))
-        if (wait != null) add(FuItem(wait, 2, kind(pattern.agari)))
-        if (!pattern.menzen && sumOf(FuItem::fu) == 20) add(FuItem(FuKind.OPEN_PINFU, 10, Tile.ABSENT))
-    }
-    return FuBreakdown(items, items.sumOf(FuItem::fu), score.fu())
 }

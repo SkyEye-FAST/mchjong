@@ -40,6 +40,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- In Riichi mahjong, a triplet of terminals or honors completed by ron on a two-pair wait counts 4 fu instead of 6, so such a hand no longer rounds up to 10 fu more than it is worth.
 - After an archive write fails, the server waits a minute before retrying an unchanged replay from a removed table.
 - Retrying a replay save no longer restores deleted replays or replaces newer hands with an older snapshot.
 - The mahjong calculator rejects a win by robbing a kong if another copy of the winning tile is already in the winner's hand, melds, extracted North tiles or dora indicators.
