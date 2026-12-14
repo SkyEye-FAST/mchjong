@@ -38,10 +38,6 @@ public final class TableAudio {
         effect(name, pos, delay, pitchFor(name, random), random);
     }
 
-    static void effect(String name, BlockPos pos, int delay, float pitch) {
-        effect(name, pos, delay, pitch, RandomSource.create());
-    }
-
     private static void effect(String name, BlockPos pos, int delay, float pitch, RandomSource random) {
         float volume = (float) TableSettings.get().effectsVolume;
         if (volume <= 0) return;
@@ -129,7 +125,7 @@ public final class TableAudio {
         }
         if (clock.active() && seconds > 0 && seconds <= 5 && seconds != lastSecond) {
             lastSecond = seconds;
-            if (TableSettings.get().countdownSounds) effect("countdown", null, 0, 0.94f + (5 - seconds) * 0.05f);
+            if (TableSettings.get().countdownSounds) effect("countdown", null, 0);
         }
     }
 
