@@ -3,6 +3,7 @@ package top.skyeyefast.mchjong.engine
 import mahjongutils.CalcContext
 import mahjongutils.hora.HoraHandPattern
 import mahjongutils.hora.HoraOptions
+import mahjongutils.hora.RegularHoraHandPattern
 import mahjongutils.hanhu.HanHuOptions
 import mahjongutils.hanhu.getChildPointByHanHu
 import mahjongutils.hanhu.getParentPointByHanHu
@@ -202,7 +203,9 @@ object RiichiHandAnalyzer {
             val excludedIppatsu = if (!rules.ippatsuCountsTowardMinimum() && awards.any { it.name() == "Ippatsu" }) 1 else 0
             if (awards.isEmpty() || !hasYakuman && awardHan - excludedIppatsu < rules.minHan()) return@mapNotNull null
             val yakuman = if (hasYakuman) han / 13 else 0
-            ScoredPattern(pattern, paid(han, result.hu, yakuman, tsumo, selfWind == 0, awards,
+            // mahjong-utils 0.8.0 overcounts terminal or honor triplets completed by ron as 6 fu instead of 4.
+            val fu = if (pattern is RegularHoraHandPattern) roundFuUp(regularFuItems(pattern, rules).sumOf(FuItem::fu)) else result.hu
+            ScoredPattern(pattern, paid(han, fu, yakuman, tsumo, selfWind == 0, awards,
                 if (yakuman > 0) 0 else dora, rules))
         }
         val result = candidates.maxWithOrNull(compareBy({

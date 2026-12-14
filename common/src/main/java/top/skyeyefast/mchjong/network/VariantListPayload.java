@@ -16,18 +16,18 @@ public record VariantListPayload(List<String> names) implements CustomPacketPayl
             int count = buffer.readVarInt();
             if (count < 0 || count > buffer.readableBytes()) throw new IllegalArgumentException("Invalid variant count");
             var names = new java.util.ArrayList<String>();
-            for (int i = 0; i < count; i++) names.add(buffer.readUtf(TablePayloadCodecs.VARIANT_LIMIT));
+            for (int i = 0; i < count; i++) names.add(buffer.readUtf(MahjongVariant.MAX_NAME_LENGTH));
             return TablePayloadCodecs.requireEnd(buffer, new VariantListPayload(names));
         }
 
         @Override public void encode(RegistryFriendlyByteBuf buffer, VariantListPayload payload) {
-            buffer.writeCollection(payload.names(), (b, name) -> b.writeUtf(name, TablePayloadCodecs.VARIANT_LIMIT));
+            buffer.writeCollection(payload.names(), (b, name) -> b.writeUtf(name, MahjongVariant.MAX_NAME_LENGTH));
         }
     };
 
     public VariantListPayload {
         names = List.copyOf(names);
-        if (names.stream().anyMatch(name -> !name.matches("[A-Z][A-Z0-9_]*"))
+        if (!names.stream().allMatch(MahjongVariant::isValidName)
             || new java.util.HashSet<>(names).size() != names.size())
             throw new IllegalArgumentException("Invalid variant names");
     }

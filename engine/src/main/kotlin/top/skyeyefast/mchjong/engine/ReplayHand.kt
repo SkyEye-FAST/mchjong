@@ -81,6 +81,7 @@ data class ReplayHand(
         val ura: Int,
         val redDora: Int,
         val nukiDora: Int,
+        val circumstances: List<String>?,
     ) {
         internal fun withDeposit(amount: Int): Win {
             val updated = deltas.toMutableList()

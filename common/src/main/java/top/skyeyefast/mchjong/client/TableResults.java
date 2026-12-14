@@ -268,6 +268,10 @@ public final class TableResults extends AbstractWidget {
                 int ink = MahjongUi.fade(current ? MahjongUi.RED_INK : MahjongUi.INK, UiMotion.alpha(reveal));
                 int labelWidth = Math.min(labelSpan, font.width(row.label()));
                 MahjongUi.text(graphics, font, row.label(), 9, rowY, labelSpan, ink, false);
+                if (!help && font.width(row.label()) > labelSpan) {
+                    hits.add(new Hit(Math.round(receiptX + 9 * receiptScale), Math.round(receiptY + rowY * receiptScale),
+                        Math.max(1, Math.round(labelSpan * receiptScale)), Math.max(1, Math.round(10 * receiptScale)), row.label()));
+                }
                 int leaderStart = 9 + labelWidth + 4;
                 if (mark) {
                     int markColor = MahjongUi.fade(0xff8a7a62, UiMotion.alpha(reveal));
@@ -281,8 +285,21 @@ public final class TableResults extends AbstractWidget {
         }
         if (graphics != null) {
             graphics.fill(7, rowY + 1, receiptWidth - 7, rowY + 2, 0xff6e604e);
-            graphics.text(font, Component.translatable("ui.mchjong.total"), 9, rowY + 7, MahjongUi.INK, false);
-            if (scored) graphics.text(font, win.score(), receiptWidth - 9 - font.width(win.score()), rowY + 7, MahjongUi.RED_INK, false);
+            var totalLabel = Component.translatable("ui.mchjong.total");
+            graphics.text(font, totalLabel, 9, rowY + 7, MahjongUi.INK, false);
+            if (scored) {
+                int scoreLeft = 9 + font.width(totalLabel) + 6;
+                int maxScoreWidth = Math.max(0, receiptWidth - 9 - scoreLeft);
+                int rawScoreWidth = font.width(win.score());
+                int scoreWidth = Math.min(maxScoreWidth, rawScoreWidth);
+                int scoreX = receiptWidth - 9 - scoreWidth;
+                int scoreY = rowY + 7;
+                MahjongUi.text(graphics, font, win.score(), scoreX, scoreY, scoreWidth, MahjongUi.RED_INK, false, false);
+                if (rawScoreWidth > maxScoreWidth) {
+                    hits.add(new Hit(Math.round(receiptX + scoreX * receiptScale), Math.round(receiptY + scoreY * receiptScale),
+                        Math.max(1, Math.round(scoreWidth * receiptScale)), Math.max(1, Math.round(10 * receiptScale)), win.score()));
+                }
+            }
         }
 
         // Points as large words; the grade is a seal stamped beside them.

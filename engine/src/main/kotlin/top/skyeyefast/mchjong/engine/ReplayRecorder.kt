@@ -111,16 +111,15 @@ internal class ReplayRecorder(game: RiichiGame) {
 
     fun win(
         game: RiichiGame,
-        seat: Int,
-        from: Int,
-        tile: Int,
-        score: HandScore,
+        win: RiichiView.Win,
         before: List<Int>,
         pao: Int,
         bonus: Int,
     ) {
         val changes = List(game.rules.players()) { game.players[it].points - before[it] }
-        val player = game.players[seat]
+        val player = game.players[win.seat()]
+        val score = win.score()
+        val tile = win.tile()
         val all = player.hand.toMutableList()
         if (tile >= 0 && all.size + player.melds.size * 3 == 13) all += tile
         player.melds.forEach { all.addAll(it.tiles()) }
@@ -137,8 +136,8 @@ internal class ReplayRecorder(game: RiichiGame) {
             }
         }
         wins += ReplayHand.Win(
-            seat,
-            from,
+            win.seat(),
+            win.from(),
             tile,
             score,
             java.util.List.copyOf(changes),
@@ -149,6 +148,7 @@ internal class ReplayRecorder(game: RiichiGame) {
             ura,
             red,
             north,
+            win.circumstances(),
         )
     }
 

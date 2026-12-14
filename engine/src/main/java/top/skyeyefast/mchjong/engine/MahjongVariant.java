@@ -16,6 +16,8 @@ import java.util.Map;
 @JsonAdapter(MahjongVariant.NameAdapter.class)
 @VariantApi
 public final class MahjongVariant {
+    public static final int MAX_NAME_LENGTH = 64;
+    private static final String NAME_PATTERN = "[A-Z][A-Z0-9_]*";
     private static final Map<String, MahjongVariant> DECLARED = new HashMap<>();
 
     public static final MahjongVariant RIICHI = declare("RIICHI");
@@ -31,9 +33,14 @@ public final class MahjongVariant {
         this.key = name.toLowerCase(Locale.ROOT);
     }
 
+    /** Whether a name can be declared and sent to clients. */
+    public static boolean isValidName(String name) {
+        return name != null && name.length() <= MAX_NAME_LENGTH && name.matches(NAME_PATTERN);
+    }
+
     /** Declares an identity for an engine definition to register. */
     public static synchronized MahjongVariant declare(String name) {
-        if (!name.matches("[A-Z][A-Z0-9_]*")) throw new IllegalArgumentException("Invalid variant name: " + name);
+        if (!isValidName(name)) throw new IllegalArgumentException("Invalid variant name: " + name);
         return DECLARED.computeIfAbsent(name, MahjongVariant::new);
     }
 
@@ -47,7 +54,8 @@ public final class MahjongVariant {
     /** Resolves an exact persisted name among the registered definitions. */
     public static MahjongVariant valueOf(String name) {
         for (var variant : values()) if (variant.name.equals(name)) return variant;
-        if (name == null || !name.matches("[A-Z][A-Z0-9_]*"))
+        // Older saves can contain undeclared names longer than the network limit.
+        if (name == null || !name.matches(NAME_PATTERN))
             throw new IllegalArgumentException("Invalid mahjong variant name: " + name);
         throw new UnknownName(name);
     }
