@@ -122,7 +122,7 @@ data class ReplayMatch(
     }
 
     fun append(hand: ReplayPayload.Hand, ended: Boolean): ReplayMatch = copy(
-        updatedAt = System.currentTimeMillis(), complete = ended,
+        updatedAt = maxOf(updatedAt, System.currentTimeMillis()), complete = ended,
         payload = payload.append(hand),
     )
 }
