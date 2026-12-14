@@ -6,16 +6,14 @@ import top.skyeyefast.mchjong.engine.TimeControl;
 import top.skyeyefast.mchjong.engine.VariantApi;
 
 public final class TablePayloadCodecs {
-    static final int VARIANT_LIMIT = 64;
-
     private TablePayloadCodecs() {}
 
     static MahjongVariant readVariant(FriendlyByteBuf buffer) {
-        return MahjongVariant.valueOf(buffer.readUtf(VARIANT_LIMIT));
+        return MahjongVariant.valueOf(buffer.readUtf(MahjongVariant.MAX_NAME_LENGTH));
     }
 
     static void writeVariant(FriendlyByteBuf buffer, MahjongVariant variant) {
-        buffer.writeUtf(variant.name(), VARIANT_LIMIT);
+        buffer.writeUtf(variant.name(), MahjongVariant.MAX_NAME_LENGTH);
     }
 
     @VariantApi

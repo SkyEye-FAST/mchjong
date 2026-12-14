@@ -69,7 +69,16 @@ class GameLifecycleTest {
         assertEquals(winner, win.seat());
         var live = CalculatorImports.fromLive(view).getFirst();
         var replay = CalculatorImports.fromReplay(game.replay, 0).getFirst();
-        for (var input : List.of(live, replay)) {
+        var saved = JsonParser.parseString(TableSessionCodec.save(session)).getAsJsonObject();
+        var legacy = saved.getAsJsonObject("replays").getAsJsonObject(game.replay.id().toString());
+        legacy.getAsJsonObject("riichi").getAsJsonArray("hands").get(0).getAsJsonObject()
+            .getAsJsonArray("wins").get(0).getAsJsonObject().remove("circumstances");
+        saved.getAsJsonObject("state").getAsJsonObject("game").getAsJsonArray("wins")
+            .get(0).getAsJsonObject().remove("circumstances");
+        var legacyReplay = CalculatorImports.fromReplay(ReplayCodec.decode(legacy.toString(), ReplayMatch.class), 0).getFirst();
+        var restored = (RiichiSession) TableSessionCodec.restore(saved.toString());
+        var legacyLive = CalculatorImports.fromLive(restored.view(null)).getFirst();
+        for (var input : List.of(live, replay, legacyLive, legacyReplay)) {
             var result = assertInstanceOf(CalculatorResult.Complete.class, HandCalculators.get(input.variant()).orElseThrow().evaluate(input));
             assertEquals(win.score(), result.score().nativeScore());
             assertEquals(java.util.stream.IntStream.range(0, 4).mapToObj(wind -> view.deltas().get((view.dealer() + wind) % 4).longValue()).toList(),

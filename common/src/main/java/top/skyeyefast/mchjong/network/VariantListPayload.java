@@ -13,7 +13,7 @@ public record VariantListPayload(List<String> names) implements MahjongPayload {
 
     public VariantListPayload {
         names = List.copyOf(names);
-        if (names.stream().anyMatch(name -> !name.matches("[A-Z][A-Z0-9_]*"))
+        if (!names.stream().allMatch(MahjongVariant::isValidName)
             || new java.util.HashSet<>(names).size() != names.size())
             throw new IllegalArgumentException("Invalid variant names");
     }
@@ -27,12 +27,12 @@ public record VariantListPayload(List<String> names) implements MahjongPayload {
         int count = buffer.readVarInt();
         if (count < 0 || count > buffer.readableBytes()) throw new IllegalArgumentException("Invalid variant count");
         var names = new java.util.ArrayList<String>();
-        for (int i = 0; i < count; i++) names.add(buffer.readUtf(TablePayloadCodecs.VARIANT_LIMIT));
+        for (int i = 0; i < count; i++) names.add(buffer.readUtf(MahjongVariant.MAX_NAME_LENGTH));
         return TablePayloadCodecs.requireEnd(buffer, new VariantListPayload(names));
     }
 
     @Override public void write(FriendlyByteBuf buffer) {
-        buffer.writeCollection(names, (b, name) -> b.writeUtf(name, TablePayloadCodecs.VARIANT_LIMIT));
+        buffer.writeCollection(names, (b, name) -> b.writeUtf(name, MahjongVariant.MAX_NAME_LENGTH));
     }
 
     @Override public ResourceLocation id() { return TYPE; }

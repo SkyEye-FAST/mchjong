@@ -40,6 +40,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- The mahjong calculator preserves the conditions of a Riichi mahjong win when opened from hand results or a replay, even when a custom yaku replaces a standard one in the score breakdown.
+- In Hong Kong mahjong, the calculator charges the liable player for a self-drawn win instead of splitting the payment among all three opponents in the standings.
+- A deleted replay stays deleted when a suspended match resumes more than 30 days later.
+- Reject variant names longer than 64 characters when a mod declares them instead of failing when a player joins.
+- In Riichi mahjong, a triplet of terminals or honors completed by ron on a two-pair wait counts 4 fu instead of 6, so such a hand no longer rounds up to 10 fu more than it is worth.
 - After an archive write fails, the server waits a minute before retrying an unchanged replay from a removed table.
 - Retrying a replay save no longer restores deleted replays or replaces newer hands with an older snapshot.
 - The mahjong calculator rejects a win by robbing a kong if another copy of the winning tile is already in the winner's hand, melds, extracted North tiles or dora indicators.

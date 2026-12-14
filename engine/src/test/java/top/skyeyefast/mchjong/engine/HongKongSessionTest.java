@@ -24,6 +24,13 @@ class HongKongSessionTest {
         assertThrows(IllegalArgumentException.class, () -> MahjongVariant.valueOf("hong_kong"));
     }
 
+    @Test void declaredVariantNamesMustFitTheNetworkLimit() {
+        String name = "A".repeat(64);
+        assertEquals(name, MahjongVariant.declare(name).name());
+        assertThrows(IllegalArgumentException.class, () -> MahjongVariant.declare(name + "B"));
+        assertThrows(MahjongVariant.UnknownName.class, () -> MahjongVariant.valueOf(name + "B"));
+    }
+
     @Test void botMatchFinishesWithFlowers() { completeBotMatch(true); }
     @Test void botMatchFinishesWithoutFlowers() { completeBotMatch(false); }
 

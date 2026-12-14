@@ -851,7 +851,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         var breakdown = fu;
         return MahjongButton.create(label, ignored -> {
             var details = details(input, score);
-            minecraft.setScreen(new Details(this, details, breakdown == null ? null : fuDetails(input, details, breakdown),
+            minecraft.setScreen(new Details(this, details, breakdown == null ? null : fuDetails(details, breakdown),
                 preset(input.variant()), artwork(input.variant())));
         }).bounds(x, y, width, height).build();
     }
@@ -1249,13 +1249,9 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
     }
 
     private Component tileName(int tile) {
-        return tileName(tile, variant());
-    }
-
-    private Component tileName(int tile, MahjongVariant variant) {
         var data = Tile.isFlower(tile) ? new TileData(TileData.FIRST_FLOWER + tile - 136, TileMaterial.BONE, false)
             : new TileData(Tile.kind(tile), TileMaterial.BONE, Tile.red(tile));
-        return data.label(false, preset(variant));
+        return data.label(false, preset());
     }
 
     private void drawTile(GuiGraphics graphics, int tile, int x, int y, int width, boolean marked, boolean dimmed, boolean hover) {
@@ -1623,7 +1619,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
             }
         } else if (result instanceof CalculatorResult.Ready ready) {
             int total = ready.waits().stream().mapToInt(CalculatorResult.Wait::remaining).sum();
-            drawSummaryLine(graphics, text("calculator.mchjong.waits", ready.waits().size(), total), x, y, w, MahjongUi.ACCENT);
+            drawSummaryLine(graphics, waits(ready.waits().size(), total), x, y, w, MahjongUi.ACCENT);
         } else if (result instanceof CalculatorResult.Complete complete) {
             var score = complete.score();
             var headline = headline(score.nativeScore());
@@ -1918,7 +1914,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
                           int clipTop, int clipBottom, int mouseX, int mouseY) {
         var waits = ready.waits();
         int total = waits.stream().mapToInt(CalculatorResult.Wait::remaining).sum();
-        y = drawWrapped(graphics, text("calculator.mchjong.waits", waits.size(), total), x, y, width, MahjongUi.ACCENT) + 2;
+        y = drawWrapped(graphics, waits(waits.size(), total), x, y, width, MahjongUi.ACCENT) + 2;
 
         var used = used();
         var definition = ClientVariantDefinitions.get(variant());
@@ -1927,11 +1923,13 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         int rowH = Math.max(tileH + depth + 4, 24);
         int countW = font.width("4") + 5;
 
+        var discardMethod = definition.discardWin();
+        var selfDrawMethod = definition.selfDraw();
         for (var wait : waits) {
             var copies = free(wait.kind(), used);
             int shown = copies.isEmpty() ? wait.kind() * 4 : copies.get(0);
-            var discardLine = gain(definition.discardWin(), wait.discardWin());
-            var selfDrawLine = gain(definition.selfDraw(), wait.selfDraw());
+            var discardValue = waitValue(wait.discardWin());
+            var selfDrawValue = waitValue(wait.selfDraw());
             boolean clickable = !copies.isEmpty();
             boolean insideClip = mouseY >= clipTop && mouseY < clipBottom;
             boolean hover = clickable && insideClip && over(mouseX, mouseY, x, y, width, rowH);
@@ -1946,13 +1944,14 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
                 int textX = countX + countW;
                 int textW = Math.max(0, x + width - textX - 2);
                 int topLineY = y + (rowH - 18) / 2;
-                MahjongUi.text(graphics, font, discardLine, textX, topLineY, textW,
-                    wait.discardWin() != null ? MahjongUi.TEXT : MahjongUi.MUTED, false, true);
-                MahjongUi.text(graphics, font, selfDrawLine, textX, topLineY + 10, textW,
-                    wait.selfDraw() != null ? MahjongUi.TEXT : MahjongUi.MUTED, false, true);
-                boolean truncated = font.width(discardLine) > textW || font.width(selfDrawLine) > textW;
-                var tip = truncated
-                    ? tileName(shown).copy().append("\n").append(discardLine).append("\n").append(selfDrawLine)
+                boolean discardClipped = drawWaitLine(graphics, discardMethod, discardValue, textX, topLineY, textW,
+                    wait.discardWin() != null ? MahjongUi.TEXT : MahjongUi.MUTED);
+                boolean selfDrawClipped = drawWaitLine(graphics, selfDrawMethod, selfDrawValue, textX, topLineY + 10, textW,
+                    wait.selfDraw() != null ? MahjongUi.TEXT : MahjongUi.MUTED);
+                var tip = discardClipped || selfDrawClipped
+                    ? tileName(shown).copy().append("\n")
+                        .append(text("calculator.mchjong.wait.line", discardMethod, discardValue)).append("\n")
+                        .append(text("calculator.mchjong.wait.line", selfDrawMethod, selfDrawValue))
                     : tileName(shown);
                 addClippedHit(x, y, width, rowH, clipTop, clipBottom, clickable ? () -> {
                     winning = copies.get(0);
@@ -2018,7 +2017,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
             boolean dimmed = choice.shanten() > best;
             var stateLine = state(choice.shanten());
             var summaryLine = choice.shanten() == 0
-                ? text("calculator.mchjong.waits", choice.effective().size(), count)
+                ? waits(choice.effective().size(), count)
                 : effective(choice.effective());
             boolean hover = insideClip && over(mouseX, mouseY, x, y, width, rowH);
             if (graphics != null) {
@@ -2120,9 +2119,14 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
             : text("calculator.mchjong.shanten." + (shanten == 1 ? "one" : "other"), shanten);
     }
 
+    private Component waits(int kinds, int remaining) {
+        return text("calculator.mchjong.waits." + (kinds == 1 ? "one" : "other"), kinds, remaining);
+    }
+
     private Component effective(List<CalculatorResult.Effective> effective) {
-        return text("calculator.mchjong.effective", effective.size(),
-            effective.stream().mapToInt(CalculatorResult.Effective::remaining).sum());
+        int kinds = effective.size();
+        return text("calculator.mchjong.effective." + (kinds == 1 ? "one" : "other"),
+            kinds, effective.stream().mapToInt(CalculatorResult.Effective::remaining).sum());
     }
 
     /** Discards {@code tile}: it joins the tiles seen elsewhere, and a winning tile kept instead joins the hand. */
@@ -2137,9 +2141,20 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         changed();
     }
 
-    private Component gain(Component method, CalculatorScore score) {
-        return score == null ? text("calculator.mchjong.wait.no_win", method)
-            : text("calculator.mchjong.wait.gain", method, score.winnerGain());
+    private boolean drawWaitLine(GuiGraphics graphics, Component method, Component value, int x, int y, int width, int color) {
+        int rawValueW = font.width(value);
+        int valueW = Math.max(0, Math.min(width, rawValueW));
+        int methodW = Math.max(0, width - valueW - 4);
+        MahjongUi.text(graphics, font, method, x, y, methodW, color, false, true);
+        MahjongUi.text(graphics, font, value, x + width - valueW, y, valueW, color, false, true);
+        return font.width(method) > methodW || rawValueW > valueW;
+    }
+
+    /** The winner's gain as a bare signed number, as the seat rows under the score show it. */
+    private Component waitValue(CalculatorScore score) {
+        if (score == null) return text("calculator.mchjong.wait.no_win");
+        long gain = score.winnerGain();
+        return Component.literal(gain > 0 ? "+" + gain : Long.toString(gain));
     }
 
     /** The hand's value in the variant's own unit, or null when the scorer kept no score. */
@@ -2229,21 +2244,23 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
             score.deltas(), List.of(), List.of(), List.of(), List.of(), List.of(), 0, 0, false);
     }
 
-    /** The receipt of {@code details} with the fu items as its rows, then the rounding up to the scored fu. */
-    private TableResultState fuDetails(CalculatorInput input, TableResultState details, FuBreakdown breakdown) {
+    /**
+     * Returns {@code details} with the fu items as its rows and the raw and scored fu as the receipt total, keeping
+     * the original limit seal.
+     */
+    private static TableResultState fuDetails(TableResultState details, FuBreakdown breakdown) {
         var rows = new ArrayList<TableResultState.Row>();
         for (var item : breakdown.items()) {
-            String key = "calculator.mchjong.fu." + item.kind().name().toLowerCase(java.util.Locale.ROOT);
-            var label = item.tile() == Tile.ABSENT ? Component.translatable(key)
-                : Component.translatable(key, tileName(item.tile() * 4, input.variant()));
-            rows.add(new TableResultState.Row(label, Component.translatable("calculator.mchjong.fu", item.fu()), null));
+            rows.add(new TableResultState.Row(
+                Component.translatable("calculator.mchjong.fu." + item.kind().name().toLowerCase(java.util.Locale.ROOT)),
+                Component.translatable("calculator.mchjong.fu", item.fu()), null));
         }
-        if (breakdown.fu() > breakdown.raw()) rows.add(new TableResultState.Row(Component.translatable("calculator.mchjong.fu.rounding"),
-            Component.translatable("calculator.mchjong.fu", breakdown.fu() - breakdown.raw()), null));
         var win = details.wins().get(0);
-        var fuWin = new TableResultState.Win(win.seat(), win.tile(), win.source(),
-            Component.translatable("calculator.mchjong.fu", breakdown.fu()), rows, Component.empty(), null, win.indicators(), win.ura(),
-            win.points(), win.notes());
+        var total = breakdown.fu() > breakdown.raw()
+            ? Component.translatable("calculator.mchjong.fu.rounded", breakdown.raw(), breakdown.fu())
+            : Component.translatable("calculator.mchjong.fu", breakdown.fu());
+        var fuWin = new TableResultState.Win(win.seat(), win.tile(), win.source(), total, rows, win.grade(), null,
+            win.indicators(), win.ura(), win.points(), win.notes());
         return new TableResultState(details.heading(), details.viewerSeat(), details.seats(), List.of(fuWin), details.drawWaits(),
             details.deltas(), details.finalRanks(), details.finalUma(), details.finalScores(), details.payments(), details.transfers(),
             details.dealer(), details.firstDealer(), details.sharedRanks());

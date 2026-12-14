@@ -52,23 +52,35 @@ object CalculatorImports {
         val ura = indicators(view.wall(), 6)
         return java.util.List.copyOf(view.wins().mapIndexedNotNull { index, win ->
             val hand = view.seats()[win.seat()]
-            val payer = view.seats().getOrNull(win.from())
-            val riichiDiscard = payer?.river()?.lastOrNull()?.let { it.tile() == win.tile() && it.riichi() } == true
-            riichiInput(view.rules(), view.dealer(), view.round(), hand, win.seat(), win.from(), win.tile(), win.score(),
-                dora, ura, if (index == 0) view.honba() else 0, if (index == 0) pots else 0, riichiDiscard, false)
+            val circumstances = win.circumstances() ?: buildList {
+                win.score().yaku().mapTo(this, HandScore.Yaku::name)
+                val payer = view.seats().getOrNull(win.from())
+                // A called declaration also turns the next ordinary discard sideways.
+                if (payer != null && !payer.riichi() && payer.river().lastOrNull()?.let { it.tile() == win.tile() && it.riichi() } == true)
+                    add("RiichiDiscard")
+            }
+            riichiInput(view.rules(), view.dealer(), view.round(), hand, win.seat(), win.from(), win.tile(), circumstances,
+                dora, ura, if (index == 0) view.honba() else 0, if (index == 0) pots else 0)
         })
     }
 
     @JvmStatic
     fun fromReplay(rules: RiichiRules, hand: ReplayHand): List<CalculatorInput> =
         java.util.List.copyOf(hand.wins.mapNotNull { win ->
-            val last = hand.events.indexOfLast { it.kind == ReplayHand.Kind.DISCARD }
-            val discard = hand.events.getOrNull(last)?.takeIf { it.seat == win.from && it.tile == win.tile }
-            val afterKong = discard != null && hand.events.take(last).asReversed()
-                .firstOrNull { it.kind in setOf(ReplayHand.Kind.MELD, ReplayHand.Kind.NUKI, ReplayHand.Kind.DISCARD) }
-                ?.let { it.kind == ReplayHand.Kind.MELD && it.seat == win.from && it.meld?.quad() == true } == true
+            val circumstances = win.circumstances ?: buildList {
+                win.score.yaku().mapTo(this, HandScore.Yaku::name)
+                val last = hand.events.indexOfLast { it.kind == ReplayHand.Kind.DISCARD }
+                val discard = hand.events.getOrNull(last)?.takeIf { it.seat == win.from && it.tile == win.tile }
+                if (discard?.riichi == true) add("RiichiDiscard")
+                if (discard != null) {
+                    val prior = hand.events.subList(0, last).lastOrNull {
+                        it.kind in setOf(ReplayHand.Kind.MELD, ReplayHand.Kind.NUKI, ReplayHand.Kind.DISCARD)
+                    }
+                    if (prior?.seat == win.from && prior.meld?.quad() == true) add("AfterKongDiscard")
+                }
+            }
             riichiInput(rules, hand.dealer, hand.round, hand.finalSeats[win.seat], win.seat, win.from, win.tile,
-                win.score, hand.dora, hand.ura, win.honba, win.sticks, discard?.riichi == true, afterKong)
+                circumstances, hand.dora, hand.ura, win.honba, win.sticks)
         })
 
     @JvmStatic
@@ -270,16 +282,15 @@ private fun position(variant: MahjongVariant, rules: Any, dealer: Int, winner: I
 }
 
 private fun riichiInput(rules: RiichiRules, dealer: Int, round: Int, hand: RiichiView.Seat, winner: Int,
-                        supplier: Int, tile: Int, score: HandScore, dora: List<Int>, ura: List<Int>,
-                        honba: Int, deposits: Int, riichiDiscard: Boolean, afterKongDiscard: Boolean): CalculatorInput? {
+                        supplier: Int, tile: Int, circumstances: List<String>, dora: List<Int>, ura: List<Int>,
+                        honba: Int, deposits: Int): CalculatorInput? {
     if (tile < 0 || hand.hand().any { it < 0 }) return null
-    val values = riichiFlags.mapValues { (_, yaku) -> score.hasYaku(yaku).toString() } + mapOf(
+    val values = riichiFlags.mapValues { (_, flag) -> (flag in circumstances).toString() } + mapOf(
         "method" to if (supplier < 0) "self_draw" else "discard",
         "round_wind" to winds[round / rules.players()],
         "riichi" to if (!hand.riichi()) "none" else if (hand.doubleRiichi()) "double_riichi" else "riichi",
-        "ippatsu" to score.hasYaku("Ippatsu").toString(),
-        "first_turn_draw" to (score.hasYaku("Tenhou") || score.hasYaku("Chihou")).toString(),
-        "riichi_discard" to riichiDiscard.toString(), "after_kong_discard" to afterKongDiscard.toString(),
+        "ippatsu" to ("Ippatsu" in circumstances).toString(),
+        "first_turn_draw" to ("Tenhou" in circumstances || "Chihou" in circumstances).toString(),
         "honba" to honba.toString(), "deposits" to deposits.toString())
     return position(MahjongVariant.RIICHI, rules, dealer, winner, supplier, hand.hand(), hand.melds(), tile, emptyList(),
         values, dora, if (hand.riichi()) ura else emptyList(), hand.norths())

@@ -5,6 +5,7 @@ import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -247,6 +248,28 @@ class ReplayStoreTest {
         assertFalse(Files.exists(directory.resolve(original.id() + ".json")), "Last reference releases the shared archive");
         restarted.save(match(original.id(), 3));
         assertFalse(Files.exists(directory.resolve(original.id() + ".json")));
+    }
+
+    @Test void deletionSurvivesLongSuspensionAndOnlyExpiresAfterTheFinalSnapshot() throws Exception {
+        var store = new ReplayStore(directory);
+        var id = UUID.randomUUID();
+        store.save(match(id, 1));
+        store.delete(owner, id);
+        store.delete(other, id);
+        var marker = directory.resolve("by-player").resolve(owner.toString()).resolve(id + ".deleted");
+        Files.setLastModifiedTime(marker, FileTime.fromMillis(1));
+
+        var restarted = new ReplayStore(directory);
+        restarted.pruneOrphanedDeleted();
+        restarted.save(match(id, 2));
+        assertTrue(restarted.list(owner, 0, "", false).matches().isEmpty());
+        assertFalse(Files.exists(directory.resolve(id + ".json")));
+        restarted.save(match(id, 3, true));
+        restarted.pruneOrphanedDeleted();
+        assertTrue(Files.exists(marker), "The final snapshot starts the retry grace period");
+        Files.setLastModifiedTime(marker, FileTime.fromMillis(1));
+        restarted.pruneOrphanedDeleted();
+        assertFalse(Files.exists(marker));
     }
 
     @Test void retryingAFinalSnapshotCannotRestoreDeletedReplaysOrRollBackHands() throws Exception {
