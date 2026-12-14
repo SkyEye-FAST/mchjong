@@ -102,8 +102,7 @@ class TaiwanReplayTest {
         open.act(0,Type.DISCARD,0); open.act(1,Type.OPEN_KONG); open.pass(); open.act(1,Type.WIN)
         assertTrue(open.finish().events().any { it.kind() == Kind.OPEN_KONG })
         fun pending(): Run {
-            val robber = listOf(1,2,9,10,11,12,13,14,15,16,17,18,19,20,31,31)
-            val run = Run(fixture(mapOf(0 to listOf(0),1 to listOf(0,0,30),2 to robber),draws=listOf(32,32,32,0),tail=listOf(33)))
+            val run = Run(TaiwanFixtures.addedKongDeal())
             run.act(0,Type.DISCARD,0); run.act(1,Type.PONG); run.pass(); run.act(1,Type.DISCARD,30); run.pass()
             repeat(3) { run.act(run.game.turn,Type.DISCARD,32); run.pass() }
             run.act(1,Type.ADDED_KONG); run.act(3,Type.PASS); run.restore()

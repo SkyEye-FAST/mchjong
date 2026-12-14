@@ -100,32 +100,18 @@ class TaiwanGameTest {
     }
 
     @Test fun addedKongRemainsAPongUntilRobberyResolves() {
-        fun pending(): TaiwanGame {
-            val robber = listOf(1, 2, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 31, 31)
-            val game = fixture(mapOf(0 to listOf(0), 1 to listOf(0, 0, 30), 2 to robber),
-                draws = listOf(32, 32, 32, 0), tail = listOf(33))
-            act(game, 0, Type.DISCARD, 0)
-            act(game, 1, Type.PONG)
-            for (d in game.decisions().toList()) act(game, d.seat, Type.PASS)
-            act(game, 1, Type.DISCARD, 30)
-            pass(game)
-            repeat(3) { act(game, game.turn, Type.DISCARD, 32); pass(game) }
-            assertEquals(1, game.turn)
-            act(game, 1, Type.ADDED_KONG)
-            assertEquals(Meld.Type.TRIPLET, game.player(1).melds.single().type())
-            assertEquals(0, game.wall.kongs)
-            game.checkConservation()
-            return game
-        }
-        val robbed = pending()
+        val robbed = TaiwanFixtures.pendingAddedKong()
+        assertEquals(Meld.Type.TRIPLET, robbed.player(1).melds.single().type())
+        assertEquals(0, robbed.wall.kongs)
+        robbed.checkConservation()
         act(robbed, 2, Type.WIN)
-        for (d in robbed.decisions().toList()) act(robbed, d.seat, Type.PASS)
+        pass(robbed)
         assertEquals(2, robbed.settlement!!.winner)
         assertEquals(1, robbed.settlement!!.supplier)
         assertEquals(Meld.Type.TRIPLET, robbed.player(1).melds.single().type())
         assertTrue(robbed.settlement!!.score!!.awards.any { it.nativePattern() == TaiwanRules.Pattern.ROBBING_KONG })
         assertEquals(0, robbed.wall.kongs)
-        val completed = pending()
+        val completed = TaiwanFixtures.pendingAddedKong()
         pass(completed)
         assertEquals(Meld.Type.ADDED_QUAD, completed.player(1).melds.single().type())
         assertEquals(1, completed.wall.kongs)
@@ -169,12 +155,7 @@ class TaiwanGameTest {
     }
 
     @Test fun flowerCapIsAllocatedOnceAndEachPayerOwesOneBase() {
-        val capped = TaiwanRules("CAPPED_FLOWERS", pocket.values, pocket.exclusions, pocket.sources, pocket.flowers,
-            pocket.flowerSets, pocket.pinfu, pocket.replacements, 4, payment = TaiwanRules.Payment(base = 10, perTai = 2))
-        val game = fixture(mapOf(0 to listOf(30), 1 to wait.take(10) + (136..141), 2 to listOf(143)),
-            draws = listOf(142), tail = wait.drop(10) + listOf(32, 33), rules = capped)
-        act(game, 0, Type.DISCARD, 30)
-        pass(game)
+        val game = TaiwanFixtures.sevenFlowerReplacement(TaiwanFixtures.cappedFlowers)
         val result = game.settlement!!
         assertEquals(1, result.winner)
         assertNotNull(result.score)

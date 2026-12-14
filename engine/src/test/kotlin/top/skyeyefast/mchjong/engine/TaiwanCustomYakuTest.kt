@@ -40,11 +40,7 @@ class TaiwanCustomYakuTest {
         assertTrue(result.awards.any { it.nativePattern() == TaiwanRules.Pattern.SELF_DRAW })
         assertNull(TaiwanHandAnalyzer.flowerWin(ambiguous.dropLast(1), emptyList(), 0, Tile.ABSENT,
             context(true, FlowerTile.entries.toSet()), TaiwanHandAnalyzer.FlowerEvent.EIGHT_AFTER_INITIAL_REPLACEMENT, selected))
-        val game = TaiwanFixtures.fixture(mapOf(0 to listOf(30), 1 to TaiwanFixtures.wait.take(10) + (136..141), 2 to listOf(143)),
-            draws = listOf(142), tail = TaiwanFixtures.wait.drop(10) + listOf(32, 33), rules = selected)
-        val turn = game.decisions().single()
-        game.submit(0, turn.token, turn.actions.indexOfFirst { it.type == TaiwanAction.Type.DISCARD && it.tiles.any { t -> Tile.kind(t) == 30 } })
-        game.decisions().toList().forEach { d -> game.submit(d.seat, d.token, d.actions.indexOfFirst { it.type == TaiwanAction.Type.PASS }) }
+        val game = TaiwanFixtures.sevenFlowerReplacement(selected)
         assertNull(game.settlement)
         assertEquals(selection, TaiwanCodec.restore(TaiwanCodec.save(game)).save().rules().yakuSelection())
     }
@@ -131,12 +127,7 @@ class TaiwanCustomYakuTest {
 
     @Test fun simultaneousSevenFlowerAndCustomHandRouteTheCappedComponentsToTheirPayers() {
         val rules = rules(award("house:regular"), cap = 12)
-        val wait = TaiwanFixtures.wait
-        val game = TaiwanFixtures.fixture(mapOf(0 to listOf(30), 1 to wait.take(10) + (136..141), 2 to listOf(143)),
-            draws = listOf(142), tail = wait.drop(10) + listOf(32, 33), rules = rules)
-        val turn = game.decisions().single()
-        game.submit(0, turn.token, turn.actions.indexOfFirst { it.type == TaiwanAction.Type.DISCARD && it.tiles.any { t -> Tile.kind(t) == 30 } })
-        game.decisions().toList().forEach { d -> game.submit(d.seat, d.token, d.actions.indexOfFirst { it.type == TaiwanAction.Type.PASS }) }
+        val game = TaiwanFixtures.sevenFlowerReplacement(rules)
         val result = game.settlement!!
         val flower = result.flowerScore!!
         assertTrue(flower.handScore!!.awards.any { it.id == "house:regular" })
