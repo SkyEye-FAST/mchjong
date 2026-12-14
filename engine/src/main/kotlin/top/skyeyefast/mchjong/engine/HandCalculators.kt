@@ -78,13 +78,11 @@ private enum class BuiltInCalculator(private val identity: MahjongVariant) : Han
             return CalculatorResult.Invalid("void_suit")
         }
         if (size < setup.handSize) return CalculatorResult.Incomplete()
-        val flowerEvent = facts["flower_event"]
-        if (flowerEvent != null && flowerEvent != "none") {
-            val requiredFlowers = if (flowerEvent.startsWith("eight_")) 8 else 7
-            if (input.flowers().size != requiredFlowers) return CalculatorResult.Invalid("flower_event")
-            val replacement = flowerEvent in setOf("eight_after_replacement", "seven_after_replacement")
-            if (replacement && tile == null) return CalculatorResult.Incomplete()
-            if (!replacement && tile != null) return CalculatorResult.Invalid("flower_event")
+        val flowerEvent = facts.flowerEvent()
+        if (flowerEvent != null) {
+            if (input.flowers().size != flowerEvent.flowerCount) return CalculatorResult.Invalid("flower_event")
+            if (flowerEvent.hasReplacementTile && tile == null) return CalculatorResult.Incomplete()
+            if (!flowerEvent.hasReplacementTile && tile != null) return CalculatorResult.Invalid("flower_event")
             return scoreCalculatorWin(input, tile ?: Tile.ABSENT, facts, seats).asWin()
         }
 

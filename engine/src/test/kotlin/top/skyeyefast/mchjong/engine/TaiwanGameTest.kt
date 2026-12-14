@@ -165,6 +165,11 @@ class TaiwanGameTest {
         assertEquals(listOf(12L, 18L, 10L), result.transfers.map { it.amount })
         assertEquals(0L, result.deltas.sum())
         game.checkConservation()
+        val input = CalculatorImports.fromLive(game.view(1)).single()
+        fun draw(gap: Long) = CalculatorStandings.overtakes(input.variant(), input.rules(),
+            listOf(-1L, 0L, -1L, gap), input.situation()).single().selfDraw
+        assertEquals(Requirement(4, 0, null, 40, listOf(12L, 0L, 18L, 10L)), draw(49))
+        assertNull(draw(50))
     }
 
     @Test fun finalDrawableFlowerCannotConsumeTheReserve() {

@@ -86,16 +86,14 @@ class CalculatorSetup internal constructor(
                 if (values.number("kong_income") == 0) disable("claimants")
             }
             MahjongVariant.TAIWAN -> {
-                if ((rules as TaiwanRules).flowers == TaiwanRules.Flowers.NONE) disable("flower_event")
-                val flowerEvent = values["flower_event"].orEmpty()
-                if (flowerEvent.startsWith("seven_")) {
+                if (!self || (rules as TaiwanRules).flowers == TaiwanRules.Flowers.NONE) disable("flower_event")
+                val flowerEvent = values.flowerEvent()
+                if (flowerEvent?.flowerCount == 7) {
                     if (values.wind("flower_payer") in setOf(-1, winner))
                         values["flower_payer"] = winds[(winner + 1) % 4]
                 } else disable("flower_payer")
                 if (!self) disable("draw_origin")
-                if (!self) disable("flower_event")
-                if (!self) disable("flower_payer")
-                if (self && flowerEvent in setOf("eight_after_replacement", "seven_after_replacement"))
+                if (flowerEvent?.hasReplacementTile == true)
                     disable("draw_origin", "flower_replacement")
                 else if (!flowersAsTiles && values["draw_origin"] == "flower_replacement") disable("draw_origin")
                 if (method == "robbing_kong") disable("last_tile")
@@ -140,6 +138,8 @@ internal val winds = listOf("east", "south", "west", "north")
 internal fun Map<String, String>.wind(id: String): Int = winds.indexOf(this[id])
 internal fun Map<String, String>.flag(id: String): Boolean = this[id] == "true"
 internal fun Map<String, String>.number(id: String): Int = this[id]?.toInt() ?: 0
+internal fun Map<String, String>.flowerEvent(): TaiwanHandAnalyzer.FlowerEvent? =
+    this["flower_event"]?.takeUnless { it == "none" }?.let { option<TaiwanHandAnalyzer.FlowerEvent>("flower_event") }
 internal fun Enum<*>.calculatorId(): String = name.lowercase(Locale.ROOT)
 
 internal fun calculatorSetup(variant: MahjongVariant, rules: Any): CalculatorSetup {

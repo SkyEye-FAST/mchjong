@@ -41,6 +41,11 @@ class TaiwanCustomYakuTest {
         assertNull(TaiwanHandAnalyzer.flowerWin(ambiguous.dropLast(1), emptyList(), 0, Tile.ABSENT,
             context(true, FlowerTile.entries.toSet()), TaiwanHandAnalyzer.FlowerEvent.EIGHT_AFTER_INITIAL_REPLACEMENT, selected))
         val game = TaiwanFixtures.sevenFlowerReplacement(selected)
+        for (event in TaiwanHandAnalyzer.FlowerEvent.entries) {
+            val facts = mapOf("seat_wind" to "south", "flower_event" to event.calculatorId())
+            assertNull(CalculatorStandings.overtakes(MahjongVariant.TAIWAN, selected, listOf(1L, 0L, -1L, -1L),
+                facts).single().selfDraw)
+        }
         assertNull(game.settlement)
         assertEquals(selection, TaiwanCodec.restore(TaiwanCodec.save(game)).save().rules().yakuSelection())
     }
