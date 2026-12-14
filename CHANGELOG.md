@@ -28,6 +28,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed
 
+- Tile draws now sound lighter than discards, and calls and kongs have distinct clusters of clacks instead of a repeated wooden note.
 - Add item descriptions to table components and unlinked match monitors, shorten Ponder scene captions across keyframes, and show bound keys and item highlights in the Mahjong Handbook's equipment and playing entries.
 - Taiwanese mahjong computer players evaluate discards and kong replacements faster and allocate less memory. Scoring now counts each distinct hand decomposition once.
 - `TablePayloadVariants.Variant.project` now receives a `TablePayloadVariants.Projection` with the viewer and table context.
