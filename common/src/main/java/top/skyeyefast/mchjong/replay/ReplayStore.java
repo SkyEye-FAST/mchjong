@@ -36,6 +36,8 @@ public final class ReplayStore {
     private static final Comparator<ReplayMatch.Header> REVISION = Comparator.comparingInt(ReplayMatch.Header::hands)
         .thenComparing(ReplayMatch.Header::complete).thenComparingLong(ReplayMatch.Header::updatedAt);
     private static final long DELETED_MARKER_MAX_AGE_MILLIS = TimeUnit.DAYS.toMillis(30);
+    // Empty markers, including ones from older saves, may still belong to a suspended match.
+    private static final byte[] FINISHED_MARKER = {1};
     private static final Logger LOGGER = LoggerFactory.getLogger("mchjong");
 
     private record CachedHeader(FileTime modified, long size, ReplayMatch.Header header) {
@@ -72,8 +74,13 @@ public final class ReplayStore {
         if (match.handCount() == 0) throw new IllegalArgumentException("Only completed hands can be archived");
         String fileName = match.id() + ".json";
         Path archive = root.resolve(fileName);
-        var readers = match.participants().stream().filter(player -> !player.bot())
-            .map(ReplayMatch.Participant::id).filter(id -> !Files.exists(deleted(id, match.id()))).toList();
+        var readers = new ArrayList<UUID>();
+        for (var player : match.participants()) {
+            if (player.bot()) continue;
+            Path marker = deleted(player.id(), match.id());
+            if (!Files.exists(marker)) readers.add(player.id());
+            else if (match.complete() && Files.size(marker) == 0) atomicWrite(marker, FINISHED_MARKER);
+        }
         if (readers.isEmpty()) {
             // The table and the removal journal can submit the same final snapshot independently.
             // Leave deletion markers for the normal orphan cleanup after both writes have settled.
@@ -118,8 +125,8 @@ public final class ReplayStore {
 
     /** Removal is private to a participant; a durable marker prevents later hands from restoring it. */
     public void delete(UUID player, UUID matchId) throws IOException {
-        load(player, matchId);
-        atomicWrite(deleted(player, matchId), new byte[0]);
+        var match = load(player, matchId);
+        atomicWrite(deleted(player, matchId), match.complete() ? FINISHED_MARKER : new byte[0]);
         Files.deleteIfExists(index(player).resolve(matchId + ".json"));
         invalidateCachedHeader(player, matchId + ".json");
         if (!isReferencedAnywhere(matchId + ".json")) {
@@ -171,7 +178,7 @@ public final class ReplayStore {
                     for (Path marker : markers) {
                         String name = marker.getFileName().toString();
                         String id = name.substring(0, name.length() - ".deleted".length());
-                        if (Files.exists(root.resolve(id + ".json"))) continue;
+                        if (Files.exists(root.resolve(id + ".json")) || Files.size(marker) == 0) continue;
                         if (Files.getLastModifiedTime(marker).toMillis() < cutoff) Files.deleteIfExists(marker);
                     }
                 } catch (IOException | RuntimeException failure) {
