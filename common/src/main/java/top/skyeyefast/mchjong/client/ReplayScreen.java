@@ -6,6 +6,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
@@ -29,7 +30,8 @@ public final class ReplayScreen extends Screen {
     /** The interface over the canvas, in units of {@link TableCanvas#interfaceScale} canvas pixels. */
     private float ui = 2;
     private int uiWidth = TableCanvas.WIDTH / 2, uiHeight = TableCanvas.HEIGHT / 2;
-    /** Left edge of export and back in interface units; the opposite plate stays left of it. */
+    /** Bounds in interface units; the opposite plate stays between the indicators and toolbar. */
+    private ScreenRectangle corner;
     private int topButtonsLeft;
     private final Screen parent;
     private final ReplayMatch match;
@@ -102,27 +104,34 @@ public final class ReplayScreen extends Screen {
             resultPage = result.wins().isEmpty() && !result.drawWaits().isEmpty() ? TableResults.Page.POINTS : TableResults.Page.HAND;
         }
         cursor = Math.clamp(cursor, 0, steps());
-        layoutHand();
-
-        // Top right: face preset, export and back.
+        // Keep at least the opposite portrait between the corner panel and the toolbar.
+        corner = cornerBounds();
+        int toolbarLeft = oppositeLeft() + TableCanvas.PORTRAIT + 4;
+        int toolbarRight = ResultFrame.contentEnd(uiWidth, 1);
+        int buttonSpace = Math.max(3, toolbarRight - toolbarLeft - 2 * 4);
+        int backWidth = Math.min(buttonSpace / 3, Math.max(56, font.width(Component.translatable("gui.back")) + 20));
+        int backX = toolbarRight - backWidth, topButtonHeight = 18;
+        var faceLabel = TileFacePresets.label(facePreset);
+        int faceLabelWidth = font.width(faceLabel) + MahjongButton.CAPTION_PADDING + 16;
+        int faceWidth = Math.clamp(faceLabelWidth + 2, 62, 110);
         var exportLabel = Component.translatable(top.skyeyefast.mchjong.engine.TenhouReplay.supports(match) ? "replay.mchjong.export" : "replay.mchjong.export_native");
-        int backWidth = Math.max(56, font.width(Component.translatable("gui.back")) + 20);
-        int exportWidth = font.width(exportLabel) + 20;
-        int backX = ResultFrame.contentEnd(uiWidth, 1) - backWidth, topButtonHeight = 18;
+        int remaining = buttonSpace - backWidth;
+        int exportWidth = Math.min(font.width(exportLabel) + 20, Math.max(remaining / 2, remaining - faceWidth));
+        faceWidth = Math.min(faceWidth, remaining - exportWidth);
         var frame = new ResultFrame(uiWidth, uiHeight, 1, backX);
         addRenderableWidget(MahjongButton.create(Component.translatable("gui.back"), ignored -> onClose())
             .bounds(backX, frame.top(), backWidth, topButtonHeight).build());
         int exportX = backX - 4 - exportWidth;
         playbackControls.add(addRenderableWidget(MahjongButton.create(exportLabel, ignored -> export())
             .bounds(exportX, frame.top(), exportWidth, topButtonHeight).build()));
-        var faceLabel = TileFacePresets.label(facePreset);
-        int faceWidth = Math.clamp(font.width(faceLabel) + 26, 62, 110);
         topButtonsLeft = exportX - 4 - faceWidth;
+        var faceTip = Component.translatable("replay.mchjong.face_preset");
+        if (faceWidth < faceLabelWidth) faceTip.append("\n").append(faceLabel);
         dropdown = new MahjongDropdown(this, Component.translatable("replay.mchjong.face_preset"),
             () -> { if (faceButton != null) setFocused(faceButton); });
         faceButton = addRenderableWidget(MahjongButton.create(faceLabel, ignored -> openFacePresets())
             .bounds(topButtonsLeft, frame.top(), faceWidth, topButtonHeight)
-            .tooltip(Tooltip.create(Component.translatable("replay.mchjong.face_preset"))).build().dropdown());
+            .tooltip(Tooltip.create(faceTip)).build().dropdown());
         playbackControls.add(faceButton);
 
         // The control bar: wall | hand | decisions | steps and speed, laid out to fit the uiWidth.
@@ -149,7 +158,8 @@ public final class ReplayScreen extends Screen {
         barWidth = 2 * BAR_PADDING + (split ? Math.max(handSpan, playSpan) : handSpan + GROUP_GAP + playSpan);
         barHeight = split ? 2 * BAR : BAR;
         barX = (uiWidth - barWidth) / 2;
-        barY = (int) (viewerHand.top() / ui) - barHeight - 4;
+        // The hand can grow taller after a kong or a viewpoint change without rebuilding the controls.
+        barY = (int) (TableHand.railTop(TableCanvas.WIDTH) / ui) - barHeight - 4;
         int x = split ? barX + (barWidth - handSpan) / 2 : barX + BAR_PADDING, y = barY + (BAR - 20) / 2;
         var wallButton = addRenderableWidget(MahjongButton.create(wallLabel, ignored -> toggleWall()).bounds(x, y, wallWidth, 20).build());
         wallButton.setTooltip(Tooltip.create(TableKeyMappings.withKeyText(wallLabel, "W").copy()
@@ -245,7 +255,7 @@ public final class ReplayScreen extends Screen {
         showResults.setTooltip(Tooltip.create(TableKeyMappings.withKeyText(resultsLabel, "H")));
 
         // Both overlays must fit between the toolbar and the controls, even when the controls wrap.
-        int overlayTop = frame.top() + topButtonHeight + 2;
+        int overlayTop = Math.max(corner.bottom(), frame.top() + topButtonHeight) + 2;
         int overlayBottom = barY - 4;
         int overlayHeight = Math.max(1, overlayBottom - overlayTop);
         wallPanel = addRenderableWidget(new ReplayWallPanel(font, match, playback, facePreset, 8, overlayTop, uiWidth - 16, overlayHeight));
@@ -472,12 +482,14 @@ public final class ReplayScreen extends Screen {
             graphics.pose().scale(ui, ui, 1);
             if (shown) new ResultFrame(uiWidth, uiHeight, 1).paint(graphics, resultPage);
             else {
-                if (hasCornerPanel()) {
-                    var state = frame().board();
+                var current = frame();
+                boolean dora = hasDora(current), deposits = hasDeposits(current);
+                if (dora || deposits) {
+                    var state = current.board();
                     graphics.pose().pushPose();
-                    graphics.pose().translate(4, 4, 0);
-                    RiichiHud.cornerHeader(font, graphics, frame().dora(), state.honba(), state.riichiSticks(),
-                        hasDora(), hasDeposits(), facePreset, top.skyeyefast.mchjong.item.TileMaterial.BONE, null, TileBackPresets.DEFAULT);
+                    graphics.pose().translate(corner.left(), corner.top(), 0);
+                    RiichiHud.cornerHeader(font, graphics, current.dora(), state.honba(), state.riichiSticks(),
+                        dora, deposits, facePreset, top.skyeyefast.mchjong.item.TileMaterial.BONE, null, TileBackPresets.DEFAULT);
                     graphics.pose().popPose();
                 }
                 MahjongUi.groove(graphics, barX, barY, barWidth, barHeight);
@@ -494,16 +506,29 @@ public final class ReplayScreen extends Screen {
         }
     }
 
-    private boolean hasDora() {
-        return match.variant() == top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI || !frame().dora().isEmpty();
+    private boolean hasDora(ReplayPresentation.Frame frame) {
+        return match.variant() == MahjongVariant.RIICHI || !frame.dora().isEmpty();
     }
 
-    private boolean hasDeposits() {
-        var state = frame().board();
-        return match.variant() == top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI || state.honba() != 0 || state.riichiSticks() != 0;
+    private boolean hasDeposits(ReplayPresentation.Frame frame) {
+        var state = frame.board();
+        return match.variant() == MahjongVariant.RIICHI || state.honba() != 0 || state.riichiSticks() != 0;
     }
 
-    private boolean hasCornerPanel() { return hasDora() || hasDeposits(); }
+    /** Reserve the largest panel in the hand so scrubbing across a new deposit cannot move the controls. */
+    private ScreenRectangle cornerBounds() {
+        int width = 0, height = 0;
+        for (var step : playback.frames()) {
+            boolean dora = hasDora(step), deposits = hasDeposits(step);
+            if (!dora && !deposits) continue;
+            var board = step.board();
+            width = Math.max(width, RiichiHud.cornerWidth(font, board.honba(), board.riichiSticks(), dora, deposits));
+            height = Math.max(height, RiichiHud.cornerHeight(dora, deposits));
+        }
+        return new ScreenRectangle(4, 4, width, height);
+    }
+
+    private int oppositeLeft() { return corner.right() + (corner.width() > 0 ? 4 : 0); }
 
     /**
      * A player's plate on the canvas, where the immersive table places that side's seat plate. The viewpoint's plate
@@ -522,11 +547,7 @@ public final class ReplayScreen extends Screen {
                 if (showResults.visible) top = Math.max(top, showResults.getBottom() + 4);
                 yield TableCanvas.sideSeat(true, Math.round(top * ui));
             }
-            case 2 -> {
-                var state = frame().board();
-                int clearance = hasCornerPanel() ? Math.max(88, 8 + RiichiHud.cornerWidth(font, state.honba(), state.riichiSticks(), hasDora(), hasDeposits())) : 4;
-                yield TableCanvas.oppositeSeat(Math.round(clearance * ui), Math.round((topButtonsLeft - 4) * ui));
-            }
+            case 2 -> TableCanvas.oppositeSeat(Math.round(oppositeLeft() * ui), Math.round((topButtonsLeft - 4) * ui));
             default -> card;
         };
     }

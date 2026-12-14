@@ -62,7 +62,7 @@ final class TableHand {
             int reserved = leftClearance + 12;
             // A meld accounts for three concealed tiles, even when it is a quad.
             int capacity = Math.max(tiles.size(), slots - 3 * melds.size());
-            int clearance = height - 15 - TableCanvas.card(0).bottom() * width / TableCanvas.WIDTH - 2;
+            int clearance = height - 15 - railTop(width);
             faceWidth = maxTileWidth;
             while (faceWidth > 1 && (rowWidth(capacity, faceWidth) > right - reserved
                 || Math.round(faceWidth * dimensions().ratio()) > clearance
@@ -115,6 +115,9 @@ final class TableHand {
         var size = dimensions();
         return -TableProjection.railY(NEAR_RAIL, -width * depth, width * (double) size.depth() / size.width() + .2);
     }
+
+    /** Upper limit for the immersive foreground rail, including a tile stacked on an added kong. */
+    static int railTop(int width) { return TableCanvas.card(0).bottom() * width / TableCanvas.WIDTH + 2; }
 
     private static int drawGap(int tileWidth) { return Math.max(18, tileWidth / 2); }
     private static int standingDepth(int tileWidth) { return Math.max(2, tileWidth / 8); }
