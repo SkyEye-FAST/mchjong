@@ -185,9 +185,10 @@ Use that parent of the port's previous synchronization merge to identify the
 changes since its last update. The ordinary merge base is unsuitable because
 earlier return merges may make it a port commit instead. Record the new source
 relationship with Git's `ours` merge strategy, then apply the diff between the
-old and new source commits, excluding `.github/compat-*-ref`. The merge records
-ancestry; applying the diff performs the actual content update. Resolve platform
-differences and validate the affected behavior before signing the merge commit.
+old and new source commits, excluding `.github/compat-*-ref` and
+`.github/exp-*-ref`. The merge records ancestry; applying the diff performs
+the actual content update. Resolve platform differences and validate the
+affected behavior before signing the merge commit.
 
 After both ports are verified, merge their tips back into main with `ours` to
 preserve main's profile. Update `.github/compat-1.20.1-ref` and
@@ -196,6 +197,12 @@ descend from both tips. The release workflow builds the pinned revisions, not
 the ports' unreviewed latest commits. Before building, it checks their ancestry
 and compares the engine sources, build scripts and dependency versions with
 the tagged revision.
+
+For Minecraft 26.4, synchronize and verify `exp/26.4` separately. Push that
+branch before tagging and record its verified full commit ID in
+`.github/exp-26.4-ref` on `main`. Do not merge the experimental branch into
+`main`. The workflow checks that the pin is reachable from `origin/exp/26.4`
+and passes the same engine checks as the stable ports.
 
 ## Releases
 
@@ -207,12 +214,15 @@ links, and leave an empty Unreleased section for subsequent development.
 
 The [release workflow](../.github/workflows/release.yml) removes the snapshot
 suffix for the published artifacts. It builds and tests the tagged `main`
-revision and both pinned ports in parallel. The `main` build stages the signed
-engine with `:bundle:stageEngineForCentral`. After all three builds pass, the
-publish job releases the staged engine to Maven Central as
-`top.skyeyefast:mchjong-engine:x.y.z` and publishes the loader JARs to GitHub
-Releases, Modrinth and CurseForge. Publishing requires the `MODRINTH_TOKEN` and
-`CURSEFORGE_TOKEN` repository secrets. Maven Central needs
+revision, both stable ports and the experimental port in parallel. The `main`
+build stages the signed engine with `:bundle:stageEngineForCentral`.
+After all four builds pass, the publish job releases the staged engine to
+Maven Central as `top.skyeyefast:mchjong-engine:x.y.z`. Each GitHub release
+contains only the seven stable loader JARs. Modrinth and CurseForge receive
+these as releases and the Minecraft 26.4 Fabric and NeoForge JARs as betas.
+
+Publishing requires the `MODRINTH_TOKEN` and `CURSEFORGE_TOKEN` repository
+secrets. Maven Central needs
 `CENTRAL_PORTAL_USERNAME`, `CENTRAL_PORTAL_PASSWORD`, `MAVEN_CENTRAL_SIGNING_KEY`
 and `MAVEN_CENTRAL_SIGNING_PASSWORD` secrets. A rerun reuses an existing Central
 deployment without requesting publication again if it is already in progress.

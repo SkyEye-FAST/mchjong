@@ -21,6 +21,7 @@ jobs:
       minecraft: ${{ steps.version.outputs.minecraft }}
       compat_1201_ref: ${{ steps.version.outputs.compat_1201_ref }}
       compat_2612_ref: ${{ steps.version.outputs.compat_2612_ref }}
+      exp_264_ref: ${{ steps.version.outputs.exp_264_ref }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -57,15 +58,15 @@ jobs:
           echo "minecraft=$(sed -n 's/^minecraft_version=//p' gradle.properties)" >> "${GITHUB_OUTPUT}"
           compat_1201_ref="$(tr -d '\r\n' < .github/compat-1.20.1-ref)"
           compat_2612_ref="$(tr -d '\r\n' < .github/compat-26.1.2-ref)"
-          [[ "${compat_1201_ref}" =~ ^[0-9a-f]{40}$ ]]
-          [[ "${compat_2612_ref}" =~ ^[0-9a-f]{40}$ ]]
+          exp_264_ref="$(tr -d '\r\n' < .github/exp-26.4-ref)"
           engine_versions() {
             git show "$1:gradle.properties" | grep -E '^(mahjong_utils|[a-z_]+_mahjong|kotlin|kotlinx_serialization|shadow|gson)_version=' | sort
           }
           versions="$(engine_versions HEAD)"
-          for ref in "${compat_1201_ref}" "${compat_2612_ref}"; do
-            if ! git merge-base --is-ancestor "${ref}" HEAD; then
-              echo "Pinned port ${ref} is not an ancestor of the release tag" >&2
+          validate_port() {
+            local ref="$1" ancestor="$2" port_versions
+            if [[ ! "${ref}" =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "${ref}" "${ancestor}"; then
+              echo "Expected a full port commit reachable from ${ancestor}, got: ${ref}" >&2
               exit 1
             fi
             port_versions="$(engine_versions "${ref}")"
@@ -73,9 +74,14 @@ jobs:
               echo "Pinned port ${ref} does not embed the release engine. Synchronize the ports before tagging." >&2
               exit 1
             fi
-          done
+          }
+          validate_port "${compat_1201_ref}" HEAD
+          validate_port "${compat_2612_ref}" HEAD
+          # Experimental ports are pinned but not merged into the stable release history.
+          validate_port "${exp_264_ref}" refs/remotes/origin/exp/26.4
           echo "compat_1201_ref=${compat_1201_ref}" >> "${GITHUB_OUTPUT}"
           echo "compat_2612_ref=${compat_2612_ref}" >> "${GITHUB_OUTPUT}"
+          echo "exp_264_ref=${exp_264_ref}" >> "${GITHUB_OUTPUT}"
 
       - name: Prepare release notes from changelog
         shell: bash
@@ -136,6 +142,13 @@ jobs:
             java: '25'
             loaders: fabric neoforge
             submodules: recursive
+          - profile: '26.4'
+            directory: exp-26.4
+            ref: ${{ needs.validate.outputs.exp_264_ref }}
+            minecraft: '26.4'
+            java: '25'
+            loaders: fabric neoforge
+            submodules: 'false'
     env:
       VERSION: ${{ needs.validate.outputs.version }}
       MINECRAFT: ${{ matrix.minecraft }}
@@ -295,6 +308,7 @@ jobs:
           done
           for loader in fabric neoforge; do
             test -f "compat-26.1.2/${loader}/build/libs/mchjong-${loader}-26.1.2-${version}.jar"
+            test -f "exp-26.4/${loader}/build/libs/mchjong-${loader}-26.4-${version}.jar"
           done
 
       - name: Publish validated engine to Maven Central
@@ -380,6 +394,8 @@ jobs:
     name: Publish Minecraft ${{ matrix.minecraft }} ${{ matrix.label }}
     needs: [validate, publish]
     runs-on: ubuntu-latest
+    env:
+      VERSION_TYPE: ${{ matrix.profile == '26.4' && 'beta' || 'release' }}
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -433,6 +449,18 @@ jobs:
             loader: neoforge
             label: NeoForge
             loaders: neoforge
+          - profile: '26.4'
+            prefix: exp-26.4/
+            minecraft: '26.4'
+            loader: fabric
+            label: Fabric
+            loaders: fabric
+          - profile: '26.4'
+            prefix: exp-26.4/
+            minecraft: '26.4'
+            loader: neoforge
+            label: NeoForge
+            loaders: neoforge
     steps:
       - name: Download release notes
         uses: actions/download-artifact@v8
@@ -444,7 +472,7 @@ jobs:
         with:
           name: release-build-${{ matrix.profile }}
 
-      - name: Publish to Modrinth and CurseForge (Fabric / Quilt)
+      - name: Publish to Modrinth and CurseForge (${{ matrix.label }})
         if: matrix.loader == 'fabric'
         uses: Kira-NT/mc-publish@v3
         with:
@@ -455,7 +483,7 @@ jobs:
           files: ${{ matrix.prefix }}${{ matrix.loader }}/build/libs/mchjong-${{ matrix.loader }}-${{ matrix.minecraft }}-${{ needs.validate.outputs.version }}.jar
           name: MChjong ${{ needs.validate.outputs.version }} for ${{ matrix.minecraft }} ${{ matrix.label }}
           version: ${{ needs.validate.outputs.version }}
-          version-type: release
+          version-type: ${{ env.VERSION_TYPE }}
           changelog-file: platform-release-notes.md
           environment: client | server
           modrinth-loaders: ${{ matrix.loaders }}
@@ -476,7 +504,7 @@ jobs:
           files: ${{ matrix.prefix }}${{ matrix.loader }}/build/libs/mchjong-${{ matrix.loader }}-${{ matrix.minecraft }}-${{ needs.validate.outputs.version }}.jar
           name: MChjong ${{ needs.validate.outputs.version }} for ${{ matrix.minecraft }} ${{ matrix.label }}
           version: ${{ needs.validate.outputs.version }}
-          version-type: release
+          version-type: ${{ env.VERSION_TYPE }}
           changelog-file: platform-release-notes.md
           environment: client | server
           modrinth-loaders: ${{ matrix.loaders }}
