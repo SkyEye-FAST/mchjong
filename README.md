@@ -28,6 +28,11 @@ installations also require Fabric API.
 Quilt uses the matching Fabric artifact. For Minecraft 1.21.1, the minimum
 versions are Fabric Loader 0.16.10 with Fabric API 0.102.0+1.21.1, Forge 52.1.0,
 and NeoForge 21.1.229.
+
+Experimental Minecraft 26.4 builds use Java 25 and are distributed separately
+as beta downloads on [Modrinth](https://modrinth.com/mod/mchjong/versions) and
+[CurseForge](https://www.curseforge.com/minecraft/mc-mods/mchjong/files).
+
 Unreleased builds are available as artifacts from
 [Snapshot CI](https://github.com/SkyEye-FAST/mchjong/actions/workflows/snapshot.yml).
 See [CHANGELOG.md](CHANGELOG.md) for changes in published and upcoming versions.

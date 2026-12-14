@@ -7,9 +7,20 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-14
+
+MChjong 0.14.0 adds Free Play, a mahjong calculator, new table equipment,
+advancements and revised table sounds.
+
+Stable builds support Minecraft 1.21.1, 1.20.1 and 26.1.2. The experimental
+Minecraft 26.4 build is available separately as a beta on
+[Modrinth](https://modrinth.com/mod/mchjong/versions) and
+[CurseForge](https://www.curseforge.com/minecraft/mc-mods/mchjong/files).
+It also adds poplar mahjong tables, stools and tile material with matching
+crafting and stonecutting recipes.
+
 ### Added
 
-- Poplar mahjong tables, mahjong stools and tile material with matching crafting and stonecutting recipes for Minecraft 26.4.
 - Add Free Play, a variant for ordinary and automatic mahjong tables that enforces no rules. Players handle the tiles themselves with the equipment of a built-in variant preset, change the dealer, round wind and dealer repeats as table markers, undo the last action or collect all tiles with everyone's approval, pay through the drawers and score hands with a mahjong calculator.
 - Add `VariantDefinition.freePlayProfiles()` and `FreePlayProfile` to the Variant API, through which a variant offers its presets as Free Play equipment presets.
 - Add Ponder scenes for the automatic mahjong table and the match monitor, and, with Create on NeoForge, for producing the table components and showing a match on a display board through a display link.
@@ -791,7 +802,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Deterministic high-resolution tile artwork generation and resource-pack tile-back customization.
 - GitHub Release automation for tagged versions, publishing both Fabric and NeoForge artifacts.
 
-[Unreleased]: https://github.com/SkyEye-FAST/mchjong/compare/0.13.1...HEAD
+[Unreleased]: https://github.com/SkyEye-FAST/mchjong/compare/0.14.0...HEAD
+[0.14.0]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.14.0
 [0.13.1]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.13.1
 [0.13.0]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.13.0
 [0.12.1]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.12.1
