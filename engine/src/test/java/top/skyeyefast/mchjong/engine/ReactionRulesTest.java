@@ -698,6 +698,92 @@ class ReactionRulesTest {
         }
     }
 
+    @Test void calculatorUsesTheOrderOfKongsNotTheOrderOfMelds() {
+        for (boolean enabled : List.of(false, true)) for (boolean addedLast : List.of(false, true)) {
+            var rules = RiichiPreset.TENHOU_4.config().with(RiichiRuleOption.SUUKANTSU_PAO, enabled ? 1 : 0);
+            var f = new Fixture(rules);
+            f.hand(0, "1112223334445m");
+            f.hand(1, "22111333444p5z9m");
+            f.hand(2, "134p1112223334s");
+            f.hand(3, "6667778889995s");
+            int first = f.take("2p").getFirst();
+            var replacements = f.take(addedLast ? "87m2p5z" : "2p87m5z");
+            startRecordedHand(f, first, replacements);
+
+            f.act(0, RiichiAction.Type.DISCARD, first);
+            f.act(1, RiichiAction.Type.PON);
+            f.passOthers();
+            var south = f.game.players[1];
+            int discard = south.hand.stream().filter(t -> Tile.kind(t) == Tile.parseKind("9m")).findFirst().orElseThrow();
+            for (String face : List.of("3p", "4p", "1p")) {
+                f.act(1, RiichiAction.Type.DISCARD, discard);
+                f.passOthers();
+                int called = f.game.players[2].hand.stream().filter(t -> Tile.kind(t) == Tile.parseKind(face)).findFirst().orElseThrow();
+                f.act(2, RiichiAction.Type.DISCARD, called);
+                f.act(1, RiichiAction.Type.OPEN_KAN);
+                f.passOthers();
+                // The pon stays first in both hands. Only the timing of the extra 2p differs.
+                if (Tile.kind(south.drawn) == Tile.parseKind("2p")) {
+                    f.act(1, RiichiAction.Type.ADDED_KAN);
+                    f.passOthers();
+                }
+                discard = south.drawn;
+            }
+            f.act(1, RiichiAction.Type.TSUMO);
+            boolean liable = enabled && !addedLast;
+            assertEquals(liable ? 2 : -1, south.kanPao);
+            assertEquals(liable ? List.of(0, 33600, -32600, 0) : List.of(-16200, 33600, -8200, -8200), f.game.view(null).deltas());
+            assertFourKanImports(f.game);
+        }
+    }
+
+    private static void startRecordedHand(Fixture f, int first, List<Integer> replacements) {
+        var game = f.game;
+        game.honba = 2;
+        game.players[3].points -= 1000;
+        game.riichiSticks = 1;
+        var wall = game.wall;
+        wall.tiles.clear();
+        for (int i = 0; i < 12; i += 4)
+            for (var player : game.players) wall.tiles.addAll(player.hand.subList(i, i + 4));
+        for (var player : game.players) wall.tiles.add(player.hand.get(12));
+        wall.tiles.add(first);
+        for (int tile : game.suppliedTiles) if (!f.owned.contains(tile)) wall.tiles.add(tile);
+        wall.tiles.addAll(replacements.reversed());
+        wall.captureInitial();
+        for (int i = 0; i < 52; i++) wall.draw();
+        game.recorder = new ReplayRecorder(game);
+        game.session.dealWaitTicks = 0;
+        game.drawNow(0, false, false);
+        game.validate();
+    }
+
+    private static void assertFourKanImports(RiichiGame game) {
+        var view = game.view(null);
+        var saved = com.google.gson.JsonParser.parseString(TableSessionCodec.save(game.session)).getAsJsonObject();
+        saved.getAsJsonObject("state").getAsJsonObject("game").getAsJsonArray("wins")
+            .get(0).getAsJsonObject().remove("kanPao");
+        var legacy = (RiichiSession) TableSessionCodec.restore(saved.toString());
+        var replay = ReplayCodec.decode(ReplayCodec.encode(game.replay), ReplayMatch.class);
+        var calculator = HandCalculators.get(MahjongVariant.RIICHI).orElseThrow();
+        var live = CalculatorImports.fromLive(view).getFirst();
+        for (var input : List.of(live, CalculatorImports.fromLive(legacy.view(null)).getFirst(),
+            CalculatorImports.fromReplay(replay, 0).getFirst())) {
+            var score = assertInstanceOf(CalculatorResult.Complete.class, calculator.evaluate(input)).score();
+            assertEquals(view.wins().getFirst().score(), score.nativeScore());
+            assertEquals(view.deltas().stream().map(Integer::longValue).toList(), score.deltas());
+        }
+        if (!game.rules.suukantsuPao() || game.players[1].kanPao >= 0) return;
+        // Editing an earlier supplier invalidates the imported order, even with the same last called tile.
+        var melds = new ArrayList<>(live.melds());
+        var second = melds.get(1);
+        melds.set(1, new Meld(second.type(), second.tiles(), 3, second.calledTile()));
+        var edited = new CalculatorInput(live.variant(), live.rules(), live.concealed(), melds, live.winningTile(),
+            live.doraIndicators(), live.uraIndicators(), live.flowers(), live.norths(), live.situation(), live.seen());
+        var score = assertInstanceOf(CalculatorResult.Complete.class, calculator.evaluate(edited)).score();
+        assertEquals(List.of(0L, 33600L, -32600L, 0L), score.deltas());
+    }
+
     @Test void doubleYakumanBigFourWindsPaoSplitsOrPaysTwoYakumanUnits() {
         for (boolean doubleYakuman : List.of(false, true)) {
             var rules = RiichiPreset.TENHOU_4.config().with(RiichiRuleOption.DOUBLE_YAKUMAN, doubleYakuman ? 1 : 0);

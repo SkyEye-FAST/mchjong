@@ -60,7 +60,7 @@ object CalculatorImports {
                     add("RiichiDiscard")
             }
             riichiInput(view.rules(), view.dealer(), view.round(), hand, win.seat(), win.from(), win.tile(), circumstances,
-                dora, ura, if (index == 0) view.honba() else 0, if (index == 0) pots else 0)
+                dora, ura, if (index == 0) view.honba() else 0, if (index == 0) pots else 0, win.kanPao())
         })
     }
 
@@ -79,8 +79,14 @@ object CalculatorImports {
                     if (prior?.seat == win.from && prior.meld?.quad() == true) add("AfterKongDiscard")
                 }
             }
+            // A replay's single pao seat can also represent dragons or winds. Committed calls retain the kong order.
+            val kanPao = if (!rules.suukantsuPao() || !win.score.hasYaku("Sukantsu")) null else {
+                val last = hand.events.lastOrNull { it.seat == win.seat && it.committed && it.meld?.quad() == true }?.meld
+                if (last == null) win.pao.takeIf { it < 0 }
+                else if (last.type() == Meld.Type.OPEN_QUAD) last.fromSeat() else -1
+            }
             riichiInput(rules, hand.dealer, hand.round, hand.finalSeats[win.seat], win.seat, win.from, win.tile,
-                circumstances, hand.dora, hand.ura, win.honba, win.sticks)
+                circumstances, hand.dora, hand.ura, win.honba, win.sticks, kanPao)
         })
 
     @JvmStatic
@@ -283,7 +289,7 @@ private fun position(variant: MahjongVariant, rules: Any, dealer: Int, winner: I
 
 private fun riichiInput(rules: RiichiRules, dealer: Int, round: Int, hand: RiichiView.Seat, winner: Int,
                         supplier: Int, tile: Int, circumstances: List<String>, dora: List<Int>, ura: List<Int>,
-                        honba: Int, deposits: Int): CalculatorInput? {
+                        honba: Int, deposits: Int, kanPao: Int?): CalculatorInput? {
     if (tile < 0 || hand.hand().any { it < 0 }) return null
     val values = riichiFlags.mapValues { (_, flag) -> (flag in circumstances).toString() } + mapOf(
         "method" to if (supplier < 0) "self_draw" else "discard",
@@ -292,8 +298,11 @@ private fun riichiInput(rules: RiichiRules, dealer: Int, round: Int, hand: Riich
         "ippatsu" to ("Ippatsu" in circumstances).toString(),
         "first_turn_draw" to ("Tenhou" in circumstances || "Chihou" in circumstances).toString(),
         "honba" to honba.toString(), "deposits" to deposits.toString())
+    val melds = hand.melds()
+    val imported = if (rules.suukantsuPao() && kanPao == -1 && melds.fourthOpenKan() != null && melds.any { it.type() == Meld.Type.ADDED_QUAD })
+        values + (SUPERSEDED_OPEN_KAN to melds.kanLayout(winner, rules.players())) else values
     return position(MahjongVariant.RIICHI, rules, dealer, winner, supplier, hand.hand(), hand.melds(), tile, emptyList(),
-        values, dora, if (hand.riichi()) ura else emptyList(), hand.norths())
+        imported, dora, if (hand.riichi()) ura else emptyList(), hand.norths())
 }
 
 private fun sichuanInputs(rules: SichuanRules, dealer: Int, seats: List<SichuanView.Seat>,

@@ -44,8 +44,9 @@ final class ReplayWallPanel extends AbstractWidget {
         // Keep the names and both tile layers; the wall button also carries the legend.
         int minCardHeight = tilesTop + 2 * Math.round(dimensions.ratio()) + layerGap + 2;
         int rowGaps = (rows - 1) * rowGap;
-        boolean showHeader = height >= 2 * MahjongUi.INSET + header + rows * minCardHeight + rowGaps;
-        int inset = showHeader ? MahjongUi.INSET : MahjongUi.INSET / 2;
+        int spare = height - rows * minCardHeight - rowGaps;
+        boolean showHeader = spare >= 2 * MahjongUi.INSET + header;
+        int inset = showHeader ? MahjongUi.INSET : net.minecraft.util.Mth.clamp(spare / 2, 1, MahjongUi.INSET / 2);
         int bodyTop = getY() + inset;
         if (showHeader) {
             MahjongUi.panel(graphics, getX(), getY(), width, height);

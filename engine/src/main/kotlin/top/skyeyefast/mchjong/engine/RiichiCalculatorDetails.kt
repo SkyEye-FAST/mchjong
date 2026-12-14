@@ -55,6 +55,14 @@ internal data class RiichiCalculatedWin(
     val gain: Long,
 )
 
+// An added kong upgrades an earlier pon in place. Only the unchanged imported calls retain that history.
+internal const val SUPERSEDED_OPEN_KAN = "superseded_open_kan"
+internal fun List<Meld>.fourthOpenKan(): Meld? =
+    getOrNull(3)?.takeIf { it.type() == Meld.Type.OPEN_QUAD && all(Meld::quad) }
+internal fun List<Meld>.kanLayout(owner: Int, seats: Int): String = joinToString(";") {
+    "${it.type()}:${it.kind()}:${it.calledTile()}:${Math.floorMod(it.fromSeat() - owner, seats)}"
+}
+
 /** Scores a Riichi calculator win from constrained situation facts; shared by the calculator and its details. */
 internal fun riichiWin(input: CalculatorInput, tile: Int, facts: Map<String, String>): RiichiCalculatedWin? {
     val winner = facts.wind("seat_wind")
@@ -81,8 +89,9 @@ internal fun riichiWin(input: CalculatorInput, tile: Int, facts: Map<String, Str
     val liable = RiichiSettlement.pao(rules, score,
         melds.filter { it.kind() >= Tile.WHITE }.getOrNull(2)?.takeUnless(Meld::closed)?.fromSeat() ?: -1,
         melds.filter { it.kind() in Tile.EAST..Tile.NORTH }.getOrNull(3)?.takeUnless(Meld::closed)?.fromSeat() ?: -1,
-        if (rules.suukantsuPao()) melds.filter(Meld::quad).getOrNull(3)
-            ?.takeIf { it.type() == Meld.Type.OPEN_QUAD }?.fromSeat() ?: -1 else -1)
+        if (rules.suukantsuPao()) melds.fourthOpenKan()?.takeUnless {
+            input.situation()[SUPERSEDED_OPEN_KAN] == melds.kanLayout(winner, rules.players())
+        }?.fromSeat() ?: -1 else -1)
     val payments = RiichiSettlement.winPayments(rules, 0, winner, supplier, score, facts.number("honba"), liable)
     val gain = RiichiSettlement.winPayments(rules, 0, winner, supplier, score, 0, liable).sumOf(PointTransfer::points)
     return RiichiCalculatedWin(rules, winner, supplier, self, scored.pattern, score, liable, payments, gain)

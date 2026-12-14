@@ -27,13 +27,15 @@ public record RiichiView(UUID tableId, long revision, long decision, int handNum
             norths = List.copyOf(norths);
         }
     }
-    /** Custom yaku can replace the native awards that would otherwise describe the win. */
-    public record Win(int seat, int from, int tile, HandScore score, List<String> circumstances) {
+    /** An added kong keeps the original pon's position, so the final meld order cannot establish kan liability. */
+    public record Win(int seat, int from, int tile, HandScore score, List<String> circumstances, Integer kanPao) {
         public Win {
             if (circumstances != null) circumstances = List.copyOf(circumstances);
+            if (kanPao != null && (kanPao < -1 || kanPao > 3 || kanPao == seat))
+                throw new IllegalArgumentException("Invalid four-kong payer");
         }
         public Win(int seat, int from, int tile, HandScore score) {
-            this(seat, from, tile, score, List.of());
+            this(seat, from, tile, score, List.of(), -1);
         }
     }
     /** A declaration or discard is public, even while its reaction window is open. */

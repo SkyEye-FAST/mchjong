@@ -74,6 +74,8 @@ final class ReplayJson {
         if ((type == ReplayHand.Win.class || type == RiichiView.Win.class) && value.isJsonObject()
             && !value.getAsJsonObject().has("circumstances"))
             value.getAsJsonObject().add("circumstances", JsonNull.INSTANCE);
+        if (type == RiichiView.Win.class && value.isJsonObject() && !value.getAsJsonObject().has("kanPao"))
+            value.getAsJsonObject().add("kanPao", JsonNull.INSTANCE);
         if (type == SichuanReplayHand.Decision.class && value.isJsonObject() && value.getAsJsonObject().has("adjudication")) {
             var adjudication = value.getAsJsonObject().get("adjudication");
             if (!adjudication.isJsonPrimitive() || !adjudication.getAsJsonPrimitive().isBoolean())

@@ -22,6 +22,7 @@ final class RiichiHud {
     private static final String[] WINDS = {"east", "south", "west", "north"};
     private static final int INDICATOR_DEPTH = 2;
     private static final int CORNER_TILE = 11, CORNER_SLOTS = 5, CORNER_STICK = 16;
+    private static final int CORNER_TILE_HEIGHT = Math.round(CORNER_TILE * TileDimensions.LARGE.ratio()) + INDICATOR_DEPTH;
     private record Region(int x, int y, int width, int height, Component text) {
         boolean contains(double px, double py) { return px >= x && px < x + width && py >= y && py < y + height; }
     }
@@ -71,15 +72,18 @@ final class RiichiHud {
         return Math.max(dora ? CORNER_SLOTS * CORNER_TILE : 0, sticks) + 12;
     }
 
+    static int cornerHeight(boolean dora, boolean deposits) {
+        return 12 + (dora ? CORNER_TILE_HEIGHT : 0) + (dora && deposits ? 4 : 0) + (deposits ? 8 : 0);
+    }
+
     /** Draws the compact indicator and deposit panel in interface units. */
     static int[] cornerHeader(Font font, GuiGraphics graphics, List<Integer> indicators, int honbaCount, int riichiCount,
                               boolean dora, boolean deposits, TileFacePreset preset, TileMaterial material, DyeColor dye, ResourceLocation backPreset) {
-        int tileHeight = Math.round(CORNER_TILE * TileDimensions.LARGE.ratio()) + INDICATOR_DEPTH;
         String honba = "×" + honbaCount, riichiSticks = "×" + riichiCount;
         int tiles = dora ? CORNER_SLOTS * CORNER_TILE : 0;
         int sticks = deposits ? cornerSticksWidth(font, honba, riichiSticks) : 0;
         int width = cornerWidth(font, honbaCount, riichiCount, dora, deposits);
-        int height = 12 + (dora ? tileHeight : 0) + (dora && deposits ? 4 : 0) + (deposits ? 8 : 0);
+        int height = cornerHeight(dora, deposits);
         MahjongUi.panel(graphics, 0, 0, width, height);
         int y = 6;
         if (dora) {
@@ -88,7 +92,7 @@ final class RiichiHud {
                 TileGui.tile3d(graphics, shown ? indicators.get(slot) : -1, (width - tiles) / 2 + slot * CORNER_TILE, y, CORNER_TILE,
                     !shown, false, false, false, INDICATOR_DEPTH, preset, material, dye, backPreset);
             }
-            y += tileHeight + 4;
+            y += CORNER_TILE_HEIGHT + 4;
         }
         if (deposits) {
             int x = (width - sticks) / 2;
