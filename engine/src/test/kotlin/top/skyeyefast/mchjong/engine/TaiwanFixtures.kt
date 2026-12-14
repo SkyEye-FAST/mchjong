@@ -50,4 +50,34 @@ object TaiwanFixtures {
     }
     val wait = listOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 33)
 
+    fun addedKongDeal(): TaiwanGame {
+        val robber = listOf(1, 2, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 31, 31)
+        return fixture(mapOf(0 to listOf(0), 1 to listOf(0, 0, 30), 2 to robber),
+            draws = listOf(32, 32, 32, 0), tail = listOf(33))
+    }
+
+    fun pendingAddedKong(): TaiwanGame {
+        val game = addedKongDeal()
+        act(game, 0, Type.DISCARD, 0)
+        act(game, 1, Type.PONG)
+        pass(game)
+        act(game, 1, Type.DISCARD, 30)
+        pass(game)
+        repeat(3) { act(game, game.turn, Type.DISCARD, 32); pass(game) }
+        assertEquals(1, game.turn)
+        act(game, 1, Type.ADDED_KONG)
+        return game
+    }
+
+    val cappedFlowers = TaiwanRules("CAPPED_FLOWERS", pocket.values, pocket.exclusions, pocket.sources, pocket.flowers,
+        pocket.flowerSets, pocket.pinfu, pocket.replacements, 4, payment = TaiwanRules.Payment(base = 10, perTai = 2))
+
+    /** South draws the seventh flower and completes a regular hand on the replacement. West holds the eighth. */
+    fun sevenFlowerReplacement(rules: TaiwanRules): TaiwanGame {
+        val game = fixture(mapOf(0 to listOf(30), 1 to wait.take(10) + (136..141), 2 to listOf(143)),
+            draws = listOf(142), tail = wait.drop(10) + listOf(32, 33), rules = rules)
+        act(game, 0, Type.DISCARD, 30)
+        pass(game)
+        return game
+    }
 }

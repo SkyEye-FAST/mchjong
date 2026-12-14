@@ -18,22 +18,22 @@ class TaiwanSettlement internal constructor(
         })
 
         fun winPayments(rules: TaiwanRules, dealer: Int, continuation: Int, winner: Int?, supplier: Int?,
-                        score: TaiwanHandAnalyzer.Score?, flowers: TaiwanHandAnalyzer.FlowerScore?, flowerPayer: Int?): List<Transfer> {
-            if (winner == null) return emptyList()
-            val flowerTai = flowers?.let { minOf(it.award.tai, it.tai) }
-            val ordinaryTai = score?.let { if (flowers == null) it.tai else minOf(it.rawTai, flowers.tai - checkNotNull(flowerTai)) }
-            return winPayments(rules, dealer, continuation, winner, supplier, ordinaryTai, flowerTai, flowerPayer)
-        }
+                        score: TaiwanHandAnalyzer.Score?, flowers: TaiwanHandAnalyzer.FlowerScore? = null): List<Transfer> =
+            winPayments(rules, dealer, continuation, winner, supplier, score?.rawTai, flowers?.award?.tai)
 
-        fun winPayments(rules: TaiwanRules, dealer: Int, continuation: Int, winner: Int, supplier: Int?,
-                        tai: Int): List<Transfer> =
-            winPayments(rules, dealer, continuation, winner, supplier, tai, null, null)
-
-        private fun winPayments(rules: TaiwanRules, dealer: Int, continuation: Int, winner: Int, supplier: Int?,
-                                ordinaryTai: Int?, flowerTai: Int?, flowerPayer: Int?): List<Transfer> = buildList {
+        /**
+         * The flower award takes priority under the cap. Its sole payer, if any, is the supplier.
+         * A winning replacement hand charges everyone a base even when the flowers exhaust the cap.
+         */
+        fun winPayments(rules: TaiwanRules, dealer: Int, continuation: Int, winner: Int?, supplier: Int?,
+                        handTai: Int?, awardTai: Int? = null): List<Transfer> = buildList {
+            if (winner == null) return@buildList
+            val cap = rules.taiLimit ?: Int.MAX_VALUE
+            val flowerTai = awardTai?.coerceAtMost(cap)
+            val ordinaryTai = handTai?.coerceAtMost(cap - (flowerTai ?: 0))
             for (payer in 0..3) if (payer != winner) {
                 val ordinary = ordinaryTai.takeIf { flowerTai != null || supplier == null || supplier == payer }
-                val flower = flowerTai.takeIf { flowerPayer == null || flowerPayer == payer }
+                val flower = flowerTai.takeIf { supplier == null || supplier == payer }
                 if (ordinary == null && flower == null) continue
                 val tai = (ordinary ?: 0) + (flower ?: 0)
                 val dealerTai = if (payer == dealer || winner == dealer) rules.payment.dealerTai + continuation * rules.payment.repeatTai else 0
