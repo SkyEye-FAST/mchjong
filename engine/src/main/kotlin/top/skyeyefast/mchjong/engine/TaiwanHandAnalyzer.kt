@@ -90,9 +90,12 @@ object TaiwanHandAnalyzer {
     class Score(val shape: Shape, val winningGroup: Int, awards: List<Award>, val rawTai: Int, val tai: Int) {
         val awards: List<Award> = java.util.List.copyOf(awards)
     }
-    enum class FlowerEvent {
-        EIGHT_AFTER_REPLACEMENT, SEVEN_AFTER_REPLACEMENT, SEVEN_ON_OPPONENT_FLOWER,
-        EIGHT_AFTER_INITIAL_REPLACEMENT, SEVEN_AFTER_INITIAL_REPLACEMENT
+    enum class FlowerEvent(internal val flowerCount: Int, internal val hasReplacementTile: Boolean) {
+        EIGHT_AFTER_REPLACEMENT(8, true), SEVEN_AFTER_REPLACEMENT(7, true), SEVEN_ON_OPPONENT_FLOWER(7, false),
+        EIGHT_AFTER_INITIAL_REPLACEMENT(8, false), SEVEN_AFTER_INITIAL_REPLACEMENT(7, false);
+
+        internal val initial get() = !hasReplacementTile && this != SEVEN_ON_OPPONENT_FLOWER
+        internal val pattern get() = if (flowerCount == 8) TaiwanRules.Pattern.EIGHT_FLOWERS else TaiwanRules.Pattern.SEVEN_ROBS_ONE
     }
     class FlowerScore(val award: Award, val handScore: Score?, val rawTai: Int, val tai: Int)
 
@@ -106,7 +109,7 @@ object TaiwanHandAnalyzer {
                   context: TaiwanWinContext, event: FlowerEvent, rules: TaiwanRules): FlowerScore? {
         validate(concealed, melds, owner)
         val c = libraryContext(context)
-        val replacement = if (event != FlowerEvent.EIGHT_AFTER_REPLACEMENT && event != FlowerEvent.SEVEN_AFTER_REPLACEMENT) {
+        val replacement = if (!event.hasReplacementTile) {
             require(replacementTile == Tile.ABSENT)
             null
         } else {

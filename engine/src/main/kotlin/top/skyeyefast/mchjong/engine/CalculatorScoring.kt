@@ -6,7 +6,6 @@ internal fun scoreCalculatorWin(input: CalculatorInput, tile: Int, facts: Map<St
     val winner = facts.wind("seat_wind")
     val supplier = facts.wind("discarder")
     val round = facts.wind("round_wind")
-    val self = facts["method"] == "self_draw"
     val hand = input.concealed()
     val melds = input.melds()
     val flowers = input.flowers().map { checkNotNull(FlowerTile.of(it)) }
@@ -49,18 +48,15 @@ internal fun scoreCalculatorWin(input: CalculatorInput, tile: Int, facts: Map<St
             val context = TaiwanWinContext(facts.option("method"), Tile.EAST + winner, Tile.EAST + round,
                 winner + 1, flowers.toSet(), facts.option("draw_origin"), facts.flag("last_tile"),
                 facts.option("opening"), facts.option("ready"))
-            if (facts["flower_event"] != null && facts["flower_event"] != "none") {
-                val event = facts.option<TaiwanHandAnalyzer.FlowerEvent>("flower_event")
-                val flowerScore = TaiwanHandAnalyzer.flowerWin(hand, melds, winner, tile, context, event, rules) ?: return unqualified()
-                val payer = facts.wind("flower_payer").takeIf { it >= 0 }
-                val payments = TaiwanSettlement.winPayments(rules, 0, facts.number("continuation"), winner,
-                    payer, flowerScore.handScore, flowerScore, payer)
-                return paid(flowerScore, TaiwanSettlement.paymentDeltas(payments))
+            val flower = facts.flowerEvent()?.let {
+                TaiwanHandAnalyzer.flowerWin(hand, melds, winner, tile, context, it, rules) ?: return unqualified()
             }
-            val score = TaiwanHandAnalyzer.score(hand, melds, winner, tile, context, rules) ?: return unqualified()
+            val score = if (flower != null) flower.handScore else
+                TaiwanHandAnalyzer.score(hand, melds, winner, tile, context, rules) ?: return unqualified()
+            val payer = if (flower == null) supplier else facts.wind("flower_payer")
             val payments = TaiwanSettlement.winPayments(rules, 0, facts.number("continuation"), winner,
-                supplier.takeUnless { self }, score, null, null)
-            paid(score, TaiwanSettlement.paymentDeltas(payments))
+                payer.takeIf { it >= 0 }, score, flower)
+            paid(flower ?: checkNotNull(score), TaiwanSettlement.paymentDeltas(payments))
         }
         HongKongDefinition.HONG_KONG -> {
             val rules = input.rules() as HongKongRules

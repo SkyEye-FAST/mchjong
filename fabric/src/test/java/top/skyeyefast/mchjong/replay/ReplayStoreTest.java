@@ -405,23 +405,24 @@ class ReplayStoreTest {
         }
     }
 
-    @Test void retentionForFirstParticipantDoesNotDeleteReplayNeededBySecondParticipant() throws Exception {
-        var store = new ReplayStore(directory);
-        UUID stranger = new UUID(1, 99);
-        var onlyOwnerAndStranger = List.of(
-            new ReplayMatch.Participant(owner, "Owner", false),
-            new ReplayMatch.Participant(stranger, "Stranger", false),
+    private void fillRetentionWindow(ReplayStore store, UUID player) throws IOException {
+        var base = match(new UUID(8, 0), 1);
+        var participants = List.of(
+            new ReplayMatch.Participant(player, player.equals(owner) ? "Owner" : "Guest", false),
+            new ReplayMatch.Participant(new UUID(1, 99), "Stranger", false),
             new ReplayMatch.Participant(bot, "Bot", true));
         for (int i = 0; i < 200; i++) {
-            var base = match(new UUID(8, i), 1);
-            store.save(new ReplayMatch(base.id(), base.tableId(), 1000, 1000 + i,
-                onlyOwnerAndStranger, base.variant(), base.complete(), base.payload()));
+            store.save(new ReplayMatch(new UUID(8, i), base.tableId(), 1000, 1000 + i,
+                participants, base.variant(), base.complete(), base.payload()));
         }
+    }
+
+    @Test void retentionForFirstParticipantDoesNotDeleteReplayNeededBySecondParticipant() throws Exception {
+        var store = new ReplayStore(directory);
+        fillRetentionWindow(store, owner);
         var older = match(new UUID(9, 1), 1);
-        var olderWithOther = new ReplayMatch(older.id(), older.tableId(), 1, 2,
-            older.participants(), older.variant(), older.complete(), older.payload());
-        store.save(olderWithOther);
-        assertEquals(olderWithOther, store.load(other, older.id()));
+        store.save(older);
+        assertEquals(older, store.load(other, older.id()));
     }
 
     @Test void retentionEvictingOngoingMatchPreservesOtherParticipantsDeletionMarker() throws Exception {
@@ -429,15 +430,7 @@ class ReplayStoreTest {
         var ongoing = match(new UUID(10, 1), 1);
         store.save(ongoing);
         store.delete(owner, ongoing.id());
-        var onlyOther = List.of(
-            new ReplayMatch.Participant(other, "Guest", false),
-            new ReplayMatch.Participant(new UUID(1, 98), "Third", false),
-            new ReplayMatch.Participant(bot, "Bot", true));
-        for (int i = 0; i < 200; i++) {
-            var base = match(new UUID(11, i), 1);
-            store.save(new ReplayMatch(base.id(), base.tableId(), 1000, 1000 + i,
-                onlyOther, base.variant(), base.complete(), base.payload()));
-        }
+        fillRetentionWindow(store, other);
         store.save(match(ongoing.id(), 2));
         assertTrue(store.list(owner, 0, "", false).matches().isEmpty());
         assertThrows(IOException.class, () -> store.load(owner, ongoing.id()));
@@ -447,16 +440,7 @@ class ReplayStoreTest {
         var store = new ReplayStore(directory);
         var shared = match(new UUID(12, 1), 1);
         store.save(shared);
-        UUID stranger = new UUID(1, 97);
-        var onlyOwnerAndStranger = List.of(
-            new ReplayMatch.Participant(owner, "Owner", false),
-            new ReplayMatch.Participant(stranger, "Stranger", false),
-            new ReplayMatch.Participant(bot, "Bot", true));
-        for (int i = 0; i < 200; i++) {
-            var base = match(new UUID(13, i), 1);
-            store.save(new ReplayMatch(base.id(), base.tableId(), 1000, 1000 + i,
-                onlyOwnerAndStranger, base.variant(), base.complete(), base.payload()));
-        }
+        fillRetentionWindow(store, owner);
         assertTrue(Files.isRegularFile(directory.resolve(shared.id() + ".json")));
         store.delete(other, shared.id());
         assertFalse(Files.exists(directory.resolve(shared.id() + ".json")));

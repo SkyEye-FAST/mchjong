@@ -17,92 +17,27 @@ object CalculatorStandings {
                   situation: Map<String, String>): List<Overtake> {
         val seats = (rules as? RiichiRules)?.players() ?: 4
         require(points.size == seats)
-        val facts = HandCalculators.get(variant).orElseThrow().setup(rules).constrain(situation).values
+        val setup = HandCalculators.get(variant).orElseThrow().setup(rules)
+        val facts = setup.constrain(situation).values
         val winner = facts.wind("seat_wind")
         val opponents = points.indices.filter { it != winner }
-        // A Sichuan player who has already won neither discards nor pays; the calculator records them for self-draws.
-        val active = if (variant != MahjongVariant.SICHUAN) opponents else {
-            val drawn = HandCalculators.get(variant).orElseThrow().setup(rules)
-                .constrain(situation + ("method" to "self_draw")).values
-            opponents.filter { drawn.flag("active_${winds[it]}") }
-        }
         val targets = opponents.filter { points[it] >= points[winner] }.sortedByDescending { points[it] }
         if (targets.isEmpty()) return emptyList()
 
-        val riichi = rules as? RiichiRules
-        val ron = riichi?.let { riichiLadder(it, winner, false) }
-        val tsumo = riichi?.let { riichiLadder(it, winner, true) }
-        val units = if (riichi == null) valueLadder(variant, rules) else IntRange.EMPTY
-        fun unitsAt(index: Int, supplier: Int): Int = when {
-            variant == ZungJungDefinition.ZUNG_JUNG -> zungJungValues[index]
-            // Winning on a discard after a kong is itself worth one fan.
-            variant == MahjongVariant.SICHUAN && supplier >= 0 && facts.flag("shoot_after_kong") -> maxOf(1, index)
-            else -> units.first + index
+        // A Sichuan player who has already won neither discards nor pays.
+        val active = if (variant != MahjongVariant.SICHUAN) opponents else {
+            val drawn = setup.constrain(situation + ("method" to "self_draw")).values
+            opponents.filter { drawn.flag("active_${winds[it]}") }
         }
-
-        // A bare payment leaves out honba and deposits, which only Riichi mahjong has.
-        fun payment(index: Int, supplier: Int, ladder: List<HandScore>?, bare: Boolean = false): List<Long> {
-            val value = unitsAt(index, supplier)
-            return when (variant) {
-                MahjongVariant.RIICHI -> {
-                    val transfers = RiichiSettlement.winPayments(checkNotNull(riichi), 0, winner, supplier,
-                        checkNotNull(ladder)[index], if (bare) 0 else facts.number("honba"), emptyMap())
-                    riichiCalculatorDeltas(seats, winner, transfers, if (bare) 0 else facts.number("deposits"))
-                }
-                MahjongVariant.MCR -> McrSettlement.winDeltas(winner, supplier, value).map(Int::toLong)
-                MahjongVariant.SICHUAN -> {
-                    val sichuan = rules as SichuanRules
-                    sichuanCalculatorDeltas(sichuan, winner, supplier, active.sumOf { 1 shl it }, sichuan.value(value), facts)
-                }
-                MahjongVariant.TAIWAN -> TaiwanSettlement.paymentDeltas(TaiwanSettlement.winPayments(
-                    rules as TaiwanRules, 0, facts.number("continuation"), winner, supplier.takeIf { it >= 0 }, value))
-                HongKongDefinition.HONG_KONG -> {
-                    val responsible = if (supplier < 0 && facts["method"] == "self_draw") facts.wind("responsible_seat") else supplier
-                    HongKongSettlement.winDeltas(winner, responsible, if (supplier < 0) SELF_DRAW else DISCARD, value).map(Int::toLong)
-                }
-                ZungJungDefinition.ZUNG_JUNG -> {
-                    val configured = facts.wind("responsible_seat")
-                    val responsible = when {
-                        supplier < 0 -> -1
-                        facts["method"] == "self_draw" -> supplier
-                        configured < 0 -> -1
-                        configured == facts.wind("discarder") -> supplier
-                        else -> configured
-                    }
-                    ZungJungSettlement.winDeltas(winner, responsible, value).map(Int::toLong)
-                }
-                else -> error("Unknown calculator variant")
-            }
-        }
-
-        fun requirement(target: Int, gap: Long, suppliers: List<Int>, ladder: List<HandScore>?): Requirement? {
-            if (suppliers.isEmpty()) return null
-            fun swing(deltas: List<Long>) = deltas[winner] - deltas[target]
-
-            var low = 0
-            val size = ladder?.size ?: (units.last - units.first + 1)
-            var high = size
-            while (low < high) {
-                val index = (low + high) / 2
-                if (suppliers.all { swing(payment(index, it, ladder)) > gap }) high = index
-                else low = index + 1
-            }
-            if (low == size) return null
-            val supplier = suppliers.minBy { swing(payment(low, it, ladder)) }
-            val paid = payment(low, supplier, ladder, true).mapIndexed { seat, delta -> if (seat == winner) 0L else -delta }
-            val score = ladder?.get(low)
-            val limit = score?.let { ScoreAnnouncements.limit(it, winner == 0) }
-            return Requirement(score?.han() ?: unitsAt(low, supplier), if (limit == null) score?.fu() ?: 0 else 0,
-                limit, payment(low, supplier, ladder)[winner], paid)
-        }
-
+        val discard = ladder(variant, rules, facts, active, false)
+        val draw = ladder(variant, rules, facts, active, true)
         return targets.map { target ->
             // A gap beyond Long.MAX_VALUE cannot be closed by any supported payment.
             val gap = if (points[winner] < 0 && points[target] > Long.MAX_VALUE + points[winner]) Long.MAX_VALUE
                 else points[target] - points[winner]
-            Overtake(target, gap, requirement(target, gap, listOf(target).filter { it in active }, ron),
-                requirement(target, gap, active.filter { it != target }, ron),
-                requirement(target, gap, listOf(-1), tsumo))
+            Overtake(target, gap, discard.requirement(winner, target, gap, active.filter { it == target }),
+                discard.requirement(winner, target, gap, active.filter { it != target }),
+                draw.requirement(winner, target, gap, listOf(-1)))
         }
     }
 
@@ -111,14 +46,94 @@ object CalculatorStandings {
     fun startingPoints(variant: MahjongVariant, rules: Any): Long =
         if (variant == MahjongVariant.RIICHI) (rules as RiichiRules).startingPoints().toLong() else 0L
 
-    private fun valueLadder(variant: MahjongVariant, rules: Any): IntRange = when (variant) {
-        // MCR scores have no cap; 332 fan, eight flowers included, bounds the largest combination.
-        MahjongVariant.MCR -> 8..332
-        MahjongVariant.SICHUAN -> 0..(rules as SichuanRules).fanCap()
-        MahjongVariant.TAIWAN -> 0..taiwanBound(rules as TaiwanRules)
-        HongKongDefinition.HONG_KONG -> HongKongHandScore.MIN_FAAN..HongKongHandScore.MAX_FAAN
-        ZungJungDefinition.ZUNG_JUNG -> zungJungValues.indices
-        else -> error("Unknown calculator variant")
+    private class Quote(val units: Int, val deltas: List<Long>, val score: HandScore? = null,
+                        val bare: (() -> List<Long>)? = null)
+
+    /** Only the variant knows its ordered values and how to settle each one. Ties never overtake. */
+    private class Ladder(val values: IntRange, val quote: (value: Int, supplier: Int) -> Quote) {
+        fun requirement(winner: Int, target: Int, gap: Long, suppliers: List<Int>): Requirement? {
+            if (suppliers.isEmpty() || values.isEmpty()) return null
+            fun swing(price: Quote) = price.deltas[winner] - price.deltas[target]
+            var low = values.first
+            var high = values.last + 1
+            while (low < high) {
+                val value = (low + high) shr 1
+                if (suppliers.all { swing(quote(value, it)) > gap }) high = value
+                else low = value + 1
+            }
+            if (low > values.last) return null
+            val price = suppliers.map { quote(low, it) }.minBy(::swing)
+            val paid = (price.bare?.invoke() ?: price.deltas).mapIndexed { seat, delta -> if (seat == winner) 0L else -delta }
+            val limit = price.score?.let { ScoreAnnouncements.limit(it, winner == 0) }
+            return Requirement(price.units, if (limit == null) price.score?.fu() ?: 0 else 0,
+                limit, price.deltas[winner], paid)
+        }
+    }
+
+    private fun ladder(variant: MahjongVariant, rules: Any, facts: Map<String, String>,
+                       active: List<Int>, selfDraw: Boolean): Ladder {
+        val winner = facts.wind("seat_wind")
+        return when (variant) {
+            MahjongVariant.RIICHI -> {
+                val riichi = rules as RiichiRules
+                val scores = riichiLadder(riichi, winner, selfDraw)
+                Ladder(scores.indices) { index, supplier ->
+                    val score = scores[index]
+                    fun deltas(honba: Int, deposits: Int): List<Long> {
+                        val transfers = RiichiSettlement.winPayments(riichi, 0, winner, supplier, score, honba, emptyMap())
+                        return riichiCalculatorDeltas(riichi.players(), winner, transfers, deposits)
+                    }
+                    Quote(score.han(), deltas(facts.number("honba"), facts.number("deposits")), score) { deltas(0, 0) }
+                }
+            }
+            // Eight flowers included, 332 fan bounds the largest MCR combination.
+            MahjongVariant.MCR -> Ladder(8..332) { fan, supplier ->
+                Quote(fan, McrSettlement.winDeltas(winner, supplier, fan).map(Int::toLong))
+            }
+            MahjongVariant.SICHUAN -> {
+                val sichuan = rules as SichuanRules
+                val payers = active.sumOf { 1 shl it }
+                val minimum = if (!selfDraw && facts.flag("shoot_after_kong")) 1 else 0
+                Ladder(minimum..maxOf(minimum, sichuan.fanCap())) { fan, supplier ->
+                    Quote(fan, sichuanCalculatorDeltas(sichuan, winner, supplier, payers, sichuan.value(fan), facts))
+                }
+            }
+            MahjongVariant.TAIWAN -> {
+                val taiwan = rules as TaiwanRules
+                val event = facts.flowerEvent().takeIf { selfDraw }
+                val award = event?.let { taiwan.value(it.pattern) }
+                // -1 means flowers alone. Zero means a winning hand even if the flowers used up the cap.
+                val hands = when {
+                    award == null -> 0..taiwanBound(taiwan)
+                    award == 0 -> IntRange.EMPTY
+                    !event.hasReplacementTile -> -1..-1
+                    else -> -1..maxOf(0, taiwanBound(taiwan) - award)
+                }
+                Ladder(hands) { hand, supplier ->
+                    val payer = if (event == null) supplier else facts.wind("flower_payer")
+                    val transfers = TaiwanSettlement.winPayments(taiwan, 0, facts.number("continuation"), winner,
+                        payer.takeIf { it >= 0 }, hand.takeIf { it >= 0 }, award)
+                    Quote(transfers.maxOf { it.handTai }, TaiwanSettlement.paymentDeltas(transfers))
+                }
+            }
+            HongKongDefinition.HONG_KONG -> Ladder(HongKongHandScore.MIN_FAAN..HongKongHandScore.MAX_FAAN) { faan, supplier ->
+                val responsible = if (selfDraw && facts["method"] == "self_draw") facts.wind("responsible_seat") else supplier
+                val method = if (selfDraw) SELF_DRAW else DISCARD
+                Quote(faan, HongKongSettlement.winDeltas(winner, responsible, method, faan).map(Int::toLong))
+            }
+            ZungJungDefinition.ZUNG_JUNG -> Ladder(zungJungValues.indices) { index, supplier ->
+                val configured = facts.wind("responsible_seat")
+                val responsible = when {
+                    selfDraw -> -1
+                    facts["method"] == "self_draw" -> supplier
+                    configured == facts.wind("discarder") -> supplier
+                    else -> configured
+                }
+                val points = zungJungValues[index]
+                Quote(points, ZungJungSettlement.winDeltas(winner, responsible, points).map(Int::toLong))
+            }
+            else -> error("Unknown calculator variant")
+        }
     }
 
     private fun taiwanBound(rules: TaiwanRules): Int {

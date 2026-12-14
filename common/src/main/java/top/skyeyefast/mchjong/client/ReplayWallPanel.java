@@ -33,33 +33,40 @@ final class ReplayWallPanel extends AbstractWidget {
 
     @Override public void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
         if (frame == null) return;
-        MahjongUi.panel(graphics, getX(), getY(), width, height);
-        int left = getX() + MahjongUi.INSET, top = getY() + MahjongUi.INSET;
+        int left = getX() + MahjongUi.INSET;
         int span = width - 2 * MahjongUi.INSET;
-        MahjongUi.text(graphics, font, getMessage(), left, top, span, MahjongUi.ACCENT, false);
-        MahjongUi.text(graphics, font, Component.translatable("replay.mchjong.wall_help"), left, top + 12, span, MahjongUi.MUTED, false);
-
         var wall = playback.wall();
         int players = match.participants().size();
         int columns = width >= 250 ? 2 : 1;
         int rows = (players + columns - 1) / columns;
-        int bodyTop = top + 27;
+        var dimensions = TileDimensions.of(match.variant());
+        int tilesTop = 15, layerGap = 2, rowGap = 5, header = 27;
+        // Keep the names and both tile layers; the wall button also carries the legend.
+        int minCardHeight = tilesTop + 2 * Math.round(dimensions.ratio()) + layerGap + 2;
+        int rowGaps = (rows - 1) * rowGap;
+        boolean showHeader = height >= 2 * MahjongUi.INSET + header + rows * minCardHeight + rowGaps;
+        int inset = showHeader ? MahjongUi.INSET : MahjongUi.INSET / 2;
+        int bodyTop = getY() + inset;
+        if (showHeader) {
+            MahjongUi.panel(graphics, getX(), getY(), width, height);
+            MahjongUi.text(graphics, font, getMessage(), left, bodyTop, span, MahjongUi.ACCENT, false);
+            MahjongUi.text(graphics, font, Component.translatable("replay.mchjong.wall_help"), left, bodyTop + 12, span, MahjongUi.MUTED, false);
+            bodyTop += header;
+        } else MahjongUi.groove(graphics, getX(), getY(), width, height);
         int cardWidth = Math.max(1, (span - (columns - 1) * 8) / columns);
-        int cardHeight = Math.max(1, (getBottom() - MahjongUi.INSET - bodyTop - (rows - 1) * 5) / rows);
+        int cardHeight = Math.max(1, (getBottom() - inset - bodyTop - rowGaps) / rows);
         Set<Integer> used = usedTiles();
         int replacementCount = frame.replacements();
         int deadStart = playback.deadStart();
         int liveEnd = Math.max(0, deadStart - replacementCount);
         int nextLive = nextLive(used, liveEnd);
         int revealed = Math.min(5, frame.dora().size());
-        var dimensions = TileDimensions.of(match.variant());
-        int tilesTop = 15, layerGap = 2;
         int tileHeightLimit = (cardHeight - tilesTop - layerGap - 2) / 2;
 
         for (int side = 0; side < players; side++) {
             int column = side % columns, row = side / columns;
             int x = left + column * (cardWidth + 8);
-            int y = bodyTop + row * (cardHeight + 5);
+            int y = bodyTop + row * (cardHeight + rowGap);
             graphics.fill(x, y, x + cardWidth, y + cardHeight, MahjongUi.SURFACE);
             MahjongUi.text(graphics, font, RoomMembers.name(match.participants().get(side).name()), x + 4, y + 4,
                 cardWidth - 8, MahjongUi.TEXT, false);

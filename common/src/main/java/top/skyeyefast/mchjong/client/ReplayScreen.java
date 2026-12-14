@@ -23,7 +23,7 @@ import top.skyeyefast.mchjong.item.TileFacePreset;
  */
 public final class ReplayScreen extends Screen {
     private static final double[] SPEEDS = {0.5, 1.0, 2.0, 4.0};
-    private static final int BAR = 26, ARROW = 16, GAP = 6;
+    private static final int BAR = 26, ARROW = 16, BAR_PADDING = 6, GROUP_GAP = 12;
     private TileFacePreset facePreset;
     private MahjongDropdown dropdown;
     private MahjongButton faceButton;
@@ -135,28 +135,28 @@ public final class ReplayScreen extends Screen {
         stepWidth = font.width(Component.translatable("replay.mchjong.step", steps(), steps())) + 10;
         int speedWidth = font.width(Component.translatable("replay.mchjong.speed", "0.5")) + 12;
         int playWidth = Math.max(font.width(Component.translatable("replay.mchjong.play")), font.width(Component.translatable("replay.mchjong.pause"))) + 20;
-        // Drop the speed, then the first and last step; where the bar is still too wide, the wall and hand controls
-        // take a row above the playback, which then gets the dropped controls back as far as they fit.
-        int available = uiWidth - 16;
-        int handSpan = wallWidth + GAP + 6 + 2 * (ARROW + 2) + roundWidth;
-        boolean ends = true, speed = true, split = false;
-        if (handSpan + GAP + 6 + playSpan(playWidth, speedWidth, ends, speed) + 12 > available) speed = false;
-        if (handSpan + GAP + 6 + playSpan(playWidth, speedWidth, ends, speed) + 12 > available) ends = false;
-        if (handSpan + GAP + 6 + playSpan(playWidth, speedWidth, ends, speed) + 12 > available) {
-            split = true;
-            if (playSpan(playWidth, speedWidth, true, false) + 12 <= available) ends = true;
-            if (playSpan(playWidth, speedWidth, ends, true) + 12 <= available) speed = true;
-        }
-        int playSpan = playSpan(playWidth, speedWidth, ends, speed);
-        barWidth = split ? Math.max(handSpan, playSpan) + 12 : handSpan + GAP + 6 + playSpan + 12;
+        // Wrap only if the required controls do not fit. Give the end buttons priority over speed.
+        int arrowPair = 2 * (ARROW + 2);
+        int handSpan = wallWidth + GROUP_GAP + arrowPair + roundWidth;
+        int playSpan = arrowPair + stepWidth + GROUP_GAP + arrowPair + playWidth + 2;
+        int rowWidth = uiWidth - 16 - 2 * BAR_PADDING;
+        int inlineWidth = rowWidth - handSpan - GROUP_GAP;
+        boolean split = playSpan > inlineWidth;
+        int room = split ? rowWidth : inlineWidth;
+        boolean ends = playSpan + arrowPair <= room;
+        if (ends) playSpan += arrowPair;
+        boolean speed = (split || ends) && playSpan + speedWidth <= room;
+        if (speed) playSpan += speedWidth;
+        barWidth = 2 * BAR_PADDING + (split ? Math.max(handSpan, playSpan) : handSpan + GROUP_GAP + playSpan);
         barHeight = split ? 2 * BAR : BAR;
         barX = (uiWidth - barWidth) / 2;
         barY = (int) (viewerHand.top() / ui) - barHeight - 4;
-        int x = split ? barX + (barWidth - handSpan) / 2 : barX + 6, y = barY + (BAR - 20) / 2;
+        int x = split ? barX + (barWidth - handSpan) / 2 : barX + BAR_PADDING, y = barY + (BAR - 20) / 2;
         var wallButton = addRenderableWidget(MahjongButton.create(wallLabel, ignored -> toggleWall()).bounds(x, y, wallWidth, 20).build());
-        wallButton.setTooltip(Tooltip.create(TableKeyMappings.withKeyText(wallLabel, "W")));
+        wallButton.setTooltip(Tooltip.create(TableKeyMappings.withKeyText(wallLabel, "W").copy()
+            .append("\n").append(Component.translatable("replay.mchjong.wall_help"))));
         playbackControls.add(wallButton);
-        x += wallWidth + GAP + 6;
+        x += wallWidth + GROUP_GAP;
         var previousHand = addRenderableWidget(new ArrowButton(x, y, -1, 1, false, "replay.mchjong.previous_hand", "[", () -> changeHand(-1)));
         previousHand.active = handIndex > 0;
         playbackControls.add(previousHand);
@@ -168,7 +168,7 @@ public final class ReplayScreen extends Screen {
         var nextHand = addRenderableWidget(new ArrowButton(x, y, 1, 1, false, "replay.mchjong.next_hand", "]", () -> changeHand(1)));
         nextHand.active = handIndex + 1 < match.handCount();
         playbackControls.add(nextHand);
-        x += ARROW + GAP + 6;
+        x += ARROW + GROUP_GAP;
         if (split) {
             x = barX + (barWidth - playSpan) / 2;
             y += BAR;
@@ -181,7 +181,7 @@ public final class ReplayScreen extends Screen {
         x += stepWidth + 2;
         nextDecision = addRenderableWidget(new ArrowButton(x, y, 1, 2, false, "replay.mchjong.next_decision", ".", () -> jumpDecision(1)));
         playbackControls.add(nextDecision);
-        x += ARROW + GAP + 6;
+        x += ARROW + GROUP_GAP;
         if (ends) {
             playbackControls.add(addRenderableWidget(new ArrowButton(x, y, -1, 1, true, "replay.mchjong.first_step", null, () -> seek(0))));
             x += ARROW + 2;
@@ -245,19 +245,17 @@ public final class ReplayScreen extends Screen {
             .bounds(frame.right() - resultsWidth, frame.top() + topButtonHeight + 4, resultsWidth, 22).build());
         showResults.setTooltip(Tooltip.create(TableKeyMappings.withKeyText(resultsLabel, "H")));
 
-        wallPanel = addRenderableWidget(new ReplayWallPanel(font, match, playback, facePreset, 8, 36, uiWidth - 16, Math.max(96, barY - 40)));
+        // Both overlays must fit between the toolbar and the controls, even when the controls wrap.
+        int overlayTop = frame.top() + topButtonHeight + 2;
+        int overlayBottom = barY - 4;
+        int overlayHeight = Math.max(1, overlayBottom - overlayTop);
+        wallPanel = addRenderableWidget(new ReplayWallPanel(font, match, playback, facePreset, 8, overlayTop, uiWidth - 16, overlayHeight));
         int listWidth = Math.min(200, uiWidth - 28);
-        int listHeight = Math.min(190, Math.max(70, barY - 40));
+        int listHeight = Math.min(190, overlayHeight);
         rounds = addRenderableWidget(new RoundList(Math.clamp(roundButton.getX() + roundWidth / 2 - listWidth / 2, 8, uiWidth - 8 - listWidth),
-            barY - 4 - listHeight, listWidth, listHeight));
+            overlayBottom - listHeight, listWidth, listHeight));
         addWidget(dropdown);
         refresh();
-    }
-
-    /** Width of the decision, step and playback controls with the optional first and last step and speed. */
-    private int playSpan(int playWidth, int speedWidth, boolean ends, boolean speed) {
-        return 2 * ARROW + 4 + stepWidth + GAP + 6 + (ends ? 2 * (ARROW + 2) : 0) + 2 * (ARROW + 2) + playWidth + 2
-            + (speed ? speedWidth : 0);
     }
 
     private int localViewer() {

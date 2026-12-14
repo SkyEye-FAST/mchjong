@@ -454,7 +454,7 @@ class TaiwanGame private constructor(
             if (robber != null && rules.value(TaiwanRules.Pattern.SEVEN_ROBS_ONE) > 0) {
                 val special = checkNotNull(TaiwanHandAnalyzer.flowerWin(players[robber].hand, players[robber].melds, robber,
                     Tile.ABSENT, context(robber, TaiwanWinContext.Method.SELF_DRAW), TaiwanHandAnalyzer.FlowerEvent.SEVEN_ON_OPPONENT_FLOWER, rules))
-                finish(robber, turn, null, special, turn, TaiwanHandAnalyzer.FlowerEvent.SEVEN_ON_OPPONENT_FLOWER)
+                finish(robber, turn, null, special, TaiwanHandAnalyzer.FlowerEvent.SEVEN_ON_OPPONENT_FLOWER)
                 return
             }
             origin = TaiwanWinContext.DrawOrigin.FLOWER_REPLACEMENT
@@ -473,8 +473,6 @@ class TaiwanGame private constructor(
         val other = (0..3).firstOrNull { it != s && players[it].flowers.isNotEmpty() }
         val eight = p.flowers.size == 8
         if (!eight && (p.flowers.size != 7 || other == null)) return false
-        val pattern = if (eight) TaiwanRules.Pattern.EIGHT_FLOWERS else TaiwanRules.Pattern.SEVEN_ROBS_ONE
-        if (rules.value(pattern) == 0) return false
         val initialSixteen = initial && s != opening.dealer
         val event = when {
             initialSixteen && eight -> TaiwanHandAnalyzer.FlowerEvent.EIGHT_AFTER_INITIAL_REPLACEMENT
@@ -482,6 +480,7 @@ class TaiwanGame private constructor(
             eight -> TaiwanHandAnalyzer.FlowerEvent.EIGHT_AFTER_REPLACEMENT
             else -> TaiwanHandAnalyzer.FlowerEvent.SEVEN_AFTER_REPLACEMENT
         }
+        if (rules.value(event.pattern) == 0) return false
         // A dealer's initially held eighth flower can be replaced before a later ordinary packet tile.
         val winning = if (initialSixteen) Tile.ABSENT else drawn
         val c = context(s, TaiwanWinContext.Method.SELF_DRAW)
@@ -489,22 +488,21 @@ class TaiwanGame private constructor(
             TaiwanWinContext.DrawOrigin.FLOWER_REPLACEMENT, c.lastTile, c.opening, c.ready)
         val special = checkNotNull(TaiwanHandAnalyzer.flowerWin(if (initialSixteen) p.hand else p.hand - winning,
             p.melds, s, winning, flowerContext, event, rules))
-        finish(s, if (eight) null else other, special.handScore, special, if (eight) null else other, event)
+        finish(s, if (eight) null else other, special.handScore, special, event)
         return true
     }
 
     private fun finish(winner: Int?, supplier: Int?, score: TaiwanHandAnalyzer.Score?,
-                       flowers: TaiwanHandAnalyzer.FlowerScore? = null, flowerPayer: Int? = null,
+                       flowers: TaiwanHandAnalyzer.FlowerScore? = null,
                        flowerEvent: TaiwanHandAnalyzer.FlowerEvent? = null) {
         token = Math.addExact(token, 1)
         val method = if (flowers != null || supplier == null) TaiwanWinContext.Method.SELF_DRAW else
             if (offered?.addedMeld != null) TaiwanWinContext.Method.ROBBING_KONG else TaiwanWinContext.Method.DISCARD
-        val tile = if (winner == null || flowerEvent in setOf(TaiwanHandAnalyzer.FlowerEvent.SEVEN_ON_OPPONENT_FLOWER,
-            TaiwanHandAnalyzer.FlowerEvent.EIGHT_AFTER_INITIAL_REPLACEMENT, TaiwanHandAnalyzer.FlowerEvent.SEVEN_AFTER_INITIAL_REPLACEMENT)) Tile.ABSENT
+        val tile = if (winner == null || flowerEvent?.hasReplacementTile == false) Tile.ABSENT
             else if (method == TaiwanWinContext.Method.SELF_DRAW) drawn else checkNotNull(offered).tile
-        outcome = TaiwanGameState.Outcome(winner, supplier, tile, method, flowerEvent, flowerPayer,
+        outcome = TaiwanGameState.Outcome(winner, supplier, tile, method, flowerEvent, supplier.takeIf { flowers != null },
             if (flowers == null && supplier != null) offered?.let { TaiwanGameState.Offer(it.seat, it.tile, it.addedMeld) } else null)
-        val transfers = TaiwanSettlement.winPayments(rules, opening.dealer, continuation, winner, supplier, score, flowers, flowerPayer)
+        val transfers = TaiwanSettlement.winPayments(rules, opening.dealer, continuation, winner, supplier, score, flowers)
         val retain = winner == null || winner == opening.dealer
         settlement = TaiwanSettlement(winner, supplier, score, flowers, transfers,
             if (retain) opening.dealer else (opening.dealer + 1) % 4, if (retain) continuation + 1 else 0)
@@ -640,8 +638,7 @@ class TaiwanGame private constructor(
         require(wall.kongs == players.sumOf { p -> p.melds.count { it.quad() } })
         require(calls == players.sumOf { p -> p.melds.size + p.melds.count { it.type() == Meld.Type.ADDED_QUAD } })
         val terminal = outcome
-        val initialFlower = terminal?.flowerEvent() in setOf(TaiwanHandAnalyzer.FlowerEvent.EIGHT_AFTER_INITIAL_REPLACEMENT,
-            TaiwanHandAnalyzer.FlowerEvent.SEVEN_AFTER_INITIAL_REPLACEMENT)
+        val initialFlower = terminal?.flowerEvent()?.initial == true
         val tailTakes = players.sumOf { it.flowers.size } + wall.kongs
         val missingReplacement = terminal?.flowerEvent() == TaiwanHandAnalyzer.FlowerEvent.SEVEN_ON_OPPONENT_FLOWER ||
             phase == Phase.FINISHED && terminal?.winner() == null && state.wall().tail() == tailTakes - 1 ||
@@ -779,21 +776,19 @@ class TaiwanGame private constructor(
                 finish(s, end.supplier(), score)
             } else {
                 require(end.method() == TaiwanWinContext.Method.SELF_DRAW && end.winningOffer() == null)
-                val eight = event in setOf(TaiwanHandAnalyzer.FlowerEvent.EIGHT_AFTER_REPLACEMENT, TaiwanHandAnalyzer.FlowerEvent.EIGHT_AFTER_INITIAL_REPLACEMENT)
-                require(p.flowers.size == if (eight) 8 else 7)
-                val payer = if (eight) null else (0..3).single { it != s && players[it].flowers.size == 1 }
+                require(p.flowers.size == event.flowerCount)
+                val payer = if (event.flowerCount == 8) null else (0..3).single { it != s && players[it].flowers.size == 1 }
                 val supplier: Int? = end.supplier()
                 val flowerPayer: Int? = end.flowerPayer()
                 require(supplier == payer && flowerPayer == payer)
-                val initial = event in setOf(TaiwanHandAnalyzer.FlowerEvent.EIGHT_AFTER_INITIAL_REPLACEMENT, TaiwanHandAnalyzer.FlowerEvent.SEVEN_AFTER_INITIAL_REPLACEMENT)
-                if (initial) require(draws == 0 && calls == 0 && players.all { it.discards == 0 } && s != opening.dealer && end.tile() == Tile.ABSENT)
+                if (event.initial) require(draws == 0 && calls == 0 && players.all { it.discards == 0 } && s != opening.dealer && end.tile() == Tile.ABSENT)
                 else if (event == TaiwanHandAnalyzer.FlowerEvent.SEVEN_ON_OPPONENT_FLOWER) require(end.tile() == Tile.ABSENT && payer == turn)
                 else require(end.tile() == drawn && s == turn && end.tile() in p.hand)
                 val c = context(s, TaiwanWinContext.Method.SELF_DRAW)
                 val fc = TaiwanWinContext(c.method, c.seatWind, c.roundWind, c.flowerNumber, c.flowers,
                     TaiwanWinContext.DrawOrigin.FLOWER_REPLACEMENT, c.lastTile, c.opening, c.ready)
                 val flower = checkNotNull(TaiwanHandAnalyzer.flowerWin(p.hand - end.tile(), p.melds, s, end.tile(), fc, event, rules))
-                finish(s, payer, flower.handScore, flower, payer, event)
+                finish(s, payer, flower.handScore, flower, event)
             }
         }
         require(TaiwanGameState.Result.of(settlement) == saved && outcome == end) { "Settlement disagrees with position" }
