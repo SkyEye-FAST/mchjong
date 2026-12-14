@@ -24,6 +24,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
 
       - name: Validate release version
         id: version
@@ -56,6 +59,21 @@ jobs:
           compat_2612_ref="$(tr -d '\r\n' < .github/compat-26.1.2-ref)"
           [[ "${compat_1201_ref}" =~ ^[0-9a-f]{40}$ ]]
           [[ "${compat_2612_ref}" =~ ^[0-9a-f]{40}$ ]]
+          engine_versions() {
+            git show "$1:gradle.properties" | grep -E '^(mahjong_utils|[a-z_]+_mahjong|kotlin|kotlinx_serialization|shadow|gson)_version=' | sort
+          }
+          versions="$(engine_versions HEAD)"
+          for ref in "${compat_1201_ref}" "${compat_2612_ref}"; do
+            if ! git merge-base --is-ancestor "${ref}" HEAD; then
+              echo "Pinned port ${ref} is not an ancestor of the release tag" >&2
+              exit 1
+            fi
+            port_versions="$(engine_versions "${ref}")"
+            if [[ "${port_versions}" != "${versions}" ]] || ! git diff --quiet HEAD "${ref}" -- engine/src/main engine/build.gradle bundle/build.gradle; then
+              echo "Pinned port ${ref} does not embed the release engine. Synchronize the ports before tagging." >&2
+              exit 1
+            fi
+          done
           echo "compat_1201_ref=${compat_1201_ref}" >> "${GITHUB_OUTPUT}"
           echo "compat_2612_ref=${compat_2612_ref}" >> "${GITHUB_OUTPUT}"
 

@@ -193,7 +193,9 @@ After both ports are verified, merge their tips back into main with `ours` to
 preserve main's profile. Update `.github/compat-1.20.1-ref` and
 `.github/compat-26.1.2-ref` to those exact tips in the return commit. Main must
 descend from both tips. The release workflow builds the pinned revisions, not
-the ports' unreviewed latest commits.
+the ports' unreviewed latest commits. Before building, it checks their ancestry
+and compares the engine sources, build scripts and dependency versions with
+the tagged revision.
 
 ## Releases
 
