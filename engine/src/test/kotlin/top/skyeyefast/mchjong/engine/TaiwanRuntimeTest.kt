@@ -8,6 +8,7 @@ import top.skyeyefast.mchjong.engine.TaiwanAction.Type
 import top.skyeyefast.mchjong.engine.TaiwanFixtures.act
 import top.skyeyefast.mchjong.engine.TaiwanFixtures.fixture
 import top.skyeyefast.mchjong.engine.TaiwanFixtures.pass
+import top.skyeyefast.mchjong.engine.TaiwanFixtures.pendingAddedKong
 import top.skyeyefast.mchjong.engine.TaiwanFixtures.wait
 
 class TaiwanRuntimeTest {
@@ -159,15 +160,6 @@ class TaiwanRuntimeTest {
         }
     }
 
-    private fun pendingAddedKong(): TaiwanGame {
-        val robber = listOf(1,2,9,10,11,12,13,14,15,16,17,18,19,20,31,31)
-        val game = fixture(mapOf(0 to listOf(0),1 to listOf(0,0,30),2 to robber),draws=listOf(32,32,32,0),tail=listOf(33))
-        act(game,0,Type.DISCARD,0); act(game,1,Type.PONG); pass(game)
-        act(game,1,Type.DISCARD,30); pass(game)
-        repeat(3) { act(game,game.turn,Type.DISCARD,32); pass(game) }
-        act(game,1,Type.ADDED_KONG)
-        return game
-    }
     @Test fun addedKongTransactionsRestoreBeforeCommitAndBeforeRobbery() {
         val game = pendingAddedKong()
         act(game,3,Type.PASS)
@@ -221,18 +213,13 @@ class TaiwanRuntimeTest {
         roundTrip(game)
     }
     @Test fun finishedFlowerAndOrdinaryResultsAreRecomputedAndPaymentsCannotBeAltered() {
-        val pocket=TaiwanFixtures.pocket
-        val capped=TaiwanRules("CAPPED",pocket.values,pocket.exclusions,pocket.sources,pocket.flowers,pocket.flowerSets,pocket.pinfu,pocket.replacements,4,
-            payment=TaiwanRules.Payment(base=10,perTai=2))
         val cases=listOf(fixture(mapOf(1 to (136..143).toList())),fixture(mapOf(1 to (136..142).toList(),2 to listOf(143))),
             fixture(mapOf(0 to listOf(33),1 to wait)).also { act(it,0,Type.DISCARD,33); act(it,1,Type.WIN); pass(it) },
             fixture(mapOf(0 to wait+33)).also { act(it,0,Type.WIN) },
             fixture(mapOf(1 to (136..142).toList()),draws=listOf(32,143)).also {
                 act(it,0,Type.DISCARD); pass(it); act(it,1,Type.DISCARD,32); pass(it)
             },
-            fixture(mapOf(0 to listOf(30),1 to wait.take(10)+(136..141),2 to listOf(143)),draws=listOf(142),tail=wait.drop(10)+listOf(32,33),rules=capped).also {
-                act(it,0,Type.DISCARD,30); pass(it)
-            })
+            TaiwanFixtures.sevenFlowerReplacement(TaiwanFixtures.cappedFlowers))
         for (game in cases) {
             roundTrip(game)
             reject(game) { it.getAsJsonObject("settlement").getAsJsonArray("transfers")[0].asJsonObject.addProperty("amount",999) }

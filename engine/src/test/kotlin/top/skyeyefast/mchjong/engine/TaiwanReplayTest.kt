@@ -102,8 +102,7 @@ class TaiwanReplayTest {
         open.act(0,Type.DISCARD,0); open.act(1,Type.OPEN_KONG); open.pass(); open.act(1,Type.WIN)
         assertTrue(open.finish().events().any { it.kind() == Kind.OPEN_KONG })
         fun pending(): Run {
-            val robber = listOf(1,2,9,10,11,12,13,14,15,16,17,18,19,20,31,31)
-            val run = Run(fixture(mapOf(0 to listOf(0),1 to listOf(0,0,30),2 to robber),draws=listOf(32,32,32,0),tail=listOf(33)))
+            val run = Run(TaiwanFixtures.addedKongDeal())
             run.act(0,Type.DISCARD,0); run.act(1,Type.PONG); run.pass(); run.act(1,Type.DISCARD,30); run.pass()
             repeat(3) { run.act(run.game.turn,Type.DISCARD,32); run.pass() }
             run.act(1,Type.ADDED_KONG); run.act(3,Type.PASS); run.restore()
@@ -124,6 +123,24 @@ class TaiwanReplayTest {
             mapOf("seat_wind" to "south", "continuation" to "2")).single()
         assertEquals(Overtake(2, 6, Requirement(3, 0, null, 4, listOf(0L, 0L, 4L, 0L)),
             Requirement(6, 0, null, 7, listOf(0L, 0L, 0L, 7L)), Requirement(0, 0, null, 8, listOf(6L, 0L, 1L, 1L))), target)
+    }
+
+    @Test fun standingsSeparateFlowerLiabilityFromAWinningReplacementHand() {
+        fun targets(event: String, west: Long, north: Long) =
+            CalculatorStandings.overtakes(MahjongVariant.TAIWAN, TaiwanFixtures.pocket, listOf(-1L, 0L, west, north),
+                mapOf("seat_wind" to "south", "method" to "self_draw", "flower_event" to event, "flower_payer" to "west"))
+        val ordinary = targets("none", 17, 9)
+        for (event in listOf("seven_on_opponent_flower", "seven_after_initial_replacement")) {
+            val (payer, other) = targets(event, 17, 9)
+            assertEquals(Requirement(8, 0, null, 9, listOf(0L, 0L, 9L, 0L)), payer.selfDraw)
+            assertNull(other.selfDraw) // Gaining nine only ties North.
+            assertEquals(ordinary.first().direct, payer.direct)
+            assertEquals(ordinary.last().other, other.other)
+        }
+        assertEquals(Requirement(8, 0, null, 28, listOf(10L, 0L, 9L, 9L)),
+            targets("eight_after_initial_replacement", -1, 36).single().selfDraw)
+        assertEquals(Requirement(13, 0, null, 27, listOf(7L, 0L, 14L, 6L)),
+            targets("seven_after_replacement", -1, 32).single().selfDraw)
     }
 
     @Test fun readyNormalWinAndCompulsoryFlowerVictoriesAreNative() {
