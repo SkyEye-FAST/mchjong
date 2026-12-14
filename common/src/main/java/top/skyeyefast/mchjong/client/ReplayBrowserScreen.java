@@ -119,7 +119,8 @@ public final class ReplayBrowserScreen extends Screen {
                 ignored -> toggleSource())
             .bounds(left, filterY, sourceWidth, 20).build().selected(localMode));
 
-        var variants = MahjongVariant.values().stream().filter(VariantDefinitions::keepsRecords).toList();
+        var variants = MahjongVariant.values().stream().filter(VariantDefinitions::keepsRecords)
+            .filter(variant -> localMode || ClientVariantDefinitions.advertised(variant)).toList();
         var variantLabels = new ArrayList<Component>();
         variantLabels.add(Component.translatable("replay.mchjong.all_variants"));
         for (var variant : variants) variantLabels.add(Component.translatable("variant.mchjong." + variant.key()));
