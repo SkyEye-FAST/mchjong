@@ -41,11 +41,12 @@ packages, never under `top.skyeyefast.mchjong`.
 The engine half is a `VariantDefinition`. It creates and restores the variant's
 `TableSession`, declares the seat counts, payment medium and dice, and validates
 and summarizes replays. Declare the variant's identity once with
-`MahjongVariant.declare("NAME")`. The name must match `[A-Z][A-Z0-9_]*` and is
-stored in table saves, replays and statistics, so never change it after a
-release. Start it with your mod ID, for example `EXAMPLEMOD_RIVER`, so it cannot
-collide with another mod's variant. The lowercase key derived from the name, such
-as `examplemod_river`, appears in commands and language keys.
+`MahjongVariant.declare("NAME")`. The name must match `[A-Z][A-Z0-9_]*` and
+contain at most 64 characters. It is stored in table saves, replays and
+statistics, so never change it after a release. Start it with your mod ID,
+for example `EXAMPLEMOD_RIVER`, so it cannot collide with another mod's variant.
+The lowercase key derived from the name, such as `examplemod_river`, appears
+in commands and language keys.
 
 The session can override `signals()` to report the dealer, the seat that must
 act, the tiles left in the live wall, the hand's winners and each seat's public
