@@ -45,6 +45,20 @@ class HandScoreTest {
         assertNotNull(targets.get(2).direct());
     }
 
+    @Test void hongKongStandingsChargeTheResponsibleSeatOnlyForTheConfiguredSelfDraw() {
+        var points = List.of(80L, 0L, -1L, -1L);
+        var variant = HongKongDefinition.HONG_KONG;
+        var liable = CalculatorStandings.overtakes(variant, HongKongRules.DEFAULT, points,
+            Map.of("seat_wind", "south", "method", "self_draw", "responsible_seat", "east")).getFirst();
+        assertEquals(new Requirement(3, 0, null, 48, List.of(48L, 0L, 0L, 0L)), liable.selfDraw());
+
+        var discard = CalculatorStandings.overtakes(variant, HongKongRules.DEFAULT, points,
+            Map.of("seat_wind", "south", "method", "discard", "discarder", "east")).getFirst();
+        assertEquals(new Requirement(4, 0, null, 96, List.of(32L, 0L, 32L, 32L)), discard.selfDraw());
+        assertEquals(discard.direct(), liable.direct());
+        assertEquals(discard.other(), liable.other());
+    }
+
     @Test void zungJungStandingsApplyDiscardResponsibilityAboveTwentyFivePoints() {
         var targets = CalculatorStandings.overtakes(ZungJungDefinition.ZUNG_JUNG, HandCalculator.FixedRules.ZUNG_JUNG,
             List.of(160L, 0L, 0L, 0L),
