@@ -153,7 +153,8 @@ public final class ReplayScreen extends Screen {
         barY = (int) (viewerHand.top() / ui) - barHeight - 4;
         int x = split ? barX + (barWidth - handSpan) / 2 : barX + 6, y = barY + (BAR - 20) / 2;
         var wallButton = addRenderableWidget(MahjongButton.create(wallLabel, ignored -> toggleWall()).bounds(x, y, wallWidth, 20).build());
-        wallButton.setTooltip(Tooltip.create(TableKeyMappings.withKeyText(wallLabel, "W")));
+        wallButton.setTooltip(Tooltip.create(TableKeyMappings.withKeyText(wallLabel, "W").copy()
+            .append("\n").append(Component.translatable("replay.mchjong.wall_help"))));
         playbackControls.add(wallButton);
         x += wallWidth + GAP + 6;
         var previousHand = addRenderableWidget(new ArrowButton(x, y, -1, 1, false, "replay.mchjong.previous_hand", "[", () -> changeHand(-1)));
@@ -244,11 +245,15 @@ public final class ReplayScreen extends Screen {
             .bounds(frame.right() - resultsWidth, frame.top() + topButtonHeight + 4, resultsWidth, 22).build());
         showResults.setTooltip(Tooltip.create(TableKeyMappings.withKeyText(resultsLabel, "H")));
 
-        wallPanel = addRenderableWidget(new ReplayWallPanel(font, match, playback, facePreset, 8, 36, uiWidth - 16, Math.max(96, barY - 40)));
+        // Both overlays must fit between the toolbar and the controls, even when the controls wrap.
+        int overlayTop = frame.top() + topButtonHeight + 2;
+        int overlayBottom = barY - 4;
+        int overlayHeight = Math.max(1, overlayBottom - overlayTop);
+        wallPanel = addRenderableWidget(new ReplayWallPanel(font, match, playback, facePreset, 8, overlayTop, uiWidth - 16, overlayHeight));
         int listWidth = Math.min(200, uiWidth - 28);
-        int listHeight = Math.min(190, Math.max(70, barY - 40));
+        int listHeight = Math.min(190, overlayHeight);
         rounds = addRenderableWidget(new RoundList(Math.clamp(roundButton.getX() + roundWidth / 2 - listWidth / 2, 8, uiWidth - 8 - listWidth),
-            barY - 4 - listHeight, listWidth, listHeight));
+            overlayBottom - listHeight, listWidth, listHeight));
         addWidget(dropdown);
         refresh();
     }
