@@ -97,6 +97,56 @@ class HongKongSessionTest {
         assertEquals(session.pendingReplays(), restored.pendingReplays());
     }
 
+    @Test void finalStandingsRetainAnAwayHostButReleaseAnAbandonedTable() {
+        var south = new UUID(4, 2);
+        var lobby = newSession(11);
+        assertTrue(lobby.join(HOST, "East", 0));
+        assertTrue(lobby.join(south, "South", 1));
+        var session = newSession(11);
+        var debug = fast();
+        debug.autoplay = true;
+        debug.seed = 123L;
+        session.configureDebug(debug);
+        assertTrue(session.configureEquipment(false, session.requiredTiles()));
+        assertTrue(session.startSeatedMatch(lobby));
+        for (int tick = 0; session.lifecycle() != TableSession.Lifecycle.FINISHED; tick++) {
+            assertTrue(tick < 20_000, "The seated match stalled");
+            session.tick();
+        }
+        session.configureDebug(new TableDebugSettings());
+        for (int tick = 0; !session.settlementView().standings(); tick++) {
+            assertTrue(tick < 2_500, "The standings did not open");
+            session.tick();
+        }
+        var back = new RoomAction(RoomAction.Type.RETURN_TO_LOBBY);
+        session.unseat(HOST);
+        for (int tick = 1; tick < TableSession.AWAY_GRACE_TICKS; tick++) session.tick();
+        assertTrue(session.isHost(HOST));
+        assertTrue(session.roomView(south).actions().isEmpty());
+        session.synchronizeSeats(Map.of(HOST, 0, south, 1));
+        session.tick();
+        assertEquals(List.of(back), session.roomView(HOST).actions());
+
+        var abandoned = (HongKongSession) TableSessionCodec.restore(TableSessionCodec.save(session));
+        abandoned.synchronizeSeats(Map.of());
+        var archive = abandoned.pendingReplays();
+        assertTrue(archive.getFirst().complete());
+        for (int tick = 1; tick < TableSession.IDLE_MATCH_TICKS; tick++) abandoned.tick();
+        assertFalse(abandoned.lobby());
+        abandoned.tick();
+        assertTrue(abandoned.lobby());
+        assertEquals(-1, abandoned.host());
+        assertEquals(archive, abandoned.pendingReplays());
+
+        session.synchronizeSeats(Map.of(south, 1));
+        session.tick();
+        assertTrue(session.isHost(south));
+        assertEquals(List.of(back), session.roomView(south).actions());
+        assertTrue(session.actRoom(south, session.decision(), back));
+        assertTrue(session.lobby());
+        assertTrue(session.isHost(south));
+    }
+
     @Test void exitVoteAndRecipientAuthoritySurviveTableRestore() {
         var south = new UUID(4, 2);
         var mounts = Map.of(HOST, 0, south, 1);

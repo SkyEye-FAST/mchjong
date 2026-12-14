@@ -581,6 +581,9 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             if (!current.equals(nearbyViews.get(player.getUUID()))) {
                 sendView(player, false, false);
                 nearbyViews.put(player.getUUID(), current);
+            } else {
+                // A data-pack reload can change the rule editor's catalog without changing this room.
+                top.skyeyefast.mchjong.config.YakuSets.sendIfChanged(player);
             }
         }
         nearbyViews.keySet().retainAll(nearby);
