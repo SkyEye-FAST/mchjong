@@ -11,9 +11,11 @@ internal object RiichiSettlement {
         val before = points(game)
         game.wins.clear()
         for ((index, seat) in winners.withIndex()) {
-            val score = LegalActions.score(game, seat, tile, from < 0)
+            val circumstances = LegalActions.circumstances(game, seat, from < 0)
+            val score = LegalActions.score(game, seat, tile, from < 0, circumstances)
                 ?: throw IllegalStateException("Settlement requires a legal winning hand")
-            game.wins.add(RiichiView.Win(seat, from, tile, score))
+            val win = RiichiView.Win(seat, from, tile, score, circumstances)
+            game.wins.add(win)
             game.exposed[seat] = true
             val receiveHonba = index == 0
             val winBefore = ReplayRecorder.points(game)
@@ -23,10 +25,7 @@ internal object RiichiSettlement {
             }
             game.recorder?.win(
                 game,
-                seat,
-                from,
-                tile,
-                score,
+                win,
                 winBefore,
                 liable.keys.firstOrNull() ?: -1,
                 if (receiveHonba) game.honba else 0,

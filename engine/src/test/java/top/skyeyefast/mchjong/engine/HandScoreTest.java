@@ -168,7 +168,7 @@ class HandScoreTest {
         var source = TenhouFormatTest.fixture(RiichiPreset.TENHOU_4, 0, 0, List.of(), "ron");
         var hand = source.payload(RiichiReplay.class).hands().getFirst();
         var deltas = List.of(-score.ron(), score.ron(), 0, 0);
-        var win = new ReplayHand.Win(1, 0, 4, score, deltas, -1, 0, 0, 0, 0, 0, 0);
+        var win = new ReplayHand.Win(1, 0, 4, score, deltas, -1, 0, 0, 0, 0, 0, 0, null);
         var recorded = new ReplayHand(hand.number(), hand.round(), hand.dealer(), hand.honba(), hand.sticks(),
             hand.initialPoints(), hand.initialHands(), hand.initialDora(), hand.wall(), hand.events(), hand.decisions(),
             hand.finalSeats(), List.of(win), hand.result(), deltas, hand.dora(), hand.ura(), hand.finalScores(), hand.finalRanks(), hand.transfers());

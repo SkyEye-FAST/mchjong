@@ -203,6 +203,31 @@ class ReactionRulesTest {
             assertEquals(0, ron.yakuman());
             assertEquals(kan, ron.hasYaku("mahjongsoul:kanburi"));
             assertTrue(ron.hasYaku("Haku"));
+            assertCalculatorImports(f.game, "after_kong_discard", kan);
+        }
+    }
+
+    @Test void calculatorPreservesTheLastDrawWhenACustomAwardReplacesHaitei() {
+        var rules = RiichiPreset.MAHJONG_SOUL_4.config().withYakuSelection(YakuSelection.of(BuiltinYakuSets.MAHJONG_SOUL_ANCIENT));
+        Fixture f = new Fixture(rules);
+        f.hand(1, "123456m123s55z23p1p");
+        f.game.players[1].lastDraw = true;
+        f.start(1, f.game.players[1].hand.getLast());
+        f.act(1, RiichiAction.Type.TSUMO);
+        var score = f.game.wins.getFirst().score();
+        assertTrue(score.hasYaku("mahjongsoul:ippin_moyue"));
+        assertFalse(score.hasYaku("Haitei"));
+        assertCalculatorImports(f.game, "haitei", true);
+    }
+
+    private static void assertCalculatorImports(RiichiGame game, String flag, boolean expected) {
+        var live = CalculatorImports.fromLive(game.view(null)).getFirst();
+        var saved = ReplayCodec.decode(ReplayCodec.encode(game.replay), ReplayMatch.class);
+        var replay = CalculatorImports.fromReplay(saved, 0).getFirst();
+        for (var input : List.of(live, replay)) {
+            assertEquals(Boolean.toString(expected), input.situation().get(flag));
+            var result = HandCalculators.get(input.variant()).orElseThrow().evaluate(input);
+            assertEquals(game.wins.getFirst().score(), assertInstanceOf(CalculatorResult.Complete.class, result).score().nativeScore());
         }
     }
 
