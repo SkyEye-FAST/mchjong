@@ -27,7 +27,15 @@ public record RiichiView(UUID tableId, long revision, long decision, int handNum
             norths = List.copyOf(norths);
         }
     }
-    public record Win(int seat, int from, int tile, HandScore score) {}
+    /** Custom yaku can replace the native awards that would otherwise describe the win. */
+    public record Win(int seat, int from, int tile, HandScore score, List<String> circumstances) {
+        public Win {
+            if (circumstances != null) circumstances = List.copyOf(circumstances);
+        }
+        public Win(int seat, int from, int tile, HandScore score) {
+            this(seat, from, tile, score, List.of());
+        }
+    }
     /** A declaration or discard is public, even while its reaction window is open. */
     public record Focus(int seat, int tile, boolean declaration, int index) {}
     public boolean exhaustiveDraw() { return result.equals("exhaustive") && wins.isEmpty(); }

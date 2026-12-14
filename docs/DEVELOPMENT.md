@@ -162,7 +162,9 @@ After both ports are verified, merge their tips back into main with `ours` to
 preserve main's profile. Update `.github/compat-1.20.1-ref` and
 `.github/compat-26.1.2-ref` to those exact tips in the return commit. Main must
 descend from both tips. The release workflow builds the pinned revisions, not
-the ports' unreviewed latest commits.
+the ports' unreviewed latest commits. Before building, it checks their ancestry
+and compares the engine sources, build scripts and dependency versions with
+the tagged revision.
 
 ## Releases
 
@@ -182,5 +184,7 @@ Releases, Modrinth and CurseForge. Publishing requires the `MODRINTH_TOKEN` and
 `CURSEFORGE_TOKEN` repository secrets. Maven Central needs
 `CENTRAL_PORTAL_USERNAME`, `CENTRAL_PORTAL_PASSWORD`, `MAVEN_CENTRAL_SIGNING_KEY`
 and `MAVEN_CENTRAL_SIGNING_PASSWORD` secrets. A rerun reuses an existing Central
-deployment and skips an engine version that is publishing or already published.
+deployment without requesting publication again if it is already in progress.
+The workflow waits for Central to confirm publication before releasing the
+loader JARs. If the wait times out, rerun the failed job.
 After publication, advance `main` to the next patch snapshot for development.

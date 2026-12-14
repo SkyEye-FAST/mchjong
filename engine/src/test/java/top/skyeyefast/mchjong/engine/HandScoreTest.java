@@ -45,6 +45,20 @@ class HandScoreTest {
         assertNotNull(targets.get(2).direct());
     }
 
+    @Test void hongKongStandingsChargeTheResponsibleSeatOnlyForTheConfiguredSelfDraw() {
+        var points = List.of(80L, 0L, -1L, -1L);
+        var variant = HongKongDefinition.HONG_KONG;
+        var liable = CalculatorStandings.overtakes(variant, HongKongRules.DEFAULT, points,
+            Map.of("seat_wind", "south", "method", "self_draw", "responsible_seat", "east")).getFirst();
+        assertEquals(new Requirement(3, 0, null, 48, List.of(48L, 0L, 0L, 0L)), liable.selfDraw());
+
+        var discard = CalculatorStandings.overtakes(variant, HongKongRules.DEFAULT, points,
+            Map.of("seat_wind", "south", "method", "discard", "discarder", "east")).getFirst();
+        assertEquals(new Requirement(4, 0, null, 96, List.of(32L, 0L, 32L, 32L)), discard.selfDraw());
+        assertEquals(discard.direct(), liable.direct());
+        assertEquals(discard.other(), liable.other());
+    }
+
     @Test void zungJungStandingsApplyDiscardResponsibilityAboveTwentyFivePoints() {
         var targets = CalculatorStandings.overtakes(ZungJungDefinition.ZUNG_JUNG, HandCalculator.FixedRules.ZUNG_JUNG,
             List.of(160L, 0L, 0L, 0L),
@@ -117,17 +131,24 @@ class HandScoreTest {
     }
 
     @Test void calculatorFuBreakdownFollowsTheScoredInterpretation() {
-        var base = new FuItem(FuKind.BASE, 20, Tile.ABSENT);
+        var base = new FuItem(FuKind.BASE, 20);
         assertFu(riichi(RiichiPreset.TENHOU_4, "555z12m678s44s3m", List.of(TestHands.meld(Meld.Type.SEQUENCE, "234p")),
-            "discard", "none", List.of()), 30, base, new FuItem(FuKind.CLOSED_TRIPLET, 8, Tile.WHITE),
-            new FuItem(FuKind.EDGE_WAIT, 2, Tile.parseKind("3m")));
-        assertFu(riichi(RiichiPreset.TENHOU_4, "123456m456p22s78s9s", List.of(), "self_draw", "none", List.of()), 20, base);
+            "discard", "none", List.of()), 30, base, new FuItem(FuKind.YAOCHU_CLOSED_TRIPLET, 8),
+            new FuItem(FuKind.EDGE_WAIT, 2));
+        assertFu(riichi(RiichiPreset.TENHOU_4, "123456m456p22s78s9s", List.of(), "self_draw", "none", List.of()), 20,
+            base, new FuItem(FuKind.PINFU_SELF_DRAW, 0));
         assertFu(riichi(RiichiPreset.TENHOU_4, "234m456p78s22s6s", List.of(TestHands.meld(Meld.Type.SEQUENCE, "567m")),
-            "self_draw", "none", List.of()), 30, base, new FuItem(FuKind.SELF_DRAW, 2, Tile.ABSENT));
+            "self_draw", "none", List.of()), 30, base, new FuItem(FuKind.SELF_DRAW, 2));
         assertFu(riichi(RiichiPreset.TENHOU_4, "123456m456p22s79s8s", List.of(), "discard", "riichi", List.of()), 40,
-            base, new FuItem(FuKind.CLOSED_RON, 10, Tile.ABSENT), new FuItem(FuKind.CLOSED_WAIT, 2, Tile.parseKind("8s")));
+            base, new FuItem(FuKind.CLOSED_RON, 10), new FuItem(FuKind.CLOSED_WAIT, 2));
         assertFu(riichi(RiichiPreset.TENHOU_4, "1122m3344p5566s7z7z", List.of(), "discard", "none", List.of()), 25,
-            new FuItem(FuKind.SEVEN_PAIRS, 25, Tile.ABSENT));
+            new FuItem(FuKind.SEVEN_PAIRS, 25));
+        assertFu(riichi(RiichiPreset.TENHOU_4, "123m123p123s1115z5z", List.of(), "self_draw", "none", List.of()), 40,
+            base, new FuItem(FuKind.SELF_DRAW, 2), new FuItem(FuKind.YAOCHU_CLOSED_TRIPLET, 8),
+            new FuItem(FuKind.DRAGON_PAIR, 2), new FuItem(FuKind.PAIR_WAIT, 2));
+        assertFu(riichi(RiichiPreset.TENHOU_4, "222m456p678s7755z5z", List.of(), "discard", "none", List.of()), 40,
+            base, new FuItem(FuKind.CLOSED_RON, 10), new FuItem(FuKind.SIMPLE_CLOSED_TRIPLET, 4),
+            new FuItem(FuKind.YAOCHU_RON_TRIPLET, 4), new FuItem(FuKind.DRAGON_PAIR, 2));
         assertNull(RiichiCalculatorDetails.fu(riichi(RiichiPreset.TENHOU_4, "19m19p19s1234567z1m", List.of(),
             "discard", "none", List.of())));
     }
@@ -161,7 +182,7 @@ class HandScoreTest {
         var source = TenhouFormatTest.fixture(RiichiPreset.TENHOU_4, 0, 0, List.of(), "ron");
         var hand = source.payload(RiichiReplay.class).hands().getFirst();
         var deltas = List.of(-score.ron(), score.ron(), 0, 0);
-        var win = new ReplayHand.Win(1, 0, 4, score, deltas, -1, 0, 0, 0, 0, 0, 0);
+        var win = new ReplayHand.Win(1, 0, 4, score, deltas, -1, 0, 0, 0, 0, 0, 0, null);
         var recorded = new ReplayHand(hand.number(), hand.round(), hand.dealer(), hand.honba(), hand.sticks(),
             hand.initialPoints(), hand.initialHands(), hand.initialDora(), hand.wall(), hand.events(), hand.decisions(),
             hand.finalSeats(), List.of(win), hand.result(), deltas, hand.dora(), hand.ura(), hand.finalScores(), hand.finalRanks(), hand.transfers());

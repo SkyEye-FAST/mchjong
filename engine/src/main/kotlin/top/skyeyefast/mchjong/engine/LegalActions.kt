@@ -140,8 +140,7 @@ internal object LegalActions {
 
     private fun matching(hand: List<Int>, kind: Int): List<Int> = hand.filter { Tile.kind(it) == kind }.sorted()
 
-    @JvmStatic
-    fun score(game: RiichiGame, seat: Int, tile: Int, tsumo: Boolean): HandScore? {
+    fun circumstances(game: RiichiGame, seat: Int, tsumo: Boolean): List<String> {
         val player = game.players[seat]
         val extra = ArrayList<String>()
         if (player.riichi) {
@@ -162,6 +161,14 @@ internal object LegalActions {
             if (discarder.pendingRiichi) extra += "RiichiDiscard"
             if (discarder.afterKan) extra += "AfterKongDiscard"
         }
+        return extra
+    }
+
+    @JvmStatic
+    @JvmOverloads
+    fun score(game: RiichiGame, seat: Int, tile: Int, tsumo: Boolean,
+              extra: List<String> = circumstances(game, seat, tsumo)): HandScore? {
+        val player = game.players[seat]
         val dora = HandBonuses.count(
             player.hand, player.melds, player.norths, tile,
             HandBonuses.indicators(game.wall.indicators(game.rules.uraDora() && player.riichi), game.rules.sanma())
