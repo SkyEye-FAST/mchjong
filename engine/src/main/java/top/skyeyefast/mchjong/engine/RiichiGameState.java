@@ -82,7 +82,11 @@ public record RiichiGameState(int handNumber, int age, List<RiichiPlayerState.Sa
             game.reserveTicks[seat] = state.reserveTicks().get(seat);
         }
         game.options = new ArrayList<>(state.options());
-        game.wins = new ArrayList<>(state.wins());
+        // Older settlements recorded the fourth kong's payer only on the player.
+        for (var win : state.wins()) {
+            game.wins.add(win.kanPao() != null ? win : new RiichiView.Win(win.seat(), win.from(), win.tile(),
+                win.score(), win.circumstances(), game.players[win.seat()].kanPao));
+        }
         game.result = state.result();
         game.deltas = new ArrayList<>(state.deltas());
         game.transfers.addAll(state.transfers());

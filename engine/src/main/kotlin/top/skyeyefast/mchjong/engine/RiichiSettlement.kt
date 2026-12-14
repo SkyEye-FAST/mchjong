@@ -14,12 +14,13 @@ internal object RiichiSettlement {
             val circumstances = LegalActions.circumstances(game, seat, from < 0)
             val score = LegalActions.score(game, seat, tile, from < 0, circumstances)
                 ?: throw IllegalStateException("Settlement requires a legal winning hand")
-            val win = RiichiView.Win(seat, from, tile, score, circumstances)
+            val player = game.players[seat]
+            val win = RiichiView.Win(seat, from, tile, score, circumstances, player.kanPao)
             game.wins.add(win)
             game.exposed[seat] = true
             val receiveHonba = index == 0
             val winBefore = ReplayRecorder.points(game)
-            val liable = pao(game.rules, score, game.players[seat].dragonPao, game.players[seat].windPao, game.players[seat].kanPao)
+            val liable = pao(game.rules, score, player.dragonPao, player.windPao, player.kanPao)
             for (payment in winPayments(game.rules, game.dealer, seat, from, score, if (receiveHonba) game.honba else 0, liable)) {
                 transfer(game, payment.payer(), payment.receiver(), payment.points().toInt())
             }

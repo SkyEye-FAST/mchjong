@@ -41,6 +41,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Fixed
 
 - Replay controls stay clear of the indicators, deposits, opposite player and added kan tiles when the window is narrow or the viewpoint changes.
+- The Riichi mahjong calculator preserves Suukantsu liability in results and replays even when the fourth kan upgrades an earlier pon.
 - On small screens, the replay wall and round list leave the playback and hand controls visible. The wall button also shows the tile legend.
 - In Taiwanese mahjong, the calculator's point-difference table charges the correct player for a seven-flower win and counts a winning replacement hand separately under the same tai limit.
 - In Sichuan mahjong, the standings calculator now includes transferred kong payments when a player wins on a discard after a kong and splits those payments among multiple winners.
