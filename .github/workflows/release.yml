@@ -320,35 +320,40 @@ jobs:
               --header "Authorization: Bearer ${token}" "$@"
           }
 
-          deadline=$((SECONDS + 600))
+          deadline=$((SECONDS + 1800))
+          publish_requested=false
           while true; do
             status="$(central_post --retry 3 "${portal}/status?id=${deployment}")"
             state="$(jq -er '.deploymentState | strings' <<< "${status}")"
             case "${state}" in
-              PUBLISHING|PUBLISHED)
-                echo "Skipping ${VERSION}: Central Portal deployment is ${state}"
+              PUBLISHED)
+                echo "Central Portal published ${VERSION}"
                 exit 0
+                ;;
+              PUBLISHING)
+                publish_requested=true
                 ;;
               VALIDATED)
-                jq -e --arg version "${VERSION}" 'any(.purls[];
-                  . == ("pkg:maven/top.skyeyefast/mchjong-engine@" + $version)
-                  or . == ("pkg:maven/top.skyeyefast/mchjong-engine@" + ($version | @uri)))' <<< "${status}" > /dev/null
-                central_post "${portal}/deployment/${deployment}"
-                echo "Publishing Central Portal deployment ${deployment}"
-                exit 0
-                ;;
-              PENDING|VALIDATING)
-                if (( SECONDS >= deadline )); then
-                  echo "Central Portal validation timed out for ${VERSION}" >&2
-                  exit 1
+                if [[ "${publish_requested}" == false ]]; then
+                  jq -e --arg version "${VERSION}" 'any(.purls[];
+                    . == ("pkg:maven/top.skyeyefast/mchjong-engine@" + $version)
+                    or . == ("pkg:maven/top.skyeyefast/mchjong-engine@" + ($version | @uri)))' <<< "${status}" > /dev/null
+                  central_post "${portal}/deployment/${deployment}"
+                  publish_requested=true
+                  echo "Publishing Central Portal deployment ${deployment}"
                 fi
-                sleep 5
                 ;;
+              PENDING|VALIDATING) ;;
               *)
-                echo "Central Portal validation failed for ${VERSION}: ${status}" >&2
+                echo "Central Portal deployment failed for ${VERSION}: ${status}" >&2
                 exit 1
                 ;;
             esac
+            if (( SECONDS >= deadline )); then
+              echo "Central Portal deployment timed out for ${VERSION} in state ${state}" >&2
+              exit 1
+            fi
+            sleep 10
           done
 
       - name: Publish GitHub Release

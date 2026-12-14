@@ -215,5 +215,7 @@ Releases, Modrinth and CurseForge. Publishing requires the `MODRINTH_TOKEN` and
 `CURSEFORGE_TOKEN` repository secrets. Maven Central needs
 `CENTRAL_PORTAL_USERNAME`, `CENTRAL_PORTAL_PASSWORD`, `MAVEN_CENTRAL_SIGNING_KEY`
 and `MAVEN_CENTRAL_SIGNING_PASSWORD` secrets. A rerun reuses an existing Central
-deployment and skips an engine version that is publishing or already published.
+deployment without requesting publication again if it is already in progress.
+The workflow waits for Central to confirm publication before releasing the
+loader JARs. If the wait times out, rerun the failed job.
 After publication, advance `main` to the next patch snapshot for development.
