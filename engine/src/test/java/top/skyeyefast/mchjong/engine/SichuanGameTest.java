@@ -564,6 +564,8 @@ class SichuanGameTest {
         var winPayments = transferred.result().ledger().stream().filter(entry -> entry.type() == SichuanSettlement.Type.DISCARD_WIN
             || entry.kongTransfer()).toList();
         assertEquals(SichuanSettlement.points(winPayments).stream().map(Integer::longValue).toList(), calculated.score().deltas());
+        var target = CalculatorStandings.overtakes(input.variant(), input.rules(), List.of(15L, 0L, -1L, -1L), input.situation()).getFirst();
+        assertEquals(new Requirement(1, 0, null, 8, List.of(8L, 0L, 0L, 0L)), target.direct());
         transferred.validate();
     }
 
@@ -1020,6 +1022,23 @@ class SichuanGameTest {
             List.of(TestHands.meld(Meld.Type.TRIPLET, "111s")), Tile.id(Tile.parseKind("1p"), 1, false),
             List.of(), List.of(), List.of(), List.of(), Map.of("void_suit", "bamboo"), List.of());
         assertEquals(new CalculatorResult.Invalid("void_suit"), calculator.evaluate(voidMeld));
+    }
+
+    @Test void standingsSplitTransferredKongIncomeOnlyForDiscardWinsThatAllowIt() {
+        var points = List.of(7L, 0L, -1L, -1L);
+        var situation = Map.of("seat_wind", "south", "method", "discard", "discarder", "east",
+            "shoot_after_kong", "true", "kong_income", "3", "claimants", "2");
+        var split = CalculatorStandings.overtakes(MahjongVariant.SICHUAN, SichuanPreset.TFMJ_2024.config(), points, situation).getFirst();
+        assertEquals(new Requirement(1, 0, null, 4, List.of(4L, 0L, 0L, 0L)), split.direct());
+        assertEquals(3, split.other().units());
+        assertEquals(10, split.other().gain());
+        var close = CalculatorStandings.overtakes(MahjongVariant.SICHUAN, SichuanPreset.TFMJ_2024.config(),
+            List.of(2L, 0L, -1L, -1L), situation).getFirst();
+        assertEquals(split.direct(), close.direct());
+        assertEquals(1, close.other().units());
+        var noTransfer = CalculatorStandings.overtakes(MahjongVariant.SICHUAN, SichuanPreset.SBR_2025.config(), points, situation).getFirst();
+        assertEquals(2, noTransfer.direct().units());
+        assertEquals(noTransfer.selfDraw(), split.selfDraw());
     }
 
     @Test void standingsLeaveOutPlayersWhoHaveAlreadyWon() {

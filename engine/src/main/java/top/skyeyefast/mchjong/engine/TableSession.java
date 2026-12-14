@@ -584,7 +584,17 @@ public abstract class TableSession {
     protected final boolean tickSettlement() {
         var before = settlementView();
         if (before == null) return false;
-        if (before.standings() && !returnAfterStandings()) return true;
+        if (before.standings() && !returnAfterStandings()) {
+            // A host-controlled standings page has no countdown to release the table.
+            int seated = settlementVoters();
+            int host = host();
+            if (seated == 0) {
+                if (waitingForHuman()) tickIdleMatch();
+            } else if (host >= 0 && presence(host) == PlayerPresence.DISCONNECTED) {
+                transferHost(hostId, participants[Integer.numberOfTrailingZeros(seated)].id);
+            }
+            return true;
+        }
         if (settlement.tick(settlementVoters(), pointsTicks())) advanceSettlement();
         else {
             var after = settlement.view();
@@ -912,12 +922,16 @@ public abstract class TableSession {
             return false;
         }
         if (paused()) {
-            if (!hasSeatedHuman() && ++idleMatchTicks >= IDLE_MATCH_TICKS) closeMatch();
+            tickIdleMatch();
             return false;
         }
         if (exitCooldown > 0) exitCooldown--;
         roomTicks++;
         return true;
+    }
+
+    private void tickIdleMatch() {
+        if (++idleMatchTicks >= IDLE_MATCH_TICKS) closeMatch();
     }
 
     private boolean allHumansDisconnected() {
