@@ -42,15 +42,7 @@ internal fun scoreCalculatorWin(input: CalculatorInput, tile: Int, facts: Map<St
                 facts.flag("shoot_after_kong"), facts["method"] == "robbing_kong", facts.flag("last_tile"))
                 ?: return unqualified()
             val active = winds.indices.sumOf { if (facts.flag("active_${winds[it]}")) 1 shl it else 0 }
-            val deltas = SichuanSettlement.points(SichuanSettlement.winPayments(rules, winner, if (self) winner else supplier,
-                active, score, 0)).map(Int::toLong).toMutableList()
-            val income = facts.number("kong_income")
-            if (income > 0) {
-                val share = SichuanSettlement.kongShare(income, facts.number("claimants")).toLong()
-                deltas[winner] += share
-                deltas[supplier] -= share
-            }
-            paid(score, deltas)
+            paid(score, sichuanCalculatorDeltas(rules, winner, supplier, active, score.value(), facts))
         }
         MahjongVariant.TAIWAN -> {
             val rules = input.rules() as TaiwanRules
@@ -91,6 +83,19 @@ internal fun scoreCalculatorWin(input: CalculatorInput, tile: Int, facts: Map<St
         }
         else -> error("Unknown calculator variant")
     }
+}
+
+internal fun sichuanCalculatorDeltas(rules: SichuanRules, winner: Int, supplier: Int, active: Int,
+                                    value: Int, facts: Map<String, String>): List<Long> {
+    val deltas = SichuanSettlement.points(SichuanSettlement.winPayments(rules, winner,
+        if (supplier < 0) winner else supplier, active, value, 0)).mapTo(ArrayList(), Int::toLong)
+    val income = facts.number("kong_income")
+    if (supplier >= 0 && rules.transferKongOnShoot() && facts.flag("shoot_after_kong") && income > 0) {
+        val share = SichuanSettlement.kongShare(income, facts.number("claimants")).toLong()
+        deltas[winner] += share
+        deltas[supplier] -= share
+    }
+    return deltas
 }
 
 internal val riichiFlags = mapOf("rinshan" to "Rinshan", "haitei" to "Haitei", "houtei" to "Houtei",

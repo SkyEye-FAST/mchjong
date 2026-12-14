@@ -328,6 +328,22 @@ class GameLifecycleTest {
         assertEquals(displacedAge, displaced.age);
     }
 
+    @Test void resumedReplaySurvivesAClockCorrectionBeforeTheMatchStarted() {
+        var game = started(RiichiPreset.TENHOU_4, 209);
+        var saved = JsonParser.parseString(TableSessionCodec.save(game.session)).getAsJsonObject();
+        var replay = saved.getAsJsonObject("replays").getAsJsonObject(game.replay.id().toString());
+        long lastUpdate = System.currentTimeMillis() + 3_600_000;
+        replay.addProperty("startedAt", lastUpdate - 60_000);
+        replay.addProperty("updatedAt", lastUpdate);
+
+        var resumed = (RiichiSession) TableSessionCodec.restore(saved.toString());
+        RiichiSettlement.abort(resumed.game(), "nine_terminals");
+        var archived = resumed.pendingReplays().getFirst();
+        assertEquals(1, archived.handCount());
+        assertEquals(lastUpdate, archived.header().updatedAt());
+        assertEquals(archived, TableSessionCodec.restore(TableSessionCodec.save(resumed)).pendingReplays().getFirst());
+    }
+
     @Test void idleMatchClosesAtTheLimitAndKeepsOnlyCompletedHands() {
         var game = started(RiichiPreset.TENHOU_4, 207);
         var session = game.session;
