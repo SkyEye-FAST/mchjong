@@ -33,12 +33,16 @@ object CalculatorStandings {
         val ron = riichi?.let { riichiLadder(it, winner, false) }
         val tsumo = riichi?.let { riichiLadder(it, winner, true) }
         val units = if (riichi == null) valueLadder(variant, rules) else IntRange.EMPTY
-        fun unitsAt(index: Int): Int =
-            if (variant == ZungJungDefinition.ZUNG_JUNG) zungJungValues[index] else units.first + index
+        fun unitsAt(index: Int, supplier: Int): Int = when {
+            variant == ZungJungDefinition.ZUNG_JUNG -> zungJungValues[index]
+            // Winning on a discard after a kong is itself worth one fan.
+            variant == MahjongVariant.SICHUAN && supplier >= 0 && facts.flag("shoot_after_kong") -> maxOf(1, index)
+            else -> units.first + index
+        }
 
         // A bare payment leaves out honba and deposits, which only Riichi mahjong has.
         fun payment(index: Int, supplier: Int, ladder: List<HandScore>?, bare: Boolean = false): List<Long> {
-            val value = unitsAt(index)
+            val value = unitsAt(index, supplier)
             return when (variant) {
                 MahjongVariant.RIICHI -> {
                     val transfers = RiichiSettlement.winPayments(checkNotNull(riichi), 0, winner, supplier,
@@ -48,9 +52,7 @@ object CalculatorStandings {
                 MahjongVariant.MCR -> McrSettlement.winDeltas(winner, supplier, value).map(Int::toLong)
                 MahjongVariant.SICHUAN -> {
                     val sichuan = rules as SichuanRules
-                    SichuanSettlement.points(SichuanSettlement.winPayments(sichuan, winner,
-                        if (supplier < 0) winner else supplier, active.sumOf { 1 shl it }, sichuan.value(value), 0))
-                        .map(Int::toLong)
+                    sichuanCalculatorDeltas(sichuan, winner, supplier, active.sumOf { 1 shl it }, sichuan.value(value), facts)
                 }
                 MahjongVariant.TAIWAN -> TaiwanSettlement.paymentDeltas(TaiwanSettlement.winPayments(
                     rules as TaiwanRules, 0, facts.number("continuation"), winner, supplier.takeIf { it >= 0 }, value))
@@ -90,7 +92,7 @@ object CalculatorStandings {
             val paid = payment(low, supplier, ladder, true).mapIndexed { seat, delta -> if (seat == winner) 0L else -delta }
             val score = ladder?.get(low)
             val limit = score?.let { ScoreAnnouncements.limit(it, winner == 0) }
-            return Requirement(score?.han() ?: unitsAt(low), if (limit == null) score?.fu() ?: 0 else 0,
+            return Requirement(score?.han() ?: unitsAt(low, supplier), if (limit == null) score?.fu() ?: 0 else 0,
                 limit, payment(low, supplier, ladder)[winner], paid)
         }
 

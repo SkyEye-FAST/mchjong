@@ -40,6 +40,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- In Sichuan mahjong, the standings calculator now includes transferred kong payments when a player wins on a discard after a kong and splits those payments among multiple winners.
 - The server replay filter lists only variants available on the server. Local replays still use all installed variants.
 - The rule editor now shows changes to custom scoring awards after a data-pack reload even when the room is idle.
 - If the host disconnects while the final standings await a return to the lobby, another seated player takes over. An abandoned table becomes available again after 15 minutes without losing the replay.
