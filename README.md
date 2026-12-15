@@ -115,6 +115,8 @@ been submitted. Invite other players or fill empty seats with computer opponents
 Once the roster is complete, start seat assignment. Each human player must occupy
 the assigned stool and select Ready.
 
+![The match setup screen with variant selection, the host and three ready maid companions](docs/screenshots/match-setup.png)
+
 ### Playing and leaving the table
 
 On ordinary mahjong tables, use the highlighted tiles and dice to shuffle the
