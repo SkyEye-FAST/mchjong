@@ -9,6 +9,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- Show current-hand riichi sticks on the immersive table display. After a draw, keep carried deposits in the HUD counter without leaving physical sticks on the table.
 - Fit more tile-face and tile-back presets in the mahjong box before showing another page.
 - Avoid unnecessary pages in room settings, invitations, templates, personal presets, leaderboard lists and rule help. Keep focus on a usable control when a page changes.
 - With Touhou Little Maid, maids approach the nearest reachable free mahjong stool during work. They yield to other tasks when interrupted, leave a seat available for the first human player, and do not rejoin a room after its host removes them.
