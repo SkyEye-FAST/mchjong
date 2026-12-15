@@ -7,7 +7,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
-## [0.14.0] - 2026-12-14
+## [0.14.0] - 2026-12-15
 
 MChjong 0.14.0 adds Free Play, a mahjong calculator, new table equipment,
 advancements and revised table sounds.
