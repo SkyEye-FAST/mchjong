@@ -5,6 +5,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -12,6 +13,8 @@ import top.skyeyefast.mchjong.engine.MahjongVariant;
 
 /** Client-local rule template manager shared by the editable variant rule screens. */
 final class RuleTemplatesScreen<T> extends Screen implements TableChildScreen {
+    private static final int ROW_HEIGHT = 20, ROW_STEP = 24, NOTICE_HEIGHT = 12;
+    private final KeyedFocus focus = new KeyedFocus();
     private final Screen parent;
     private final MahjongVariant variant;
     private final Class<T> type;
@@ -43,11 +46,33 @@ final class RuleTemplatesScreen<T> extends Screen implements TableChildScreen {
     @Override public boolean isPauseScreen() { return false; }
     @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
 
+    @Override protected void rebuildWidgets() {
+        String key = focus.beforeRebuild(this);
+        super.rebuildWidgets();
+        if (key != null) focus.restore(this, key, this::fallbackFocus);
+    }
+
+    @Override public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        if (!super.mouseClicked(event, doubleClick)) return false;
+        focus.afterClick(this, this::fallbackFocus);
+        return true;
+    }
+
+    private String fallbackFocus(String key) {
+        if (pages > 1 && key.equals("previous")) return "next";
+        if (pages > 1 && key.equals("next")) return "previous";
+        return key.equals("save") ? "name" : "back";
+    }
+
+    private <W extends AbstractWidget> W addKeyedWidget(String key, W widget) {
+        return addRenderableWidget(focus.track(key, widget));
+    }
+
     @Override protected void init() {
         String typed = nameBox == null ? "" : nameBox.getValue();
-        clearWidgets();
+        focus.clear();
         names = RuleTemplates.list(variant);
-        int desired = Math.min(8, Math.max(4, names.size() + 1)) * 24 + 16;
+        int desired = Math.min(8, Math.max(4, names.size() + 1)) * ROW_STEP + 16;
         layout = SettingsLayout.of(width, height, 0, desired);
         int left = layout.left(), span = layout.span(), top = layout.contentTop();
 
@@ -57,14 +82,14 @@ final class RuleTemplatesScreen<T> extends Screen implements TableChildScreen {
         nameBox.setMaxLength(RuleTemplates.MAX_NAME_LENGTH);
         nameBox.setValue(typed);
         nameBox.setResponder(ignored -> updateSaveState());
-        addRenderableWidget(nameBox);
+        addKeyedWidget("name", nameBox);
 
-        saveButton = addRenderableWidget(MahjongButton.create(Component.translatable("rules.mchjong.templates.save"), ignored -> {
+        saveButton = addKeyedWidget("save", MahjongButton.create(Component.translatable("rules.mchjong.templates.save"), ignored -> {
             String normalized = RuleTemplates.normalizeName(nameBox.getValue());
             if (RuleTemplates.save(variant, normalized, current.get())) {
                 nameBox.setValue("");
                 notice = Component.translatable("rules.mchjong.templates.saved", normalized);
-                init();
+                rebuildWidgets();
             } else {
                 notice = Component.translatable("rules.mchjong.templates.limit", RuleTemplates.MAX_TEMPLATES);
             }
@@ -72,7 +97,9 @@ final class RuleTemplatesScreen<T> extends Screen implements TableChildScreen {
         updateSaveState();
 
         int listTop = top + 28;
-        int visibleRows = Math.max(1, (layout.paging() - listTop - 12) / 24);
+        int visibleRows = MahjongUi.fittingRows(layout.footer() - NOTICE_HEIGHT - listTop, ROW_HEIGHT, ROW_STEP);
+        if (names.size() > visibleRows)
+            visibleRows = MahjongUi.fittingRows(layout.paging() - NOTICE_HEIGHT - listTop, ROW_HEIGHT, ROW_STEP);
         pages = Math.max(1, (names.size() + visibleRows - 1) / visibleRows);
         page = Math.clamp(page, 0, pages - 1);
 
@@ -80,44 +107,46 @@ final class RuleTemplatesScreen<T> extends Screen implements TableChildScreen {
         var visible = new java.util.ArrayList<Row>();
         for (int offset = 0; offset < visibleRows && page * visibleRows + offset < names.size(); offset++) {
             String name = names.get(page * visibleRows + offset);
-            int rowY = listTop + offset * 24;
+            int rowY = listTop + offset * ROW_STEP;
             visible.add(new Row(name, rowY));
 
             T candidate = RuleTemplates.load(variant, name, type);
             Component loadReason = candidate == null
                 ? Component.translatable("rules.mchjong.templates.invalid")
                 : reason.apply(candidate);
-            var loadButton = addRenderableWidget(MahjongButton.create(Component.translatable("rules.mchjong.templates.load"), ignored -> {
+            var loadButton = addKeyedWidget("load:" + name, MahjongButton.create(Component.translatable("rules.mchjong.templates.load"), ignored -> {
                 T fresh = RuleTemplates.load(variant, name, type);
                 if (fresh == null || reason.apply(fresh) != null) {
                     notice = Component.translatable("rules.mchjong.templates.invalid");
-                    init();
+                    rebuildWidgets();
                     return;
                 }
                 apply.accept(fresh);
                 onClose();
-            }).bounds(left + span - actionWidth * 2 - 4, rowY, actionWidth, 20).build());
+            }).bounds(left + span - actionWidth * 2 - 4, rowY, actionWidth, ROW_HEIGHT).build());
             if (loadReason != null) {
                 loadButton.active = false;
                 loadButton.setTooltip(Tooltip.create(loadReason));
             }
 
-            addRenderableWidget(MahjongButton.create(Component.translatable("rules.mchjong.templates.delete"), ignored -> {
+            addKeyedWidget("delete:" + name, MahjongButton.create(Component.translatable("rules.mchjong.templates.delete"), ignored -> {
                 RuleTemplates.delete(variant, name);
                 notice = null;
-                init();
-            }).bounds(left + span - actionWidth, rowY, actionWidth, 20).build());
+                rebuildWidgets();
+            }).bounds(left + span - actionWidth, rowY, actionWidth, ROW_HEIGHT).build());
         }
         rows = List.copyOf(visible);
 
-        var previous = addRenderableWidget(MahjongButton.create(Component.literal("‹"), ignored -> { page--; init(); })
-            .bounds(left, layout.paging(), 30, 20).tooltip(Tooltip.create(Component.translatable("rules.mchjong.previous"))).build());
-        previous.active = page > 0;
-        var next = addRenderableWidget(MahjongButton.create(Component.literal("›"), ignored -> { page++; init(); })
-            .bounds(left + span - 30, layout.paging(), 30, 20).tooltip(Tooltip.create(Component.translatable("rules.mchjong.next"))).build());
-        next.active = page + 1 < pages;
+        if (pages > 1) {
+            var previous = addKeyedWidget("previous", MahjongButton.create(Component.literal("‹"), ignored -> { page--; rebuildWidgets(); })
+                .bounds(left, layout.paging(), 30, 20).tooltip(Tooltip.create(Component.translatable("rules.mchjong.previous"))).build());
+            previous.active = page > 0;
+            var next = addKeyedWidget("next", MahjongButton.create(Component.literal("›"), ignored -> { page++; rebuildWidgets(); })
+                .bounds(left + span - 30, layout.paging(), 30, 20).tooltip(Tooltip.create(Component.translatable("rules.mchjong.next"))).build());
+            next.active = page + 1 < pages;
+        }
 
-        addRenderableWidget(MahjongButton.create(Component.translatable("gui.back"), ignored -> onClose())
+        addKeyedWidget("back", MahjongButton.create(Component.translatable("gui.back"), ignored -> onClose())
             .bounds(left, layout.footer(), span, 20).build());
     }
 
@@ -144,9 +173,11 @@ final class RuleTemplatesScreen<T> extends Screen implements TableChildScreen {
                 MahjongUi.text(graphics, font, Component.literal(row.name()), layout.left(), row.y() + 6, nameWidth, MahjongUi.TEXT, false);
             }
         }
-        graphics.centeredText(font, (page + 1) + " / " + pages, layout.left() + layout.span() / 2, layout.paging() + 6, MahjongUi.MUTED);
+        if (pages > 1) graphics.centeredText(font, (page + 1) + " / " + pages,
+            layout.left() + layout.span() / 2, layout.paging() + 6, MahjongUi.MUTED);
         if (notice != null) {
-            MahjongUi.text(graphics, font, notice, layout.left(), layout.paging() - 12, layout.span(), MahjongUi.MUTED, false);
+            int controlsTop = pages > 1 ? layout.paging() : layout.footer();
+            MahjongUi.text(graphics, font, notice, layout.left(), controlsTop - NOTICE_HEIGHT + (NOTICE_HEIGHT - font.lineHeight) / 2, layout.span(), MahjongUi.MUTED, false);
         }
         super.extractRenderState(graphics);
     }

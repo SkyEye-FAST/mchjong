@@ -66,17 +66,18 @@ public final class TableIndicator {
     }
 
     public static void render(RiichiView view, BlockPos tablePos, PoseStack pose, Function<RenderType, VertexConsumer> buffers, SubmitNodeCollector collector, int light) {
-        render(TableBoardState.live(view), view.phase() == RiichiView.Phase.TURN || view.phase() == RiichiView.Phase.REACTION,
-            true, TablePointDisplay.active(tablePos), pose, buffers, collector, light);
+        var board = TableBoardState.live(view);
+        render(board, view.phase() == RiichiView.Phase.TURN || view.phase() == RiichiView.Phase.REACTION,
+            true, TablePointDisplay.active(tablePos), board.riichiDeposits().size(), pose, buffers, collector, light);
     }
     static void render(ChineseTableModel model, BlockPos tablePos, PoseStack pose, Function<RenderType, VertexConsumer> buffers, SubmitNodeCollector collector, int light) {
-        render(model.board(), model.turnLamp(), model.seatWinds(), TablePointDisplay.active(tablePos), pose, buffers, collector, light);
+        render(model.board(), model.turnLamp(), model.seatWinds(), tablePos, pose, buffers, collector, light);
     }
     static void render(TableBoardState view, boolean playing, boolean winds, BlockPos tablePos,
                        PoseStack pose, Function<RenderType, VertexConsumer> buffers, SubmitNodeCollector collector, int light) {
-        render(view, playing, winds, TablePointDisplay.active(tablePos), pose, buffers, collector, light);
+        render(view, playing, winds, TablePointDisplay.active(tablePos), view.riichiSticks(), pose, buffers, collector, light);
     }
-    private static void render(TableBoardState view, boolean playing, boolean winds, boolean differences,
+    private static void render(TableBoardState view, boolean playing, boolean winds, boolean differences, int deposited,
                                PoseStack pose, Function<RenderType, VertexConsumer> buffers, SubmitNodeCollector collector, int light) {
         housing(pose, buffers, light);
         var vertices = buffers.apply(TileRenderTypes.BACKS);
@@ -104,7 +105,7 @@ public final class TableIndicator {
         panel(pose, vertices, -.104f, .065f, -.059f, .071f, LAMP, light);
         number(pose, vertices, view.honba(), -.026f, .047f, .036f, .068f, LAMP, light);
         panel(pose, vertices, .023f, .065f, .068f, .071f, DIGIT, light);
-        number(pose, vertices, view.riichiSticks(), .102f, .047f, .036f, .068f, DIGIT, light);
+        number(pose, vertices, deposited, .102f, .047f, .036f, .068f, DIGIT, light);
         }
         pose.popPose();
 

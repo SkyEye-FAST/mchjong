@@ -6,9 +6,12 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Blocks;
 import top.skyeyefast.mchjong.engine.RiichiView;
 import top.skyeyefast.mchjong.world.TableGeometry;
@@ -19,30 +22,39 @@ public final class RiichiDeposits {
     public static final float HALF_LENGTH = .11f;
     public static final float HALF_WIDTH = .011f;
     public static final float HEIGHT = .012f;
-    public record Stick(int seat, int layer, boolean declared) {}
     private RiichiDeposits() {}
 
-    public static List<Stick> sticks(RiichiView view) {
-        int count = view.riichiSticks();
-        int declarations = (int) view.seats().stream().filter(RiichiView.Seat::riichi).count();
-        int carried = Math.max(0, count - declarations);
-        int[] layers = new int[view.seats().size()];
-        var result = new ArrayList<Stick>();
-        for (int i = 0; i < carried; i++) {
-            int seat = i % layers.length;
-            result.add(new Stick(seat, layers[seat]++, false));
-        }
-        for (int seat = 0; seat < layers.length && result.size() < count; seat++)
-            if (view.seats().get(seat).riichi()) result.add(new Stick(seat, layers[seat]++, true));
+    static List<Integer> currentSeats(List<RiichiView.Seat> seats, int pot, boolean settled) {
+        if (settled || pot <= 0) return List.of();
+        var result = new ArrayList<Integer>(seats.size());
+        // The public riichi flag is set only after payment, unlike a sideways discard awaiting reactions.
+        for (int seat = 0; seat < seats.size() && result.size() < pot; seat++)
+            if (seats.get(seat).riichi()) result.add(seat);
         return List.copyOf(result);
+    }
+
+    static Map<Integer, Identifier> live(RiichiView view) {
+        boolean settled = view.phase() == RiichiView.Phase.HAND_END || view.phase() == RiichiView.Phase.MATCH_END;
+        var sticks = new HashMap<Integer, Identifier>();
+        for (int seat : currentSeats(view.seats(), view.riichiSticks(), settled)) {
+            sticks.put(seat, seat == view.viewerSeat() ? TableSettings.get().riichiStickPreset
+                : RiichiStickPresets.forPlayer(view.seats().get(seat).name()));
+        }
+        return Map.copyOf(sticks);
+    }
+
+    static Map<Integer, Identifier> replay(List<RiichiView.Seat> seats, int pot, boolean settled) {
+        var sticks = new HashMap<Integer, Identifier>();
+        for (int seat : currentSeats(seats, pot, settled)) sticks.put(seat, RiichiStickPresets.DEFAULT);
+        return Map.copyOf(sticks);
     }
 
     public static void render(RiichiView view, boolean console, RiichiAnimation animation, boolean animated, long now,
                               PoseStack pose, Function<RenderType, VertexConsumer> buffers, net.minecraft.client.renderer.SubmitNodeCollector collector, int light) {
-        for (var stick : sticks(view)) {
-            double progress = animated && stick.declared() ? animation.riichiProgress(stick.seat(), now) : 1;
-            var id = stick.seat() == view.viewerSeat() ? TableSettings.get().riichiStickPreset
-                : RiichiStickPresets.forPlayer(view.seats().get(stick.seat()).name());
+        for (var stick : live(view).entrySet()) {
+            int seat = stick.getKey();
+            double progress = animated ? animation.riichiProgress(seat, now) : 1;
+            var id = stick.getValue();
             var block = RiichiStickPresets.block(id);
             boolean bamboo = block == Blocks.BAMBOO, chain = RiichiStickPresets.isCopperChain(id);
             var preset = RiichiStickPresets.definition(id);
@@ -55,8 +67,8 @@ public final class RiichiDeposits {
             float renderedHeight = chain ? 2 * chainRadius : bamboo ? .025f : block != null ? .02f : HEIGHT * height;
             boolean upright = chain || block != null;
             pose.pushPose();
-            pose.rotateDegrees(Axis.YP, stick.seat() * 90);
-            pose.translate(0, TableGeometry.FELT_Y + (console ? .044 : .002) + stick.layer() * (renderedHeight + .002)
+            pose.rotateDegrees(Axis.YP, seat * 90);
+            pose.translate(0, TableGeometry.FELT_Y + (console ? .044 : .002)
                 + Math.sin(progress * Math.PI) * .09, RiichiTableScene.HAND_Z + (LANE_Z - RiichiTableScene.HAND_Z) * progress);
             if (upright) {
                 // Block models stand upright. Lay their long axis along the deposit lane.

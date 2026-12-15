@@ -172,5 +172,13 @@ class ReplayPresentationTest {
         assertEquals(3, presentation.frames().get(3).board().riichiSticks());
         assertEquals(3, presentation.frames().get(4).board().riichiSticks());
         assertEquals(3, presentation.frames().get(5).board().riichiSticks());
+        assertTrue(presentation.frames().get(0).board().riichiDeposits().isEmpty());
+        assertTrue(presentation.frames().get(1).board().riichiDeposits().isEmpty());
+        for (int frame = 2; frame <= 4; frame++) {
+            var board = presentation.frames().get(frame).board().replay(2);
+            assertEquals(java.util.Set.of(0), board.riichiDeposits().keySet(),
+                "Changing perspective and a second, uncommitted declaration do not move the deposit to another seat");
+        }
+        assertTrue(presentation.frames().get(5).board().riichiDeposits().isEmpty());
     }
 }
