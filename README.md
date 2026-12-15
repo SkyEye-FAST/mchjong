@@ -12,6 +12,8 @@ mahjong tables to Minecraft for matches with other players or computer opponents
 Play at an ordinary mahjong table to handle the tiles yourself, or use an automatic
 mahjong table to shuffle, deal and draw for you.
 
+![A four-player Riichi mahjong match in seated view, with the tile walls and discards on the table](docs/screenshots/seated-match.png)
+
 ## Installation
 
 Choose a supported Minecraft version and loader from the table below. Download
@@ -113,6 +115,8 @@ been submitted. Invite other players or fill empty seats with computer opponents
 Once the roster is complete, start seat assignment. Each human player must occupy
 the assigned stool and select Ready.
 
+![The match setup screen with variant selection, the host and three ready maid companions](docs/screenshots/match-setup.png)
+
 ### Playing and leaving the table
 
 On ordinary mahjong tables, use the highlighted tiles and dice to shuffle the
@@ -131,10 +135,14 @@ score. A debt card counts as -500 points outside the reserve slot. Players settl
 by hand; the server does not move or verify payments. When the match ends,
 drawers return to their starting contents.
 
+![The Riichi mahjong results screen showing the winning hand, han, fu and an 8,000-point mangan](docs/screenshots/hand-results.png)
+
 The view button (default key `V`) switches between seated and immersive play; optional key bindings for Auto Win, No Calls and Auto Discard can also be configured in Minecraft's controls menu. In seated view,
 drag with the right mouse button to adjust the camera and scroll the mouse
 wheel to change its distance. Personal Settings lets you choose single- or
 double-click discards and adjust your display and audio preferences.
+
+![A four-player Riichi mahjong match in immersive view, showing the hands, discards and table display](docs/screenshots/immersive-match.png)
 
 Press Esc to cancel a selection or close the interface, then use the sneak
 control to stand up. Standing up does not end an active match: the table pauses
