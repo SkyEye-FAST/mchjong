@@ -29,6 +29,7 @@ public final class CreateWorkshopEmi implements EmiPlugin {
         registry.addWorkstation(category, EmiStack.of(AllBlocks.MECHANICAL_PRESS.get()));
         registry.addWorkstation(category, EmiStack.of(AllBlocks.BASIN.get()));
         for (var display : CreateWorkshopDisplays.workshop()) registry.addRecipe(new WorkshopRecipe(category, display));
+        if (!ModList.get().isLoaded("jei")) CreateRecipesEmi.register(registry);
     }
 
     private static EmiIngredient ingredient(List<ItemStack> stacks) {

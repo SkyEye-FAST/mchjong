@@ -20,11 +20,13 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.neoforged.testframework.junit.EphemeralTestServerProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import top.skyeyefast.mchjong.compat.create.CreateBrowserRecipes;
 import top.skyeyefast.mchjong.compat.create.CreateCompat;
 import top.skyeyefast.mchjong.compat.create.CreateDisplaySources;
 import top.skyeyefast.mchjong.compat.create.CreateProcessing;
@@ -213,6 +215,22 @@ class CreateProcessingTest {
             }
             assertEquals(1, top.skyeyefast.mchjong.compat.create.CreateWorkshopDisplays.packingRecipes().size());
             assertEquals(6, top.skyeyefast.mchjong.compat.create.CreateWorkshopDisplays.deployingRecipes().size());
+
+            // Native EMI/REI keep ordinary recipes in their machine categories, not the tile-printing workshop.
+            CreateBrowserRecipes.regular(server.getRecipeManager()).forEach(holder -> {
+                var display = CreateBrowserRecipes.display(holder);
+                if (holder.value().getType() == RecipeType.CRAFTING) assertNull(display, holder.id().toString());
+                else assertNotNull(display, holder.id().toString());
+            });
+            var nativeDisplays = CreateBrowserRecipes.dynamic().map(CreateBrowserRecipes::display).toList();
+            assertEquals(mixingDisplays.size() + 1 + 6, nativeDisplays.size());
+            assertEquals(mixingDisplays.size(), nativeDisplays.stream()
+                .filter(display -> display.category() == CreateBrowserRecipes.Category.MIXING).count());
+            var sequence = CreateBrowserRecipes.display(server.getRecipeManager()
+                .byKey(MahjongContent.id("create/shuffling_mechanism")).orElseThrow());
+            assertEquals(CreateBrowserRecipes.Category.SEQUENCE, sequence.category());
+            assertEquals(2, sequence.loops());
+            assertEquals(5, sequence.inputs().size(), "Start item and all four ordered steps");
         } finally {
             level.removeBlock(pos.above(2), false);
             level.removeBlock(pos, false);
