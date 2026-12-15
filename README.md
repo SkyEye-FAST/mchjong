@@ -140,6 +140,8 @@ drag with the right mouse button to adjust the camera and scroll the mouse
 wheel to change its distance. Personal Settings lets you choose single- or
 double-click discards and adjust your display and audio preferences.
 
+![A four-player Riichi mahjong match in immersive view, showing the hands, discards and table display](docs/screenshots/immersive-match.png)
+
 Press Esc to cancel a selection or close the interface, then use the sneak
 control to stand up. Standing up does not end an active match: the table pauses
 when no human player is seated and resumes when a participant returns. To end
