@@ -15,6 +15,8 @@ import top.skyeyefast.mchjong.world.SeatEntity;
 
 /** Maintains the physical seat across task changes and world saves, independently of work schedules. */
 public final class MaidTables extends Behavior<EntityMaid> {
+    private static final String FOLLOW_OWNER_VEHICLE = "follow_owner_vehicle";
+    private static final String APPROACHING_UNTIL = "approaching_until";
     static TaskDataKey<CompoundTag> bindingKey;
     private long nextCheck;
 
@@ -25,31 +27,73 @@ public final class MaidTables extends Behavior<EntityMaid> {
         return binding != null && binding.hasUUID("table");
     }
 
+    private static boolean hasSuppressedVehicleFollow(EntityMaid maid) {
+        var binding = maid.getData(bindingKey);
+        return binding != null && binding.contains(FOLLOW_OWNER_VEHICLE);
+    }
+
+    static void suppressVehicleFollow(EntityMaid maid, long untilGameTime) {
+        if (hasBinding(maid)) return;
+        var existing = maid.getData(bindingKey);
+        boolean followVehicles = existing != null && existing.contains(FOLLOW_OWNER_VEHICLE)
+            ? existing.getBoolean(FOLLOW_OWNER_VEHICLE)
+            : maid.isRideable();
+        var tag = new CompoundTag();
+        tag.putBoolean(FOLLOW_OWNER_VEHICLE, followVehicles);
+        tag.putLong(APPROACHING_UNTIL, untilGameTime);
+        maid.setData(bindingKey, tag);
+        // Keep vehicle-follow from pulling the maid toward a seated owner's SeatEntity while walking to a stool.
+        maid.setRideable(false);
+    }
+
+    static void restoreVehicleFollow(EntityMaid maid) {
+        var binding = maid.getData(bindingKey);
+        if (binding == null || binding.hasUUID("table") || !binding.contains(FOLLOW_OWNER_VEHICLE)) return;
+        maid.setRideable(binding.getBoolean(FOLLOW_OWNER_VEHICLE));
+        maid.setData(bindingKey, new CompoundTag());
+    }
+
     static void bind(EntityMaid maid, MahjongTableBlockEntity table) {
+        var existing = maid.getData(bindingKey);
+        boolean followVehicles = existing != null && existing.contains(FOLLOW_OWNER_VEHICLE)
+            ? existing.getBoolean(FOLLOW_OWNER_VEHICLE)
+            : maid.isRideable();
         var binding = new CompoundTag();
         binding.putLong("pos", table.getBlockPos().asLong());
         binding.putString("dimension", maid.level().dimension().location().toString());
         binding.putUUID("table", table.companionTableId(maid.getUUID()));
-        binding.putBoolean("follow_owner_vehicle", maid.isRideable());
+        binding.putBoolean(FOLLOW_OWNER_VEHICLE, followVehicles);
         maid.setData(bindingKey, binding);
         // The maid's vehicle-follow behavior otherwise dismounts her when the owner changes stools.
         maid.setRideable(false);
     }
 
     static boolean sit(EntityMaid maid, MahjongTableBlockEntity table) {
+        return sit(maid, table, -1);
+    }
+
+    static boolean sit(EntityMaid maid, MahjongTableBlockEntity table, int seat) {
         boolean followVehicles = maid.isRideable();
         // NeoForge also checks this setting in its mount event, including restored seats.
         maid.setRideable(true);
-        try { return table.sitCompanion(maid); }
+        try { return seat >= 0 ? table.sitCompanion(maid, seat) : table.sitCompanion(maid); }
         finally { maid.setRideable(followVehicles); }
     }
 
     @Override protected boolean checkExtraStartConditions(ServerLevel level, EntityMaid maid) {
-        return level.getGameTime() >= nextCheck && hasBinding(maid);
+        return level.getGameTime() >= nextCheck && (hasBinding(maid) || hasSuppressedVehicleFollow(maid));
     }
 
     @Override protected void start(ServerLevel level, EntityMaid maid, long gameTime) {
         nextCheck = gameTime + 20;
+        if (!hasBinding(maid)) {
+            var tag = maid.getData(bindingKey);
+            if (!maid.isAlive() || maid.isMaidInSittingPose() || !MaidMahjongTask.ID.equals(maid.getTask().getUid())
+                || !maid.canBrainMoving() || tag == null || gameTime >= tag.getLong(APPROACHING_UNTIL)) {
+                restoreVehicleFollow(maid);
+            }
+            return;
+        }
         var binding = maid.getData(bindingKey);
         var dimension = ResourceLocation.tryParse(binding.getString("dimension"));
         ServerLevel tableLevel = dimension == null ? null : level.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, dimension));
@@ -67,7 +111,7 @@ public final class MaidTables extends Behavior<EntityMaid> {
         }
         if (table != null && binding.hasUUID("table")) table.leaveCompanion(binding.getUUID("table"), maid.getUUID());
         if (maid.getVehicle() instanceof SeatEntity seat && seat.tablePos().equals(pos)) maid.stopRiding();
-        maid.setRideable(binding.getBoolean("follow_owner_vehicle"));
+        maid.setRideable(binding.getBoolean(FOLLOW_OWNER_VEHICLE));
         maid.setData(bindingKey, new CompoundTag());
     }
 }
