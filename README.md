@@ -1,4 +1,8 @@
-# MChjong
+<p align="center">
+  <img src="common/src/main/resources/assets/mchjong/icon.png" alt="MChjong icon" width="128" height="128">
+</p>
+
+<h1 align="center">MChjong</h1>
 
 [![Snapshot CI](https://github.com/SkyEye-FAST/mchjong/actions/workflows/snapshot.yml/badge.svg?branch=main)](https://github.com/SkyEye-FAST/mchjong/actions/workflows/snapshot.yml)
 [![Release](https://github.com/SkyEye-FAST/mchjong/actions/workflows/release.yml/badge.svg)](https://github.com/SkyEye-FAST/mchjong/actions/workflows/release.yml)
