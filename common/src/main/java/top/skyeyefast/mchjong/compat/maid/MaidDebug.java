@@ -24,14 +24,15 @@ public final class MaidDebug {
                 if (!(type.create(level) instanceof EntityMaid maid)) return false;
                 spawned.add(maid);
                 var stool = TableGeometry.stool(table.getBlockPos(), seat);
-                maid.moveTo(stool.getX() + 0.5, stool.getY(), stool.getZ() + 0.5, TableGeometry.yaw(seat), 0);
+                maid.moveTo(stool.getX() + 0.5, stool.getY() + TableGeometry.STOOL_HEIGHT,
+                    stool.getZ() + 0.5, TableGeometry.yaw(seat), 0);
                 maid.tame(owner);
                 maid.setPersistenceRequired();
                 maid.setTask(task);
                 maid.addTag("mchjong_debug_maid");
                 // Staged maids keep their usual riding pose while their work and owner-follow AI is suspended.
                 maid.setNoAi(true);
-                if (!level.addFreshEntity(maid) || !MaidTables.sit(maid, table)) return false;
+                if (!level.addFreshEntity(maid) || !MaidTables.sit(maid, table, seat)) return false;
                 maid.setRideable(false);
             }
             complete = true;

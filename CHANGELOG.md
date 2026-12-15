@@ -7,17 +7,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- Show the points first and one yakuman grade in the mahjong calculator. Keep the hand's separate han and fu breakdown when it applies, and avoid repeating the yakuman grade on scoring receipts.
+- Show current-hand riichi sticks on the immersive table display. After a draw, keep carried deposits in the HUD counter without leaving physical sticks on the table.
+- Fit more tile-face and tile-back presets in the mahjong box before showing another page.
+- Avoid unnecessary pages in room settings, invitations, templates, personal presets, leaderboard lists and rule help. Keep focus on a usable control when a page changes.
+- With Touhou Little Maid, maids approach the nearest reachable free mahjong stool during work. They yield to other tasks when interrupted, leave a seat available for the first human player, and do not rejoin a room after its host removes them.
+- With Create on NeoForge, show ordinary machine recipes in their processing categories in JEI, EMI and REI. Reserve the Mahjong Workshop for printing 144 mahjong tiles, which needs a custom display to keep the stacks separate.
+
 ## [0.14.0] - 2026-12-15
-
-MChjong 0.14.0 adds Free Play, a mahjong calculator, new table equipment,
-advancements and revised table sounds.
-
-Stable builds support Minecraft 1.21.1, 1.20.1 and 26.1.2. The experimental
-Minecraft 26.4 build is available separately as a beta on
-[Modrinth](https://modrinth.com/mod/mchjong/versions) and
-[CurseForge](https://www.curseforge.com/minecraft/mc-mods/mchjong/files).
-It also adds poplar mahjong tables, stools and tile material with matching
-crafting and stonecutting recipes.
 
 ### Added
 

@@ -2,7 +2,9 @@ package top.skyeyefast.mchjong.client;
 
 
 import java.util.List;
+import java.util.Map;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import top.skyeyefast.mchjong.engine.*;
 import top.skyeyefast.mchjong.text.RoundCaptions;
 
@@ -10,7 +12,15 @@ import top.skyeyefast.mchjong.text.RoundCaptions;
 @VariantApi
 public record TableBoardState(int viewerSeat, int players, int dealer, int round, int honba, int riichiSticks,
                        int turn, int remaining, List<Seat> seats, Focus focus,
-                       boolean markTedashi, boolean dimTsumogiri, boolean layHandsOpen, Component roundLabel, Indicator indicator) {
+                       boolean markTedashi, boolean dimTsumogiri, boolean layHandsOpen, Component roundLabel, Indicator indicator,
+                       Map<Integer, ResourceLocation> riichiDeposits) {
+    public TableBoardState(int viewerSeat, int players, int dealer, int round, int honba, int riichiSticks,
+                           int turn, int remaining, List<Seat> seats, Focus focus, boolean markTedashi,
+                           boolean dimTsumogiri, boolean layHandsOpen, Component roundLabel, Indicator indicator) {
+        this(viewerSeat, players, dealer, round, honba, riichiSticks, turn, remaining, seats, focus,
+            markTedashi, dimTsumogiri, layHandsOpen, roundLabel, indicator, Map.of());
+    }
+
     public record Discard(int tile, boolean called, boolean riichi, boolean tsumogiri) {}
     public record Focus(int tile) {}
     public record Indicator(Component title, List<Component> seats) {
@@ -53,8 +63,11 @@ public record TableBoardState(int viewerSeat, int players, int dealer, int round
     }
     public TableBoardState {
         seats = List.copyOf(seats);
+        riichiDeposits = Map.copyOf(riichiDeposits);
         if (players < 3 || players > 4 || seats.size() != players) throw new IllegalArgumentException("Invalid table presentation");
-        if (viewerSeat < -1 || viewerSeat >= players || dealer < 0 || dealer >= players) throw new IllegalArgumentException("Invalid table seat");
+        if (viewerSeat < -1 || viewerSeat >= players || dealer < 0 || dealer >= players
+            || riichiDeposits.keySet().stream().anyMatch(seat -> seat < 0 || seat >= players))
+            throw new IllegalArgumentException("Invalid table seat");
     }
     static Seat seat(RiichiView.Seat seat) {
         return new Seat(seat.points(), seat.hand(), seat.drawn(), seat.melds(), seat.river().stream()
@@ -68,7 +81,7 @@ public record TableBoardState(int viewerSeat, int players, int dealer, int round
         return new TableBoardState(view.viewerSeat(), view.rules().players(), view.dealer(), view.round(), view.honba(),
             view.riichiSticks(), view.turn(), view.remaining(), view.seats().stream().map(TableBoardState::seat).toList(),
             view.focus() == null ? null : new Focus(view.focus().tile()), false, false, view.openHands() && !view.exhaustiveDraw(),
-            round(view.round(), view.rules().players()), null);
+            round(view.round(), view.rules().players()), null, RiichiDeposits.live(view));
     }
     public TableBoardState replay(int viewer) {
         if (ClientVariantDefinitions.get(seats.get(0).variant()).hidesOtherReplayHands()) {
@@ -78,10 +91,10 @@ public record TableBoardState(int viewerSeat, int players, int dealer, int round
                     i == viewer ? p.drawn() : Tile.ABSENT, hiddenClosedMelds(p.melds(), i, viewer), p.river(), p.norths(), false, p.variant());
             }).toList();
             return new TableBoardState(viewer,players,dealer,round,honba,riichiSticks,turn,remaining,visible,focus,
-                true,true,false,roundLabel,indicator);
+                true,true,false,roundLabel,indicator,riichiDeposits);
         }
         return new TableBoardState(viewer, players, dealer, round, honba, riichiSticks, turn, remaining, seats, focus,
-            true, true, true, roundLabel, indicator);
+            true, true, true, roundLabel, indicator, riichiDeposits);
     }
     static List<Meld> hiddenClosedMelds(List<Meld> melds, int owner, int viewer) {
         return melds.stream().map(m -> m.closed() && owner != viewer
@@ -93,6 +106,8 @@ public record TableBoardState(int viewerSeat, int players, int dealer, int round
             .filter(e -> e.kind() == ReplayHand.Kind.RIICHI).count();
         return new TableBoardState(viewerSeat, match.payload(RiichiReplay.class).rules().players(), hand.dealer(), hand.round(), hand.honba(), sticks,
             event != null ? event.seat() : -1, -1, frame.seats().stream().map(TableBoardState::seat).toList(),
-            event != null && event.tile() >= 0 ? new Focus(event.tile()) : null, true, true, true, round(hand.round(), match.payload(RiichiReplay.class).rules().players()), null);
+            event != null && event.tile() >= 0 ? new Focus(event.tile()) : null, true, true, true,
+            round(hand.round(), match.payload(RiichiReplay.class).rules().players()), null,
+            RiichiDeposits.replay(frame.seats(), sticks, frame.settled()));
     }
 }

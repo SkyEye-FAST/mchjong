@@ -24,7 +24,6 @@ public record SettingsLayout(int left, int top, int span, int rail, int height) 
     int bodyLeft() { return left + (rail == 0 ? 0 : rail + 8); }
     int bodyWidth() { return span - (rail == 0 ? 0 : rail + 8); }
     public int contentTop() { return top + MahjongUi.INSET + TITLE; }
-    int rows() { return Math.max(1, (paging() - contentTop()) / 22); }
     public int footer() { return top + height - MahjongUi.INSET - 20; }
     public int paging() { return footer() - PAGING; }
     public void paint(GuiGraphics graphics, Font font, Component title) {

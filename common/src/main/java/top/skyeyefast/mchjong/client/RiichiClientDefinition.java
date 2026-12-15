@@ -207,7 +207,7 @@ final class RiichiClientDefinition implements ClientVariantDefinition {
             : YakuCatalog.translationKey(id));
     }
     @Override public Component bestWin(MatchSummary.BestWin best) {
-        return best.yakuman() > 0 ? Component.translatable("ui.mchjong.yakuman", best.yakuman())
+        return best.yakuman() > 0 ? TableResultState.yakumanGrade(best.yakuman())
             : Component.translatable("ui.mchjong.han_fu", best.han(), best.fu());
     }
     @Override public String ruleHelpAwardPrefix(String entry) { return entry.startsWith("riichi_yaku") ? "yaku.mchjong." : null; }

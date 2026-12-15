@@ -236,16 +236,46 @@ class RoomSeatingTest {
         game.validate();
     }
 
-    @Test void aNearbyOwnersCompanionMayClaimAPlaceBeforeTheOwnerJoins() {
+    @Test void nearbyCompanionsCanJoinBeforeTheirOwnerButCannotReserveTheLastSeat() {
         var game = new RiichiSession(UUID.randomUUID(), RiichiPreset.TENHOU_4, 1);
         UUID owner = id(0), maid = id(8);
         assertTrue(game.joinEntityBot(owner, maid, "Reimu", 1));
+        assertTrue(game.joinEntityBot(owner, id(9), "Marisa", 2));
+        assertTrue(game.joinEntityBot(owner, id(10), "Cirno", 3));
+        assertFalse(game.joinEntityBot(owner, id(11), "Sakuya", 0));
         assertEquals(1, game.seatOf(maid));
         assertEquals(-1, game.roomView(null).host());
         assertTrue(game.join(owner, "Owner", 0));
         assertEquals(0, game.roomView(null).host());
         game.leaveEntityBot(maid);
         assertEquals(-1, game.seatOf(maid));
+    }
+
+    @Test void olderUnhostedLobbiesRestoreOneVacantSeatWhenCompanionsFilledThem() {
+        UUID owner = id(0);
+        for (boolean mixed : new boolean[]{false, true}) {
+            var game = new RiichiSession(UUID.randomUUID(), RiichiPreset.TENHOU_4, 1);
+            if (mixed) {
+                assertTrue(game.join(owner, "Owner", 0));
+                assertTrue(game.joinEntityBot(owner, id(8), "Maid", 1));
+                act(game, owner, RoomAction.Type.FILL_BOTS);
+                game.unseat(owner);
+            } else {
+                for (int seat = 0; seat < 3; seat++) assertTrue(game.joinEntityBot(owner, id(seat + 8), "Maid", seat));
+            }
+            // Earlier versions let the final companion take the last vacancy without a host.
+            game.participants[mixed ? 0 : 3] = TableSession.Participant.restore(new TableParticipant(id(11), "Maid",
+                true, true, BotDifficulty.EASY, null, true));
+            assertTrue(game.full());
+
+            var restored = TableSessionCodec.restore(TableSessionCodec.save(game));
+            int vacant = mixed ? 1 : 3;
+            assertNull(restored.participants().get(vacant).id());
+            for (int seat = 0; seat < 4; seat++) {
+                if (seat != vacant) assertEquals(game.participants().get(seat), restored.participants().get(seat));
+            }
+            assertTrue(restored.join(owner, "Owner", vacant));
+        }
     }
 
     @Test void aCompanionNameRemainsNonblankAfterSurrogateSafeTruncation() {
@@ -268,8 +298,15 @@ class RoomSeatingTest {
         assertTrue(game.joinEntityBot(id(0), maid, "Marisa", 1));
         act(game, id(0), RoomAction.Type.REMOVE_BOT, 1);
         assertFalse(game.entityBot(maid));
+        assertFalse(game.joinEntityBot(id(0), maid, "Marisa", 2));
         assertTrue(game.isHost(id(0)));
         game.validate();
+
+        var replacement = game.selectVariant(id(0), game.incarnation(), game.decision(), MahjongVariant.MCR);
+        assertNotNull(replacement);
+        assertFalse(replacement.joinEntityBot(id(0), maid, "Marisa", 1));
+        replacement.unseat(id(0));
+        assertTrue(replacement.joinEntityBot(id(0), maid, "Marisa", 1));
     }
 
     @Test void neighboringLotterySeedsDoNotPinWindsToTheSameChoices() {

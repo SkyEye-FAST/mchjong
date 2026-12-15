@@ -42,10 +42,11 @@ public final class SeatEntity extends Entity {
         entityData.define(TABLE, BlockPos.ZERO); entityData.define(SEAT, 0);
     }
     @Override protected boolean canAddPassenger(Entity passenger) { return getPassengers().isEmpty(); }
+
+    static double passengerOffset(Entity passenger) { return passenger instanceof Player ? 0.65 : 0.15; }
+
     @Override protected void positionRider(Entity passenger, MoveFunction position) {
-        // The maid's riding pose sits lower than a player's on the same mount.
-        double offset = passenger instanceof Player ? 0.65 : 0.15;
-        position.accept(passenger, getX(), getY() - offset, getZ());
+        position.accept(passenger, getX(), getY() - passengerOffset(passenger), getZ());
         if (passenger instanceof LivingEntity companion && !(companion instanceof Player)) {
             float yaw = TableGeometry.yaw(seat());
             companion.setYRot(yaw);

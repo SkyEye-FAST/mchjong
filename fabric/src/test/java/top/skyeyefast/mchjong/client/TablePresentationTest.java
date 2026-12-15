@@ -1,17 +1,58 @@
 package top.skyeyefast.mchjong.client;
 
 import java.util.List;
+import java.util.Map;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import org.junit.jupiter.api.Test;
+import top.skyeyefast.mchjong.engine.CalculatorInput;
+import top.skyeyefast.mchjong.engine.CalculatorResult;
+import top.skyeyefast.mchjong.engine.HandCalculators;
 import top.skyeyefast.mchjong.engine.HandScore;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.RiichiPreset;
 import top.skyeyefast.mchjong.engine.RiichiView;
+import top.skyeyefast.mchjong.engine.ScoreAnnouncements;
+import top.skyeyefast.mchjong.engine.Tile;
 import top.skyeyefast.mchjong.world.TableGeometry;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TablePresentationTest {
+    @Test void naturalYakumanOnlyShowsTheGradeAndCountedYakumanStillShowsHanAndFu() {
+        var orphans = List.of(0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33).stream()
+            .map(kind -> Tile.id(kind, 0, false)).toList();
+        var input = new CalculatorInput(MahjongVariant.RIICHI, RiichiPreset.MAHJONG_SOUL_4.config(),
+            orphans, List.of(), Tile.id(0, 1, false), List.of(), List.of(), List.of(), List.of(),
+            Map.of("method", "discard", "seat_wind", "south", "discarder", "west"), List.of());
+        var result = assertInstanceOf(CalculatorResult.Complete.class,
+            HandCalculators.get(MahjongVariant.RIICHI).orElseThrow().evaluate(input));
+        var doubleYakuman = assertInstanceOf(HandScore.class, result.score().nativeScore());
+        assertEquals(64000, result.score().winnerGain());
+        assertTrue(TableResultState.riichiSubtotal(doubleYakuman).getString().isEmpty());
+        assertEquals(Component.translatable("score.mchjong.yakuman_2"), TableResultState.riichiGrade(doubleYakuman, false));
+
+        var counted = new HandScore(13, 30, 0, 32000, 16000, 8000, List.of(), 0);
+        assertEquals(Component.translatable("ui.mchjong.han_fu", 13, 30), TableResultState.riichiSubtotal(counted));
+        assertEquals(Component.translatable("score.mchjong.kazoe_yakuman"), TableResultState.riichiGrade(counted, false));
+
+        var stacked = new HandScore(91, 0, 7, 224000, 112000, 56000, List.of(), 0);
+        assertEquals(Component.translatable("ui.mchjong.yakuman", 7), TableResultState.riichiGrade(stacked, false));
+        assertEquals("score.yakuman", ScoreAnnouncements.limit(stacked, false));
+    }
+
+    @Test void rotatedGradeSealFitsItsColumnAtPeakAnimationSize() {
+        for (int width : new int[]{111, 150, 240}) {
+            for (int labelWidth : new int[]{36, 78, 110}) {
+                var seal = TableResults.GradeSeal.of(labelWidth, width, width - 4);
+                var extent = MahjongUi.sealExtent(labelWidth);
+                double halfWidth = extent.width() * seal.maxScale() / 2;
+                double halfHeight = extent.height() * seal.maxScale() / 2;
+                assertTrue(seal.x() - halfWidth >= 0 && seal.x() + halfWidth <= width);
+                assertTrue(seal.y() - halfHeight >= 5 && seal.y() + halfHeight <= seal.height());
+            }
+        }
+    }
+
     @Test void thirteenWaitPopupClearsCardsAutomationAndDecisionsAtMinimumSizes() {
         for (int[] bounds : new int[][]{{320, 116, 108, 165}, {640, 148, 108, 310}, {480, 8, 38, 176}}) {
             var box = WaitHints.layout(bounds[0] - 10, bounds[1], bounds[2], bounds[3], 13, 1);

@@ -41,6 +41,8 @@ public final class RoomLobby {
     private final Map<Integer, MahjongButton> botButtons = new HashMap<>();
     private int tab;
     private int page;
+    private int optionPages = 1;
+    private MahjongButton previousOptionPage, nextOptionPage;
     private int variantScroll;
     private MahjongVariant selectedVariant;
     private TableRoomView builtRoom;
@@ -78,7 +80,7 @@ public final class RoomLobby {
                 checked == null ? value : Component.translatable(checked ? "options.on" : "options.off"));
         }
         MahjongButton button(int x, int y, int width, MahjongButton.OnPress press) {
-            var button = MahjongButton.create(message(), press).bounds(x, y, width, 20).build().option(label, value);
+            var button = MahjongButton.create(message(), press).bounds(x, y, width, Layout.OPTION_HEIGHT).build().option(label, value);
             if (choose != null) button.dropdown();
             if (checked != null) button.checked(checked);
             if (description != null) button.setTooltip(Tooltip.create(message().copy().append("\n").append(description)));
@@ -93,6 +95,7 @@ public final class RoomLobby {
      */
     private record Layout(int width, int height) {
         static final int GAP = 4, LINK = 22;
+        static final int OPTION_HEIGHT = 20, OPTION_STEP = OPTION_HEIGHT + 2;
         int left() { return MahjongUi.PANEL_CONTENT_MARGIN; }
         int right() { return width - left(); }
         int top() { return MahjongUi.PANEL_CONTENT_MARGIN; }
@@ -106,6 +109,14 @@ public final class RoomLobby {
         int bodyLeft() { return left() + sidebarWidth() + 10; }
         int bodyWidth() { return right() - bodyLeft(); }
         int bodyBottom() { return footer() - 6; }
+        int optionNavigation() { return bodyBottom() - OPTION_HEIGHT; }
+        int optionRows(int count) {
+            int unpaged = optionsBefore(bodyBottom());
+            return count <= unpaged ? unpaged : optionsBefore(optionNavigation() - GAP);
+        }
+        private int optionsBefore(int bottom) {
+            return MahjongUi.fittingRows(bottom - contentTop(), OPTION_HEIGHT, OPTION_STEP);
+        }
         int rowHeight(int seats) {
             return net.minecraft.util.Mth.clamp((bodyBottom() - contentTop() - (seats - 1) * GAP) / Math.max(1, seats), 20, 42);
         }
@@ -163,10 +174,22 @@ public final class RoomLobby {
 
     boolean mouseClicked(double x, double y, int button, BooleanSupplier lobbyClick) {
         if (dropdown.mouseClicked(x, y, button)) return true;
+        var oldPrevious = previousOptionPage;
+        var oldNext = nextOptionPage;
         boolean handled = lobbyClick.getAsBoolean();
-        // Vanilla focuses the clicked anchor after its callback opens the menu.
+        // Vanilla focuses the clicked button after its callback opens a menu or rebuilds the controls.
         if (dropdown.visible) parent.setFocused(dropdown);
+        else if (handled && parent.getFocused() != null) {
+            if (parent.getFocused() == oldPrevious && oldPrevious != previousOptionPage) restoreOptionPageFocus(true);
+            else if (parent.getFocused() == oldNext && oldNext != nextOptionPage) restoreOptionPageFocus(false);
+        }
         return handled;
+    }
+
+    private void restoreOptionPageFocus(boolean previous) {
+        var preferred = previous ? previousOptionPage : nextOptionPage;
+        var fallback = previous ? nextOptionPage : previousOptionPage;
+        parent.setFocused(preferred != null && preferred.active ? preferred : fallback != null && fallback.active ? fallback : null);
     }
 
     private MahjongTableBlockEntity table() {
@@ -176,13 +199,21 @@ public final class RoomLobby {
 
     List<AbstractWidget> build(TableRoomView room, int width, int height) {
         int focusedBotSeat = clearBotControls();
+        var focused = parent.getFocused();
+        boolean focusedPreviousPage = focused != null && focused == previousOptionPage;
+        boolean focusedNextPage = focused != null && focused == nextOptionPage;
+        previousOptionPage = nextOptionPage = null;
         layout = new Layout(width, height);
+        optionPages = 1;
         if (builtRoom == null || builtRoom.revision() != room.revision()) pending = false;
         builtRoom = room;
         builtBots = RoomMembers.externalBots(table());
         var buttons = new ArrayList<AbstractWidget>();
         var client = Minecraft.getInstance();
-        if (room.exitVote() != null) return new ArrayList<>(TableExitControls.voteButtons(pos, room, width, height));
+        if (room.exitVote() != null) {
+            if (focusedPreviousPage || focusedNextPage) parent.setFocused(null);
+            return new ArrayList<>(TableExitControls.voteButtons(pos, room, width, height));
+        }
         int top = layout.top(), left = layout.left(), side = layout.sidebarWidth();
         Component[] tools = {Component.translatable("settings.mchjong.scopes"), Component.translatable("action.mchjong.leave_room"),
             Component.translatable("room.mchjong.dissolve")};
@@ -242,12 +273,12 @@ public final class RoomLobby {
         if (tab == 0) buildRoster(buttons, room);
         else {
             var options = options(parent, pos, room);
-            int rows = Math.max(1, (layout.bodyBottom() - layout.contentTop() - 24) / 22);
-            int pages = Math.max(1, (options.size() + rows - 1) / rows);
-            page = net.minecraft.util.Mth.clamp(page, 0, pages - 1);
+            int rows = layout.optionRows(options.size());
+            optionPages = Math.max(1, (options.size() + rows - 1) / rows);
+            page = net.minecraft.util.Mth.clamp(page, 0, optionPages - 1);
             for (int row = 0; row < rows && page * rows + row < options.size(); row++) {
                 var option = options.get(page * rows + row);
-                var button = option.button(body, layout.contentTop() + row * 22, span, anchor -> {
+                var button = option.button(body, layout.contentTop() + row * Layout.OPTION_STEP, span, anchor -> {
                     if (option.choose() == null) option.action().run();
                     else if (!dropdown.dismiss() && !pending && current(room)) {
                         dropdown.setMessage(option.label());
@@ -259,17 +290,20 @@ public final class RoomLobby {
                 button.active &= !pending;
                 buttons.add(button);
             }
-            if (pages > 1) {
-                var previous = RoomLobbyControls.button(Component.literal("‹"), body, layout.bodyBottom() - 20, 24,
-                    () -> { page--; rebuild.run(); });
-                previous.active = page > 0; buttons.add(previous);
-                var next = RoomLobbyControls.button(Component.literal("›"), body + span - 24, layout.bodyBottom() - 20, 24,
-                    () -> { page++; rebuild.run(); });
-                next.active = page + 1 < pages; buttons.add(next);
+            if (optionPages > 1) {
+                previousOptionPage = RoomLobbyControls.button(Component.literal("‹"), body, layout.optionNavigation(), 24,
+                    Layout.OPTION_HEIGHT, () -> { page--; rebuild.run(); });
+                previousOptionPage.active = page > 0;
+                buttons.add(previousOptionPage);
+                nextOptionPage = RoomLobbyControls.button(Component.literal("›"), body + span - 24, layout.optionNavigation(), 24,
+                    Layout.OPTION_HEIGHT, () -> { page++; rebuild.run(); });
+                nextOptionPage.active = page + 1 < optionPages;
+                buttons.add(nextOptionPage);
             }
         }
         buildStage(buttons, room);
         if (botButtons.containsKey(focusedBotSeat)) parent.setFocused(botButtons.get(focusedBotSeat));
+        else if (focusedPreviousPage || focusedNextPage) restoreOptionPageFocus(focusedPreviousPage);
         return buttons;
     }
 
@@ -595,10 +629,9 @@ public final class RoomLobby {
                     parent.setTooltipForNextRenderPass(font.split(hover, 240));
             }
             graphics.disableScissor();
-        } else {
-            var options = options(parent, pos, room);
-            int rows = Math.max(1, (l.bodyBottom() - l.contentTop() - 24) / 22), pages = Math.max(1, (options.size() + rows - 1) / rows);
-            if (pages > 1) graphics.drawCenteredString(font, (page + 1) + " / " + pages, l.bodyLeft() + l.bodyWidth() / 2, l.bodyBottom() - 14, MahjongUi.MUTED);
+        } else if (optionPages > 1) {
+            graphics.drawCenteredString(font, (page + 1) + " / " + optionPages, l.bodyLeft() + l.bodyWidth() / 2,
+                l.optionNavigation() + (Layout.OPTION_HEIGHT - font.lineHeight) / 2, MahjongUi.MUTED);
         }
         TableExitControls.renderVote(graphics, font, room, width, height);
     }
