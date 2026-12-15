@@ -16,9 +16,9 @@ public final class MahjongReiPluginNeoForge extends MahjongReiPlugin {
         super.registerCategories(registry);
         if (!ModList.get().isLoaded("create")) return;
         registry.add(CreateWorkshopRei.category());
-        registry.addWorkstations(CreateWorkshopRei.CATEGORY, EntryStacks.of(AllBlocks.MECHANICAL_PRESS.get()),
-            EntryStacks.of(AllBlocks.MECHANICAL_MIXER.get()), EntryStacks.of(AllBlocks.DEPLOYER.get()),
-            EntryStacks.of(AllBlocks.MECHANICAL_SAW.get()));
+        registry.addWorkstations(CreateWorkshopRei.CATEGORY,
+            EntryStacks.of(AllBlocks.MECHANICAL_PRESS.get()),
+            EntryStacks.of(AllBlocks.BASIN.get()));
     }
 
     @Override public void registerDisplays(DisplayRegistry registry) {

@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- With Create on NeoForge, show dynamic mixing, packing and deploying recipes in Create's generic recipe categories in JEI and EMI instead of repeating them or static Create recipes in the Mahjong Workshop category, which now shows only printing 144 mahjong tiles across cycling tile materials.
+
 ## [0.14.0] - 2026-12-15
 
 MChjong 0.14.0 adds Free Play, a mahjong calculator, new table equipment,
