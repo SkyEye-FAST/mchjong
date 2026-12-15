@@ -28,14 +28,16 @@
     ],
     "jei_mod_plugin": [
       "top.skyeyefast.mchjong.compat.jei.MahjongJeiPlugin",
-      "top.skyeyefast.mchjong.compat.create.CreateWorkshopJei"
+      "top.skyeyefast.mchjong.compat.create.CreateWorkshopJei",
+      "top.skyeyefast.mchjong.compat.create.CreateRecipesJei"
     ],
     "emi": [
       "top.skyeyefast.mchjong.compat.emi.MahjongEmiPlugin",
-      "top.skyeyefast.mchjong.compat.create.CreateWorkshopEmi"
+      "top.skyeyefast.mchjong.compat.create.CreateWorkshopEmi",
+      "top.skyeyefast.mchjong.fabric.compat.CreateRecipesEmiFabric"
     ],
     "rei_client": [
-      "top.skyeyefast.mchjong.compat.rei.MahjongReiPlugin"
+      "top.skyeyefast.mchjong.fabric.compat.MahjongReiPluginFabric"
     ]
   },
   "mixins": [

@@ -7,6 +7,7 @@ import com.simibubi.create.content.kinetics.deployer.DeployerApplicationRecipe;
 import com.simibubi.create.content.processing.basin.BasinRecipe;
 import com.simibubi.create.content.processing.recipe.ProcessingRecipeBuilder;
 import com.simibubi.create.content.processing.recipe.ProcessingRecipeBuilder.ProcessingRecipeParams;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.item.ItemStack;
 import top.skyeyefast.mchjong.item.MahjongSupplies;
@@ -100,20 +101,32 @@ public final class CreateProcessing {
     }
 
     private static Batch basin(String operation, boolean mixing, List<ItemStack> inputs, List<ItemStack> outputs) {
-        var builder = new ProcessingRecipeBuilder<BasinRecipe>(params -> new WorkshopRecipe(mixing, params),
-            MahjongContent.id("create/" + operation)).duration(100);
+        return new Batch(operation, inputs.stream().map(ItemStack::copy).toList(), outputs.stream().map(ItemStack::copy).toList(),
+            basinRecipe(MahjongContent.id("create/" + operation), mixing, inputs, outputs));
+    }
+
+    static BasinRecipe displayBasin(ResourceLocation id, Batch batch) {
+        return basinRecipe(id, batch.recipe().getTypeInfo() == AllRecipeTypes.MIXING, batch.inputs(), batch.outputs());
+    }
+
+    private static BasinRecipe basinRecipe(ResourceLocation id, boolean mixing, List<ItemStack> inputs, List<ItemStack> outputs) {
+        var builder = new ProcessingRecipeBuilder<BasinRecipe>(params -> new WorkshopRecipe(mixing, params), id).duration(100);
         for (var stack : inputs) {
             var ingredient = CreatePlatform.exact(stack.copyWithCount(1));
             for (int count = 0; count < stack.getCount(); count++) builder.require(ingredient);
         }
         outputs.forEach(builder::output);
-        return new Batch(operation, inputs.stream().map(ItemStack::copy).toList(), outputs.stream().map(ItemStack::copy).toList(), builder.build());
+        return builder.build();
     }
 
     public static DeployerApplicationRecipe deploying(ItemStack target, ItemStack reagent) {
+        return deploying(target, reagent, MahjongContent.id("create/red_five"));
+    }
+
+    static DeployerApplicationRecipe deploying(ItemStack target, ItemStack reagent, ResourceLocation id) {
         var output = MahjongSupplies.redFive(target, reagent);
         if (output.isEmpty()) return null;
-        return new ProcessingRecipeBuilder<>(DeployerApplicationRecipe::new, MahjongContent.id("create/red_five"))
+        return new ProcessingRecipeBuilder<>(DeployerApplicationRecipe::new, id)
             .require(CreatePlatform.exact(target.copyWithCount(1))).require(CreatePlatform.exact(reagent.copyWithCount(1)))
             .output(output).build();
     }
