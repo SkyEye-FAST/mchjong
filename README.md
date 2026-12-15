@@ -4,9 +4,9 @@
 </h1>
 
 <p align="center">
-  <a href="https://github.com/SkyEye-FAST/mchjong/releases"><img src="https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@2/assets/cozy/available/github_vector.svg" alt="Available on GitHub" height="28"></a>
-  <a href="https://modrinth.com/mod/mchjong"><img src="https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@2/assets/cozy/available/modrinth_vector.svg" alt="Available on Modrinth" height="28"></a>
-  <a href="https://www.curseforge.com/minecraft/mc-mods/mchjong"><img src="https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@2/assets/cozy/available/curseforge_vector.svg" alt="Available on CurseForge" height="28"></a>
+  <a href="https://github.com/SkyEye-FAST/mchjong/releases"><img src="https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@2/assets/cozy/available/github_vector.svg" alt="Available on GitHub" height="40"></a>
+  <a href="https://modrinth.com/mod/mchjong"><img src="https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@2/assets/cozy/available/modrinth_vector.svg" alt="Available on Modrinth" height="40"></a>
+  <a href="https://www.curseforge.com/minecraft/mc-mods/mchjong"><img src="https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@2/assets/cozy/available/curseforge_vector.svg" alt="Available on CurseForge" height="40"></a>
 </p>
 
 MChjong (pronounced `/ˌɛm siː ˈdʒɒŋ/` or "エムシージャン", from MC and mahjong) adds
