@@ -244,7 +244,8 @@ public final class TableResults extends AbstractWidget {
         var yaku = receipts.get(winner);
         int visible = readout == null ? yaku.size() : readout.visibleRows(winner);
         int receiptWidth = span * 56 / 100;
-        int receiptHeight = yaku.size() * rowHeight + 30;
+        boolean hasSubtotal = !win.score().getString().isEmpty();
+        int receiptHeight = yaku.size() * rowHeight + (hasSubtotal ? 30 : 14);
         int top = y;
         if (graphics != null) MahjongUi.receipt(graphics, 0, top, receiptWidth, receiptHeight);
         int rowY = top + 7;
@@ -283,7 +284,7 @@ public final class TableResults extends AbstractWidget {
             }
             rowY += rowHeight;
         }
-        if (graphics != null) {
+        if (graphics != null && hasSubtotal) {
             graphics.fill(7, rowY + 1, receiptWidth - 7, rowY + 2, 0xff6e604e);
             var totalLabel = Component.translatable("ui.mchjong.total");
             graphics.text(font, totalLabel, 9, rowY + 7, MahjongUi.INK, false);
@@ -306,11 +307,13 @@ public final class TableResults extends AbstractWidget {
         int pointsX = receiptWidth + 16, rightWidth = span - pointsX;
         long gain = win.points() != null ? win.points()
             : win.seat() < view.deltas().size() ? view.deltas().get(win.seat()).longValue() : 0;
-        int pointsScale = points(null, gain, 0, 0, 3) <= rightWidth ? 3 : 2;
+        int pointsScale = 3;
+        while (pointsScale > 1 && points(null, gain, 0, 0, pointsScale) > rightWidth) pointsScale--;
         int pointsWidth = points(null, gain, 0, 0, pointsScale);
         var notes = win.notes();
         int notesHeight = notes.isEmpty() ? 0 : 2 + 11 * notes.size();
-        boolean hasGrade = !win.grade().getString().isEmpty();
+        var seal = win.grade().getString().isEmpty() ? null : GradeSeal.of(font.width(win.grade()), rightWidth, pointsWidth);
+        int sealTop = top + 8 * pointsScale + notesHeight;
         if (scored) {
             points(graphics, gain, pointsX, top, pointsScale);
             for (int i = 0; i < notes.size(); i++) {
@@ -321,15 +324,26 @@ public final class TableResults extends AbstractWidget {
                         Math.max(1, Math.round(rightWidth * receiptScale)), Math.max(1, Math.round(10 * receiptScale)), notes.get(i)));
                 }
             }
-            if (graphics != null && hasGrade && (readout == null || readout.limitVisible(winner))) {
+            if (graphics != null && seal != null && (readout == null || readout.limitVisible(winner))) {
                 float impact = readout == null ? 1 : UiMotion.progress(readout.limitShownAt(winner), 240);
-                float sealScale = 1 + 0.5f * (1 - UiMotion.easeOutBack(impact));
-                MahjongUi.seal(graphics, font, win.grade(), pointsX + Math.min(pointsWidth, rightWidth - 40) - 4,
-                    top + 8 * pointsScale + notesHeight + 26, sealScale, UiMotion.alpha(impact));
+                float animatedScale = 1 + 0.5f * (1 - UiMotion.easeOutBack(impact));
+                MahjongUi.seal(graphics, font, win.grade(), pointsX + seal.x(), sealTop + seal.y(),
+                    Math.min(animatedScale, seal.maxScale()), UiMotion.alpha(impact));
             }
         }
-        int rightHeight = 8 * pointsScale + notesHeight + (hasGrade ? 48 : 4);
-        return Math.max(top + receiptHeight, top + rightHeight) + 2;
+        int rightBottom = sealTop + (seal == null ? 4 : seal.height());
+        return Math.max(top + receiptHeight, rightBottom) + 2;
+    }
+
+    record GradeSeal(int x, int y, int height, float maxScale) {
+        static GradeSeal of(int textWidth, int columnWidth, int pointsWidth) {
+            var extent = MahjongUi.sealExtent(textWidth);
+            float maxScale = (float) Math.min(1.5, Math.max(1, columnWidth - 2) / extent.width());
+            int halfWidth = Math.min(columnWidth / 2, (int) Math.ceil(extent.width() * maxScale / 2));
+            int halfHeight = (int) Math.ceil(extent.height() * maxScale / 2);
+            int x = Math.clamp(pointsWidth - 4, halfWidth, columnWidth - halfWidth);
+            return new GradeSeal(x, 5 + halfHeight, 5 + 2 * halfHeight, maxScale);
+        }
     }
 
     /**
@@ -777,6 +791,9 @@ public final class TableResults extends AbstractWidget {
     }
     private Component winnerSummary(TableResultState.Win win) {
         var summary = view.name(win.seat()).copy();
+        long gain = win.points() == null ? view.delta(win.seat()) : win.points();
+        summary.append("  ").append(CountedText.of("ui.mchjong.points", 0, gain));
+        if (!win.grade().getString().isEmpty()) summary.append("  ").append(win.grade());
         for (var row : receipts.get(view.wins().indexOf(win))) {
             summary.append("  ").append(row.label());
             if (!row.badge().getString().isEmpty()) summary.append(" ").append(row.badge());

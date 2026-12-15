@@ -18,6 +18,8 @@ final class TableImmersiveTable {
     static final int RIVER_WIDTH = 32;
     private static final double MIN_RIVER_START = 120;
     private static final double RIVER_CORNER_GAP = 6;
+    // The console's text is inside this lane, and the turn lamp starts at 81 outside it.
+    private static final double DEPOSIT_LANE = 74.75;
     private final ImmersiveTable mesh;
     private final TileDimensions dimensions;
     private final double ratio;
@@ -150,8 +152,10 @@ final class TableImmersiveTable {
         mesh.flat(0, -half + 8, -half + 8, half - 8, half - 8, 8.1, 0xff30464c);
         mesh.flat(0, -72, -69, 72, 69, 8.2, 0xff101f29);
         mesh.paint(graphics);
-        if (view.turn() >= 0 && TableSettings.get().show(TableSettings.Information.TURN))
+        var settings = TableSettings.get();
+        if (view.turn() >= 0 && settings.show(TableSettings.Information.TURN))
             mesh.flat(side(view.turn()), -57, 81, 57, 88, 8.5, MahjongUi.ACCENT);
+        view.riichiDeposits().forEach((seat, presetId) -> mesh.deposit(side(seat), DEPOSIT_LANE, 8.55, presetId));
         for (int seat = 0; seat < players; seat++) {
             if (seat != viewer) outer(view.seats().get(seat), seat, view.layHandsOpen(), deal, now);
             else if (!foregroundHand) {

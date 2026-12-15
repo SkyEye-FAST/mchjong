@@ -435,6 +435,15 @@ public abstract class TableSession {
     /** Reload never restores a mount or a reusable request token. */
     void restored() {
         validateRoom();
+        // Older saves could let a companion take the last seat even with no host.
+        if (lobby() && hostId == null && full()
+            && Arrays.stream(participants, 0, capacity).allMatch(member -> member.bot)) {
+            for (int seat = capacity - 1; seat >= 0; seat--) {
+                if (!participants[seat].entityBot) continue;
+                participants[seat] = new Participant();
+                break;
+            }
+        }
         renewIncarnation();
         for (Participant participant : participants) {
             participant.presence = participant.bot && !participant.entityBot
@@ -648,9 +657,8 @@ public abstract class TableSession {
     public String externalBotId(int seat) { return trainingSeat(seat) ? participants[seat].externalBotId : null; }
 
     public boolean joinEntityBot(UUID owner, UUID id, String name, int seat) {
-        if (!canAddCompanion(owner)
-            || id == null || owner.equals(id) || name == null || ReplayMatch.isBlankName(name)
-            || name.chars().anyMatch(Character::isISOControl) || seat < 0 || seat >= capacity || seatOf(id) >= 0
+        if (!canAddCompanion(owner, id) || name == null || ReplayMatch.isBlankName(name)
+            || name.chars().anyMatch(Character::isISOControl) || seat < 0 || seat >= capacity
             || occupied(seat)) return false;
         setBot(seat, BotDifficulty.EASY);
         var bot = participants[seat];
@@ -669,7 +677,14 @@ public abstract class TableSession {
     public boolean canAddCompanion(UUID owner) {
         int seat = seatOf(owner);
         return owner != null && lobby() && exitVote == null && allowsCompanionPlayers()
-            && (seat < 0 ? hostId == null : !participants[seat].bot);
+            && (seat < 0 ? hostId == null && Arrays.stream(participants, 0, capacity)
+                .filter(member -> member.id == null).limit(2).count() == 2 : !participants[seat].bot);
+    }
+
+    /** Adds the companion identity checks used for prospective seats and the eventual join. */
+    public boolean canAddCompanion(UUID owner, UUID companion) {
+        return companion != null && !companion.equals(owner) && seatOf(companion) < 0 && !removedPlayer(companion)
+            && canAddCompanion(owner);
     }
 
     static boolean matchesReplayRoster(ReplayMatch replay, List<TableParticipant> roster) {
@@ -1092,7 +1107,11 @@ public abstract class TableSession {
             case SET_BOT -> {
                 setBotChoice(action.arguments().get(0), action.arguments().get(1));
             }
-            case REMOVE_BOT -> removeMember(action.arguments().get(0));
+            case REMOVE_BOT -> {
+                int target = action.arguments().get(0);
+                if (participants[target].entityBot) removedPlayers.add(participants[target].id);
+                removeMember(target);
+            }
             case KICK -> {
                 int target = action.arguments().get(0);
                 removedPlayers.add(participants[target].id);

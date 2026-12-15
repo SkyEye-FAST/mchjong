@@ -2,6 +2,7 @@ package top.skyeyefast.mchjong.world;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -45,16 +46,25 @@ public final class MahjongStoolBlock extends BaseEntityBlock {
     }
     @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) { return SHAPE; }
 
+    record TableSeat(MahjongTableBlockEntity table, int seat) {}
+
+    static TableSeat linkedSeat(ServerLevel level, BlockPos stool) {
+        for (int seat = 0; seat < 4; seat++) {
+            BlockPos center = stool.relative(TableGeometry.SIDES[seat].getOpposite(), TableGeometry.STOOL_DISTANCE);
+            if (level.getChunkSource().hasChunk(center.getX() >> 4, center.getZ() >> 4)
+                && level.getBlockEntity(center) instanceof MahjongTableBlockEntity table) return new TableSeat(table, seat);
+        }
+        return null;
+    }
+
     @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         // Sneak is also vanilla's dismount input; do not start riding while it is held.
         if (player.isShiftKeyDown()) return InteractionResult.PASS;
         if (player instanceof ServerPlayer serverPlayer) {
-            for (int seat = 0; seat < 4; seat++) {
-                BlockPos center = pos.relative(TableGeometry.SIDES[seat].getOpposite(), TableGeometry.STOOL_DISTANCE);
-                if (level.getBlockEntity(center) instanceof MahjongTableBlockEntity table) {
-                    table.sit(serverPlayer, seat);
-                    return InteractionResult.CONSUME;
-                }
+            var link = linkedSeat(serverPlayer.level(), pos);
+            if (link != null) {
+                link.table().sit(serverPlayer, link.seat());
+                return InteractionResult.CONSUME;
             }
             serverPlayer.sendOverlayMessage(Component.translatable("message.mchjong.no_table"));
         }

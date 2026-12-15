@@ -8,13 +8,12 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.*;
 
 /** Individual switches edit the parent's draft; Apply remains the server-authorized boundary. */
 final class YakuSelectionScreen extends Screen implements TableChildScreen {
-    private static final int PAGING_GAP = 4;
+    private static final int CONTROL_GAP = 4;
 
     private record Entry(String id, YakuSet set) {
         Component name(MahjongVariant variant) {
@@ -48,18 +47,25 @@ final class YakuSelectionScreen extends Screen implements TableChildScreen {
     @Override protected void rebuildWidgets() {
         String focusedKey = focus.beforeRebuild(this);
         super.rebuildWidgets();
-        focus.restore(this, focusedKey);
+        focus.restore(this, focusedKey, this::fallbackFocus);
     }
 
-    @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+    @Override public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
         if (!super.mouseClicked(event, doubleClick)) return false;
-        focus.afterClick(this);
+        focus.afterClick(this, this::fallbackFocus);
         return true;
+    }
+
+    private String fallbackFocus(String key) {
+        if (key.equals("page:prev")) return pages > 1 ? "page:next" : "back";
+        if (key.equals("page:next")) return pages > 1 ? "page:prev" : "back";
+        return null;
     }
 
     private <T extends AbstractWidget> T addKeyedWidget(String key, T widget) {
         return addRenderableWidget(focus.track(key, widget));
     }
+
     private List<YakuSet> catalog() {
         var result = new ArrayList<>(ClientYakuSets.available(selected.variant()));
         for (var frozen : selected.sets()) {
@@ -79,7 +85,7 @@ final class YakuSelectionScreen extends Screen implements TableChildScreen {
         var checkFlow = CheckFlow.layout(font, labels, index -> shown.get(index).set() != null, span);
         boolean ancient = ancientAllowed;
         int header = ancient ? 48 : 24;
-        layout = SettingsLayout.of(width, height, 0, header + checkFlow.lines() * CheckFlow.LINE_HEIGHT + PAGING_GAP);
+        layout = SettingsLayout.of(width, height, 0, header + checkFlow.lines() * CheckFlow.LINE_HEIGHT + CONTROL_GAP);
         int half = (layout.span() - 4) / 2;
         reset = addKeyedWidget("reset", MahjongButton.create(Component.translatable("rules.mchjong.yaku_set.defaults"), ignored -> {
             if (editable.getAsBoolean()) update(YakuSelection.defaults(selected.variant()));
@@ -101,7 +107,11 @@ final class YakuSelectionScreen extends Screen implements TableChildScreen {
                 }
             }).bounds(layout.left(), layout.contentTop() + 24, layout.span(), 20).build().selected(count > 0));
         }
-        int linesPerPage = Math.max(1, (layout.paging() - layout.contentTop() - header - PAGING_GAP) / CheckFlow.LINE_HEIGHT);
+        int listTop = layout.contentTop() + header;
+        int rowHeight = CheckFlow.LINE_HEIGHT;
+        int linesPerPage = MahjongUi.fittingRows(layout.footer() - listTop - CONTROL_GAP, rowHeight, rowHeight);
+        if (checkFlow.lines() > linesPerPage)
+            linesPerPage = MahjongUi.fittingRows(layout.paging() - listTop - CONTROL_GAP, rowHeight, rowHeight);
         pages = Math.max(1, (checkFlow.lines() + linesPerPage - 1) / linesPerPage);
         page = Math.clamp(page, 0, pages - 1);
         int firstLine = page * linesPerPage;
@@ -111,7 +121,7 @@ final class YakuSelectionScreen extends Screen implements TableChildScreen {
             if (place.line() < firstLine || place.line() >= endLine) continue;
             var entry = shown.get(i);
             boolean on = selected.enabled(entry.id());
-            int y = layout.contentTop() + header + (place.line() - firstLine) * CheckFlow.LINE_HEIGHT;
+            int y = listTop + (place.line() - firstLine) * rowHeight;
             var name = labels.get(i);
             var narration = Component.translatable("settings.mchjong.toggle", name, Component.translatable(on ? "rules.mchjong.yes" : "rules.mchjong.no"));
             var source = entry.set() == null
@@ -131,10 +141,14 @@ final class YakuSelectionScreen extends Screen implements TableChildScreen {
                     ignored -> minecraft.setScreen(new TableHelpScreen(this, name, () -> details(entry.set().find(entry.id()))))));
             }
         }
-        var previous = addKeyedWidget("page:prev", MahjongButton.create(Component.literal("‹"), ignored -> { page--; rebuildWidgets(); })
-            .bounds(layout.left(), layout.paging(), 28, 20).build()); previous.active = page > 0;
-        var next = addKeyedWidget("page:next", MahjongButton.create(Component.literal("›"), ignored -> { page++; rebuildWidgets(); })
-            .bounds(layout.left() + layout.span() - 28, layout.paging(), 28, 20).build()); next.active = page + 1 < pages;
+        if (pages > 1) {
+            var previous = addKeyedWidget("page:prev", MahjongButton.create(Component.literal("‹"), ignored -> { page--; rebuildWidgets(); })
+                .bounds(layout.left(), layout.paging(), 28, 20).build());
+            previous.active = page > 0;
+            var next = addKeyedWidget("page:next", MahjongButton.create(Component.literal("›"), ignored -> { page++; rebuildWidgets(); })
+                .bounds(layout.left() + layout.span() - 28, layout.paging(), 28, 20).build());
+            next.active = page + 1 < pages;
+        }
         addKeyedWidget("back", MahjongButton.create(Component.translatable("gui.back"), ignored -> onClose())
             .bounds(layout.left(), layout.footer(), layout.span(), 20).build());
         updateChoices();
@@ -158,7 +172,7 @@ final class YakuSelectionScreen extends Screen implements TableChildScreen {
     @Override public void tick() { if (!shownSets.equals(catalog())) rebuildWidgets(); else updateChoices(); }
     @Override public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y, float partial) {
         layout.paint(graphics, font, title);
-        graphics.centeredText(font, (page + 1) + " / " + pages, width / 2, layout.paging() + 6, MahjongUi.MUTED);
+        if (pages > 1) graphics.centeredText(font, (page + 1) + " / " + pages, width / 2, layout.paging() + 6, MahjongUi.MUTED);
         super.extractRenderState(graphics, x, y, partial);
     }
     @Override public void onClose() { minecraft.setScreen(parent); }

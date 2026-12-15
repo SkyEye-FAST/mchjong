@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2f;
+import net.minecraft.world.level.block.Blocks;
 import top.skyeyefast.mchjong.item.TileFacePreset;
 import top.skyeyefast.mchjong.item.TileMaterial;
 import top.skyeyefast.mchjong.mixin.GuiGraphicsExtractorAccessor;
@@ -219,6 +220,53 @@ final class ImmersiveTable {
     static int shade(int color, double scale) {
         return (color & 0xff000000) | (int) (((color >> 16) & 255) * scale) << 16
             | (int) (((color >> 8) & 255) * scale) << 8 | (int) ((color & 255) * scale);
+    }
+
+    void deposit(int side, double z, double bottom, Identifier id) {
+        double length = 2 * RiichiDeposits.HALF_LENGTH * TableImmersiveTable.WORLD_SCALE;
+        // Flatten the model for the narrow console rim so its projection clears the text and lamps.
+        double width = 1.5 * RiichiDeposits.HALF_WIDTH * TableImmersiveTable.WORLD_SCALE;
+        double height = .5 * RiichiDeposits.HEIGHT * TableImmersiveTable.WORLD_SCALE;
+        var block = RiichiStickPresets.block(id);
+        if (RiichiStickPresets.isCopperChain(id)) {
+            depositStrip(side, z, length * .725, width, bottom + height / 2,
+                RiichiStickModel.COPPER_CHAIN_TEXTURE, 0, 0, 3, 16);
+        } else if (block != null) {
+            boolean bamboo = block == Blocks.BAMBOO, lightning = block == Blocks.LIGHTNING_ROD;
+            double shaft = bamboo ? length : length * .725;
+            int body = bamboo ? 0xff607d38 : lightning ? 0xffba704c : 0xffddd5e0;
+            String texture = bamboo ? "bamboo_stalk" : lightning ? "lightning_rod" : "end_rod";
+            box(side, 0, z, shaft, width / 2, bottom, bottom + height / 2, body, body);
+            depositStrip(side, z, shaft, width / 2, bottom + height / 2 + .01,
+                Identifier.fromNamespaceAndPath("minecraft", "textures/block/" + texture + ".png"),
+                0, lightning ? 4 : 0, 2, !bamboo && !lightning ? 15 : 16);
+            if (!bamboo) box(side, shaft / 2 - 2, z, 5, width, bottom, bottom + height, body, body);
+        } else {
+            var definition = RiichiStickPresets.definition(id);
+            if (definition != null) {
+                length *= definition.length() / RiichiStickPresets.DEFAULT_LENGTH;
+                width = Math.min(5.5, width * definition.width() / RiichiStickPresets.DEFAULT_WIDTH);
+                height = Math.min(2, height * definition.height() / RiichiStickPresets.DEFAULT_HEIGHT);
+            }
+            var texture = RiichiStickPresets.texture(id);
+            Vertex[] low = rectangle(side, -length / 2, z - width / 2, length / 2, z + width / 2, bottom);
+            Vertex[] high = rectangle(side, -length / 2, z - width / 2, length / 2, z + width / 2, bottom + height);
+            float u = .5f / 384, v = .5f / 32;
+            for (int i = 0; i < 4; i++) {
+                int j = (i + 1) % 4;
+                faces.add(new Face(new Vertex[]{low[i], low[j], high[j], high[i]}, texture,
+                    u, .5f, u, .5f, shade(0xffffffff, i == 0 || i == 3 ? .74 : .9), false));
+            }
+            faces.add(new Face(high, texture, u, v, 1 - u, 1 - v, 0xffffffff, false));
+        }
+    }
+
+    /** Block-model strips run up their texture; turn the sampled face to lie along the console lane. */
+    private void depositStrip(int side, double z, double length, double width, double top, Identifier texture,
+                              int u0, int v0, int u1, int v1) {
+        var p = rectangle(side, -length / 2, z - width / 2, length / 2, z + width / 2, top);
+        faces.add(new Face(new Vertex[]{p[3], p[0], p[1], p[2]}, texture,
+            (u0 + .5f) / 16, (v0 + .5f) / 16, (u1 - .5f) / 16, (v1 - .5f) / 16, 0xffffffff, false));
     }
 
     void flat(int side, double x0, double z0, double x1, double z1, double h, int color) {

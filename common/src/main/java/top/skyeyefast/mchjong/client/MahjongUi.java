@@ -75,6 +75,11 @@ public final class MahjongUi {
     public static final int INSET = FRAME_WIDTH + 8;
     /** From the window edge to a panel that fills the window, and from the window edge to that panel's content. */
     static final int PANEL_MARGIN = 4, PANEL_CONTENT_MARGIN = PANEL_MARGIN + INSET;
+
+    /** Item height counts for the last row, but the following inter-row gap does not. */
+    static int fittingRows(int availableHeight, int rowHeight, int rowStep) {
+        return Math.max(1, 1 + Math.floorDiv(availableHeight - rowHeight, rowStep));
+    }
     /** Multipliers that sink the felt into a groove and darken red lacquer for the viewer's own rows. */
     private static final int GROOVE_TINT = 0xffbcbcbc, OWN_TINT = 0xff8a7c7c;
 
@@ -308,6 +313,19 @@ public final class MahjongUi {
         return big(g, font, Component.literal(text), x, y, value > 0 ? POSITIVE : value < 0 ? NEGATIVE : MUTED, scale, align);
     }
 
+    private static final int SEAL_HEIGHT = 38;
+    private static final float SEAL_ANGLE = 9;
+
+    private static int sealWidth(int textWidth) { return Math.max(64, textWidth * 2 + 28); }
+
+    record SealExtent(double width, double height) {}
+
+    static SealExtent sealExtent(int textWidth) {
+        double angle = Math.toRadians(SEAL_ANGLE), cos = Math.cos(angle), sin = Math.sin(angle);
+        int width = sealWidth(textWidth);
+        return new SealExtent(width * cos + SEAL_HEIGHT * sin, width * sin + SEAL_HEIGHT * cos);
+    }
+
     /**
      * A cinnabar seal impression stamped at a slight angle, centered at (cx, cy): worn ink with a paper-colored inner
      * rule and its text at twice the font size. {@code scale} enlarges it for the stamping motion.
@@ -317,11 +335,10 @@ public final class MahjongUi {
     }
 
     public static void seal(GuiGraphicsExtractor g, Font font, Component text, int cx, int cy, float scale, float alpha) {
-        int textWidth = font.width(text) * 2;
-        int width = Math.max(64, textWidth + 28), height = 38;
+        int width = sealWidth(font.width(text)), height = SEAL_HEIGHT;
         g.pose().pushMatrix();
         g.pose().translate(cx, cy);
-        g.pose().rotate((float) Math.toRadians(-9));
+        g.pose().rotate((float) Math.toRadians(-SEAL_ANGLE));
         g.pose().scale(scale, scale);
         sprite(g, SEAL_SPRITE, -width / 2, -height / 2, width, height, fade(-1, alpha));
         int ink = fade(IVORY_HI, alpha);

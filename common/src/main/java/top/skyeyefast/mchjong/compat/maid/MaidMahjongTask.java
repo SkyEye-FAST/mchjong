@@ -13,8 +13,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.ai.behavior.Behavior;
 import net.minecraft.world.entity.ai.behavior.BehaviorControl;
-import net.minecraft.world.entity.ai.behavior.BehaviorUtils;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.MemoryStatus;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.item.ItemStack;
 import top.skyeyefast.mchjong.world.MahjongContent;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
@@ -32,39 +34,103 @@ public final class MaidMahjongTask implements IMaidTask {
         return new ArrayList<>(List.of(Pair.of(5, new JoinTable())));
     }
 
+    static boolean canApproach(EntityMaid maid) {
+        return maid.isAlive() && !maid.isRemoved() && maid.canBrainMoving() && ID.equals(maid.getTask().getUid())
+            && maid.getScheduleDetail() == Activity.WORK && maid.getBrain().isActive(Activity.WORK)
+            && !MaidTables.hasBinding(maid);
+    }
+
     private static final class JoinTable extends Behavior<EntityMaid> {
         private long nextSearch;
-        JoinTable() { super(Map.of()); }
+        private long nextStep;
+        private BlockPos targetTablePos;
+        private int targetSeat = -1;
+        private WalkTarget walkTarget;
+
+        JoinTable() { super(Map.of(MemoryModuleType.WALK_TARGET, MemoryStatus.VALUE_ABSENT), 120); }
+
         @Override protected boolean checkExtraStartConditions(ServerLevel level, EntityMaid maid) {
-            return level.getGameTime() >= nextSearch && maid.canBrainMoving() && !MaidTables.hasBinding(maid);
+            return level.getGameTime() >= nextSearch && canApproach(maid);
+        }
+
+        @Override protected boolean canStillUse(ServerLevel level, EntityMaid maid, long gameTime) {
+            // Vanilla can keep ticking a running behavior after its activity changes.
+            return targetTablePos != null && canApproach(maid)
+                && maid.getBrain().getMemory(MemoryModuleType.WALK_TARGET).map(walk -> walk == walkTarget).orElse(true);
         }
         @Override protected void start(ServerLevel level, EntityMaid maid, long gameTime) {
             nextSearch = gameTime + 20;
             if (!(maid.getOwner() instanceof ServerPlayer owner) || owner.level() != level) return;
             MahjongTableBlockEntity table = null;
-            BlockPos stool = null;
+            BlockPos approach = null;
+            int seat = -1;
             double closest = 16 * 16;
-            BlockPos origin = owner.blockPosition();
-            for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-8, -8, -8), origin.offset(8, 8, 8))) {
-                if (owner.distanceToSqr(pos.getCenter()) > 64
-                    || !level.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
-                    || !(level.getBlockEntity(pos) instanceof MahjongTableBlockEntity candidate)) continue;
-                int seat = candidate.companionSeat(maid);
-                if (seat < 0) continue;
-                BlockPos candidateStool = TableGeometry.stool(pos, seat);
-                double distance = maid.distanceToSqr(candidateStool.getCenter());
-                if (!maid.isWithinHome(candidateStool) || distance >= closest) continue;
-                table = candidate;
-                stool = candidateStool;
-                closest = distance;
+            for (var candidate : MahjongTableBlockEntity.nearbyTables(level, owner.position())) {
+                BlockPos pos = candidate.getBlockPos();
+                if (owner.distanceToSqr(pos.getCenter()) > 64) continue;
+                for (int candidateSeat : candidate.companionSeats(maid)) {
+                    BlockPos stool = TableGeometry.stool(pos, candidateSeat);
+                    double distance = maid.distanceToSqr(stool.getCenter());
+                    if (distance >= closest || !maid.isWithinHome(stool)) continue;
+                    BlockPos reachable = candidate.companionApproach(maid, candidateSeat);
+                    if (reachable == null) continue;
+                    table = candidate;
+                    approach = reachable;
+                    seat = candidateSeat;
+                    closest = distance;
+                    break;
+                }
             }
-            if (table == null) return;
-            if (MaidTables.sit(maid, table)) {
-                maid.getNavigation().stop();
-                maid.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
-                maid.getBrain().eraseMemory(MemoryModuleType.LOOK_TARGET);
+            if (table == null || !canApproach(maid) || maid.getBrain().hasMemoryValue(MemoryModuleType.WALK_TARGET)) return;
+            if (MaidTables.sit(maid, table, seat)) {
                 MaidTables.bind(maid, table);
-            } else BehaviorUtils.setWalkAndLookTargetMemories(maid, stool, 0.6f, 1);
+            } else if (!approach.equals(maid.blockPosition())) {
+                MaidTables.suppressVehicleFollow(maid, gameTime + 25);
+                targetTablePos = table.getBlockPos();
+                targetSeat = seat;
+                nextStep = gameTime + 5;
+                walkTarget = new WalkTarget(approach, 0.6f, 0);
+                maid.getBrain().setMemory(MemoryModuleType.WALK_TARGET, walkTarget);
+            }
+        }
+
+        @Override protected void tick(ServerLevel level, EntityMaid maid, long gameTime) {
+            boolean walking = ownsWalkTarget(maid);
+            if (walking && gameTime < nextStep) return;
+            nextStep = gameTime + 5;
+            if (!level.getChunkSource().hasChunk(targetTablePos.getX() >> 4, targetTablePos.getZ() >> 4)
+                || !(level.getBlockEntity(targetTablePos) instanceof MahjongTableBlockEntity table)
+                || !maid.isWithinHome(TableGeometry.stool(targetTablePos, targetSeat))
+                || !maid.isWithinHome(walkTarget.getTarget().currentBlockPosition())
+                || !table.companionSeats(maid).contains(targetSeat)) {
+                nextSearch = gameTime;
+                doStop(level, maid, gameTime);
+            } else if (MaidTables.sit(maid, table, targetSeat)) {
+                MaidTables.bind(maid, table);
+                doStop(level, maid, gameTime);
+            } else if (!walking) {
+                doStop(level, maid, gameTime);
+            } else {
+                MaidTables.suppressVehicleFollow(maid, gameTime + 25);
+            }
+        }
+
+        @Override protected void stop(ServerLevel level, EntityMaid maid, long gameTime) {
+            if (ownsWalkTarget(maid)) {
+                maid.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+                var path = maid.getNavigation().getPath();
+                if (path != null && path.getTarget().equals(walkTarget.getTarget().currentBlockPosition())) {
+                    maid.getNavigation().stop();
+                }
+            }
+            targetTablePos = null;
+            targetSeat = -1;
+            walkTarget = null;
+            if (!MaidTables.hasBinding(maid)) MaidTables.restoreVehicleFollow(maid);
+        }
+
+        private boolean ownsWalkTarget(EntityMaid maid) {
+            return walkTarget != null && maid.getBrain().getMemory(MemoryModuleType.WALK_TARGET).orElse(null) == walkTarget;
         }
     }
 }
