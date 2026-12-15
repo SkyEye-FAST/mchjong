@@ -1,7 +1,9 @@
 package top.skyeyefast.mchjong.world;
 
 import java.security.SecureRandom;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -12,9 +14,16 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.vehicle.DismountHelper;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import top.skyeyefast.mchjong.client.ClientTableState;
@@ -181,7 +190,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         return null;
     }
 
-    static java.util.List<MahjongTableBlockEntity> nearbyTables(ServerLevel level, net.minecraft.world.phys.Vec3 pos) {
+    public static List<MahjongTableBlockEntity> nearbyTables(ServerLevel level, Vec3 pos) {
         return java.util.List.copyOf(TABLES).stream().filter(table -> table.level == level && !table.isRemoved()
             && pos.distanceToSqr(table.worldPosition.getCenter()) <= 24 * 24
             && level.getChunkSource().hasChunk(table.worldPosition.getX() >> 4, table.worldPosition.getZ() >> 4)
@@ -1013,7 +1022,11 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
 
     private boolean freeStool(TableSession session, int seat) {
         var stool = TableGeometry.stool(worldPosition, seat);
-        return !session.occupied(seat) && level.getBlockState(stool).is(MahjongContent.STOOL) && !stoolOccupied(stool);
+        if (session.occupied(seat) || !(level instanceof ServerLevel server)
+            || !server.getChunkSource().hasChunk(stool.getX() >> 4, stool.getZ() >> 4)
+            || !level.getBlockState(stool).is(MahjongContent.STOOL) || stoolOccupied(stool)) return false;
+        var link = MahjongStoolBlock.linkedSeat(server, stool);
+        return link != null && link.table() == this;
     }
 
     java.util.List<Integer> debugCompanionStools(ServerPlayer owner) throws CommandSyntaxException {
@@ -1064,14 +1077,13 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         sendView(player, false, false);
     }
 
-    /** Maximum squared distance from a stool center at which a companion can mount it. */
-    public static final double COMPANION_SIT_RANGE_SQR = 2.5 * 2.5;
+    private static final double COMPANION_SIT_RANGE_SQR = 2.5 * 2.5;
 
     /**
      * Existing companions retain membership on their assigned seat; new ones need a nearby living owner
      * and receive all free stools ordered nearest-first to the companion.
      */
-    public List<Integer> companionSeats(net.minecraft.world.entity.TamableAnimal companion) {
+    public List<Integer> companionSeats(TamableAnimal companion) {
         TableSession current = serverSession();
         if (current == null || !current.allowsCompanionPlayers()
             || companion.level() != level || !companion.isAlive() || companion.isRemoved()) return List.of();
@@ -1081,16 +1093,59 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         }
         if (!(companion.getOwner() instanceof ServerPlayer owner) || owner.serverLevel() != level
             || !owner.isAlive() || owner.isSpectator() || owner.distanceToSqr(worldPosition.getCenter()) > 64
-            || !current.canAddCompanion(owner.getUUID())) return List.of();
+            || !current.canAddCompanion(owner.getUUID(), companion.getUUID())) return List.of();
         var free = freeStools(current);
+        if (current.host() < 0) {
+            var humanStools = free.stream().filter(seat -> {
+                BlockPos stool = TableGeometry.stool(worldPosition, seat);
+                return clearAboveSeat(owner, stool) && !seatApproaches(owner, stool).isEmpty();
+            }).toList();
+            if (humanStools.isEmpty()) return List.of();
+            if (humanStools.size() == 1) free.remove(humanStools.getFirst());
+        }
         free.sort(java.util.Comparator.comparingDouble(seat ->
             companion.distanceToSqr(TableGeometry.stool(worldPosition, seat).getCenter())));
         return List.copyOf(free);
     }
 
-    public int companionSeat(net.minecraft.world.entity.TamableAnimal companion) {
-        var seats = companionSeats(companion);
-        return seats.isEmpty() ? -1 : seats.getFirst();
+    /** Returns a reachable standing position with an unobstructed final move onto the stool. */
+    public BlockPos companionApproach(TamableAnimal companion, int seat) {
+        BlockPos stool = TableGeometry.stool(worldPosition, seat);
+        if (!clearAboveSeat(companion, stool)) return null;
+        if (canSitFrom(companion, companion.position(), stool)) return companion.blockPosition();
+        Set<BlockPos> approaches = seatApproaches(companion, stool);
+        approaches.removeIf(pos -> !companion.isWithinRestriction(pos));
+        if (approaches.isEmpty()) return null;
+        var path = companion.getNavigation().createPath(approaches, 0);
+        return path != null && path.canReach() ? path.getTarget() : null;
+    }
+
+    private Set<BlockPos> seatApproaches(LivingEntity rider, BlockPos stool) {
+        Set<BlockPos> approaches = new HashSet<>();
+        if (!(level instanceof ServerLevel server)) return approaches;
+        for (BlockPos pos : BlockPos.betweenClosed(stool.offset(-1, -1, -1), stool.offset(1, 1, 1))) {
+            if (!server.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) continue;
+            Vec3 standing = DismountHelper.findSafeDismountLocation(rider.getType(), level, pos, true);
+            if (standing != null && canSitFrom(rider, standing, stool)) approaches.add(BlockPos.containing(standing));
+        }
+        return approaches;
+    }
+
+    private boolean clearAboveSeat(LivingEntity rider, BlockPos stool) {
+        Vec3 top = stoolTop(stool);
+        AABB body = rider.getDimensions(Pose.STANDING).makeBoundingBox(top.add(0, -SeatEntity.passengerOffset(rider), 0));
+        // The riding pose overlaps the stool itself; only the space above it must be clear.
+        return DismountHelper.canDismountTo(level, rider, new AABB(body.minX, top.y, body.minZ, body.maxX, body.maxY, body.maxZ));
+    }
+
+    private boolean canSitFrom(LivingEntity rider, Vec3 feet, BlockPos stool) {
+        return feet.distanceToSqr(stool.getCenter()) <= COMPANION_SIT_RANGE_SQR
+            && level.clip(new ClipContext(feet.add(0, rider.getEyeHeight(), 0), stoolTop(stool).add(0, 0.01, 0),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, rider)).getType() == HitResult.Type.MISS;
+    }
+
+    private static Vec3 stoolTop(BlockPos stool) {
+        return Vec3.atBottomCenterOf(stool).add(0, TableGeometry.STOOL_HEIGHT, 0);
     }
 
     public UUID companionTableId(UUID companion) {
@@ -1098,24 +1153,21 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         return current != null && current.entityBot(companion) ? current.tableId() : null;
     }
 
-    public boolean sitCompanion(net.minecraft.world.entity.TamableAnimal companion) {
-        return sitCompanion(companion, companionSeat(companion));
-    }
-
-    public boolean sitCompanion(net.minecraft.world.entity.TamableAnimal companion, int seat) {
+    public boolean sitCompanion(TamableAnimal companion, int seat) {
         TableSession game = serverSession();
         if (game == null || seat < 0 || companion.isPassenger()) return false;
         if (!companionSeats(companion).contains(seat)) return false;
         BlockPos stool = TableGeometry.stool(worldPosition, seat);
+        boolean bound = game.entityBot(companion.getUUID());
         if (companion.distanceToSqr(stool.getCenter()) > COMPANION_SIT_RANGE_SQR
-            || !level.getBlockState(stool).is(MahjongContent.STOOL) || stoolOccupied(stool)) return false;
+            || !level.getBlockState(stool).is(MahjongContent.STOOL) || stoolOccupied(stool)
+            || !bound && (!clearAboveSeat(companion, stool) || !canSitFrom(companion, companion.position(), stool))) return false;
         SeatEntity mount = mount(companion, seat);
         if (mount == null) return false;
         Component name = companion.getName();
         String displayName = name.getContents() instanceof TranslatableContents translated
             ? translated.getKey() : name.getString();
-        if (!game.entityBot(companion.getUUID())
-            && !game.joinEntityBot(companion.getOwnerUUID(), companion.getUUID(), displayName, seat)) {
+        if (!bound && !game.joinEntityBot(companion.getOwnerUUID(), companion.getUUID(), displayName, seat)) {
             companion.stopRiding();
             mount.discard();
             return false;

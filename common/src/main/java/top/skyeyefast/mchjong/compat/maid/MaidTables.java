@@ -68,15 +68,11 @@ public final class MaidTables extends Behavior<EntityMaid> {
         maid.setRideable(false);
     }
 
-    static boolean sit(EntityMaid maid, MahjongTableBlockEntity table) {
-        return sit(maid, table, -1);
-    }
-
     static boolean sit(EntityMaid maid, MahjongTableBlockEntity table, int seat) {
         boolean followVehicles = maid.isRideable();
         // NeoForge also checks this setting in its mount event, including restored seats.
         maid.setRideable(true);
-        try { return seat >= 0 ? table.sitCompanion(maid, seat) : table.sitCompanion(maid); }
+        try { return table.sitCompanion(maid, seat); }
         finally { maid.setRideable(followVehicles); }
     }
 
@@ -88,8 +84,7 @@ public final class MaidTables extends Behavior<EntityMaid> {
         nextCheck = gameTime + 20;
         if (!hasBinding(maid)) {
             var tag = maid.getData(bindingKey);
-            if (!maid.isAlive() || maid.isMaidInSittingPose() || !MaidMahjongTask.ID.equals(maid.getTask().getUid())
-                || !maid.canBrainMoving() || tag == null || gameTime >= tag.getLong(APPROACHING_UNTIL)) {
+            if (!MaidMahjongTask.canApproach(maid) || tag == null || gameTime >= tag.getLong(APPROACHING_UNTIL)) {
                 restoreVehicleFollow(maid);
             }
             return;
@@ -107,7 +102,10 @@ public final class MaidTables extends Behavior<EntityMaid> {
         if (playing && table != null && binding.getUUID("table").equals(table.companionTableId(maid.getUUID()))) {
             if (maid.getVehicle() instanceof SeatEntity seat && seat.tablePos().equals(pos)) return;
             // Seat vehicles are transient; the companion's saved binding restores the mount.
-            if (!maid.isPassenger() && sit(maid, table)) return;
+            if (!maid.isPassenger()) {
+                var seats = table.companionSeats(maid);
+                if (!seats.isEmpty() && sit(maid, table, seats.getFirst())) return;
+            }
         }
         if (table != null && binding.hasUUID("table")) table.leaveCompanion(binding.getUUID("table"), maid.getUUID());
         if (maid.getVehicle() instanceof SeatEntity seat && seat.tablePos().equals(pos)) maid.stopRiding();

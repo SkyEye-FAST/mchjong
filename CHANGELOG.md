@@ -9,7 +9,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
-- With Touhou Little Maid, maids now choose the nearest reachable free mahjong stool within their work area instead of always targeting the south mahjong stool, and walk to another free mahjong stool instead of stalling beside a seated owner.
+- With Touhou Little Maid, maids approach the nearest reachable free mahjong stool during work. They yield to other tasks when interrupted, leave a seat available for the first human player, and do not rejoin a room after its host removes them.
 - With Create on NeoForge, show dynamic mixing, packing and deploying recipes in Create's generic recipe categories in JEI and EMI instead of repeating them or static Create recipes in the Mahjong Workshop category, which now shows only printing 144 mahjong tiles across cycling tile materials.
 
 ## [0.14.0] - 2026-12-15
