@@ -48,8 +48,8 @@ maintained in [mcr-mahjong](https://github.com/SkyEye-FAST/mcr-mahjong),
 [hong-kong-mahjong](https://github.com/SkyEye-FAST/hong-kong-mahjong) and
 [zung-jung-mahjong](https://github.com/SkyEye-FAST/zung-jung-mahjong), respectively.
 MChjong integrates those libraries with its own game progression, room settings
-and physical tables. Consult the library documentation for scoring behavior
-instead of maintaining another copy here.
+and physical tables. Use the library documentation as the reference for
+scoring behavior.
 
 Other mods add variants through the declarations marked `@VariantApi`, the
 experimental API described in [Variant API](VARIANT_API.md). Marking another
@@ -170,8 +170,8 @@ The game log is under `fabric/build/handbook/run/logs`.
 
 `./gradlew buildAll --warning-mode fail` builds all current-profile loaders and
 runs the aggregate checks. The [snapshot workflow](../.github/workflows/snapshot.yml)
-currently invokes it on pushes and pull requests. That CI behavior does not make
-a local full build necessary for each edit.
+runs it on pushes and pull requests. For local edits, run the checks affected
+by the change.
 
 ## Ports
 

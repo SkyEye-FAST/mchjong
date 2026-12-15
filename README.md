@@ -45,10 +45,9 @@ See [CHANGELOG.md](CHANGELOG.md) for changes in published and upcoming versions.
 
 The Minecraft Advancements screen has four MChjong tabs covering supplies and
 career milestones, table moments, scoring patterns across all six built-in
-variants, and high-scoring miracle hands. Career milestones count qualifying
-play as it happens rather than retroactively from saved statistics. Debug
-matches and Riichi mahjong rooms that expose other players' hands do not count
-toward the hand, match or career advancements.
+variants, and high-scoring miracle hands. Career milestones record qualifying
+play as it happens. Hand, match and career advancements track non-debug matches.
+For Riichi mahjong, keep other players' hands concealed in the room settings.
 
 ### Preparing a mahjong table
 
@@ -66,7 +65,7 @@ The variant determines which tile set you need:
 The three-player Riichi mahjong set excludes the character tiles numbered two
 through eight. Every variant requires a complete set with matching material,
 back color and design in a single mahjong box. The table selects the tiles it
-needs and leaves spare tiles in storage; two incomplete boxes cannot supply one set.
+needs from that box and leaves spare tiles in storage.
 
 To make a new set, use a stonecutter to produce blank tiles. Open a held mahjong
 box, insert matching blank tiles manually or with Fill Tiles into the 45 tile slots
@@ -133,9 +132,9 @@ the side drawers after each hand, using the result screen's point changes as the
 payment reference (or the drawer's Pay Exact helper when exact denominations are
 available). Each player who pays with scoring cards starts with 500 points
 in cards and one reserve debt card. The drawer reference is 500 plus the game
-score. A debt card counts as -500 points outside the reserve slot. Players settle
-by hand; the server does not move or verify payments. When the match ends,
-drawers return to their starting contents.
+score. A debt card counts as -500 points outside the reserve slot. Move the
+payments by hand and check them against the result screen. Drawers return to
+their starting contents at the end of the match.
 
 ![The Riichi mahjong results screen showing the winning hand, han, fu and an 8,000-point mangan](docs/screenshots/hand-results.png)
 
@@ -146,18 +145,16 @@ double-click discards and adjust your display and audio preferences.
 
 ![A four-player Riichi mahjong match in immersive view, showing the hands, discards and table display](docs/screenshots/immersive-match.png)
 
-Press Esc to cancel a selection or close the interface, then use the sneak
-control to stand up. Standing up does not end an active match: the table pauses
-when no human player is seated and resumes when a participant returns. To end
-the match instead, select End Match. A sole human participant confirms before
-ending play; a match with several human participants requires unanimous approval.
+Press Esc to cancel a selection or close the interface, then sneak to stand up.
+The match pauses while no human player is seated and resumes when a participant
+returns. Select End Match to finish early. One human participant confirms their
+own decision; several human participants must all approve.
 Ending a match early preserves completed hands without scoring the unfinished hand.
 If no human player returns to a seat for 15 minutes, the paused match ends in
 the same way and releases its equipment. The timer restarts after a server restart.
 
-To watch a match without joining it, walk around the table and look at the tiles
-and displays in the world. Right-clicking a running table shows an action-bar hint;
-it does not open a spectator screen. Lobby screens remain available before play.
+Watch matches directly in the world by walking around the table. Right-click
+a running table for an action-bar hint, or open its lobby before play starts.
 
 ### Free play
 
@@ -193,20 +190,18 @@ match, but no turn, win or draw signals.
 ## Rooms and server settings
 
 Hosts manage their room through Room settings. In Riichi mahjong, they can also
-enable convenience hints or change hand visibility. The hints estimate unseen
-tile counts using the player's hand and public tiles; they do not reveal the
-wall. Built-in computer opponents use the same limited information, even when
-the room allows players to see other hands.
+enable convenience hints or change hand visibility. Hints estimate remaining
+copies from the player's hand and public tiles. Built-in computer opponents use
+those same sources even when the room reveals hands to human players.
 
-Before a match, the host can remove other human members from the room. Removed
-players cannot rejoin until the room closes or the server restarts. While a room
-has human members, only its members can change the table's cloth or boxes or open
-its storage, including members who are temporarily away from their seats.
+Before a match, the host can remove other human members. Removed players can
+rejoin after the room closes or the server restarts. While a room has human members, changing its cloth or boxes and opening its
+storage require room membership. Members who step away keep their access.
 
 On ordinary mahjong tables, the host can enable Advance Idle Manual Actions
 next to Clock Settings. This option is off by default. When enabled, idle players'
 manual steps are carried out automatically when their clock expires. When disabled,
-manual steps do not use the clock and wait for player input.
+manual steps are untimed and wait for player input.
 
 To invite an online player, use `/mchjong invite <player>`. The invitation lasts
 60 seconds and normally requires the recipient to accept within six blocks of
@@ -377,6 +372,7 @@ follow [UI guidance](docs/UI_STYLE.md), and localization follows [TERMS.md](TERM
 
 ## License and credits
 
-MChjong's code is licensed under [Apache License 2.0](LICENSE). Third-party
-artwork retains the rights listed in the [artwork notice](presets/tile_faces/NOTICE.md),
-and [NOTICE.md](NOTICE.md) attributes the bundled ancient-yaku example.
+MChjong's code uses [Apache License 2.0](LICENSE). See the
+[tile artwork notice](presets/tile_faces/NOTICE.md) for artwork licenses and the
+[rule references](engine/src/main/resources/META-INF/licenses/mchjong-rule-references.md)
+for the sources of the bundled ancient-yaku example.
