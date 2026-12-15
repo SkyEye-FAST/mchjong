@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-15
+
 ### Fixed
 
 - Show the points first and one yakuman grade in the mahjong calculator. Keep the hand's separate han and fu breakdown when it applies, and avoid repeating the yakuman grade on scoring receipts.
@@ -801,7 +803,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Deterministic high-resolution tile artwork generation and resource-pack tile-back customization.
 - GitHub Release automation for tagged versions, publishing both Fabric and NeoForge artifacts.
 
-[Unreleased]: https://github.com/SkyEye-FAST/mchjong/compare/0.14.0...HEAD
+[Unreleased]: https://github.com/SkyEye-FAST/mchjong/compare/0.14.1...HEAD
+[0.14.1]: https://github.com/SkyEye-FAST/mchjong/compare/0.14.0...0.14.1
 [0.14.0]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.14.0
 [0.13.1]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.13.1
 [0.13.0]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.13.0
