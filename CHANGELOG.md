@@ -18,16 +18,6 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [0.14.0] - 2026-12-15
 
-MChjong 0.14.0 adds Free Play, a mahjong calculator, new table equipment,
-advancements and revised table sounds.
-
-Stable builds support Minecraft 1.21.1, 1.20.1 and 26.1.2. The experimental
-Minecraft 26.4 build is available separately as a beta on
-[Modrinth](https://modrinth.com/mod/mchjong/versions) and
-[CurseForge](https://www.curseforge.com/minecraft/mc-mods/mchjong/files).
-It also adds poplar mahjong tables, stools and tile material with matching
-crafting and stonecutting recipes.
-
 ### Added
 
 - Add Free Play, a variant for ordinary and automatic mahjong tables that enforces no rules. Players handle the tiles themselves with the equipment of a built-in variant preset, change the dealer, round wind and dealer repeats as table markers, undo the last action or collect all tiles with everyone's approval, pay through the drawers and score hands with a mahjong calculator.
