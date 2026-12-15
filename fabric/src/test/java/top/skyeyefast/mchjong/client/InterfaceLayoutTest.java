@@ -34,7 +34,8 @@ class InterfaceLayoutTest {
                 assertTrue(layout.left() >= 6 && layout.top() >= 0);
                 assertTrue(layout.left() + layout.span() + 6 <= size[0]);
                 assertTrue(layout.footer() + 20 <= size[1]);
-                assertTrue(layout.contentTop() + layout.rows() * 22 <= layout.paging());
+                int rows = MahjongUi.fittingRows(layout.paging() - layout.contentTop(), 20, 22);
+                assertTrue(layout.contentTop() + (rows - 1) * 22 + 20 <= layout.paging());
             }
         }
     }

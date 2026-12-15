@@ -9,8 +9,10 @@ import net.minecraft.network.chat.Component;
 
 /** Scope navigation. Administrator edits use the server's permission-checked world commands. */
 public final class TableOptionsScreen extends Screen implements TableChildScreen {
+    private static final int ROW_HEIGHT = 20, ROW_STEP = 22;
     private final Screen parent;
     private final net.minecraft.core.BlockPos pos;
+    private final KeyedFocus focus = new KeyedFocus();
     private int tab = 1;
     private int page;
     private int pages = 1;
@@ -51,8 +53,31 @@ public final class TableOptionsScreen extends Screen implements TableChildScreen
     @Override public boolean isPauseScreen() { return false; }
     @Override public void renderBackground(GuiGraphics graphics, int x, int y, float partialTick) {}
 
+    @Override protected void rebuildWidgets() {
+        String key = focus.beforeRebuild(this);
+        super.rebuildWidgets();
+        if (key != null) focus.restore(this, key, this::fallbackFocus);
+    }
+
+    @Override public boolean mouseClicked(double x, double y, int button) {
+        if (!super.mouseClicked(x, y, button)) return false;
+        focus.afterClick(this, this::fallbackFocus);
+        return true;
+    }
+
+    private String fallbackFocus(String key) {
+        if (pages > 1 && key.equals("previous")) return "next";
+        if (pages > 1 && key.equals("next")) return "previous";
+        return "done";
+    }
+
+    private MahjongButton addKeyedWidget(String key, MahjongButton button) {
+        return addRenderableWidget(focus.track(key, button));
+    }
+
     @Override protected void init() {
         clearWidgets();
+        focus.clear();
         var room = table() == null ? null : table().clientRoom();
         var world = table() == null ? null : table().clientWorldPolicy();
         if (room == null || world == null) return;
@@ -110,15 +135,18 @@ public final class TableOptionsScreen extends Screen implements TableChildScreen
             entries.add(new Entry(Component.translatable("controls.keybinds"), true,
                 () -> minecraft.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this, minecraft.options))));
         }
-        layout = SettingsLayout.of(width, height, scopes.length * 24, entries.size() * 22);
+        layout = SettingsLayout.of(width, height, scopes.length * 24, entries.size() * ROW_STEP);
         int span = layout.bodyWidth(), left = layout.bodyLeft();
         for (int i = 0; i < scopes.length; i++) {
             int index = i;
-            addRenderableWidget(MahjongButton.create(Component.translatable("settings.mchjong.scope." + scopes[i]), ignored -> {
-                tab = index; page = 0; init();
+            addKeyedWidget("scope:" + index, MahjongButton.create(Component.translatable("settings.mchjong.scope." + scopes[i]), ignored -> {
+                tab = index; page = 0; rebuildWidgets();
             }).bounds(layout.left(), layout.contentTop() + i * 24, layout.rail(), 22).build().navigation().selected(tab == i));
         }
-        int rows = layout.rows();
+        int listTop = layout.contentTop();
+        int rows = MahjongUi.fittingRows(layout.footer() - listTop, ROW_HEIGHT, ROW_STEP);
+        if (entries.size() > rows)
+            rows = MahjongUi.fittingRows(layout.paging() - listTop, ROW_HEIGHT, ROW_STEP);
         pages = Math.max(1, (entries.size() + rows - 1) / rows);
         page = Math.clamp(page, 0, pages - 1);
         for (int row = 0; row < rows && page * rows + row < entries.size(); row++) {
@@ -128,7 +156,7 @@ public final class TableOptionsScreen extends Screen implements TableChildScreen
                     else MahjongDropdown.open(this, (MahjongButton) pressed, entry.label(), entry.choices(), entry.selected(),
                         entry.choose(), index -> null);
                 })
-                .bounds(left, layout.contentTop() + row * 22, span, 20).build().option(entry.label(), entry.value());
+                .bounds(left, listTop + row * ROW_STEP, span, ROW_HEIGHT).build().option(entry.label(), entry.value());
             if (entry.choose() != null) button.dropdown();
             if (entry.checked() != null) button.checked(entry.checked());
             button.active = entry.enabled();
@@ -139,19 +167,19 @@ public final class TableOptionsScreen extends Screen implements TableChildScreen
                         ? entry.message().copy().append("\n").append(Component.translatable("settings.mchjong.spectator_hand_visibility.help"))
                         : entry.description() == null ? null : entry.message().copy().append("\n").append(entry.description());
             if (help != null) button.setTooltip(Tooltip.create(help));
-            addRenderableWidget(button);
+            var label = entry.label().getContents();
+            addKeyedWidget("entry:" + tab + ":" + (label instanceof net.minecraft.network.chat.contents.TranslatableContents translated
+                ? translated.getKey() : entry.label().getString()), button);
         }
         if (pages > 1) {
-            var previous = MahjongButton.create(Component.literal("<"), ignored -> { page--; init(); })
-                .bounds(left, layout.paging(), 30, 20).build().navigation();
+            var previous = addKeyedWidget("previous", MahjongButton.create(Component.literal("<"), ignored -> { page--; rebuildWidgets(); })
+                .bounds(left, layout.paging(), 30, 20).build().navigation());
             previous.active = page > 0;
-            addRenderableWidget(previous);
-            var next = MahjongButton.create(Component.literal(">"), ignored -> { page++; init(); })
-                .bounds(left + span - 30, layout.paging(), 30, 20).build().navigation();
+            var next = addKeyedWidget("next", MahjongButton.create(Component.literal(">"), ignored -> { page++; rebuildWidgets(); })
+                .bounds(left + span - 30, layout.paging(), 30, 20).build().navigation());
             next.active = page + 1 < pages;
-            addRenderableWidget(next);
         }
-        addRenderableWidget(MahjongButton.create(Component.translatable("gui.done"), ignored -> onClose())
+        addKeyedWidget("done", MahjongButton.create(Component.translatable("gui.done"), ignored -> onClose())
             .bounds(left + span - Math.min(120, span), layout.footer(), Math.min(120, span), 20).build().primary());
     }
 
@@ -172,7 +200,7 @@ public final class TableOptionsScreen extends Screen implements TableChildScreen
     @Override public void tick() {
         var room = table() == null ? null : table().clientRoom();
         if (room == null) { onClose(); return; }
-        if (revision != room.revision() || !java.util.Objects.equals(policy, table().clientWorldPolicy())) init();
+        if (revision != room.revision() || !java.util.Objects.equals(policy, table().clientWorldPolicy())) rebuildWidgets();
     }
 
     @Override public void render(GuiGraphics graphics, int x, int y, float partialTick) {
