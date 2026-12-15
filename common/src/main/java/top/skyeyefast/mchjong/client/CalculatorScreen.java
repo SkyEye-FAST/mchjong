@@ -1649,44 +1649,24 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
                 } else {
                     var grade = score.nativeScore() instanceof HandScore riichi
                         ? TableResultState.riichiGrade(riichi, owner() == 0) : Component.empty();
-                    boolean hasGrade = !grade.getString().isEmpty();
-                    boolean incomplete = false;
-                    int cx = x;
-                    if (headline != null) {
-                        int hw = font.width(headline);
-                        if (cx + hw <= x + w) {
-                            graphics.drawString(font, headline, cx, y, MahjongUi.TEXT, true);
-                            cx += hw + 8;
-                        } else {
-                            if (w >= minW) MahjongUi.text(graphics, font, headline, cx, y, w, MahjongUi.TEXT, false, true);
-                            cx = x + w;
-                            incomplete = true;
-                        }
+                    var description = Component.empty();
+                    if (headline != null) description.append(headline);
+                    if (!grade.getString().isEmpty()) {
+                        if (headline != null) description.append("  ");
+                        description.append(grade.copy().withColor(MahjongUi.ACCENT));
                     }
-                    if (hasGrade) {
-                        int gw = font.width(grade);
-                        if (cx + gw <= x + w) {
-                            graphics.drawString(font, grade, cx, y, MahjongUi.ACCENT, true);
-                            cx += gw + 8;
-                        } else {
-                            incomplete = true;
-                        }
-                    }
-                    int gainW = MahjongUi.delta(null, font, score.winnerGain(), 0, 0, 1, -1);
-                    if (cx + gainW <= x + w) {
-                        MahjongUi.delta(graphics, font, score.winnerGain(), cx, y, 1, -1);
-                    } else {
-                        incomplete = true;
-                    }
-                    if (incomplete) {
-                        var full = Component.empty();
-                        if (headline != null) full.append(headline);
-                        if (hasGrade) {
-                            if (!full.getString().isEmpty()) full.append("  ");
-                            full.append(grade);
-                        }
-                        if (!full.getString().isEmpty()) full.append("  ");
-                        full.append((score.winnerGain() > 0 ? "+" : "") + score.winnerGain());
+
+                    long gain = score.winnerGain();
+                    var gainLabel = Component.literal((gain > 0 ? "+" : "") + gain);
+                    int gainW = font.width(gainLabel);
+                    if (gainW <= w) MahjongUi.delta(graphics, font, gain, x, y, 1, -1);
+                    else if (w >= minW) MahjongUi.text(graphics, font, gainLabel, x, y, w, MahjongUi.TEXT, false, true);
+                    int rest = w - gainW - 8;
+                    if (rest >= minW) MahjongUi.text(graphics, font, description, x + gainW + 8, y, rest, MahjongUi.TEXT, false, true);
+                    boolean clipped = !description.getString().isEmpty() && (rest < minW || font.width(description) > rest);
+                    if (gainW > w || clipped) {
+                        var full = gainLabel.copy();
+                        if (!description.getString().isEmpty()) full.append("  ").append(description);
                         hits.add(new Hit(left, summaryBarY, span, SUMMARY_BAR_HEIGHT, null, full));
                     }
                 }
@@ -2047,6 +2027,11 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
             return drawWrapped(graphics, text("calculator.mchjong.unqualified"), x, y, width, MahjongUi.NEGATIVE);
         }
 
+        String gainText = (score.winnerGain() > 0 ? "+" : "") + score.winnerGain();
+        int gainScale = font.width(gainText) * 2 <= width && viewportH >= 96 ? 2 : 1;
+        if (graphics != null) MahjongUi.delta(graphics, font, score.winnerGain(), x, y, gainScale, -1);
+        y += gainScale * 8 + 4;
+
         var grade = score.nativeScore() instanceof HandScore riichi
             ? TableResultState.riichiGrade(riichi, owner() == 0) : Component.empty();
         boolean hasGrade = !grade.getString().isEmpty();
@@ -2067,11 +2052,6 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         if (hasGrade) {
             y = drawWrapped(graphics, grade, x, y, width, MahjongUi.ACCENT) + 2;
         }
-
-        String gainText = (score.winnerGain() > 0 ? "+" : "") + score.winnerGain();
-        int gainScale = font.width(gainText) * 2 <= width && viewportH >= 96 ? 2 : 1;
-        if (graphics != null) MahjongUi.delta(graphics, font, score.winnerGain(), x, y, gainScale, -1);
-        y += gainScale * 8 + 4;
 
         if (nextHan != null) {
             var limit = nextHan.limit() == null ? Component.translatable("ui.mchjong.han_fu", nextHan.han(), nextHan.fu())
@@ -2152,7 +2132,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
     /** The hand's value in the variant's own unit, or null when the scorer kept no score. */
     private Component headline(Object score) {
         return switch (score) {
-            case HandScore riichi -> TableResultState.riichiScore(riichi);
+            case HandScore riichi when riichi.yakuman() == 0 -> TableResultState.riichiSubtotal(riichi);
             case McrHandScore mcr -> McrTableAdapter.total(mcr);
             case SichuanSettlement.Score sichuan -> SichuanTableAdapter.total(sichuan);
             case TaiwanHandAnalyzer.Score taiwan -> Component.translatable("taiwan.mchjong.tai", taiwan.getTai());

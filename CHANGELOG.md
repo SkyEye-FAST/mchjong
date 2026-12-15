@@ -9,6 +9,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- Show the points first and one yakuman grade in the mahjong calculator. Keep the hand's separate han and fu breakdown when it applies, and avoid repeating the yakuman grade on scoring receipts.
 - Show current-hand riichi sticks on the immersive table display. After a draw, keep carried deposits in the HUD counter without leaving physical sticks on the table.
 - Fit more tile-face and tile-back presets in the mahjong box before showing another page.
 - Avoid unnecessary pages in room settings, invitations, templates, personal presets, leaderboard lists and rule help. Keep focus on a usable control when a page changes.

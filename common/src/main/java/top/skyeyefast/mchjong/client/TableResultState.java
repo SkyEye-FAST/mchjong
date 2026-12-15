@@ -78,9 +78,7 @@ public record TableResultState(Component heading, int viewerSeat, List<Seat> sea
             long depositPoints = !nagashi && index == 0 ? Math.max(0, delta - handPoints - honbaPoints) : 0;
             wins.add(new Win(w.seat(), w.tile(), w.from() < 0 ? Component.translatable("result.mchjong." + view.result())
                 : Component.translatable("ui.mchjong.ron_from", seats.get(w.from()).name()),
-                w.score().yakuman() > 0 ? Component.translatable("ui.mchjong.yakuman", w.score().yakuman())
-                    : Component.translatable("ui.mchjong.han_fu", w.score().han(), w.score().fu()), rows,
-                limit == null ? Component.empty() : Component.translatable(ScoreAnnouncements.SUBTITLES.get(limit)), limit,
+                riichiSubtotal(w.score()), rows, riichiGrade(w.score(), w.seat() == view.dealer()), limit,
                 indicators(view, false), view.seats().get(w.seat()).riichi() ? indicators(view, true) : List.of(),
                 handPoints, riichiNotes(honbaPoints, depositPoints)));
         }
@@ -120,7 +118,7 @@ public record TableResultState(Component heading, int viewerSeat, List<Seat> sea
             long depositPoints = w.sticks() * 1000L;
             return new Win(w.seat(), w.tile(), w.from() < 0 ? Component.translatable("result.mchjong." + hand.result())
                 : Component.translatable("ui.mchjong.ron_from", seats.get(w.from()).name()),
-                riichiScore(w.score()), rows, riichiGrade(w.score(), w.seat() == hand.dealer()), null,
+                riichiSubtotal(w.score()), rows, riichiGrade(w.score(), w.seat() == hand.dealer()), null,
                 hand.dora(), hand.finalSeats().get(w.seat()).riichi() ? hand.ura() : List.of(),
                 handPoints, riichiNotes(honbaPoints, depositPoints));
         }).toList();
@@ -134,11 +132,18 @@ public record TableResultState(Component heading, int viewerSeat, List<Seat> sea
         return rows.stream().map(r -> new Row(ClientYakuSets.awardName(selection, r.awardId(), r.translationKey()),
             r.han() > 0 ? Component.translatable("ui.mchjong.han", r.han()) : Component.empty(), r.voice())).toList();
     }
-    static Component riichiScore(HandScore score) {
-        return score.yakuman() > 0 ? Component.translatable("ui.mchjong.yakuman", score.yakuman())
-            : Component.translatable("ui.mchjong.han_fu", score.han(), score.fu());
+
+    static Component riichiSubtotal(HandScore score) {
+        return score.yakuman() > 0 ? Component.empty() : Component.translatable("ui.mchjong.han_fu", score.han(), score.fu());
     }
+
+    static Component yakumanGrade(int units) {
+        return units > 6 ? Component.translatable("ui.mchjong.yakuman", units)
+            : Component.translatable(units > 1 ? "score.mchjong.yakuman_" + units : "score.mchjong.yakuman");
+    }
+
     static Component riichiGrade(HandScore score, boolean dealer) {
+        if (score.yakuman() > 0) return yakumanGrade(score.yakuman());
         String limit = ScoreAnnouncements.limit(score, dealer);
         return limit == null ? Component.empty() : Component.translatable(ScoreAnnouncements.SUBTITLES.get(limit));
     }
