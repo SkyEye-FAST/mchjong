@@ -39,6 +39,34 @@ class InterfaceLayoutTest {
         }
     }
 
+    @Test void mahjongBoxPresetsUseAvailableHeightBeforePaginating() {
+        int builtins = top.skyeyefast.mchjong.item.TileFacePreset.BUILTINS.size();
+        for (int[] size : new int[][]{{480, 270}, {512, 288}}) {
+            var layout = MahjongBoxPresetScreen.Layout.of(size[0], size[1], builtins, 1);
+            assertFalse(layout.paginated());
+            assertEquals(0, layout.page());
+            assertEquals(builtins, layout.end(builtins));
+            assertTrue(layout.rowY(builtins - 1) + MahjongBoxPresetScreen.ROW_HEIGHT < layout.footer());
+        }
+
+        var paginated = MahjongBoxPresetScreen.Layout.of(512, 288, 13, 0);
+        assertEquals(6, paginated.rows());
+        assertEquals(3, paginated.pages());
+        assertTrue(paginated.rowY(5) + MahjongBoxPresetScreen.ROW_HEIGHT < paginated.navigation());
+        assertTrue(paginated.rowY(6) + MahjongBoxPresetScreen.ROW_HEIGHT > paginated.navigation());
+
+        var compact = MahjongBoxPresetScreen.Layout.of(320, 240, builtins, 9);
+        assertTrue(compact.paginated());
+        assertEquals(1, compact.page());
+        assertEquals(4, compact.first());
+        assertEquals(builtins, compact.end(builtins));
+        assertTrue(compact.rowY(compact.rows() - 1) + MahjongBoxPresetScreen.ROW_HEIGHT < compact.navigation());
+
+        var empty = MahjongBoxPresetScreen.Layout.of(320, 240, 0, 9);
+        assertFalse(empty.paginated());
+        assertEquals(0, empty.end(0));
+    }
+
     @Test void currentDiscardCardsStayOnTheRightAndClearOfInterfaceElements() {
         for (int[] size : new int[][]{{320, 240}, {640, 400}, {1280, 800}}) {
             int width = size[0], height = size[1], scale = width == 1280 ? 2 : 1;

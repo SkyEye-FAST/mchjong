@@ -75,6 +75,11 @@ public final class MahjongUi {
     public static final int INSET = FRAME_WIDTH + 8;
     /** From the window edge to a panel that fills the window, and from the window edge to that panel's content. */
     static final int PANEL_MARGIN = 4, PANEL_CONTENT_MARGIN = PANEL_MARGIN + INSET;
+
+    /** Item height counts for the last row, but the following inter-row gap does not. */
+    static int fittingRows(int availableHeight, int rowHeight, int rowStep) {
+        return Math.max(1, 1 + Math.floorDiv(availableHeight - rowHeight, rowStep));
+    }
     /** Multipliers that sink the felt into a groove and darken red lacquer for the viewer's own rows. */
     private static final int GROOVE_TINT = 0xffbcbcbc, OWN_TINT = 0xff8a7c7c;
 
