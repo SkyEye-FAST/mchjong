@@ -12,6 +12,8 @@ mahjong tables to Minecraft for matches with other players or computer opponents
 Play at an ordinary mahjong table to handle the tiles yourself, or use an automatic
 mahjong table to shuffle, deal and draw for you.
 
+![A four-player Riichi mahjong match in seated view, with the tile walls and discards on the table](docs/screenshots/seated-match.png)
+
 ## Installation
 
 Choose a supported Minecraft version and loader from the table below. Download
@@ -130,6 +132,8 @@ in cards and one reserve debt card. The drawer reference is 500 plus the game
 score. A debt card counts as -500 points outside the reserve slot. Players settle
 by hand; the server does not move or verify payments. When the match ends,
 drawers return to their starting contents.
+
+![The Riichi mahjong results screen showing the winning hand, han, fu and an 8,000-point mangan](docs/screenshots/hand-results.png)
 
 The view button (default key `V`) switches between seated and immersive play; optional key bindings for Auto Win, No Calls and Auto Discard can also be configured in Minecraft's controls menu. In seated view,
 drag with the right mouse button to adjust the camera and scroll the mouse
