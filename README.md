@@ -46,7 +46,7 @@ The variant determines which tile set you need:
 | Hong Kong mahjong | 4 | 144 tiles with flowers; 136 tiles when the Flowers rule is off |
 | Zung Jung mahjong | 4 | 136 tiles without flowers |
 
-The three-player Riichi mahjong set excludes the character tiles numbered two through eight. Every variant requires a complete set with matching material, back color and design in a single mahjong box. The table selects the tiles it needs from that box and leaves spare tiles in storage. The Washizu mahjong preset of Riichi mahjong instead needs three glass tiles of each kind with matching backs in one mahjong box, and a fourth non-glass tile of each kind with the same face design in that box or another one.
+The three-player Riichi mahjong set excludes the character tiles numbered two through eight. Every variant requires a complete set with matching material, back color and design in a single mahjong box. The table selects the tiles it needs from that box and leaves spare tiles in storage. The Washizu mahjong preset of Riichi mahjong instead needs three glass tiles of each kind with matching backs in one mahjong box, and a fourth non-glass tile of each kind with the same face design in a second box, which may hold a complete ordinary set.
 
 To make a new set, use a stonecutter to produce blank tiles. Open a held mahjong box, insert matching blank tiles manually or with Fill Tiles into the 45 tile slots (136 or 144 tiles for a complete set), and insert Mahjong Dye into the dye slot. Choose a face preset and select Apply. Printing produces ordinary fives; use Red Dora Dye on individual fives when your chosen Riichi mahjong preset requires red fives. Undo Dye reverses that conversion, while reprinting a complete set restores all its ordinary fives.
 
