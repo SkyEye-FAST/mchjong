@@ -406,7 +406,8 @@ public final class RiichiGame {
         // The built-in bot takes a legal ron before publishing call-only choices,
         // so a lower-priority call cannot hold up the settlement.
         for (int i = 0; i < rules.players(); i++) if (session.debug.paceMillis == 0
-            && players[i].member.bot && players[i].member.externalBotId == null) {
+            && players[i].member.bot && players[i].member.externalBotId == null
+            && !(rules.preset() == RiichiPreset.WASHIZU && WashizuSeries.isPartnerOf(i, lastFrom))) {
             int ron = indexOf(options.get(i), RON);
             if (ron >= 0) {
                 act(players[i].member.id, session.decision, ron);

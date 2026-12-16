@@ -20,6 +20,29 @@ public record WashizuSeries(int hanchan, int totalHanchan, int initialDealer,
     static final int DEFENDER_PRINCIPAL = 2;
     static final int DEFENDER_PARTNER = 3;
 
+    static boolean isPrincipal(int seat) {
+        return seat == CHALLENGER_PRINCIPAL || seat == DEFENDER_PRINCIPAL;
+    }
+
+    static boolean isPartner(int seat) {
+        return seat == CHALLENGER_PARTNER || seat == DEFENDER_PARTNER;
+    }
+
+    static int principalOf(int partnerSeat) {
+        return isPartner(partnerSeat) ? partnerSeat - 1 : -1;
+    }
+
+    static boolean isPartnerOf(int seat, int principalSeat) {
+        return isPartner(seat) && seat - 1 == principalSeat;
+    }
+
+    /** Danger weight for [target] as seen by [viewer] in Washizu mahjong; 0.0 for own teammate. */
+    static double dangerWeight(int viewer, int target) {
+        if (viewer < 0 || viewer >= 4 || target < 0 || target >= 4 || viewer / 2 == target / 2) return 0.0;
+        if (isPrincipal(viewer)) return isPrincipal(target) ? 2.0 : 1.0;
+        return isPrincipal(target) ? 1.0 : 0.5;
+    }
+
     public WashizuSeries {
         charges = List.copyOf(charges);
         roster = List.copyOf(roster);
