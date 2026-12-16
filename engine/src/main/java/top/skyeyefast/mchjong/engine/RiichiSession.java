@@ -195,7 +195,9 @@ public final class RiichiSession extends TableSession {
     }
 
     private void applyRules(RiichiRules config) {
-        if (rules.players() != config.players()) seating = new RoomSeating();
+        // Washizu mahjong keeps the chosen seats, so a seating begun under the other scheme no longer applies.
+        if (rules.players() != config.players()
+            || (rules.preset() == RiichiPreset.WASHIZU) != (config.preset() == RiichiPreset.WASHIZU)) seating = new RoomSeating();
         rules = config;
         capacity = config.players();
         washizuSeries = null;
