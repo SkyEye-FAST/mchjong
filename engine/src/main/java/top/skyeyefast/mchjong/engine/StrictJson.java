@@ -101,9 +101,19 @@ public final class StrictJson {
         };
     }
 
+    /** Rule options added after a document was saved take the saved preset's defaults. */
+    private static void addMissingRiichiSettings(JsonObject rules) {
+        if (!(rules.get("preset") instanceof JsonPrimitive name) || !(rules.get("settings") instanceof JsonObject settings)) return;
+        var preset = Arrays.stream(RiichiPreset.values()).filter(value -> value.name().equals(name.getAsString())).findFirst();
+        if (preset.isEmpty()) return;
+        for (var option : RiichiRuleOption.values())
+            if (!settings.has(option.name())) settings.addProperty(option.name(), option.defaultValue(preset.get()));
+    }
+
     @VariantApi
     public static void requireFields(JsonElement value, Type type) {
         if (type == RiichiSession.State.class && value.isJsonObject()) TableSessionCodec.restoreLegacyFields(value);
+        if (type == RiichiRules.class && value instanceof JsonObject rules) addMissingRiichiSettings(rules);
         if (type == McrGameState.class && value.isJsonObject() && !value.getAsJsonObject().has("openingSeed"))
             value.getAsJsonObject().addProperty("openingSeed", 0L);
         if (value.isJsonNull()) {

@@ -122,4 +122,7 @@ public record RiichiRules(RiichiPreset preset, Map<RiichiRuleOption, Integer> se
     public boolean wholeHandPao() { return enabled(WHOLE_HAND_PAO); }
     public boolean paoRonHonbaByDiscarder() { return enabled(PAO_RON_HONBA_BY_DISCARDER); }
     public boolean paoTsumoHonbaShared() { return enabled(PAO_TSUMO_HONBA_SHARED); }
+    public int washizuHanchan() { return get(WASHIZU_HANCHAN); }
+    public int washizuChallengerStake() { return get(WASHIZU_CHALLENGER_STAKE); }
+    public int washizuDefenderStake() { return get(WASHIZU_DEFENDER_STAKE); }
 }

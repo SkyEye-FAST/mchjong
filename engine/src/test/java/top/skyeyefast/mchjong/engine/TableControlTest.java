@@ -358,4 +358,28 @@ class TableControlTest {
             assertEquals(game.rules.glassTile(tile) ? tile : Tile.HIDDEN, manualOther.get(i));
         }
     }
+
+    @Test void strictJsonFillsMissingRiichiRuleOptionsWithPresetDefaults() {
+        var json = new Gson();
+        for (var preset : java.util.List.of(RiichiPreset.TENHOU_4, RiichiPreset.WASHIZU)) {
+            var expected = preset.config();
+            var tree = com.google.gson.JsonParser.parseString(json.toJson(expected)).getAsJsonObject();
+            var settings = tree.getAsJsonObject("settings");
+            settings.remove(RiichiRuleOption.WASHIZU_HANCHAN.name());
+            settings.remove(RiichiRuleOption.WASHIZU_CHALLENGER_STAKE.name());
+            settings.remove(RiichiRuleOption.WASHIZU_DEFENDER_STAKE.name());
+            assertEquals(expected, StrictJson.decode(tree.toString(), RiichiRules.class, 262_144));
+        }
+        var session = new RiichiSession(UUID.randomUUID(), RiichiPreset.TENHOU_4, 77);
+        var saved = com.google.gson.JsonParser.parseString(TableSessionCodec.save(session)).getAsJsonObject();
+        var state = saved.getAsJsonObject("state");
+        state.remove("washizuSeries");
+        var settings = state.getAsJsonObject("rules").getAsJsonObject("settings");
+        settings.remove(RiichiRuleOption.WASHIZU_HANCHAN.name());
+        settings.remove(RiichiRuleOption.WASHIZU_CHALLENGER_STAKE.name());
+        settings.remove(RiichiRuleOption.WASHIZU_DEFENDER_STAKE.name());
+        var restored = (RiichiSession) TableSessionCodec.restore(saved.toString());
+        assertEquals(session.rules(), restored.rules());
+        assertNull(restored.washizuSeries());
+    }
 }

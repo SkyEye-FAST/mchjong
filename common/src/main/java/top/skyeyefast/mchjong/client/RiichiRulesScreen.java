@@ -27,7 +27,7 @@ import top.skyeyefast.mchjong.world.WorldSettings;
 /** Rule draft retained across categories and child screens for Riichi mahjong tables. */
 final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
     private enum Category {
-        BASIC, POINTS, SCORING, FLOW, CALLS, PAYMENTS;
+        BASIC, POINTS, SCORING, FLOW, CALLS, PAYMENTS, WASHIZU;
 
         String key() { return "rules.mchjong.group." + name().toLowerCase(Locale.ROOT); }
 
@@ -41,12 +41,10 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
                 case FLOW -> this == FLOW;
                 case CALLS -> this == CALLS;
                 case PAYMENTS -> this == PAYMENTS;
+                case WASHIZU -> this == WASHIZU;
             };
         }
     }
-
-    private static final List<Component> CATEGORIES = Arrays.stream(Category.values())
-        .map(category -> (Component) Component.translatable(category.key())).toList();
 
     private final Map<RiichiRuleOption, String> numbers = new EnumMap<>(RiichiRuleOption.class);
 
@@ -65,7 +63,16 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
     }
 
     @Override protected void onReload() { numbers.clear(); }
-    @Override protected List<Component> categories() { return CATEGORIES; }
+
+    private List<Category> visibleCategories() {
+        return Arrays.stream(Category.values())
+            .filter(value -> value != Category.WASHIZU || draft != null && draft.preset() == RiichiPreset.WASHIZU)
+            .toList();
+    }
+
+    @Override protected List<Component> categories() {
+        return visibleCategories().stream().map(value -> (Component) Component.translatable(value.key())).toList();
+    }
 
     private WorldSettings.Policy worldPolicy() {
         var table = table();
@@ -180,7 +187,9 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
     }
 
     @Override protected Section buildContent() {
-        var group = Category.values()[category];
+        var visible = visibleCategories();
+        if (category >= visible.size()) category = 0;
+        var group = visible.get(category);
         var rows = new ArrayList<IntConsumer>();
         var checks = new ArrayList<CheckItem>();
         var trailing = new ArrayList<IntConsumer>();

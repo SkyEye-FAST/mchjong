@@ -641,6 +641,7 @@ public abstract class TableSession {
         if (removed) {
             resetSeating();
             resetReadiness();
+            rosterChanged();
         }
         return removed;
     }

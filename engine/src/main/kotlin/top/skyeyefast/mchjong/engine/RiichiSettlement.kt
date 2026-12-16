@@ -145,10 +145,17 @@ internal object RiichiSettlement {
                 }
             }
         } else if (count > 0 && count < game.rules.players()) {
-            val pool = if (game.rules.sanma()) 2000 else 3000
-            val payment = pool / (count * (game.rules.players() - count))
-            for (payer in 0 until game.rules.players()) if (!tenpai[payer]) {
-                for (receiver in 0 until game.rules.players()) if (tenpai[receiver]) transfer(game, payer, receiver, payment)
+            if (game.rules.preset() == RiichiPreset.WASHIZU && count == 2) {
+                for (payer in 0 until 4) if (!tenpai[payer]) {
+                    val receiver = if (tenpai[payer xor 1]) payer xor 1 else payer xor 3
+                    transfer(game, payer, receiver, 1500)
+                }
+            } else {
+                val pool = if (game.rules.sanma()) 2000 else 3000
+                val payment = pool / (count * (game.rules.players() - count))
+                for (payer in 0 until game.rules.players()) if (!tenpai[payer]) {
+                    for (receiver in 0 until game.rules.players()) if (tenpai[receiver]) transfer(game, payer, receiver, payment)
+                }
             }
         }
         finish(game, tenpai[game.dealer], true, false, if (nagashi.isEmpty()) "exhaustive" else "nagashi", before)
@@ -186,9 +193,23 @@ internal object RiichiSettlement {
         game.abortResult = abort
         game.result = reason
         for (player in game.players) player.member.ready = false
-        val end = matchEnds(game)
+        var series = game.session.washizuSeries()
+        if (series != null) {
+            series = series.applyDirectTransfers(game.transfers)
+        }
+        val exhausted = series != null && series.exhausted()
+        val end = exhausted || matchEnds(game)
         game.newDecision(if (end) RiichiGame.Phase.MATCH_END else RiichiGame.Phase.HAND_END)
         if (end) finalScores(game)
+        if (series != null) {
+            if (end && !exhausted) {
+                series = series.applyEndOfHanchan(
+                    game.finalScores[WashizuSeries.CHALLENGER_PRINCIPAL],
+                    game.finalScores[WashizuSeries.DEFENDER_PRINCIPAL],
+                )
+            }
+            game.session.setWashizuSeries(series)
+        }
         game.deltas = ArrayList()
         for (seat in 0 until 4) game.deltas.add(game.players[seat].points - before[seat])
         game.finishReplay()

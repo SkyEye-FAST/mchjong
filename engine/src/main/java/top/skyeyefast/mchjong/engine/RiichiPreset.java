@@ -17,6 +17,7 @@ public enum RiichiPreset {
     public boolean mahjongSoul() { return this == MAHJONG_SOUL_3 || this == MAHJONG_SOUL_4; }
     private boolean online() { return tenhou() || mahjongSoul(); }
     public boolean adjustable(RiichiRuleOption option) {
+        if (this == WASHIZU) return option.group() == RiichiRuleOption.Group.WASHIZU;
         return online() && (option == RiichiRuleOption.KUITAN || option == RiichiRuleOption.RED_FIVES
             || option == RiichiRuleOption.MIN_HAN || option == RiichiRuleOption.MATCH_LENGTH);
     }

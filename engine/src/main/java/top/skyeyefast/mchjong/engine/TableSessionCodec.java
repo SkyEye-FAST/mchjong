@@ -126,9 +126,10 @@ public final class TableSessionCodec {
         }
     }
 
-    /** Upgrades 0.12.0 Riichi saves that predate initial wall recording in active hands. */
+    /** Upgrades older Riichi saves that predate Washizu series state or initial wall recording. */
     static void restoreLegacyFields(JsonElement value) {
         var state = value.getAsJsonObject();
+        if (!state.has("washizuSeries")) state.add("washizuSeries", JsonNull.INSTANCE);
         if (!state.has("game") || !state.get("game").isJsonObject()) return;
         var game = state.getAsJsonObject("game");
         if (game.has("wall") && game.get("wall").isJsonObject() && !game.getAsJsonObject("wall").has("initialTiles"))

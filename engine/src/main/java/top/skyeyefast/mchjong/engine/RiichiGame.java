@@ -6,7 +6,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import java.util.SplittableRandom;
 import java.util.UUID;
 
 import static top.skyeyefast.mchjong.engine.RiichiAction.Type.*;
@@ -261,9 +260,7 @@ public final class RiichiGame {
     }
 
     void startMatch() {
-        initialDealer = dealer = rules.preset() == RiichiPreset.WASHIZU
-            ? new SplittableRandom(session.debug.wallSeed(session.seed, 0)).nextInt(rules.players())
-            : 0;
+        initialDealer = dealer = session.washizuSeries() == null ? 0 : session.washizuSeries().initialDealer();
         round = honba = riichiSticks = 0;
         for (RiichiPlayerState player : players) player.points = rules.startingPoints();
         long now = System.currentTimeMillis();
@@ -286,6 +283,7 @@ public final class RiichiGame {
         pending = null;
         wins.clear(); finalScores.clear(); finalUma.clear(); finalRanks.clear();
         transfers.clear();
+        session.clearWashizuCharges();
         Arrays.fill(reserveTicks, timeControl.reserveSeconds() * 20);
         exposed = new boolean[4];
         deltas = new ArrayList<>(Collections.nCopies(4, 0));
