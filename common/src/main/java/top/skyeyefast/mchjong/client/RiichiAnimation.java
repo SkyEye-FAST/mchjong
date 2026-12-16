@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import net.minecraft.world.phys.Vec3;
+import top.skyeyefast.mchjong.engine.Meld;
 import top.skyeyefast.mchjong.engine.RiichiDiscard;
 import top.skyeyefast.mchjong.engine.RiichiView;
 import top.skyeyefast.mchjong.engine.TableSession;
@@ -232,6 +233,23 @@ public final class RiichiAnimation implements TableDeal {
             else if (source.piece().area() == RiichiTableScene.Area.HAND && source.piece().tile() < 0) concealed.add(source);
         }
         drawn.sort(java.util.Comparator.comparingInt(source -> source.piece().index()));
+        // A hole-wall kan or North moves its tiles and draws the replacement in one view; the replacement comes from the hole,
+        // leaving the hidden hand sources to the tiles that went to the meld.
+        boolean[] replacementDraw = new boolean[next.seats().size()];
+        if (next.rules().holeWall() && next.phase() == RiichiView.Phase.TURN) {
+            for (int seat = 0; seat < next.seats().size(); seat++) {
+                var oldSeat = view.seats().get(seat);
+                var nextSeat = next.seats().get(seat);
+                if (nextSeat.drawn() == Tile.ABSENT) continue;
+                boolean gained = nextSeat.norths().size() > oldSeat.norths().size();
+                for (int i = 0; i < nextSeat.melds().size() && !gained; i++) {
+                    var type = nextSeat.melds().get(i).type();
+                    gained = (type == Meld.Type.OPEN_QUAD || type == Meld.Type.CONCEALED_QUAD || type == Meld.Type.ADDED_QUAD)
+                        && (i >= oldSeat.melds().size() || type != oldSeat.melds().get(i).type());
+                }
+                replacementDraw[seat] = gained;
+            }
+        }
         var updates = new HashMap<Key, Motion>();
         long finish = now;
         int handled = 0;
@@ -243,7 +261,10 @@ public final class RiichiAnimation implements TableDeal {
                 finish = Math.max(finish, prior.start() + prior.duration());
                 continue;
             }
-            Frame source = sources.get(key);
+            var piece = target.piece();
+            Frame source = piece.area() == RiichiTableScene.Area.HAND && replacementDraw[piece.seat()]
+                && piece.index() == next.seats().get(piece.seat()).hand().size() - 1
+                ? frame(RiichiTableScene.holePiece(piece.seat(), piece.index())) : sources.get(key);
             if (target.piece().area() == RiichiTableScene.Area.WALL && !wallSlots.isEmpty()) {
                 Frame physical = wallSlots.get(target.piece().position());
                 if (physical != null) source = moved(target, physical.piece().position(), physical.piece().yaw(), physical.pitch(),

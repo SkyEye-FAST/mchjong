@@ -298,22 +298,26 @@ class RiichiAnimationTest {
         assertEquals(drawnTile, tile(animation.sample(3500), drawnTile).piece().tile());
     }
 
-    @Test void washizuHiddenTedashiDiscardStartsFromHiddenMidHandSlot() {
+    private static RiichiView washizuTurn(List<Integer> seat1Hand, int seat1Drawn) {
         var rules = RiichiPreset.WASHIZU.config();
         var wall = new ArrayList<>(Collections.nCopies(136, Tile.HIDDEN));
         for (int i = 0; i < 53; i++) wall.set(i, Tile.ABSENT);
-        var oldHand = new ArrayList<Integer>();
-        for (int kind = 0; kind < 10; kind++) oldHand.add(Tile.id(kind, 1, false));
-        for (int i = 0; i < 4; i++) oldHand.add(Tile.HIDDEN);
         var seats = new ArrayList<RiichiView.Seat>();
         seats.add(seat(IntStream.range(0, 13).boxed().toList(), Tile.ABSENT, List.of(), List.of(), false));
-        seats.add(seat(oldHand, Tile.HIDDEN, List.of(), List.of(), false));
+        seats.add(seat(seat1Hand, seat1Drawn, List.of(), List.of(), false));
         seats.add(seat(Collections.nCopies(13, Tile.HIDDEN), Tile.ABSENT, List.of(), List.of(), false));
         seats.add(seat(Collections.nCopies(13, Tile.HIDDEN), Tile.ABSENT, List.of(), List.of(), false));
-        var initial = new RiichiView(TABLE, 2, 2, 1, rules, RiichiView.Phase.TURN, 0, 0, 0, 0, 0, 1,
+        return new RiichiView(TABLE, 2, 2, 1, rules, RiichiView.Phase.TURN, 0, 0, 0, 0, 0, 1,
             69, 12, wall, null, seats, List.of(), List.of(), "playing", Collections.nCopies(4, 0), List.of(), List.of(),
             top.skyeyefast.mchjong.engine.TimeControl.DEFAULT, List.of(), List.of(), top.skyeyefast.mchjong.engine.PlayerHandVisibility.SELF,
             false, null, null, null, false, 1, java.util.Map.of(), List.of(), null, List.of(), null);
+    }
+
+    @Test void washizuHiddenTedashiDiscardStartsFromHiddenMidHandSlot() {
+        var oldHand = new ArrayList<Integer>();
+        for (int kind = 0; kind < 10; kind++) oldHand.add(Tile.id(kind, 1, false));
+        for (int i = 0; i < 4; i++) oldHand.add(Tile.HIDDEN);
+        var initial = washizuTurn(oldHand, Tile.HIDDEN);
         var animation = new RiichiAnimation();
         animation.accept(initial, TableSession.DEAL_TICKS, 0);
         var frames = animation.sample(0);
@@ -322,6 +326,7 @@ class RiichiAnimationTest {
         var rightEnd = frames.stream().filter(frame -> frame.piece().seat() == 1
             && frame.piece().area() == RiichiTableScene.Area.HAND && frame.piece().index() == 13).findFirst().orElseThrow();
 
+        var seats = new ArrayList<>(initial.seats());
         var nextHand = oldHand.subList(0, 13);
         seats.set(1, seat(nextHand, Tile.ABSENT, List.of(),
             List.of(new RiichiDiscard(Tile.id(10, 0, false), false, false, false)), false));
@@ -331,5 +336,38 @@ class RiichiAnimationTest {
         assertEquals(hiddenMid.piece().position(), start.piece().position());
         assertNotEquals(rightEnd.piece().position(), start.piece().position());
         assertEquals(Tile.HIDDEN, start.piece().tile());
+    }
+
+    @Test void washizuConcealedKanReplacementDrawStartsAtHoleWhileHiddenMeldTileFliesFromHand() {
+        var oldHand = new ArrayList<Integer>();
+        for (int kind = 0; kind < 7; kind++) oldHand.add(Tile.id(kind, 1, false));
+        for (int copy = 1; copy <= 3; copy++) oldHand.add(Tile.id(10, copy, false));
+        for (int i = 0; i < 4; i++) oldHand.add(Tile.HIDDEN);
+        var initial = washizuTurn(oldHand, Tile.HIDDEN);
+        var animation = new RiichiAnimation();
+        animation.accept(initial, TableSession.DEAL_TICKS, 0);
+
+        int replacement = Tile.id(11, 1, false);
+        var nextHand = new ArrayList<Integer>();
+        for (int kind = 0; kind < 7; kind++) nextHand.add(Tile.id(kind, 1, false));
+        for (int i = 0; i < 3; i++) nextHand.add(Tile.HIDDEN);
+        nextHand.add(replacement);
+        var seats = new ArrayList<>(initial.seats());
+        seats.set(1, seat(nextHand, replacement, List.of(new Meld(Meld.Type.CONCEALED_QUAD,
+            List.of(Tile.id(10, 0, false), Tile.id(10, 1, false), Tile.id(10, 2, false), Tile.id(10, 3, false)),
+            1, Tile.ABSENT)), List.of(), false));
+        animation.accept(update(initial, seats, 0), TableSession.DEAL_TICKS, 100);
+
+        var startFrames = animation.sample(100);
+        var settledFrames = animation.settled();
+        var drawStart = startFrames.stream().filter(frame -> frame.piece().seat() == 1
+            && frame.piece().area() == RiichiTableScene.Area.HAND && frame.piece().index() == 10).findFirst().orElseThrow();
+        var hiddenMeldStart = startFrames.stream().filter(frame -> frame.piece().seat() == 1
+            && frame.piece().area() == RiichiTableScene.Area.MELD && frame.piece().index() == 0).findFirst().orElseThrow();
+        var hiddenMeldEnd = settledFrames.stream().filter(frame -> frame.piece().seat() == 1
+            && frame.piece().area() == RiichiTableScene.Area.MELD && frame.piece().index() == 0).findFirst().orElseThrow();
+
+        assertEquals(RiichiTableScene.holePiece(1, 10).position(), drawStart.piece().position());
+        assertNotEquals(hiddenMeldEnd.piece().position(), hiddenMeldStart.piece().position());
     }
 }
