@@ -223,16 +223,6 @@ public final class RiichiAnimation implements TableDeal {
             if (view.wallBreak() != next.wallBreak() && settled.get(i).piece().area() == RiichiTableScene.Area.WALL)
                 wallSlots.put(settled.get(i).piece().position(), before.get(i));
         }
-        Set<Key> targetKeys = new HashSet<>();
-        targets.forEach(target -> targetKeys.add(key(target.piece())));
-        List<Frame> drawn = new ArrayList<>();
-        List<Frame> concealed = new ArrayList<>();
-        for (var entry : sources.entrySet()) if (!targetKeys.contains(entry.getKey())) {
-            Frame source = entry.getValue();
-            if (source.piece().area() == RiichiTableScene.Area.WALL) drawn.add(source);
-            else if (source.piece().area() == RiichiTableScene.Area.HAND && source.piece().tile() < 0) concealed.add(source);
-        }
-        drawn.sort(java.util.Comparator.comparingInt(source -> source.piece().index()));
         // A hole-wall kan or North moves its tiles and draws the replacement in one view; the replacement comes from the hole,
         // leaving the hidden hand sources to the tiles that went to the meld.
         boolean[] replacementDraw = new boolean[next.seats().size()];
@@ -250,6 +240,19 @@ public final class RiichiAnimation implements TableDeal {
                 replacementDraw[seat] = gained;
             }
         }
+        java.util.function.Predicate<RiichiTableScene.Piece> replacement = piece -> piece.area() == RiichiTableScene.Area.HAND
+            && replacementDraw[piece.seat()] && piece.index() == next.seats().get(piece.seat()).hand().size() - 1;
+        Set<Key> targetKeys = new HashSet<>();
+        // An opaque replacement shares its key with the vacated hand slot, which stays free for the meld.
+        targets.forEach(target -> { if (!replacement.test(target.piece())) targetKeys.add(key(target.piece())); });
+        List<Frame> drawn = new ArrayList<>();
+        List<Frame> concealed = new ArrayList<>();
+        for (var entry : sources.entrySet()) if (!targetKeys.contains(entry.getKey())) {
+            Frame source = entry.getValue();
+            if (source.piece().area() == RiichiTableScene.Area.WALL) drawn.add(source);
+            else if (source.piece().area() == RiichiTableScene.Area.HAND && source.piece().tile() < 0) concealed.add(source);
+        }
+        drawn.sort(java.util.Comparator.comparingInt(source -> source.piece().index()));
         var updates = new HashMap<Key, Motion>();
         long finish = now;
         int handled = 0;
@@ -262,9 +265,7 @@ public final class RiichiAnimation implements TableDeal {
                 continue;
             }
             var piece = target.piece();
-            Frame source = piece.area() == RiichiTableScene.Area.HAND && replacementDraw[piece.seat()]
-                && piece.index() == next.seats().get(piece.seat()).hand().size() - 1
-                ? frame(RiichiTableScene.holePiece(piece.seat(), piece.index())) : sources.get(key);
+            Frame source = replacement.test(piece) ? frame(RiichiTableScene.holePiece(piece.seat(), piece.index())) : sources.get(key);
             if (target.piece().area() == RiichiTableScene.Area.WALL && !wallSlots.isEmpty()) {
                 Frame physical = wallSlots.get(target.piece().position());
                 if (physical != null) source = moved(target, physical.piece().position(), physical.piece().yaw(), physical.pitch(),

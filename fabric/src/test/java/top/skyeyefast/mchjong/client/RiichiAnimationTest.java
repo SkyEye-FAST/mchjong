@@ -339,35 +339,37 @@ class RiichiAnimationTest {
     }
 
     @Test void washizuConcealedKanReplacementDrawStartsAtHoleWhileHiddenMeldTileFliesFromHand() {
-        var oldHand = new ArrayList<Integer>();
-        for (int kind = 0; kind < 7; kind++) oldHand.add(Tile.id(kind, 1, false));
-        for (int copy = 1; copy <= 3; copy++) oldHand.add(Tile.id(10, copy, false));
-        for (int i = 0; i < 4; i++) oldHand.add(Tile.HIDDEN);
-        var initial = washizuTurn(oldHand, Tile.HIDDEN);
-        var animation = new RiichiAnimation();
-        animation.accept(initial, TableSession.DEAL_TICKS, 0);
+        // An opaque replacement is hidden from other viewers and shares its key with the vacated hand slot.
+        for (int replacement : List.of(Tile.id(11, 1, false), Tile.HIDDEN)) {
+            var oldHand = new ArrayList<Integer>();
+            for (int kind = 0; kind < 7; kind++) oldHand.add(Tile.id(kind, 1, false));
+            for (int copy = 1; copy <= 3; copy++) oldHand.add(Tile.id(10, copy, false));
+            for (int i = 0; i < 4; i++) oldHand.add(Tile.HIDDEN);
+            var initial = washizuTurn(oldHand, Tile.HIDDEN);
+            var animation = new RiichiAnimation();
+            animation.accept(initial, TableSession.DEAL_TICKS, 0);
 
-        int replacement = Tile.id(11, 1, false);
-        var nextHand = new ArrayList<Integer>();
-        for (int kind = 0; kind < 7; kind++) nextHand.add(Tile.id(kind, 1, false));
-        for (int i = 0; i < 3; i++) nextHand.add(Tile.HIDDEN);
-        nextHand.add(replacement);
-        var seats = new ArrayList<>(initial.seats());
-        seats.set(1, seat(nextHand, replacement, List.of(new Meld(Meld.Type.CONCEALED_QUAD,
-            List.of(Tile.id(10, 0, false), Tile.id(10, 1, false), Tile.id(10, 2, false), Tile.id(10, 3, false)),
-            1, Tile.ABSENT)), List.of(), false));
-        animation.accept(update(initial, seats, 0), TableSession.DEAL_TICKS, 100);
+            var nextHand = new ArrayList<Integer>();
+            for (int kind = 0; kind < 7; kind++) nextHand.add(Tile.id(kind, 1, false));
+            for (int i = 0; i < 3; i++) nextHand.add(Tile.HIDDEN);
+            nextHand.add(replacement);
+            var seats = new ArrayList<>(initial.seats());
+            seats.set(1, seat(nextHand, replacement, List.of(new Meld(Meld.Type.CONCEALED_QUAD,
+                List.of(Tile.id(10, 0, false), Tile.id(10, 1, false), Tile.id(10, 2, false), Tile.id(10, 3, false)),
+                1, Tile.ABSENT)), List.of(), false));
+            animation.accept(update(initial, seats, 0), TableSession.DEAL_TICKS, 100);
 
-        var startFrames = animation.sample(100);
-        var settledFrames = animation.settled();
-        var drawStart = startFrames.stream().filter(frame -> frame.piece().seat() == 1
-            && frame.piece().area() == RiichiTableScene.Area.HAND && frame.piece().index() == 10).findFirst().orElseThrow();
-        var hiddenMeldStart = startFrames.stream().filter(frame -> frame.piece().seat() == 1
-            && frame.piece().area() == RiichiTableScene.Area.MELD && frame.piece().index() == 0).findFirst().orElseThrow();
-        var hiddenMeldEnd = settledFrames.stream().filter(frame -> frame.piece().seat() == 1
-            && frame.piece().area() == RiichiTableScene.Area.MELD && frame.piece().index() == 0).findFirst().orElseThrow();
+            var startFrames = animation.sample(100);
+            var settledFrames = animation.settled();
+            var drawStart = startFrames.stream().filter(frame -> frame.piece().seat() == 1
+                && frame.piece().area() == RiichiTableScene.Area.HAND && frame.piece().index() == 10).findFirst().orElseThrow();
+            var hiddenMeldStart = startFrames.stream().filter(frame -> frame.piece().seat() == 1
+                && frame.piece().area() == RiichiTableScene.Area.MELD && frame.piece().index() == 0).findFirst().orElseThrow();
+            var hiddenMeldEnd = settledFrames.stream().filter(frame -> frame.piece().seat() == 1
+                && frame.piece().area() == RiichiTableScene.Area.MELD && frame.piece().index() == 0).findFirst().orElseThrow();
 
-        assertEquals(RiichiTableScene.holePiece(1, 10).position(), drawStart.piece().position());
-        assertNotEquals(hiddenMeldEnd.piece().position(), hiddenMeldStart.piece().position());
+            assertEquals(RiichiTableScene.holePiece(1, 10).position(), drawStart.piece().position());
+            assertNotEquals(hiddenMeldEnd.piece().position(), hiddenMeldStart.piece().position());
+        }
     }
 }
