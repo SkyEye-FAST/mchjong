@@ -11,6 +11,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Add the Washizu mahjong preset to Riichi mahjong, based on the game in the manga Akagi. Three of the four tiles of each kind are glass and visible to every player and spectator. An automatic mahjong table deals and draws all tiles from a hole in its center, and a hand without a win ends in an exhaustive draw after 70 discards. A challenger team and a defender team, each a captain and a partner in fixed seats, play a series of 1 to 6 hanchan for stakes. Direct payments between the captains and the captains' score gap at the end of each hanchan reduce the paying team's stake, and a team whose stake runs out loses the series. The table needs a box of glass tiles and a matching non-glass fourth tile of each kind. Built-in computer players act as teams, and Washizu mahjong matches do not count toward statistics, leaderboards, advancements or experience.
 - Add `TableSession.requiresAutomaticTable()`, `TableSession.requiresGlassSet()` and `TableSession.fixedSeats()` to the Variant API, through which a session can require an automatic mahjong table or a set of glass and opaque tiles, and keep every participant on their current stool instead of shuffling winds. Add `ClientVariantDefinition.seatRole()`, which shows a seat's role in the lobby in place of the drawn wind, and the Washizu mahjong stakes of a hand as `TableResultState.washizu()`.
 
+### Fixed
+
+- Check a saved Riichi mahjong rule template against its own Red Fives setting before loading it, not against the rules being edited.
+
 ## [0.14.1] - 2026-12-15
 
 ### Fixed

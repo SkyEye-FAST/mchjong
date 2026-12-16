@@ -111,15 +111,31 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
         return null;
     }
 
-    private Component presetReason(RiichiPreset preset) {
-        var reason = countReason(preset.players());
+    /** The draft switched to another preset, with a red-five setting the table can supply when the carried one is not. */
+    private RiichiRules proposal(RiichiPreset preset) {
+        if (preset == draft.preset()) return draft;
+        var proposal = draft.withPreset(preset);
+        if (canSupplyRules(proposal)) return proposal;
+        for (var reds : new RedFives[]{preset.defaultRedFives(), RedFives.THREE, RedFives.FOUR, RedFives.NONE}) {
+            if (preset.allows(reds) && canSupplyReds(proposal.sanma(), reds)) {
+                return proposal.with(RiichiRuleOption.RED_FIVES, reds.ordinal());
+            }
+        }
+        return proposal;
+    }
+
+    private Component rulesReason(RiichiRules proposal) {
+        var reason = countReason(proposal.players());
         if (reason != null) return reason;
         var world = worldPolicy();
-        if (world == null || world.forcedPreset() != null && world.forcedPreset() != preset) {
+        if (world == null || world.forcedPreset() != null && world.forcedPreset() != proposal.preset()) {
             return text("rules.mchjong.forced_preset");
         }
-        var proposal = preset == draft.preset() ? draft : draft.withPreset(preset);
         return canSupplyRules(proposal) ? null : text("rules.mchjong.insufficient_reds");
+    }
+
+    private Component presetReason(RiichiPreset preset) {
+        return rulesReason(proposal(preset));
     }
 
     @Override protected boolean invalid() {
@@ -141,7 +157,7 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
     }
 
     @Override protected boolean canApply(TableRoomView room) {
-        return allowedByWorld() && !invalid() && presetReason(draft.preset()) == null;
+        return allowedByWorld() && !invalid() && rulesReason(draft) == null;
     }
 
     @Override protected Component extraNotice(TableRoomView room) {
@@ -164,7 +180,7 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
 
     private void selectPreset(RiichiPreset preset) {
         if (preset == draft.preset() || presetReason(preset) != null) return;
-        draft = draft.withPreset(preset);
+        draft = proposal(preset);
         numbers.keySet().removeIf(option -> !preset.adjustable(option));
         rejected = false;
     }
@@ -240,8 +256,8 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
                         rejected = false;
                     },
                     loaded -> {
-                        var presetProblem = presetReason(loaded.preset());
-                        if (presetProblem != null) return presetProblem;
+                        var rulesProblem = rulesReason(loaded);
+                        if (rulesProblem != null) return rulesProblem;
                         return loaded.custom() ? customReason(room()) : editReason(room());
                     })))
                 .bounds(layout.bodyLeft(), y, layout.bodyWidth(), 20).build()));
