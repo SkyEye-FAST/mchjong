@@ -44,19 +44,25 @@ final class TableHud {
 
     static boolean immersiveSeat(GuiGraphics g, Font font, ScreenRectangle box, Component name, Component status,
                                  Component seatLabel, int nameColor, boolean own, boolean turn, boolean opposite, Portrait portrait) {
+        return immersiveSeat(g, font, box, name, status, seatLabel, Component.empty(), nameColor, own, turn, opposite, portrait);
+    }
+
+    static boolean immersiveSeat(GuiGraphics g, Font font, ScreenRectangle box, Component name, Component status,
+                                 Component seatLabel, Component role, int nameColor, boolean own, boolean turn, boolean opposite, Portrait portrait) {
         float unit = TableCanvas.interfaceScale(true);
         int size = Math.round(TableCanvas.PORTRAIT * unit), gap = Math.round(2 * unit);
         boolean row = own || opposite;
         boolean stacked = !row && TableCanvas.labelsOnCards();
-        int stripUnits = row ? TableCanvas.NAME_STRIP : TableCanvas.sideStripHeight();
+        boolean hasRole = !role.getString().isEmpty();
+        int stripUnits = (row ? TableCanvas.NAME_STRIP : TableCanvas.sideStripHeight()) + (hasRole ? TableCanvas.NAME_STRIP : 0);
         int stripHeight = Math.round(stripUnits * unit);
         int statusWidth = font.width(status);
         int statusSpace = row && statusWidth > 0 ? Math.round((statusWidth + 4) * unit) : 0;
-        int nameWidth = font.width(name), labelWidth = font.width(seatLabel);
+        int nameWidth = font.width(name), labelWidth = font.width(seatLabel), roleWidth = font.width(role);
         int separation = nameWidth > 0 && labelWidth > 0 ? font.width(" ") : 0;
-        int preferredWidth = Math.round((stacked ? Math.max(nameWidth, labelWidth) + 4
-            : nameWidth + separation + labelWidth + 6) * unit);
-        if (row && labelWidth == 0 && statusWidth == 0 && box.width() <= size + gap) {
+        int topWidth = stacked ? Math.max(nameWidth, labelWidth) + 4 : nameWidth + separation + labelWidth + 6;
+        int preferredWidth = Math.round(Math.max(topWidth, hasRole ? roleWidth + (row ? 6 : 4) : 0) * unit);
+        if (row && labelWidth == 0 && statusWidth == 0 && !hasRole && box.width() <= size + gap) {
             // Too narrow a canvas leaves only the portrait; the seat's tooltip names the player.
             portrait.draw(box.left(), box.top(), size);
             return nameWidth > 0;
@@ -79,12 +85,12 @@ final class TableHud {
         g.fill(stripX, stripY, stripX + stripWidth, stripY + stripHeight, own ? MahjongUi.PLATE_OWN : MahjongUi.PLATE);
         if (turn) g.fill(stripX, stripY + stripHeight, stripX + stripWidth, stripY + stripHeight + Math.round(unit), MahjongUi.BRASS);
         g.pose().pushPose();
-        int inset = stacked ? 2 : 3;
+        int inset = stacked || !row && hasRole ? 2 : 3;
         g.pose().translate(stripX + inset * unit, stripY + (stripHeight - (stripUnits - 2) * unit) / 2, 0);
         g.pose().scale(unit, unit, 1);
         int available = Math.max(0, Math.round(stripWidth / unit) - 2 * inset);
-        boolean centered = stacked || labelWidth == 0;
-        int nameSpace = centered ? available : portraitFits ? Math.max(0, Math.min(nameWidth, available - labelWidth - separation)) : 0;
+        boolean centered = !row || labelWidth == 0 && !hasRole;
+        int nameSpace = !row || labelWidth == 0 ? available : portraitFits ? Math.max(0, Math.min(nameWidth, available - labelWidth - separation)) : 0;
         float nameScale = nameWidth == 0 ? 1 : Math.min(1, Math.max(MIN_NAME_SCALE, (float) nameSpace / nameWidth));
         int textSpace = (int) Math.floor(nameSpace / nameScale + 0.0001f);
         boolean shortened = nameWidth > textSpace;
@@ -95,10 +101,19 @@ final class TableHud {
             MahjongUi.text(g, font, name, 0, 0, textSpace, nameColor, centered, true);
             g.pose().popPose();
         }
+        if (hasRole) {
+            float roleScale = Math.min(1, Math.max(MIN_NAME_SCALE, (float) available / roleWidth));
+            int roleSpace = (int) Math.floor(available / roleScale + 0.0001f);
+            g.pose().pushPose();
+            g.pose().translate(0, TableCanvas.NAME_STRIP + (8 - 8 * roleScale) / 2, 0);
+            g.pose().scale(roleScale, roleScale, 1);
+            MahjongUi.text(g, font, role, 0, 0, roleSpace, nameColor == MahjongUi.NEGATIVE ? MahjongUi.NEGATIVE : MahjongUi.MUTED, !row, true);
+            g.pose().popPose();
+        }
         if (labelWidth > 0) {
             int labelX = stacked ? (available - labelWidth) / 2 : nameSpace > 0 ? nameSpace + separation : 0;
-            g.drawString(font, seatLabel, labelX,
-                stacked ? TableCanvas.NAME_STRIP : 0, turn ? MahjongUi.ACCENT : MahjongUi.TEXT, true);
+            int labelY = stacked ? (hasRole ? 2 : 1) * TableCanvas.NAME_STRIP : 0;
+            g.drawString(font, seatLabel, labelX, labelY, turn ? MahjongUi.ACCENT : MahjongUi.TEXT, true);
         }
         g.pose().popPose();
         if (statusWidth > 0) {

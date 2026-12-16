@@ -366,18 +366,20 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         updateScene();
         board = null;
         int layoutWidth = uiWidth(), layoutHeight = uiHeight();
+        int washizuAutomationOffset = immersive() && view.washizu() != null && TableSettings.get().show(TableSettings.Information.WINDS)
+            ? TableCanvas.units(TableCanvas.NAME_STRIP, true) : 0;
         int handHeight = layoutHeight - (immersive() ? automation.available() ? 60 : 30 : 0);
         hand = immersive()
             && !view.seats().get(view.viewerSeat()).hand().isEmpty()
             ? new TableHand(view.seats().get(view.viewerSeat()), view.viewerSeat(), view.rules().players(), layoutWidth, handHeight,
-                TableHand.IMMERSIVE_TILE_WIDTH, true, automation.immersiveHandClearance(layoutWidth)) : null;
+                TableHand.IMMERSIVE_TILE_WIDTH, true, automation.immersiveHandClearance(layoutWidth, washizuAutomationOffset)) : null;
         prepareImmersiveMotion(previous, view, handHeight, oldSelected, oldHovered);
         presentedView = view;
         if (!view.seats().get(view.viewerSeat()).hand().contains(selectedTile)) selectedTile = Tile.ABSENT;
         if (view.actions().stream().noneMatch(action -> action.type() == RiichiAction.Type.RIICHI)) choosingRiichi = false;
         buildToolbar(view);
         automation.build(layoutWidth, immersive() ? layoutHeight - 32 : hand == null ? layoutHeight - 17 : hand.top() - 8,
-            immersive()).forEach(this::addRenderableWidget);
+            immersive(), washizuAutomationOffset).forEach(this::addRenderableWidget);
         automation.restoreFocus(automationFocus);
         if (view.exitVote() != null) { buildExitVote(view); return; }
         List<Integer> choices = new ArrayList<>();
@@ -494,8 +496,10 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             TableHand.Point source = null;
             int sourceWidth = 16;
             if (seat == next.viewerSeat()) {
+                int offset = next.washizu() != null && TableSettings.get().show(TableSettings.Information.WINDS)
+                    ? TableCanvas.units(TableCanvas.NAME_STRIP, true) : 0;
                 var oldHand = new TableHand(previous.seats().get(seat), seat, previous.rules().players(), TableCanvas.WIDTH, handHeight,
-                    TableHand.IMMERSIVE_TILE_WIDTH, true, automation.immersiveHandClearance(TableCanvas.WIDTH));
+                    TableHand.IMMERSIVE_TILE_WIDTH, true, automation.immersiveHandClearance(TableCanvas.WIDTH, offset));
                 source = oldHand.point(discard.tile(), oldSelected, oldHovered);
                 if (source == null && discard.tsumogiri() && previous.seats().get(seat).drawn() != Tile.ABSENT)
                     source = oldHand.point(previous.seats().get(seat).drawn());
@@ -807,7 +811,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             renderImmersiveDiscard(graphics, now);
             renderImmersiveDraw(graphics, view, now);
         }
-        information.render(font, graphics, view, room(), botService(), layoutWidth, facePreset(), appearance, board, TablePointDisplay.active(pos));
+        information.render(font, graphics, view, room(), botService(), layoutWidth, layoutHeight, facePreset(), appearance, board, TablePointDisplay.active(pos));
         updateHints(view);
         information.renderFocus(font, graphics, view, layoutWidth, layoutHeight, immersive(),
             TableHud.exclusions(this, privateHandBounds, hints.popupBounds(), board), facePreset(), appearance);

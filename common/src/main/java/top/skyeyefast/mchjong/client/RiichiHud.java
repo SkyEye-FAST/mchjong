@@ -211,6 +211,12 @@ final class RiichiHud {
 
     void render(Font font, GuiGraphics graphics, RiichiView view, TableRoomView room, BotServiceState botService,
                 int width, TileFacePreset preset, TileAppearance appearance, TableBoard board, boolean differences) {
+        render(font, graphics, view, room, botService, width, board != null && board.perspective() ? TableCanvas.HEIGHT : 0,
+            preset, appearance, board, differences);
+    }
+
+    void render(Font font, GuiGraphics graphics, RiichiView view, TableRoomView room, BotServiceState botService,
+                int width, int height, TileFacePreset preset, TileAppearance appearance, TableBoard board, boolean differences) {
         clear();
         TableSettings settings = TableSettings.get();
         Component details = Component.translatable(view.rules().translationKey()).append("\n").append(RiichiTableScreen.roundName(view))
@@ -229,16 +235,20 @@ final class RiichiHud {
         int cardWidth = (width - 16 - (view.seats().size() - 1) * 4) / view.seats().size();
         int top = CARD_TOP;
         boolean reveal = view.exhaustiveDraw();
+        boolean washizu = view.washizu() != null;
         boolean seatsVisible = reveal || settings.show(TableSettings.Information.NAMES) || settings.show(TableSettings.Information.WINDS)
             || settings.show(TableSettings.Information.POINTS) || settings.show(TableSettings.Information.RANKS)
             || settings.show(TableSettings.Information.STATUS) || settings.show(TableSettings.Information.MELDS);
         boolean labelsOnCards = board != null && board.perspective() && settings.panelText == TableSettings.PanelText.VIEWER;
+        int seatedLedgerTop = CARD_TOP;
         for (int seat = 0; seatsVisible && seat < view.seats().size(); seat++) {
             var player = view.seats().get(seat);
             var participant = room != null && seat < room.seats().size() ? room.seats().get(seat).participant() : null;
             PlayerPresence presence = room != null && seat < room.seats().size() ? room.seats().get(seat).presence() : null;
             boolean disconnected = player.occupied() && !player.bot() && presence == PlayerPresence.DISCONNECTED;
             Component wind = Component.translatable("wind.mchjong." + WINDS[Math.floorMod(seat - view.dealer(), view.rules().players())]);
+            Component role = washizu ? RiichiClientDefinition.washizuRole(seat) : null;
+            Component seatRole = role != null && settings.show(TableSettings.Information.WINDS) ? role : Component.empty();
             Component name = settings.show(TableSettings.Information.NAMES)
                 ? player.bot() && !player.entityBot() ? Component.translatable("ui.mchjong.bot.short", seat + 1)
                     : RiichiTableScreen.playerName(view, seat) : Component.empty();
@@ -255,11 +265,12 @@ final class RiichiHud {
                 hover = hover.copy().append("\n").append(Component.translatable("bot.mchjong.service." + botError));
             }
             if (settings.show(TableSettings.Information.WINDS)) {
-                shortLine = Component.translatable("wind.mchjong." + WINDS[Math.floorMod(seat - view.dealer(), view.rules().players())] + ".short");
+                if (role == null) shortLine = Component.translatable("wind.mchjong." + WINDS[Math.floorMod(seat - view.dealer(), view.rules().players())] + ".short");
                 hover = hover.copy().append("  ").append(wind);
             }
+            if (role != null) hover = hover.copy().append("\n").append(role);
             if (settings.show(TableSettings.Information.POINTS)) {
-                shortLine = shortLine.copy().append(labelsOnCards && shortLine.getString().isEmpty() ? "" : " ")
+                shortLine = shortLine.copy().append(shortLine.getString().isEmpty() ? "" : " ")
                     .append(TablePointDisplay.component(view, seat, differences));
                 hover = hover.copy().append("\n").append(CountedText.of("ui.mchjong.points", 0, player.points()));
             }
@@ -280,7 +291,8 @@ final class RiichiHud {
             int x = 8 + seat * (cardWidth + 4);
             boolean meldSummary = seated && !reveal && settings.show(TableSettings.Information.MELDS) && !player.melds().isEmpty();
             int summaryWidth = meldSummary ? summaryTileWidth(player.melds(), seat, cardWidth - 10) : 0;
-            int cardHeight = seatedCardHeight(meldSummary, summaryWidth);
+            int roleOffset = seated && !seatRole.getString().isEmpty() ? ROLE_LINE_HEIGHT : 0;
+            int cardHeight = seatedCardHeight(meldSummary, summaryWidth) + roleOffset;
             top = reveal ? 32 : CARD_TOP;
             if (board != null) {
                 var card = board.card(seat);
@@ -295,6 +307,12 @@ final class RiichiHud {
                 if (board.perspective()) {
                     float unit = TableCanvas.interfaceScale(true);
                     int side = TableBoard.side(seat, view.viewerSeat(), view.seats().size());
+                    if (!seatRole.getString().isEmpty() && (side == 1 || side == 3)) {
+                        cardHeight += Math.round(TableCanvas.NAME_STRIP * unit);
+                        int margin = Math.round((labelsOnCards ? 2 : 4) * unit);
+                        cardWidth = Math.max(cardWidth, TableCanvas.sideSeatWidth(top, cardHeight, 104, margin));
+                        if (side == 1) x = width - margin - cardWidth;
+                    }
                     if (reveal && (side == 0 || side == 2)) {
                         cardWidth += Math.round((font.width(ready) + 4) * unit);
                         if (side == 2) {
@@ -306,7 +324,7 @@ final class RiichiHud {
                     }
                     var box = new net.minecraft.client.gui.navigation.ScreenRectangle(x, top, cardWidth, cardHeight);
                     TableHud.immersiveSeat(graphics, font, box, !reveal && !labelsOnCards && name.getString().isEmpty() ? shortLine : name,
-                        ready, labelsOnCards ? shortLine : Component.empty(),
+                        ready, labelsOnCards ? shortLine : Component.empty(), seatRole,
                         disconnected ? MahjongUi.NEGATIVE : MahjongUi.TEXT, seat == view.viewerSeat(), turn,
                         side == 2,
                         (px, py, size) -> PlayerPortrait.draw(graphics, participant == null ? null : participant.id(), player.entityBot(), player.bot(), player.name(), px, py, size));
@@ -333,31 +351,131 @@ final class RiichiHud {
                     disconnected ? MahjongUi.NEGATIVE : MahjongUi.TEXT);
                 if (reveal) graphics.drawString(font, ready, x + 5 + inset
                     + (name.getString().isEmpty() ? 0 : Math.max(0, Math.min(font.width(name), nameWidth)) + 4), top + 3, MahjongUi.TEXT, true);
-                text(font, graphics, shortLine, x + 5, top + 12, cardWidth - 10,
+                if (roleOffset > 0) text(font, graphics, seatRole, x + 5, top + 12, cardWidth - 10,
+                    disconnected ? MahjongUi.NEGATIVE : MahjongUi.MUTED);
+                text(font, graphics, shortLine, x + 5, top + 12 + roleOffset, cardWidth - 10,
                     disconnected ? MahjongUi.NEGATIVE : turn ? MahjongUi.ACCENT : MahjongUi.MUTED);
                 if (meldSummary) {
                     int tileWidth = summaryWidth;
                     if (tileWidth == 0) text(font, graphics, CountedText.of("ui.mchjong.meld_groups", 0, player.melds().size()),
-                        x + 5, top + 23, cardWidth - 10, MahjongUi.MUTED);
+                        x + 5, top + 23 + roleOffset, cardWidth - 10, MahjongUi.MUTED);
                     else {
                         int meldX = x + 5;
                         for (var meld : player.melds()) {
-                            TileGui.meld(graphics, meld, seat, meldX, top + 26, tileWidth, preset, appearance);
+                            TileGui.meld(graphics, meld, seat, meldX, top + 26 + roleOffset, tileWidth, preset, appearance);
                             meldX += TileGui.meldWidth(meld, seat, tileWidth) + 2;
                         }
                     }
                 }
             }
             regions.add(new Region(x, top, cardWidth, cardHeight, hover));
+            int seatBottom = top + cardHeight;
             if (seat == view.viewerSeat() && settings.show(TableSettings.Information.STATUS) && furiten(view)) {
                 Component label = Component.translatable("ui.mchjong.furiten");
                 float scale = TableCanvas.interfaceScale(board != null && board.perspective());
                 int badgeWidth = Math.min(cardWidth, Math.round((font.width(label) + 8) * scale));
                 int badgeY = top + cardHeight + 2;
+                int badgeHeight = Math.round(12 * scale);
                 textScaled(font, graphics, label, x, badgeY + Math.round(2 * scale), badgeWidth, MahjongUi.SEAL, scale);
-                regions.add(new Region(x, badgeY, badgeWidth, Math.round(12 * scale), Component.translatable("ui.mchjong.furiten_hint")));
+                regions.add(new Region(x, badgeY, badgeWidth, badgeHeight, Component.translatable("ui.mchjong.furiten_hint")));
+                seatBottom = badgeY + badgeHeight;
             }
+            if (seated && seat == 0) seatedLedgerTop = seatBottom + 4;
         }
+        if (washizu && !TableResults.available(view)) {
+            if (seated) seatedWashizuLedger(font, graphics, view.washizu(), width, seatedLedgerTop);
+            else if (board.perspective()) immersiveWashizuLedger(font, graphics, view.washizu(), width, height > 0 ? height : TableCanvas.HEIGHT);
+        }
+    }
+
+    private void seatedWashizuLedger(Font font, GuiGraphics graphics, RiichiView.Washizu washizu, int width, int top) {
+        var lines = washizuLedgerLines(washizu);
+        if (lines.isEmpty()) return;
+        int widest = 0;
+        for (var line : lines) widest = Math.max(widest, font.width(line.text()));
+        int maxWidth = Math.max(112, width / 2 - 12);
+        int boxWidth = Math.min(maxWidth, widest + 10);
+        int boxHeight = 6 + lines.size() * 9 + Math.max(0, lines.size() - 1);
+        int x = 8;
+        MahjongUi.groove(graphics, x, top, boxWidth, boxHeight);
+        for (int i = 0; i < lines.size(); i++)
+            scaledLine(font, graphics, lines.get(i).text(), x + 5, top + 4 + i * 10, boxWidth - 10, lines.get(i).color());
+        regions.add(new Region(x, top, boxWidth, boxHeight, washizuLedgerTooltip(washizu)));
+    }
+
+    private void immersiveWashizuLedger(Font font, GuiGraphics graphics, RiichiView.Washizu washizu, int width, int height) {
+        var parts = washizuLedgerLines(washizu);
+        if (parts.isEmpty()) return;
+        float unit = TableCanvas.interfaceScale(true);
+        int margin = Math.round(4 * unit);
+        int gapUnits = 10, padUnits = 5, boxHeightUnits = 13;
+        int contentUnits = Math.max(0, parts.size() - 1) * gapUnits;
+        for (var part : parts) contentUnits += font.width(part.text());
+        // Keep the bottom-right corner clear for the calculator and wait-hint buttons.
+        int maxUnits = Math.max(80, (int) Math.floor(width / unit) - 4 - 58);
+        int boxUnits = Math.min(maxUnits, contentUnits + 2 * padUnits);
+        float textScale = contentUnits == 0 ? 1f : Math.min(1f, (boxUnits - 2 * padUnits) / (float) contentUnits);
+        int boxWidth = Math.round(boxUnits * unit);
+        int boxHeight = Math.round(boxHeightUnits * unit);
+        int x = margin;
+        int y = height - Math.round((boxHeightUnits + 2) * unit);
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y, 0);
+        graphics.pose().scale(unit, unit, 1);
+        MahjongUi.groove(graphics, 0, 0, boxUnits, boxHeightUnits);
+        graphics.pose().translate(padUnits, (boxHeightUnits - 8 * textScale) / 2f, 0);
+        graphics.pose().scale(textScale, textScale, 1);
+        int cursor = 0;
+        for (int i = 0; i < parts.size(); i++) {
+            graphics.drawString(font, parts.get(i).text(), cursor, 0, parts.get(i).color(), true);
+            cursor += font.width(parts.get(i).text()) + gapUnits;
+        }
+        graphics.pose().popPose();
+        regions.add(new Region(x, y, boxWidth, boxHeight, washizuLedgerTooltip(washizu)));
+    }
+
+    private record LedgerLine(Component text, int color) {}
+
+    /** The hanchan count follows the Round setting and the team stakes follow the Points setting. */
+    private static List<LedgerLine> washizuLedgerLines(RiichiView.Washizu washizu) {
+        var settings = TableSettings.get();
+        var lines = new ArrayList<LedgerLine>(3);
+        if (settings.show(TableSettings.Information.ROUND)) lines.add(new LedgerLine(washizuSeries(washizu), MahjongUi.ACCENT));
+        if (settings.show(TableSettings.Information.POINTS)) {
+            lines.add(new LedgerLine(washizuStake(washizu, RiichiView.Washizu.Team.CHALLENGER),
+                washizu.challengerRemaining() == 0 ? MahjongUi.NEGATIVE : MahjongUi.TEXT));
+            lines.add(new LedgerLine(washizuStake(washizu, RiichiView.Washizu.Team.DEFENDER),
+                washizu.defenderRemaining() == 0 ? MahjongUi.NEGATIVE : MahjongUi.TEXT));
+        }
+        return lines;
+    }
+
+    static Component washizuSeries(RiichiView.Washizu washizu) {
+        return Component.translatable("washizu.mchjong.series_hanchan", washizu.hanchan(), washizu.totalHanchan());
+    }
+
+    static Component washizuStake(RiichiView.Washizu washizu, RiichiView.Washizu.Team team) {
+        return team == RiichiView.Washizu.Team.CHALLENGER
+            ? Component.translatable("washizu.mchjong.stake.challenger", washizu.challengerRemaining(), washizu.challengerInitial())
+            : Component.translatable("washizu.mchjong.stake.defender", washizu.defenderRemaining(), washizu.defenderInitial());
+    }
+
+    private static Component washizuLedgerTooltip(RiichiView.Washizu washizu) {
+        return Component.translatable("washizu.mchjong.ledger_title")
+            .append("\n").append(washizuSeries(washizu))
+            .append("\n").append(washizuStake(washizu, RiichiView.Washizu.Team.CHALLENGER))
+            .append("\n").append(washizuStake(washizu, RiichiView.Washizu.Team.DEFENDER));
+    }
+
+    private static void scaledLine(Font font, GuiGraphics graphics, Component label, int x, int y, int width, int color) {
+        int textWidth = font.width(label);
+        if (textWidth == 0 || width <= 0) return;
+        float scale = Math.min(1f, width / (float) textWidth);
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y + (8 - 8 * scale) / 2f, 0);
+        graphics.pose().scale(scale, scale, 1);
+        graphics.drawString(font, label, 0, 0, color, true);
+        graphics.pose().popPose();
     }
 
     void renderFocus(Font font, GuiGraphics graphics, RiichiView view, int width, int canvasHeight, boolean immersive,
@@ -394,7 +512,7 @@ final class RiichiHud {
 
     /** Seated, the round panel's height and the top of the seat cards beneath it. */
     static final int HEADER_HEIGHT = 30, CARD_TOP = 40;
-    private static final int CARD_HEIGHT = 22, MELD_SUMMARY_HEIGHT = 16;
+    private static final int CARD_HEIGHT = 22, MELD_SUMMARY_HEIGHT = 16, ROLE_LINE_HEIGHT = 9;
     static final int SEATED_CARD_BOTTOM = CARD_TOP + CARD_HEIGHT + MELD_SUMMARY_HEIGHT;
     static final int SEATED_CONTENT_TOP = SEATED_CARD_BOTTOM + 4;
 

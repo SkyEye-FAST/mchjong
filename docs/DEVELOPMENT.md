@@ -78,10 +78,10 @@ The screenshots are written to `fabric/build/preview/screens`, named after the G
 | Property | Effect |
 | --- | --- |
 | `previewVariant` | `riichi` (default), `mcr`, `sichuan`, `taiwan`, `hong_kong` or `zung_jung` |
-| `previewScene` | `table` (default) stops on the player's first turn. `midhand` uses autoplay to fill the rivers, then stops autoplay before capture. `results` plays a rigged Riichi mahjong win and captures the hand, point changes and any payments page in both views. `replay` ends that match and captures its replay in the middle and at the end of the hand. `screens` captures the lobby and reachable rule, settings, match, browser and equipment screens. |
+| `previewScene` | `table` (default) stops on the player's first turn. `midhand` uses autoplay to fill the rivers, then stops autoplay before capture. `results` plays a rigged Riichi mahjong win and captures the hand, point changes and any final standings or payments page in both views. `replay` ends that match and captures its replay in the middle and at the end of the hand. `screens` captures the lobby and reachable rule, settings, match, browser and equipment screens. |
 | `previewSizes` | Comma-separated windows as `width`x`height`@`GUI scale`; the default covers 480 x 270, 640 x 360, 427 x 240, 480 x 300 and 640 x 270 GUI sizes |
 | `previewLanguage` | Client language, `zh_cn` by default |
-| `previewPreset` | Rule preset for `table` and `midhand`, as accepted by `/mchjong debug start` |
+| `previewPreset` | Rule preset for `table`, `midhand` and the lobby in `screens`, as accepted by `/mchjong debug start`. With `washizu`, `results` plays out a Washizu mahjong hand with autoplay instead of the rigged win and also captures the stake page. |
 | `previewPanelText` | Display Panel Text setting, `seats` (default) or `viewer` |
 | `previewSettleTicks` | Client ticks to wait before the first capture. In `midhand`, this sets how long autoplay runs. |
 | `previewStay` | `true` keeps the client open after the captures |

@@ -22,7 +22,7 @@ import top.skyeyefast.mchjong.item.TileMaterial;
 
 /** A single-screen settlement, with a winner selector for multiple ron and no scroll viewport. */
 public final class TableResults extends AbstractWidget {
-    public enum Page { HAND, POINTS, MATCH, PAYMENTS }
+    public enum Page { HAND, POINTS, MATCH, PAYMENTS, STAKES }
     private static final int TEXT = MahjongUi.TEXT, MUTED = MahjongUi.MUTED, GOLD = MahjongUi.ACCENT;
     private final Font font;
     private TableResultState view;
@@ -114,6 +114,7 @@ public final class TableResults extends AbstractWidget {
     /** The page's content on the felt of the surrounding panel; the page tabs already name the page. */
     private void renderContent(GuiGraphics graphics, int width, int height) {
         switch (page) {
+            case STAKES -> stakes(graphics, width, height);
             case PAYMENTS -> payments(graphics, width, height);
             case MATCH -> standings(graphics, 0, 0, width, height);
             case POINTS -> {
@@ -162,6 +163,83 @@ public final class TableResults extends AbstractWidget {
                 graphics.pose().popPose();
             }
         }
+    }
+
+    /** Washizu mahjong team stakes before and after the hand, this hand's charges, and any series outcome. */
+    private void stakes(GuiGraphics graphics, int width, int height) {
+        var washizu = view.washizu();
+        if (washizu == null) return;
+        Component series = RiichiHud.washizuSeries(washizu);
+        int titleScale = width >= 340 ? 2 : 1;
+        MahjongUi.big(graphics, font, series, 0, 0, TEXT, titleScale, -1);
+        int y = 8 * titleScale + 6;
+        int gap = 6;
+        int cardWidth = (width - gap) / 2;
+        int cardHeight = 46;
+        var teams = new RiichiView.Washizu.Team[]{RiichiView.Washizu.Team.CHALLENGER, RiichiView.Washizu.Team.DEFENDER};
+        for (int index = 0; index < teams.length; index++) {
+            var team = teams[index];
+            boolean own = team == RiichiView.Washizu.Team.CHALLENGER
+                ? view.viewerSeat() == 0 || view.viewerSeat() == 1
+                : view.viewerSeat() == 2 || view.viewerSeat() == 3;
+            int cx = index * (cardWidth + gap);
+            MahjongUi.plaque(graphics, cx, y, cardWidth, cardHeight, own, 1f);
+            long charged = washizu.charges().stream()
+                .filter(charge -> charge.team() == team)
+                .mapToLong(RiichiView.Washizu.Charge::amount)
+                .sum();
+            int initial = team == RiichiView.Washizu.Team.CHALLENGER ? washizu.challengerInitial() : washizu.defenderInitial();
+            int after = team == RiichiView.Washizu.Team.CHALLENGER ? washizu.challengerRemaining() : washizu.defenderRemaining();
+            int before = (int) Math.min(initial, after + charged);
+            int pad = 6, innerWidth = cardWidth - 2 * pad;
+            int amountWidth = 0;
+            if (charged > 0) {
+                Component delta = Component.literal("-" + charged);
+                amountWidth = font.width(delta) + 4;
+                graphics.drawString(font, delta, cx + cardWidth - pad - font.width(delta), y + pad, MahjongUi.NEGATIVE, true);
+            }
+            line(graphics, RiichiClientDefinition.washizuTeam(team), cx + pad, y + pad, innerWidth - amountWidth, TEXT);
+            line(graphics, Component.translatable("washizu.mchjong.stake_before", before), cx + pad, y + 19, innerWidth, MUTED);
+            line(graphics, Component.translatable("washizu.mchjong.stake_after", after, initial), cx + pad, y + 31, innerWidth,
+                after == 0 ? MahjongUi.NEGATIVE : TEXT);
+        }
+        y += cardHeight + 6;
+        if (washizu.outcome() != RiichiView.Washizu.Outcome.NONE) {
+            Component outcome = washizuOutcome(washizu);
+            var lines = font.split(outcome, Math.max(40, width - 16));
+            int outcomeHeight = 10 + lines.size() * 10;
+            MahjongUi.groove(graphics, 0, y, width, outcomeHeight);
+            for (int i = 0; i < lines.size(); i++) {
+                graphics.drawString(font, lines.get(i), 8, y + 6 + i * 10, GOLD, true);
+            }
+            y += outcomeHeight + 6;
+        }
+        int chargesHeight = Math.max(32, height - y);
+        MahjongUi.groove(graphics, 0, y, width, chargesHeight);
+        line(graphics, Component.translatable("washizu.mchjong.charges_heading"), 8, y + 6, width - 16, MUTED);
+        int rowY = y + 20;
+        if (washizu.charges().isEmpty()) {
+            line(graphics, Component.translatable("washizu.mchjong.charges_none"), 8, rowY, width - 16, MUTED);
+        } else {
+            for (var charge : washizu.charges()) {
+                if (rowY + 10 > y + chargesHeight - 4) break;
+                Component amount = Component.literal("-" + charge.amount());
+                int amountWidth = font.width(amount);
+                Component reason = Component.translatable(charge.reason() == RiichiView.Washizu.Reason.DIRECT_TRANSFER
+                    ? "washizu.mchjong.charge.direct_transfer" : "washizu.mchjong.charge.end_of_hanchan");
+                Component entry = Component.translatable("washizu.mchjong.charge.entry",
+                    RiichiClientDefinition.washizuTeam(charge.team()), reason);
+                line(graphics, entry, 8, rowY, width - 24 - amountWidth, TEXT);
+                graphics.drawString(font, amount, width - 8 - amountWidth, rowY, MahjongUi.NEGATIVE, true);
+                rowY += 13;
+            }
+        }
+    }
+
+    private static Component washizuOutcome(RiichiView.Washizu washizu) {
+        if (washizu.outcome() == RiichiView.Washizu.Outcome.DEFENDER) return Component.translatable("washizu.mchjong.outcome.defender");
+        return Component.translatable(washizu.defenderRemaining() == 0
+            ? "washizu.mchjong.outcome.challenger" : "washizu.mchjong.outcome.challenger_survived");
     }
 
     /** Payment lines on one groove that takes the page; the list pages when it is longer than the groove. */
@@ -833,6 +911,15 @@ public final class TableResults extends AbstractWidget {
     }
     @Override protected void updateWidgetNarration(NarrationElementOutput output) {
         var summary = getMessage().copy();
+        if (page == Page.STAKES && view.washizu() != null) {
+            var washizu = view.washizu();
+            summary.append(". ").append(RiichiHud.washizuSeries(washizu))
+                .append(". ").append(RiichiHud.washizuStake(washizu, RiichiView.Washizu.Team.CHALLENGER))
+                .append(". ").append(RiichiHud.washizuStake(washizu, RiichiView.Washizu.Team.DEFENDER));
+            if (washizu.outcome() != RiichiView.Washizu.Outcome.NONE) summary.append(". ").append(washizuOutcome(washizu));
+            output.add(NarratedElementType.TITLE, summary);
+            return;
+        }
         for (int seat = 0; seat < view.seats().size(); seat++)
             summary.append(". ").append(view.name(seat)).append(" ")
                 .append(CountedText.of("ui.mchjong.points", 0, view.seats().get(seat).points()));

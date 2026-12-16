@@ -263,6 +263,8 @@ public final class UiPreview implements ClientModInitializer {
                     if (readout == null || !readout.complete()) return;
                     resultPages.add(TableResults.Page.HAND);
                     resultPages.add(TableResults.Page.POINTS);
+                    if (present(client, resultKey(TableResults.Page.STAKES))) resultPages.add(TableResults.Page.STAKES);
+                    if (present(client, resultKey(TableResults.Page.MATCH))) resultPages.add(TableResults.Page.MATCH);
                     if (present(client, resultKey(TableResults.Page.PAYMENTS))) resultPages.add(TableResults.Page.PAYMENTS);
                     stage = Stage.SETTLE;
                 }
@@ -595,6 +597,13 @@ public final class UiPreview implements ClientModInitializer {
         command(player, "mchjong debug seed 7");
         command(player, "mchjong debug seat @s " + TABLE_POS + " 0");
         if (screens) {
+            if (variant.equals("riichi") && !preset.isBlank()) {
+                var target = top.skyeyefast.mchjong.engine.RiichiPreset.valueOf(preset.toUpperCase(Locale.ROOT));
+                var session = table.participantRoom(player);
+                if (session == null) throw new IllegalStateException("The preview player is not in the lobby");
+                table.configureRules(player, MahjongVariant.RIICHI, session.tableId(),
+                    session.incarnation(), session.decision(), target::config);
+            }
             table.open(player);
             return null;
         }
@@ -603,11 +612,15 @@ public final class UiPreview implements ClientModInitializer {
     }
 
     private void startMatch(ServerPlayer player) {
-        // Rigged walls need the Mahjong Soul four-player preset.
+        // Rigged walls need the Mahjong Soul four-player preset; Washizu mahjong plays out a hand with autoplay.
         if (results || midhand) command(player, "mchjong debug autoplay true");
         if (results) {
-            command(player, "mchjong debug rig " + TABLE_POS + " riichi_tsumo");
-            command(player, "mchjong debug start " + TABLE_POS + " riichi mahjong_soul_4");
+            if (preset.equalsIgnoreCase("washizu")) {
+                command(player, "mchjong debug start " + TABLE_POS + " riichi washizu");
+            } else {
+                command(player, "mchjong debug rig " + TABLE_POS + " riichi_tsumo");
+                command(player, "mchjong debug start " + TABLE_POS + " riichi mahjong_soul_4");
+            }
         } else {
             command(player, "mchjong debug start " + TABLE_POS + " " + variant + (preset.isBlank() ? "" : " " + preset));
         }

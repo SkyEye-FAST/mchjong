@@ -182,6 +182,7 @@ public abstract class TableResultsScreen extends Screen {
             if (expanded) {
                 var pages = new java.util.ArrayList<TableResults.Page>();
                 pages.add(TableResults.Page.HAND); pages.add(TableResults.Page.POINTS);
+                if (p.result().washizu() != null) pages.add(TableResults.Page.STAKES);
                 if (standings) pages.add(TableResults.Page.MATCH);
                 if (!p.result().payments().isEmpty()) pages.add(TableResults.Page.PAYMENTS);
                 int tabWidth = frame.tabWidth(font, pages, s);

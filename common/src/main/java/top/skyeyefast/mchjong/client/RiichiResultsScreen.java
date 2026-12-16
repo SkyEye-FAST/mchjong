@@ -97,7 +97,7 @@ final class RiichiResultsScreen extends TableResultsScreen {
         var table = table();
         var view = resultView;
         if (table == null || view == null) return;
-        information.render(font, g, view, p.room(), table.clientBotService(), layoutWidth,
+        information.render(font, g, view, p.room(), table.clientBotService(), layoutWidth, layoutHeight,
             p.preset(), p.appearance(), board, TablePointDisplay.active(tablePos()));
         bounds.addAll(information.bounds());
         if (view.exhaustiveDraw()) renderDrawWaits(g, table, view, board, layoutWidth, layoutHeight, scale);
