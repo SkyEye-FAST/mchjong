@@ -1018,6 +1018,7 @@ class GameLifecycleTest {
         assertEquals(0, exhaustedView.challengerRemaining());
         assertEquals(RiichiView.Washizu.Outcome.DEFENDER, exhaustedView.outcome());
         assertEquals(1, exhaustedView.charges().size());
+        assertEquals(expectedFirst.challengerRemaining(), exhaustedView.charges().getFirst().amount());
         assertEquals(RiichiView.Washizu.Reason.DIRECT_TRANSFER, exhaustedView.charges().getFirst().reason());
 
         // Abandoning: changing rules between hanchan discards the in-progress series.

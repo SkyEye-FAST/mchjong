@@ -106,15 +106,21 @@ public record WashizuSeries(int hanchan, int totalHanchan, int initialDealer,
         var nextCharges = new ArrayList<RiichiView.Washizu.Charge>();
         if (challengerPaid > 0) {
             int amount = (int) Math.min(Integer.MAX_VALUE, challengerPaid);
-            challengerNext = Math.max(0, challengerRemaining - amount);
-            nextCharges.add(new RiichiView.Washizu.Charge(RiichiView.Washizu.Team.CHALLENGER, amount,
-                RiichiView.Washizu.Reason.DIRECT_TRANSFER));
+            int deducted = Math.min(amount, challengerRemaining);
+            challengerNext = challengerRemaining - deducted;
+            if (deducted > 0) {
+                nextCharges.add(new RiichiView.Washizu.Charge(RiichiView.Washizu.Team.CHALLENGER, deducted,
+                    RiichiView.Washizu.Reason.DIRECT_TRANSFER));
+            }
         }
         if (defenderPaid > 0) {
             int amount = (int) Math.min(Integer.MAX_VALUE, defenderPaid);
-            defenderNext = Math.max(0, defenderRemaining - amount);
-            nextCharges.add(new RiichiView.Washizu.Charge(RiichiView.Washizu.Team.DEFENDER, amount,
-                RiichiView.Washizu.Reason.DIRECT_TRANSFER));
+            int deducted = Math.min(amount, defenderRemaining);
+            defenderNext = defenderRemaining - deducted;
+            if (deducted > 0) {
+                nextCharges.add(new RiichiView.Washizu.Charge(RiichiView.Washizu.Team.DEFENDER, deducted,
+                    RiichiView.Washizu.Reason.DIRECT_TRANSFER));
+            }
         }
         var nextOutcome = challengerNext == 0 ? RiichiView.Washizu.Outcome.DEFENDER
             : defenderNext == 0 ? RiichiView.Washizu.Outcome.CHALLENGER
@@ -133,13 +139,19 @@ public record WashizuSeries(int hanchan, int totalHanchan, int initialDealer,
         int defenderNext = defenderRemaining;
         var nextCharges = new ArrayList<>(charges);
         if (amount > 0 && challengerScore < defenderScore) {
-            challengerNext = Math.max(0, challengerRemaining - amount);
-            nextCharges.add(new RiichiView.Washizu.Charge(RiichiView.Washizu.Team.CHALLENGER, amount,
-                RiichiView.Washizu.Reason.END_OF_HANCHAN));
+            int deducted = Math.min(amount, challengerRemaining);
+            challengerNext = challengerRemaining - deducted;
+            if (deducted > 0) {
+                nextCharges.add(new RiichiView.Washizu.Charge(RiichiView.Washizu.Team.CHALLENGER, deducted,
+                    RiichiView.Washizu.Reason.END_OF_HANCHAN));
+            }
         } else if (amount > 0 && defenderScore < challengerScore) {
-            defenderNext = Math.max(0, defenderRemaining - amount);
-            nextCharges.add(new RiichiView.Washizu.Charge(RiichiView.Washizu.Team.DEFENDER, amount,
-                RiichiView.Washizu.Reason.END_OF_HANCHAN));
+            int deducted = Math.min(amount, defenderRemaining);
+            defenderNext = defenderRemaining - deducted;
+            if (deducted > 0) {
+                nextCharges.add(new RiichiView.Washizu.Charge(RiichiView.Washizu.Team.DEFENDER, deducted,
+                    RiichiView.Washizu.Reason.END_OF_HANCHAN));
+            }
         }
         var nextOutcome = challengerNext == 0 ? RiichiView.Washizu.Outcome.DEFENDER
             : defenderNext == 0 ? RiichiView.Washizu.Outcome.CHALLENGER

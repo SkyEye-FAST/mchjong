@@ -190,7 +190,7 @@ public final class TableResults extends AbstractWidget {
                 .sum();
             int initial = team == RiichiView.Washizu.Team.CHALLENGER ? washizu.challengerInitial() : washizu.defenderInitial();
             int after = team == RiichiView.Washizu.Team.CHALLENGER ? washizu.challengerRemaining() : washizu.defenderRemaining();
-            int before = (int) Math.min(initial, after + charged);
+            int before = (int) (after + charged);
             int pad = 6, innerWidth = cardWidth - 2 * pad;
             int amountWidth = 0;
             if (charged > 0) {
