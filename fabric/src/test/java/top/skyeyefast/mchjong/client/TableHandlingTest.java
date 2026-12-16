@@ -43,6 +43,7 @@ class TableHandlingTest {
 
     @Test void everyPhysicalTileIsPresentAndHiddenThroughoutShuffleAndWallBuilding() {
         for (RiichiPreset rules : RiichiPreset.values()) {
+            if (rules.holeWall()) continue; // Washizu mahjong has no manual wall handling.
             RiichiGame game = start(rules);
             int size = rules.sanma() ? 108 : 136;
             for (int step = -1; step < rules.players(); step++) {
@@ -62,6 +63,7 @@ class TableHandlingTest {
 
     @Test void gesturesRequireTheCorrectObjectAndDestinationForEverySeat() {
         for (RiichiPreset rules : RiichiPreset.values()) {
+            if (rules.holeWall()) continue; // Washizu mahjong has no manual wall handling.
             RiichiGame game = start(rules);
             int dealer = game.view(null).dealer();
             var shuffle = game.view(player(dealer));

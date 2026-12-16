@@ -63,15 +63,18 @@ public record RiichiView(UUID tableId, long revision, long decision, int handNum
                 || viewer >= 0 && game.playerHandVisibility.reveals(game.players[viewer].riichi)
                 || viewer < 0 && spectatorVisibility.reveals(game.playerHandVisibility));
             List<Integer> hand = new ArrayList<>(player.hand);
-            if (game.manual || player.autoPlay.sort()) hand.sort(Tile.ORDER);
-            if (player.drawn >= 0 && (seat != viewer || game.manual || player.autoPlay.sort())
+            boolean washizu = game.rules.preset() == RiichiPreset.WASHIZU;
+            if (game.manual || player.autoPlay.sort()) hand.sort(game.rules.handOrder());
+            if (player.drawn >= 0 && (game.manual || player.autoPlay.sort() || !washizu && seat != viewer)
                 && hand.remove(Integer.valueOf(player.drawn))) hand.add(player.drawn);
             if (game.phase == RiichiGame.Phase.REACTION && seat == game.lastFrom)
                 focus = new RiichiView.Focus(seat, game.lastTile, game.pending != null,
                     game.pending == null ? player.river.size() - 1 : hand.indexOf(game.lastTile));
-            if (!visible) hand.replaceAll(tile -> Tile.HIDDEN);
+            if (!visible) hand.replaceAll(tile -> game.rules.glassTile(tile) ? tile : Tile.HIDDEN);
+            int drawn = player.drawn < 0 ? Tile.ABSENT
+                : visible || game.rules.glassTile(player.drawn) ? player.drawn : Tile.HIDDEN;
             seats.add(new RiichiView.Seat(player.member.entityBot, player.member.name, player.member.id != null, player.member.bot, player.member.ready, player.points,
-                hand, player.drawn < 0 ? Tile.ABSENT : visible ? player.drawn : Tile.HIDDEN,
+                hand, drawn,
                 player.melds, player.river, player.norths, player.riichi, game.exposed[seat], player.doubleRiichi));
         }
         boolean ura = game.rules.uraDora() && game.wins.stream().anyMatch(win -> game.players[win.seat()].riichi);

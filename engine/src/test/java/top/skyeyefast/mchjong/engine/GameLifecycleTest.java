@@ -834,4 +834,63 @@ class GameLifecycleTest {
         assertEquals(RiichiGame.Phase.MATCH_END, game.phase());
         return game;
     }
+
+    @Test void washizuHoleModeEndsAtSeventiethDiscardWithKansAndDoesNotShrinkLiveWall() {
+        RiichiGame game = started(RiichiPreset.WASHIZU, 913);
+        int dealer = game.dealer;
+        int initialLiveEnd = game.wall.liveEnd;
+        assertEquals(122, initialLiveEnd);
+        assertEquals(69, game.wall.remaining());
+        // Swap all four copies of 1m into the dealer's hand from the remaining live wall so tile conservation holds.
+        var dealerHand = game.players[dealer].hand;
+        var quad = List.of(0, 1, 2, 3);
+        int swapSlot = 0;
+        for (int tile : quad) {
+            if (dealerHand.contains(tile)) continue;
+            while (quad.contains(dealerHand.get(swapSlot)) || dealerHand.get(swapSlot) == game.players[dealer].drawn) swapSlot++;
+            int outgoing = dealerHand.get(swapSlot);
+            int wallIndex = game.wall.tiles.indexOf(tile);
+            if (wallIndex >= 0) {
+                game.wall.tiles.set(wallIndex, outgoing);
+            } else {
+                for (int seat = 0; seat < 4; seat++) {
+                    if (seat == dealer) continue;
+                    int idx = game.players[seat].hand.indexOf(tile);
+                    if (idx >= 0) { game.players[seat].hand.set(idx, outgoing); break; }
+                }
+            }
+            dealerHand.set(swapSlot++, tile);
+        }
+        game.options.set(dealer, LegalActions.onTurn(game, dealer));
+        int kanIndex = RiichiGame.indexOf(game.actions(dealer), RiichiAction.Type.CLOSED_KAN);
+        assertTrue(kanIndex >= 0, "Dealer should be able to declare closed kan");
+        assertTrue(game.act(game.players[dealer].member.id, game.decision(), kanIndex));
+        for (int seat = 0; seat < 4 && game.phase() == RiichiGame.Phase.REACTION; seat++) {
+            int pass = RiichiGame.indexOf(game.actions(seat), RiichiAction.Type.PASS);
+            if (pass >= 0) assertTrue(game.act(game.players[seat].member.id, game.decision(), pass));
+        }
+        assertEquals(1, game.kanCount());
+        assertEquals(initialLiveEnd, game.wall.liveEnd, "Replacement draw must not shrink liveEnd in hole mode");
+        assertEquals(69, game.wall.remaining(), "Remaining draws before 70th discard must not shrink after a closed kan");
+        // Discard without claiming or winning until the hand ends at the 70th discard.
+        for (int steps = 0; steps < 300 && game.phase() != RiichiGame.Phase.HAND_END && game.phase() != RiichiGame.Phase.MATCH_END; steps++) {
+            if (game.phase() == RiichiGame.Phase.REACTION) {
+                for (int seat = 0; seat < 4 && game.phase() == RiichiGame.Phase.REACTION; seat++) {
+                    int pass = RiichiGame.indexOf(game.actions(seat), RiichiAction.Type.PASS);
+                    if (pass >= 0) assertTrue(game.act(game.players[seat].member.id, game.decision(), pass));
+                }
+            } else {
+                int seat = game.turn;
+                int discard = RiichiGame.indexOf(game.actions(seat), RiichiAction.Type.DISCARD);
+                assertTrue(discard >= 0);
+                assertTrue(game.act(game.players[seat].member.id, game.decision(), discard));
+            }
+        }
+        assertEquals("exhaustive", game.result);
+        int discards = Arrays.stream(game.players).mapToInt(player -> player.river.size()).sum();
+        assertEquals(70, discards);
+        assertEquals(0, game.wall.remaining());
+        assertEquals(initialLiveEnd, game.wall.liveEnd);
+        game.validate();
+    }
 }

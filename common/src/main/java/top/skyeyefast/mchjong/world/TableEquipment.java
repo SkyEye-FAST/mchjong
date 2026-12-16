@@ -429,6 +429,7 @@ public final class TableEquipment {
         var stock = selected.check().appearance() == null ? null
             : new Stock(selected.slot(), List.copyOf(tiles), selected.check().appearance());
         var problems = new java.util.ArrayList<PreparationProblem>();
+        if (session.requiresAutomaticTable() && !automatic) problems.add(PreparationProblem.AUTOMATIC_TABLE);
         if (!hasCloth()) problems.add(PreparationProblem.CLOTH);
         problems.addAll(selected.check().problems());
         if (!automatic || manualPayments || forceManualPayments) problems.addAll(preparedSupplies(automatic).problems());

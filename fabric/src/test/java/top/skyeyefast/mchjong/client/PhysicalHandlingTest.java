@@ -53,6 +53,7 @@ class PhysicalHandlingTest {
 
     @Test void everyPresetUsesRealSourcesAndTheCorrectSeatDestination() {
         for (var rules : RiichiPreset.values()) {
+            if (rules.holeWall()) continue; // Washizu mahjong has no manual wall handling.
             var game = manual(rules);
             int dealer = game.view(null).dealer();
             var view = game.view(id(dealer));

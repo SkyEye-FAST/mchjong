@@ -495,6 +495,8 @@ public abstract class TableSession {
     public int diceCount() { return VariantDefinitions.get(variant).diceCount(); }
     public int startingPaymentBalance() { return 500; }
     public boolean requiresPaymentReserve() { return true; }
+    /** Whether this session cannot be played on a manual table. */
+    public boolean requiresAutomaticTable() { return false; }
     /** Returns the seat's current payment balance, saturated at the {@code int} bounds. */
     public abstract int paymentBalance(int seat);
     public int paymentDeposits() { return 0; }
@@ -622,6 +624,8 @@ public abstract class TableSession {
     /** Rebind rule-only seat state after a roster replacement or permutation. */
     protected void rosterChanged() {}
     protected boolean canStartMatch() { return true; }
+    /** Whether seat assignment keeps every participant on their current stool instead of shuffling winds. */
+    protected boolean fixedSeats() { return false; }
     public boolean allowsCompanionPlayers() { return false; }
 
     boolean removeDisallowedLobbyBots() {
@@ -1131,6 +1135,12 @@ public abstract class TableSession {
 
     private void beginSeating() {
         checkDebugTaint();
+        if (fixedSeats()) {
+            seating.positioned(capacity);
+            resetReadiness();
+            rosterChanged();
+            return;
+        }
         seating.begin(capacity, manual, debug.wallSeed(randomSeed(), 0));
         resetReadiness();
         if (!manual) assignSeats();

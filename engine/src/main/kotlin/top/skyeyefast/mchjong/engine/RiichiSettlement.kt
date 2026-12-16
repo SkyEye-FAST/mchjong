@@ -88,7 +88,7 @@ internal object RiichiSettlement {
 
     fun pao(rules: RiichiRules, score: HandScore, dragon: Int, wind: Int, kan: Int): Map<Int, Int> {
         val liable = LinkedHashMap<Int, Int>()
-        if (score.yakuman() == 0) return liable
+        if (!rules.pao() || score.yakuman() == 0) return liable
         if (dragon >= 0 && score.hasYaku("Daisangen")) merge(liable, dragon, 1)
         if (wind >= 0 && score.hasYaku("Daisushi")) {
             merge(liable, wind, if (rules.doubleYakuman()) 2 else 1)
@@ -266,7 +266,7 @@ internal object RiichiSettlement {
                 }
                 game.finalUma[seat] = umaShare
                 val player = game.players[seat]
-                if (player.member.id != null && !player.member.bot) {
+                if (game.rules.preset() != RiichiPreset.WASHIZU && player.member.id != null && !player.member.bot) {
                     val experience = game.session.worldPolicy.experienceChange(umaShare)
                     if (experience != 0) game.session.pendingExperience.merge(player.member.id, experience, Integer::sum)
                 }

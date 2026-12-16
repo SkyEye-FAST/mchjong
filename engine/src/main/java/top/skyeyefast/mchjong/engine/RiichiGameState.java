@@ -67,6 +67,7 @@ public record RiichiGameState(int handNumber, int age, List<RiichiPlayerState.Sa
         game.riichiSticks = state.riichiSticks();
         game.turn = state.turn();
         game.wall = state.wall() == null ? null : Wall.restore(state.wall());
+        if (game.wall != null) game.wall.attach(game);
         game.lastTile = state.lastTile();
         game.lastFrom = state.lastFrom();
         game.pending = state.pending();
@@ -127,6 +128,7 @@ public record RiichiGameState(int handNumber, int age, List<RiichiPlayerState.Sa
                 throw new IllegalStateException("Invalid clock allowance");
         }
         if (game.players.length != 4 || game.options.size() != 4 || game.dealer < 0 || game.dealer >= game.rules.players()
+            || game.initialDealer < 0 || game.initialDealer >= game.rules.players()
             || game.round < 0 || game.round >= game.rules.scheduledRounds() + game.rules.players() || game.honba < 0 || game.riichiSticks < 0) {
             throw new IllegalStateException("Invalid saved table");
         }

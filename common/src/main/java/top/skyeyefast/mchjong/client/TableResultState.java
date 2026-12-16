@@ -82,9 +82,10 @@ public record TableResultState(Component heading, int viewerSeat, List<Seat> sea
                 indicators(view, false), view.seats().get(w.seat()).riichi() ? indicators(view, true) : List.of(),
                 handPoints, riichiNotes(honbaPoints, depositPoints)));
         }
+        int firstDealer = Math.floorMod(view.dealer() - view.round(), view.rules().players());
         return new TableResultState(Component.translatable("result.mchjong." + view.result()), view.viewerSeat(), seats,
             List.copyOf(wins), riichiDrawWaits(seats, view.exhaustiveDraw()), view.deltas(), view.finalRanks(), view.finalUma(), view.finalScores(), List.of(),
-            view.transfers(), view.dealer(), 0, view.rules().sharedRanks());
+            view.transfers(), view.dealer(), firstDealer, view.rules().sharedRanks());
     }
     TableResultState withViewer(int viewer) {
         if (ClientVariantDefinitions.get(seats.getFirst().variant()).hidesOtherReplayHands()) {

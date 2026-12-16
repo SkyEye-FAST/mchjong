@@ -1,5 +1,6 @@
 package top.skyeyefast.mchjong.engine;
 
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
@@ -104,6 +105,19 @@ public record RiichiRules(RiichiPreset preset, Map<RiichiRuleOption, Integer> se
     public boolean drawsClearFuriten() { return enabled(DRAWS_CLEAR_FURITEN); }
     public boolean callsClearFuriten() { return enabled(CALLS_CLEAR_FURITEN); }
     public boolean yakulessFuriten() { return enabled(YAKULESS_FURITEN); }
+    public boolean pao() { return preset.pao(); }
+    public boolean holeWall() { return preset.holeWall(); }
+    public boolean allowsExternalBots() { return preset.allowsExternalBots(); }
+    /** Copy 0 of each kind is opaque in Washizu mahjong; copies 1-3 are glass. */
+    public boolean glassTile(int id) {
+        return preset == RiichiPreset.WASHIZU && id >= 0 && !Tile.isFlower(id) && Tile.physicalId(id) % 4 != 0;
+    }
+    /** Hand sort order: glass tiles before opaque tiles in Washizu mahjong, otherwise {@link Tile#ORDER}. */
+    public Comparator<Integer> handOrder() {
+        return preset == RiichiPreset.WASHIZU
+            ? Comparator.<Integer, Boolean>comparing(tile -> !glassTile(tile)).thenComparing(Tile.ORDER)
+            : Tile.ORDER;
+    }
     public boolean suukantsuPao() { return enabled(SUUKANTSU_PAO); }
     public boolean wholeHandPao() { return enabled(WHOLE_HAND_PAO); }
     public boolean paoRonHonbaByDiscarder() { return enabled(PAO_RON_HONBA_BY_DISCARDER); }

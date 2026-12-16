@@ -131,7 +131,7 @@ public final class RiichiSession extends TableSession {
     }
 
     @Override protected boolean canStartMatch() {
-        if (!worldPolicy.permitsRules(rules)) return false;
+        if (manual && requiresAutomaticTable() || !worldPolicy.permitsRules(rules)) return false;
         for (int seat = 0; seat < capacity; seat++) {
             String botId = externalBotId(seat);
             if (botId != null && (manual || externalBots().stream()
@@ -139,6 +139,9 @@ public final class RiichiSession extends TableSession {
         }
         return true;
     }
+
+    @Override public boolean requiresAutomaticTable() { return rules.preset() == RiichiPreset.WASHIZU; }
+    @Override protected boolean fixedSeats() { return rules.preset() == RiichiPreset.WASHIZU; }
 
     @Override public boolean equipped() {
         return suppliedTiles.size() == (rules.sanma() ? 108 : 136) && rules.allows(RedFives.of(suppliedTiles));

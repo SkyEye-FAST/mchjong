@@ -282,7 +282,12 @@ final class StatisticsPersistence {
         var updates = new ArrayList<Update>();
         for (var participant : match.participants()) if (!participant.bot()) {
             var summary = MatchSummary.of(match, participant.id());
-            updates.add(new Update(participant.id(), participant.name(), summary));
+            if (summary != null) updates.add(new Update(participant.id(), participant.name(), summary));
+        }
+        if (updates.isEmpty()) {
+            var progress = new Progress();
+            progress.applied = submission.revision;
+            return progress;
         }
         var work = new Work(match.id(), submission.revision, updates);
         byte[] contents = json.toJson(work).getBytes(java.nio.charset.StandardCharsets.UTF_8);
