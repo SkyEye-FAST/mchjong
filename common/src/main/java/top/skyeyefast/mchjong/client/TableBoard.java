@@ -36,9 +36,8 @@ final class TableBoard {
     private final Map<Integer, Integer> tileWidths = new HashMap<>();
     private net.minecraft.core.BlockPos tablePos;
     private java.util.function.IntUnaryOperator artwork = TileMesh::face;
-    private TileMaterial material = TileMaterial.BONE;
-    private net.minecraft.world.item.DyeColor back;
-    private net.minecraft.resources.ResourceLocation backPreset = TileBackPresets.DEFAULT;
+    private TileAppearance appearance = TileAppearance.DEFAULT;
+    private boolean holeWall;
 
     TableBoard(TableBoardState view, int left, int right, int top, int bottom, int actionsTop) {
         this(view, left, right, top, bottom, actionsTop, false);
@@ -86,6 +85,11 @@ final class TableBoard {
 
     int riverTileWidth() { return riverWidth; }
     TableBoard table(net.minecraft.core.BlockPos pos) { tablePos = pos; return this; }
+    TableBoard holeWall(boolean enabled) {
+        holeWall = enabled;
+        if (immersive != null) immersive.holeWall(enabled);
+        return this;
+    }
     int riverTileWidth(int seat) {
         return immersive == null ? riverWidth : immersive.riverWidth(seat, 0);
     }
@@ -149,9 +153,10 @@ final class TableBoard {
     int tileWidth(int tile, int fallback) { return immersive == null ? tileWidths.getOrDefault(tile, fallback) : immersive.width(tile, fallback); }
     Point drawSource() {
         if (immersive != null) {
-            var p = TableProjection.seat(0, 170, 350, 20);
+            var p = holeWall ? TableProjection.project(0, 0, 8) : TableProjection.seat(0, 170, 350, 20);
             return new Point(Math.round(p.x()), Math.round(p.y()));
         }
+        if (holeWall) return new Point(center.x() + center.width() / 2, center.y() + center.height() / 2);
         int offset = Math.min(240, Math.max(108, bounds.width() / 5));
         return new Point(bounds.x() + bounds.width() / 2 + offset, bounds.bottom() - Math.max(84, bounds.height() / 6));
     }
@@ -171,15 +176,19 @@ final class TableBoard {
                 TileMaterial material, net.minecraft.world.item.DyeColor back,
                 net.minecraft.resources.ResourceLocation backPreset, net.minecraft.world.item.DyeColor cloth,
                 TableDeal deal, long now, java.util.function.IntUnaryOperator artwork, boolean foregroundHand) {
+        render(graphics, view, preset, suppressedTile, TileAppearance.uniform(material, back, backPreset), cloth, deal, now, artwork,
+            foregroundHand);
+    }
+
+    void render(GuiGraphics graphics, TableBoardState view, TileFacePreset preset, int suppressedTile,
+                TileAppearance appearance, net.minecraft.world.item.DyeColor cloth,
+                TableDeal deal, long now, java.util.function.IntUnaryOperator artwork, boolean foregroundHand) {
         this.artwork = artwork;
-        this.material = material;
-        this.back = back;
-        this.backPreset = backPreset;
+        this.appearance = appearance;
         tiles.clear();
         tileWidths.clear();
         if (immersive != null) {
-            immersive.render(graphics, view, preset, suppressedTile, material, back, backPreset, cloth, deal, now, artwork,
-                foregroundHand);
+            immersive.render(graphics, view, preset, suppressedTile, appearance, cloth, deal, now, artwork, foregroundHand);
             immersiveCenter(graphics, view);
             return;
         }
@@ -202,7 +211,7 @@ final class TableBoard {
             int width = Math.min(10, Math.max(2, (riverArea(seat).x() - x - 4) / 4));
             int y = bounds.bottom() - tileHeight(width) - 8;
             for (int tile : player.norths()) {
-                TileGui.tileArtwork(graphics, tile, x, y, width, false, false, false, false, 0, preset, material, back, backPreset, artwork, dimensions);
+                TileGui.tileArtwork(graphics, tile, x, y, width, false, false, false, false, 0, preset, appearance, artwork, dimensions);
                 remember(tile, x + width / 2, y + tileHeight(width) / 2);
                 x += width;
             }
@@ -247,7 +256,7 @@ final class TableBoard {
             int railY = y - row * railDepth;
             for (var meld : rails.get(row)) {
                 var layout = player.layout(meld, seat, viewer, players);
-                TileGui.meldArtwork(graphics, layout, x, railY, width, 0, preset, material, back, backPreset, artwork);
+                TileGui.meldArtwork(graphics, layout, x, railY, width, 0, preset, appearance, artwork);
                 int occupied = TileGui.meldWidth(layout, width);
                 for (int tile : meld.tiles()) rememberRotated(tile, cx, cy, x + occupied / 2, railY + tileHeight(width) / 2, side, scale);
                 x += occupied;
@@ -289,7 +298,7 @@ final class TableBoard {
             var origin = area.melds().get(group);
             int x = (int) Math.round(origin.x * scale);
             int y = baseline + (int) Math.round((origin.z - rail) * scale) - tileHeight(width) / 2;
-            TileGui.meldArtwork(graphics, layouts.get(group), x, y, width, 0, preset, material, back, backPreset, artwork);
+            TileGui.meldArtwork(graphics, layouts.get(group), x, y, width, 0, preset, appearance, artwork);
             for (var part : layouts.get(group).parts()) rememberRotated(part.tile(), cx, cy,
                 x + (int) Math.round(part.x() * scale), y + tileHeight(width) / 2 + (int) Math.round(part.z() * scale), side);
         }
@@ -551,7 +560,7 @@ final class TableBoard {
     private int tileHeight(int width) { return Math.round(width * dimensions.ratio()); }
     private void tile(GuiGraphics graphics, int tile, int x, int y, int width, boolean back, boolean sideways,
                       boolean marked, boolean dimmed, TileFacePreset preset) {
-        TileGui.tileArtwork(graphics, tile, x, y, width, back, sideways, marked, dimmed, 0, preset, material, this.back, backPreset, artwork, dimensions);
+        TileGui.tileArtwork(graphics, tile, x, y, width, back, sideways, marked, dimmed, 0, preset, appearance, artwork, dimensions);
     }
     private void rememberRotated(int tile, int cx, int cy, int x, int y, int side) {
         rememberRotated(tile, cx, cy, x, y, side, 1);

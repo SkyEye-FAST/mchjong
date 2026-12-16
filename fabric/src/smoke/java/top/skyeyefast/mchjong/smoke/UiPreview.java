@@ -587,6 +587,8 @@ public final class UiPreview implements ClientModInitializer {
         var table = (MahjongTableBlockEntity) level.getBlockEntity(CENTER);
         table.equipment().boxes().setItem(0, variant.equals("riichi") ? PointStickMenuSmoke.stockedBox(TileMaterial.BONE, DyeColor.GREEN)
             : cardBox());
+        if (variant.equals("riichi") && preset.equalsIgnoreCase("washizu"))
+            table.equipment().boxes().setItem(1, MahjongSupplies.completeBox(TileMaterial.GLASS, null));
         // The lobby explains the missing cloth. Install it when the screens scene is ready to start a match.
         if (!screens) table.useEquipment(player, new ItemStack(MahjongContent.CLOTH_ITEM));
         command(player, "mchjong debug clock false");

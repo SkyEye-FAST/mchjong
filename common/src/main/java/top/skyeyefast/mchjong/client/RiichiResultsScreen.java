@@ -47,7 +47,7 @@ final class RiichiResultsScreen extends TableResultsScreen {
         }
         var equipment = table.equipment();
         return new Presentation(view.revision(), view.decision(), view.handNumber(), TableBoardState.live(view), result,
-            table.clientRoom(), equipment.preset(), equipment.material(), equipment.back(), equipment.backPreset(),
+            table.clientRoom(), equipment.preset(), TileAppearance.of(equipment, view.rules()), view.rules().holeWall(),
             equipment.hasCloth() ? equipment.clothColor() : null, TileMesh::face,
             view.phase() == RiichiView.Phase.MATCH_END);
     }
@@ -98,7 +98,7 @@ final class RiichiResultsScreen extends TableResultsScreen {
         var view = resultView;
         if (table == null || view == null) return;
         information.render(font, g, view, p.room(), table.clientBotService(), layoutWidth,
-            p.preset(), p.material(), p.back(), p.backPreset(), board, TablePointDisplay.active(tablePos()));
+            p.preset(), p.appearance(), board, TablePointDisplay.active(tablePos()));
         bounds.addAll(information.bounds());
         if (view.exhaustiveDraw()) renderDrawWaits(g, table, view, board, layoutWidth, layoutHeight, scale);
         informationTooltip = information.tooltip(mx, my);

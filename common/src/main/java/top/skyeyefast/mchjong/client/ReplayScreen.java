@@ -35,6 +35,8 @@ public final class ReplayScreen extends Screen {
     private int topButtonsLeft;
     private final Screen parent;
     private final ReplayMatch match;
+    private final TileAppearance appearance;
+    private final boolean holeWall;
     private int handIndex;
     private int cursor;
     private int viewer = -1;
@@ -67,6 +69,9 @@ public final class ReplayScreen extends Screen {
         super(Component.translatable("replay.mchjong.title"));
         this.parent = parent;
         this.match = match;
+        this.appearance = TileAppearance.replay(match);
+        this.holeWall = match.variant() == MahjongVariant.RIICHI
+            && match.payload(top.skyeyefast.mchjong.engine.RiichiReplay.class).rules().holeWall();
         this.facePreset = defaultPreset(match.variant());
         playback = ReplayPresentation.of(match, 0);
     }
@@ -162,8 +167,10 @@ public final class ReplayScreen extends Screen {
         barY = (int) (TableHand.railTop(TableCanvas.WIDTH) / ui) - barHeight - 4;
         int x = split ? barX + (barWidth - handSpan) / 2 : barX + BAR_PADDING, y = barY + (BAR - 20) / 2;
         var wallButton = addRenderableWidget(MahjongButton.create(wallLabel, ignored -> toggleWall()).bounds(x, y, wallWidth, 20).build());
-        wallButton.setTooltip(Tooltip.create(TableKeyMappings.withKeyText(wallLabel, "W").copy()
-            .append("\n").append(Component.translatable("replay.mchjong.wall_help"))));
+        wallButton.setTooltip(Tooltip.create(holeWall
+            ? TableKeyMappings.withKeyText(Component.translatable("ui.mchjong.result_indicators"), "W")
+            : TableKeyMappings.withKeyText(wallLabel, "W").copy()
+                .append("\n").append(Component.translatable("replay.mchjong.wall_help"))));
         playbackControls.add(wallButton);
         x += wallWidth + GROUP_GAP;
         var previousHand = addRenderableWidget(new ArrowButton(x, y, -1, 1, false, "replay.mchjong.previous_hand", "[", () -> changeHand(-1)));
@@ -211,8 +218,8 @@ public final class ReplayScreen extends Screen {
 
         // The settlement takes the same frame as at the table, with the next hand as its primary action.
         var body = frame.body();
-        result = addRenderableWidget(new TableResults(font, playback.result(), facePreset, top.skyeyefast.mchjong.item.TileMaterial.BONE,
-            null, TileBackPresets.DEFAULT, body.left(), body.top(), body.width(), body.height(), 0, resultPage, 0, 1)
+        result = addRenderableWidget(new TableResults(font, playback.result(), facePreset, appearance,
+            body.left(), body.top(), body.width(), body.height(), 0, resultPage, 0, 1)
             .artwork(this::artwork).participantIds(seat -> match.participants().get(seat).id()));
         var pages = new java.util.ArrayList<TableResults.Page>();
         pages.add(TableResults.Page.HAND); pages.add(TableResults.Page.POINTS);
@@ -258,7 +265,7 @@ public final class ReplayScreen extends Screen {
         int overlayTop = Math.max(corner.bottom(), frame.top() + topButtonHeight) + 2;
         int overlayBottom = barY - 4;
         int overlayHeight = Math.max(1, overlayBottom - overlayTop);
-        wallPanel = addRenderableWidget(new ReplayWallPanel(font, match, playback, facePreset, 8, overlayTop, uiWidth - 16, overlayHeight));
+        wallPanel = addRenderableWidget(new ReplayWallPanel(font, match, playback, facePreset, appearance, 8, overlayTop, uiWidth - 16, overlayHeight));
         int listWidth = Math.min(200, uiWidth - 28);
         int listHeight = Math.min(190, overlayHeight);
         rounds = addRenderableWidget(new RoundList(Math.clamp(roundButton.getX() + roundWidth / 2 - listWidth / 2, 8, uiWidth - 8 - listWidth),
@@ -291,7 +298,7 @@ public final class ReplayScreen extends Screen {
         var frame = frame();
         layoutHand();
         board = new TableBoard(frame.board().replay(viewer), 20, TableCanvas.WIDTH - 20, 68,
-            Math.max(300, Math.round(barY * ui) - 12), TableCanvas.HEIGHT, true);
+            Math.max(300, Math.round(barY * ui) - 12), TableCanvas.HEIGHT, true).holeWall(holeWall);
         boolean shown = resultShown();
         result.visible = result.active = shown;
         result.setViewer(viewer);
@@ -470,13 +477,12 @@ public final class ReplayScreen extends Screen {
                     graphics.pose().pushPose();
                     graphics.pose().translate(TableCanvas.WIDTH * (1 - scale) / 2, boardTop, 0);
                     graphics.pose().scale(scale, scale, 1);
-                    board.render(graphics, state, facePreset, Tile.ABSENT, top.skyeyefast.mchjong.item.TileMaterial.BONE,
-                        null, TileBackPresets.DEFAULT, null, null, 0, this::artwork, true);
+                    board.render(graphics, state, facePreset, Tile.ABSENT, appearance, null, null, 0, this::artwork, true);
                     graphics.pose().popPose();
                     renderPlayerPlates(graphics, state, tableX, tableY);
                 }
-                viewerHand.render(graphics, Tile.ABSENT, Tile.ABSENT, ignored -> 0, Tile.ABSENT, facePreset, top.skyeyefast.mchjong.item.TileMaterial.BONE,
-                    null, TileBackPresets.DEFAULT, null, null, 0, this::artwork);
+                viewerHand.render(graphics, Tile.ABSENT, Tile.ABSENT, ignored -> 0, Tile.ABSENT, facePreset, appearance,
+                    null, null, 0, this::artwork);
             }
             graphics.pose().pushPose();
             graphics.pose().scale(ui, ui, 1);
@@ -489,7 +495,7 @@ public final class ReplayScreen extends Screen {
                     graphics.pose().pushPose();
                     graphics.pose().translate(corner.left(), corner.top(), 0);
                     RiichiHud.cornerHeader(font, graphics, current.dora(), state.honba(), state.riichiSticks(),
-                        dora, deposits, facePreset, top.skyeyefast.mchjong.item.TileMaterial.BONE, null, TileBackPresets.DEFAULT);
+                        dora, deposits, facePreset, appearance);
                     graphics.pose().popPose();
                 }
                 MahjongUi.groove(graphics, barX, barY, barWidth, barHeight);

@@ -53,6 +53,7 @@ final class TableImmersiveTable {
     private final Map<Integer, RiverPose> rivers = new HashMap<>();
     private final int viewer, players;
     private final int[] rows = new int[4];
+    private boolean holeWall;
 
     TableImmersiveTable(TableBoardState view) {
         dimensions = dimensions(view.seats().getFirst().variant());
@@ -71,6 +72,7 @@ final class TableImmersiveTable {
         return Math.max(MIN_RIVER_START, 3 * tileWidth + RIVER_CORNER_GAP);
     }
 
+    void holeWall(boolean enabled) { holeWall = enabled; }
     private int side(int seat) { return TableBoard.side(seat, viewer, players); }
     TableBoard.Point point(int tile) { return points.get(tile); }
     ScreenRectangle exposedHand(int seat) { return exposedHands[seat]; }
@@ -95,10 +97,9 @@ final class TableImmersiveTable {
     }
 
     void render(GuiGraphics graphics, TableBoardState view, TileFacePreset preset, int suppressed,
-                TileMaterial material, net.minecraft.world.item.DyeColor dye, ResourceLocation backPreset,
-                net.minecraft.world.item.DyeColor cloth, TableDeal deal, long now, java.util.function.IntUnaryOperator artwork,
-                boolean foregroundHand) {
-        mesh.begin(graphics, preset, material, dye, backPreset, artwork);
+                TileAppearance appearance, net.minecraft.world.item.DyeColor cloth, TableDeal deal, long now,
+                java.util.function.IntUnaryOperator artwork, boolean foregroundHand) {
+        mesh.begin(graphics, preset, appearance, artwork);
         points.clear(); widths.clear(); rivers.clear(); publicAreas.clear(); riverPositions.clear();
         java.util.Arrays.fill(exposedHands, null);
         if (ClientVariantDefinitions.get(view.seats().getFirst().variant()).usesChinesePublicArea()) {
@@ -151,6 +152,10 @@ final class TableImmersiveTable {
         mesh.box(0, 0, 0, half * 2, half * 2, 0, 8, 0xff101d23, 0xff52666b);
         mesh.flat(0, -half + 8, -half + 8, half - 8, half - 8, 8.1, 0xff30464c);
         mesh.flat(0, -72, -69, 72, 69, 8.2, 0xff101f29);
+        if (holeWall) {
+            mesh.flat(0, -44, -40, 44, 40, 8.3, 0xff283b40);
+            mesh.flat(0, -38, -34, 38, 34, 8.35, 0xff06090b);
+        }
         mesh.paint(graphics);
         var settings = TableSettings.get();
         if (view.turn() >= 0 && settings.show(TableSettings.Information.TURN))
@@ -219,14 +224,17 @@ final class TableImmersiveTable {
     }
     private void dealTile(int tile, int side, double x, double z, boolean open, double fraction) {
         int first = mesh.size();
-        if (open) mesh.tile(tile, 0, 0, 0, tileWidth, fraction < .45, false, false, 0);
-        else mesh.standing(fraction < .45 ? -1 : tile, 0, 0, 0, tileWidth);
+        int shown = fraction < .45 ? -1 : tile;
+        if (open) mesh.tile(shown, 0, 0, 0, tileWidth, fraction < .45, false, false, 0);
+        else mesh.standing(shown, 0, 0, 0, tileWidth);
         double progress = ImmersiveMotion.smooth(fraction);
+        double startX = holeWall ? 0 : 170;
+        double startZ = holeWall ? 0 : z - 75;
         mesh.transformFrom(first, v -> {
             double sourceZ = open ? v.z() : tileWidth * ratio / 2 - v.h();
             double sourceH = open ? v.h() : thickness(tileWidth) / 2 + v.z();
-            return vertex(side, 170 + (x - 170) * progress + v.x(),
-                z - 75 + sourceZ + (75 + v.z() - sourceZ) * progress,
+            return vertex(side, startX + (x - startX) * progress + v.x(),
+                startZ + sourceZ + (z - startZ + v.z() - sourceZ) * progress,
                 sourceH + (v.h() - sourceH) * progress + Math.sin(Math.PI * fraction) * 24);
         });
     }

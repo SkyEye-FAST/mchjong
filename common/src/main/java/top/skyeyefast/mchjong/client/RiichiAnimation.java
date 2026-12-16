@@ -174,17 +174,31 @@ public final class RiichiAnimation implements TableDeal {
         var schedule = WallLift.dealSchedule(dealTicks);
         var updates = new HashMap<Key, Motion>();
         int players = next.rules().players();
+        boolean hole = next.rules().holeWall();
         for (Frame target : targets) {
             var piece = target.piece();
             Motion motion;
             if (piece.area() == RiichiTableScene.Area.HAND) {
                 int offset = Math.floorMod(piece.seat() - next.dealer(), players);
                 int index = piece.index();
-                int slot = index < 12 ? index / 4 * players * 4 + offset * 4 + index % 4
-                    : index == 12 ? 12 * players + offset : 13 * players;
-                Frame source = frame(RiichiTableScene.wallPiece(next, slot, true));
+                Frame source;
+                long staged;
+                if (hole) {
+                    source = frame(RiichiTableScene.holePiece(piece.seat(), -1));
+                    staged = -1;
+                } else {
+                    int slot = index < 12 ? index / 4 * players * 4 + offset * 4 + index % 4
+                        : index == 12 ? 12 * players + offset : 13 * players;
+                    source = frame(RiichiTableScene.wallPiece(next, slot, true));
+                    staged = now;
+                }
                 motion = new Motion(source, target, WallLift.dealFlightStart(schedule, now, 3, players, offset, index),
-                    WallLift.FLIGHT_DURATION, 0.16, now);
+                    WallLift.FLIGHT_DURATION, 0.16, staged);
+            } else if (hole) {
+                Frame source = frame(RiichiTableScene.holePiece(piece.seat(), piece.index()));
+                long duration = Math.min(WallLift.FLIGHT_DURATION, schedule.durationMillis());
+                long start = now + Math.max(0, schedule.durationMillis() - duration);
+                motion = new Motion(source, target, start, duration, 0.12, -1);
             } else {
                 Frame source = moved(target, piece.position().add(0, -WallLift.DEPTH, 0), piece.yaw(), target.pitch(), piece.tile(), piece.back());
                 motion = new Motion(source, target, now + WallLift.delay(piece.index()), WallLift.DURATION, 0, -1);
@@ -194,7 +208,7 @@ public final class RiichiAnimation implements TableDeal {
         settled = targets;
         motions = updates;
         ending = openingUntil = now + schedule.durationMillis();
-        liftUntil = WallLift.finish(now);
+        liftUntil = hole ? now : WallLift.finish(now);
         cues = List.of();
         java.util.Arrays.fill(riichiStarted, now - 1000);
     }
@@ -263,6 +277,10 @@ public final class RiichiAnimation implements TableDeal {
                     source = concealed.remove(i);
                     break;
                 }
+            }
+            if (source == null && next.rules().holeWall()
+                && (target.piece().area() == RiichiTableScene.Area.HAND || target.piece().area() == RiichiTableScene.Area.WALL)) {
+                source = frame(RiichiTableScene.holePiece(target.piece().seat(), target.piece().index()));
             }
             if (source == null) source = target;
             boolean moving = source.piece().position().distanceToSqr(target.piece().position()) > 0.0025;

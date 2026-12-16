@@ -25,6 +25,9 @@ public final class RiichiTableScene {
     public static final double WALL_STEP = RIVER_STEP;
     public static final double WALL_Z = Math.max(RIVER_Z + 3 * DIMENSIONS.height() + .02,
         9 * WALL_STEP + DIMENSIONS.height() / 2.0 + .015);
+    public static final double HOLE_HALF = .105;
+    public static final double HOLE_RIM = .015;
+    public static final double HOLE_INDICATOR_Z = .22;
     private static final double FLAT_CENTER = DIMENSIONS.depth() / 2.0;
     public enum Area { HAND, WALL, RIVER, MELD, NORTH, LOOSE }
     public record Piece(int tile, int seat, Area area, int index, Vec3 position, float yaw, boolean flat, boolean back) {}
@@ -115,8 +118,14 @@ public final class RiichiTableScene {
         }
         int size = view.wall().size();
         if (size > 0) {
-            for (int i = 0; i < size; i++) {
-                if (view.wall().get(i) != Tile.ABSENT) result.add(wallPiece(view, i, false));
+            if (view.rules().holeWall()) {
+                int facing = Math.max(0, view.viewerSeat());
+                addHoleIndicators(result, view, facing, true, top);
+                addHoleIndicators(result, view, facing, false, top);
+            } else {
+                for (int i = 0; i < size; i++) {
+                    if (view.wall().get(i) != Tile.ABSENT) result.add(wallPiece(view, i, false));
+                }
             }
         }
         if (view.handling() != null && (view.phase() == RiichiView.Phase.HAND_END
@@ -161,6 +170,27 @@ public final class RiichiTableScene {
                 TableGeometry.FELT_Y + (FLAT_CENTER + layer * DIMENSIONS.depth()),
                 cell.z() + (random.nextDouble() - .5) * .02),
             (random.nextFloat() - .5f) * 50, true, true);
+    }
+
+    private static void addHoleIndicators(List<Piece> result, RiichiView view, int facing, boolean dora, double top) {
+        int size = view.wall().size();
+        var slots = new ArrayList<Integer>(5);
+        for (int i = 0; i < 5; i++) {
+            int slot = size - (dora ? 5 : 6) - 2 * i;
+            if (slot >= 0 && view.wall().get(slot) >= 0) slots.add(slot);
+        }
+        double z = dora ? -HOLE_INDICATOR_Z : HOLE_INDICATOR_Z;
+        for (int i = 0; i < slots.size(); i++) {
+            int slot = slots.get(i);
+            result.add(piece(view.wall().get(slot), facing, Area.WALL, slot,
+                (i - (slots.size() - 1) / 2.0) * WALL_STEP, top + FLAT_CENTER, z, 0, true, false));
+        }
+    }
+
+    /** Hidden face-down source inside the central hole for Washizu mahjong deal and draw animations. */
+    public static Piece holePiece(int seat, int index) {
+        return new Piece(Tile.HIDDEN, seat, Area.WALL, index,
+            new Vec3(0, TableGeometry.FELT_Y - .08, 0), seat * 90, true, true);
     }
 
     /** A complete wall is reconstructed with hidden sentinels, never guessed tile identities. */

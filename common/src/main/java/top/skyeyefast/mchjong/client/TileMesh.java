@@ -94,6 +94,17 @@ public final class TileMesh {
         texturedFace(pose, vertices, u0, v0, u1, v1, ART_WIDTH, ART_HEIGHT, DEPTH / 2, light, false, 0xffffffff);
     }
 
+    /** Draws the printed face on the rear of the white plate so a standing glass tile reads cleanly from behind. */
+    public static void drawRearFace(PoseStack pose, VertexConsumer vertices, int tile, int light,
+                                    TileDimensions dimensions) {
+        if (tile < 0) return;
+        int face = face(tile);
+        float[] region = artworkRegion(face, ART_HEIGHT / ART_WIDTH * dimensions.ratio() / TileDimensions.CANONICAL.ratio());
+        float u0 = (region[0] + 0.5f) / ATLAS_WIDTH, v0 = (region[1] + 0.5f) / ATLAS_HEIGHT;
+        float u1 = (region[0] + region[2] - 0.5f) / ATLAS_WIDTH, v1 = (region[1] + region[3] - 0.5f) / ATLAS_HEIGHT;
+        texturedFace(pose, vertices, u0, v0, u1, v1, ART_WIDTH, ART_HEIGHT, CORE_FRONT - .0004f, light, true, 0xffffffff);
+    }
+
     /**
      * The left, top, width and height in atlas pixels of a face's cell cropped around its centered engraving to
      * {@code aspect} (height over width). Mapping this region onto a face of the same aspect keeps the engraving in its

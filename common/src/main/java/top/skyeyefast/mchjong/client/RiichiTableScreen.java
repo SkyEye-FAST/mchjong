@@ -165,19 +165,14 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         return ((MahjongTableBlockEntity) minecraft.level.getBlockEntity(pos)).equipment().preset();
     }
 
-    private top.skyeyefast.mchjong.item.TileMaterial tileMaterial() {
-        return ((MahjongTableBlockEntity) minecraft.level.getBlockEntity(pos)).equipment().material();
+    private TileAppearance tileAppearance(RiichiView view) {
+        return TileAppearance.of(((MahjongTableBlockEntity) minecraft.level.getBlockEntity(pos)).equipment(),
+            view == null ? null : view.rules());
     }
 
-    private net.minecraft.world.item.DyeColor tileBack() {
-        return ((MahjongTableBlockEntity) minecraft.level.getBlockEntity(pos)).equipment().back();
-    }
     private net.minecraft.world.item.DyeColor clothColor() {
         var equipment = ((MahjongTableBlockEntity) minecraft.level.getBlockEntity(pos)).equipment();
         return equipment.hasCloth() ? equipment.clothColor() : null;
-    }
-    private net.minecraft.resources.ResourceLocation tileBackPreset() {
-        return ((MahjongTableBlockEntity) minecraft.level.getBlockEntity(pos)).equipment().backPreset();
     }
 
     private RiichiAnimation animation() {
@@ -420,7 +415,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             grid = new TableActionLayout(columns, boxWidth, buttonHeight, buttonGap, startX, actionTop, spanHeight, columns);
         }
         if (immersive()) board = new TableBoard(TableBoardState.live(view), 20, layoutWidth - 20, 68,
-            hand == null ? layoutHeight - 112 : hand.top() - 24, layoutHeight, true).table(pos);
+            hand == null ? layoutHeight - 112 : hand.top() - 24, layoutHeight, true).table(pos).holeWall(view.rules().holeWall());
         int slot = 0;
         if (offerAdvice) {
             adviceButton = MahjongButton.create(adviceLabel, ignored -> toggleAdvice())
@@ -531,7 +526,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             motion.tsumogiri(), motion.riichi(), fraction);
     }
 
-    private void renderImmersiveDraw(GuiGraphics graphics, long now) {
+    private void renderImmersiveDraw(GuiGraphics graphics, RiichiView view, long now) {
         if (!immersiveDrawActive(now) || board == null || hand == null) return;
         var motion = immersiveDraw;
         var source = board.drawSource();
@@ -543,7 +538,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         int tileHeight = Math.round(tileWidth * TileDimensions.SMALL.height() / TileDimensions.SMALL.width());
         TileGui.tile3d(graphics, motion.tile(), (int) Math.round(x) - tileWidth / 2,
             (int) Math.round(y) - tileHeight / 2, tileWidth, false, false, false, false,
-            Math.max(2, tileWidth / 8), facePreset(), tileMaterial(), tileBack(), tileBackPreset());
+            Math.max(2, tileWidth / 8), facePreset(), tileAppearance(view));
     }
 
     private void buildToolbar(RiichiView view) {
@@ -759,11 +754,12 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         int layoutWidth = uiWidth(), layoutHeight = uiHeight();
         try {
         long now = Util.getMillis();
+        var appearance = tileAppearance(view);
         if (immersive()) {
             graphics.fill(0, 0, layoutWidth, layoutHeight, MahjongUi.INPUT);
             int suppressed = immersiveDiscardActive(now) ? immersiveDiscard.tile() : Tile.ABSENT;
             if (board != null) board.render(graphics, TableBoardState.live(view), facePreset(), suppressed,
-                tileMaterial(), tileBack(), tileBackPreset(), clothColor(), dealing() ? animation() : null, now,
+                appearance, clothColor(), dealing() ? animation() : null, now,
                 TileMesh::face, hand != null && view.exitVote() == null);
         }
         if (view.exitVote() != null) {
@@ -805,22 +801,22 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             return 0;
         }, handDrag != null && handDragMoved ? handDragTile
             : immersiveDrawActive(Util.getMillis()) ? immersiveDraw.tile() : Tile.ABSENT,
-            facePreset(), tileMaterial(), tileBack(), tileBackPreset(),
+            facePreset(), appearance,
             dealing() ? animation() : null, board == null ? null : board.drawSource(), Util.getMillis());
         if (immersive()) {
             renderImmersiveDiscard(graphics, now);
-            renderImmersiveDraw(graphics, now);
+            renderImmersiveDraw(graphics, view, now);
         }
-        information.render(font, graphics, view, room(), botService(), layoutWidth, facePreset(), tileMaterial(), tileBack(), tileBackPreset(), board, TablePointDisplay.active(pos));
+        information.render(font, graphics, view, room(), botService(), layoutWidth, facePreset(), appearance, board, TablePointDisplay.active(pos));
         updateHints(view);
         information.renderFocus(font, graphics, view, layoutWidth, layoutHeight, immersive(),
-            TableHud.exclusions(this, privateHandBounds, hints.popupBounds(), board), facePreset());
+            TableHud.exclusions(this, privateHandBounds, hints.popupBounds(), board), facePreset(), appearance);
         if (handDrag != null && handDragMoved) {
             int tileWidth = hand == null ? Math.min(32, Math.max(16, uiWidth() / 14)) : hand.tileWidth();
             int tileHeight = Math.round(tileWidth * TileDimensions.SMALL.height() / TileDimensions.SMALL.width());
             TileGui.tile3d(graphics, handDragTile, (int) handDragX - tileWidth / 2,
                 (int) handDragY - tileHeight / 2, tileWidth, false, false, false, false,
-                Math.max(2, tileWidth / 8), facePreset(), tileMaterial(), tileBack(), tileBackPreset());
+                Math.max(2, tileWidth / 8), facePreset(), appearance);
         }
         informationTooltip = information.tooltip(drawMouseX, drawMouseY);
         super.render(graphics, drawMouseX, drawMouseY, partialTick);
@@ -1353,15 +1349,16 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
                 graphics.pose().pushPose();
                 graphics.pose().translate(x, getY() + (height - Math.round(14 * scale)) / 2, 0);
                 graphics.pose().scale(scale, scale, 1);
+                var appearance = tileAppearance(view);
                 if (preview.meld() != null) {
                     var layout = immersive()
                         ? MeldLayout.onBoard(preview.meld(), view.viewerSeat(), view.viewerSeat(), view.rules().players(),
                             top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI, false)
                         : MeldLayout.of(preview.meld(), view.viewerSeat());
-                    TileGui.meldArtwork(graphics, layout, 0, 0, 9, 0, facePreset(), tileMaterial(), tileBack(), tileBackPreset(), TileMesh::face);
+                    TileGui.meldArtwork(graphics, layout, 0, 0, 9, 0, facePreset(), appearance, TileMesh::face);
                 }
                 else for (int i = 0; i < preview.tiles().size(); i++)
-                    TileGui.tile(graphics, preview.tiles().get(i), i * 13, 0, 9, false, false, false, facePreset());
+                    TileGui.tile(graphics, preview.tiles().get(i), i * 13, 0, 9, false, false, false, false, facePreset(), appearance);
                 graphics.pose().popPose();
             }
         }

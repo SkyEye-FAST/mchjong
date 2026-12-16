@@ -257,4 +257,44 @@ class RiichiAnimationTest {
             assertFalse(animation.moving(101));
         }
     }
+
+    @Test void washizuOmitsWallPiecesAndDealsAndDrawsFromTheCentralHole() {
+        var rules = RiichiPreset.WASHIZU.config();
+        var wall = new ArrayList<>(Collections.nCopies(136, Tile.HIDDEN));
+        for (int i = 0; i < 53; i++) wall.set(i, Tile.ABSENT);
+        int doraSlot = 136 - 5;
+        int doraTile = Tile.id(0, 1, false);
+        wall.set(doraSlot, doraTile);
+        var seats = new ArrayList<RiichiView.Seat>();
+        seats.add(seat(IntStream.range(0, 14).boxed().toList(), 13, List.of(), List.of(), false));
+        for (int i = 1; i < 4; i++) seats.add(seat(List.of(Tile.HIDDEN, Tile.id(i, 1, false)), Tile.ABSENT, List.of(), List.of(), false));
+        var initial = new RiichiView(TABLE, 2, 2, 1, rules, RiichiView.Phase.TURN, 0, 0, 0, 0, 0, 0,
+            69, 12, wall, null, seats, List.of(new RiichiAction(RiichiAction.Type.DISCARD, 13)),
+            List.of(), "playing", Collections.nCopies(4, 0), List.of(), List.of(),
+            top.skyeyefast.mchjong.engine.TimeControl.DEFAULT, List.of(), List.of(), top.skyeyefast.mchjong.engine.PlayerHandVisibility.SELF, false, null, null, null, false, 1, java.util.Map.of(), List.of(), null, List.of(), null);
+        var scene = RiichiTableScene.build(initial);
+        var wallPieces = scene.stream().filter(piece -> piece.area() == RiichiTableScene.Area.WALL).toList();
+        assertEquals(1, wallPieces.size());
+        assertEquals(doraTile, wallPieces.getFirst().tile());
+        assertFalse(wallPieces.getFirst().back());
+
+        var animation = new RiichiAnimation();
+        animation.acceptLobby(TABLE, 0, 0);
+        animation.accept(initial, TableSession.DEAL_TICKS, 100);
+        assertFalse(animation.lifting(100));
+        assertTrue(animation.sample(100).stream().allMatch(frame -> Math.hypot(frame.piece().position().x, frame.piece().position().z) < 1e-6));
+        assertEquals(animation.settled(), animation.sample(3000));
+
+        // Drawing a glass tile in Washizu starts hidden at the central hole and reveals in flight.
+        int drawnTile = Tile.id(10, 2, false);
+        var nextSeats = new ArrayList<>(seats);
+        nextSeats.set(1, seat(List.of(Tile.HIDDEN, Tile.id(1, 1, false), drawnTile), drawnTile, List.of(), List.of(), false));
+        animation.accept(update(initial, nextSeats, 0), TableSession.DEAL_TICKS, 3100);
+        var drawStart = animation.sample(3100).stream().filter(frame -> frame.piece().seat() == 1
+            && frame.piece().area() == RiichiTableScene.Area.HAND && frame.piece().index() == 2).findFirst().orElseThrow();
+        assertEquals(0, drawStart.piece().position().x, 1e-6);
+        assertEquals(0, drawStart.piece().position().z, 1e-6);
+        assertEquals(Tile.HIDDEN, drawStart.piece().tile());
+        assertEquals(drawnTile, tile(animation.sample(3500), drawnTile).piece().tile());
+    }
 }

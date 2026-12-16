@@ -29,9 +29,7 @@ public final class TableResults extends AbstractWidget {
     private final TableResultState source;
     private final List<List<TableResultState.Row>> receipts;
     private final TileFacePreset preset;
-    private final TileMaterial material;
-    private final DyeColor dye;
-    private final net.minecraft.resources.ResourceLocation backPreset;
+    private final TileAppearance appearance;
     private final Page page;
     private final long started;
     private final float contentScale;
@@ -64,9 +62,14 @@ public final class TableResults extends AbstractWidget {
     TableResults(Font font, TableResultState view, TileFacePreset preset, TileMaterial material, DyeColor dye,
                  net.minecraft.resources.ResourceLocation backPreset, int x, int y, int width, int height,
                  int winner, Page page, long started, float contentScale) {
+        this(font, view, preset, TileAppearance.uniform(material, dye, backPreset), x, y, width, height, winner, page, started, contentScale);
+    }
+
+    TableResults(Font font, TableResultState view, TileFacePreset preset, TileAppearance appearance,
+                 int x, int y, int width, int height, int winner, Page page, long started, float contentScale) {
         super(x, y, width, height, view.heading());
         this.font = font; this.source = view; this.view = view.withViewer(view.viewerSeat()); this.receipts = view.wins().stream().map(TableResultState.Win::rows).toList();
-        this.preset = preset; this.material = material; this.dye = dye; this.backPreset = backPreset;
+        this.preset = preset; this.appearance = appearance;
         this.page = page; this.started = started; this.contentScale = contentScale;
         this.winner = Math.clamp(winner, 0, Math.max(0, view.wins().size() - 1));
     }
@@ -82,8 +85,8 @@ public final class TableResults extends AbstractWidget {
     TableResults participantIds(java.util.function.IntFunction<java.util.UUID> value) { participantId = value; return this; }
     void setViewer(int viewer) { view = source.withViewer(viewer); }
     public int selectedWinner() { return readout != null && !readout.complete() ? readout.winner() : winner; }
-    public TileMaterial material() { return material; }
-    public DyeColor dye() { return dye; }
+    public TileMaterial material() { return appearance.opaque().material(); }
+    public DyeColor dye() { return appearance.opaque().back(); }
     public static boolean available(RiichiView view) {
         return view.phase() == RiichiView.Phase.HAND_END || view.phase() == RiichiView.Phase.MATCH_END;
     }
@@ -229,12 +232,12 @@ public final class TableResults extends AbstractWidget {
                 boolean last = i == hand.size() - 1;
                 if (last) x += separation;
                 if (graphics != null) TileGui.tileArtwork(graphics, hand.get(i), x, tileY, tileWidth, false, false, last, false, depth,
-                    preset, material, dye, backPreset, artwork, dimensions);
+                    preset, appearance, artwork, dimensions);
                 x += tileWidth;
             }
             for (var meld : player.melds()) {
                 x += separation;
-                if (graphics != null) TileGui.meldArtwork(graphics, player.layout(meld, win.seat()), x, tileY, tileWidth, depth, preset, material, dye, backPreset, artwork);
+                if (graphics != null) TileGui.meldArtwork(graphics, player.layout(meld, win.seat()), x, tileY, tileWidth, depth, preset, appearance, artwork);
                 x += TileGui.meldWidth(player.layout(meld, win.seat()), tileWidth);
             }
             y += handHeight + 8;
@@ -405,8 +408,11 @@ public final class TableResults extends AbstractWidget {
         int labelWidth = font.width(label) + 5;
         if (graphics != null) {
             graphics.drawString(font, label, x, y + 8, MUTED, true);
-            for (int i = 0; i < tiles.size(); i++)
-                TileGui.tile(graphics, tiles.get(i), x + labelWidth + i * 16, y, 16, false, false, false, false, preset, material, dye, backPreset);
+            int depth = appearance.hasGlass() && appearance.hasOpaque() ? 2 : 0;
+            for (int i = 0; i < tiles.size(); i++) {
+                if (depth > 0) TileGui.tile3d(graphics, tiles.get(i), x + labelWidth + i * 16, y, 16, false, false, false, false, depth, preset, appearance);
+                else TileGui.tile(graphics, tiles.get(i), x + labelWidth + i * 16, y, 16, false, false, false, false, preset, appearance);
+            }
         }
         return labelWidth + tiles.size() * 16;
     }
@@ -441,13 +447,13 @@ public final class TableResults extends AbstractWidget {
             int x = labelWidth, tileY = top + (height - raise - tileHeight - depth) / 2 + raise;
             for (int tile : player.hand()) {
                 TileGui.tileArtwork(graphics, tile, x, tileY, tileWidth, false, false, false, false, depth,
-                    preset, material, dye, backPreset, artwork, dimensions);
+                    preset, appearance, artwork, dimensions);
                 x += tileWidth;
             }
             for (var meld : player.melds()) {
                 x += separation(tileWidth);
                 var layout = player.layout(meld, seat);
-                TileGui.meldArtwork(graphics, layout, x, tileY, tileWidth, depth, preset, material, dye, backPreset, artwork);
+                TileGui.meldArtwork(graphics, layout, x, tileY, tileWidth, depth, preset, appearance, artwork);
                 x += TileGui.meldWidth(layout, tileWidth);
             }
             if (waits.isEmpty()) continue;
@@ -456,7 +462,7 @@ public final class TableResults extends AbstractWidget {
             x += pad;
             for (int tile : waits) {
                 TileGui.tileArtwork(graphics, tile, x, tileY, tileWidth, false, false, false, false, depth,
-                    preset, material, dye, backPreset, artwork, dimensions);
+                    preset, appearance, artwork, dimensions);
                 x += tileWidth;
             }
         }
@@ -480,12 +486,12 @@ public final class TableResults extends AbstractWidget {
                 while (tileWidth > 4 && handWidth(concealed, player, seat, tileWidth, false) > cardWidth - 22) tileWidth--;
                 int tx = cx + 8, tileY = cy + 32;
                 if (player.exposed()) for (int tile : player.hand()) {
-                    TileGui.tileArtwork(graphics, tile, tx, tileY, tileWidth, false, false, false, false, 0, preset, material, dye, backPreset, artwork);
+                    TileGui.tileArtwork(graphics, tile, tx, tileY, tileWidth, false, false, false, false, 0, preset, appearance, artwork, TileDimensions.LARGE);
                     tx += tileWidth;
                 }
                 for (var meld : player.melds()) {
                     tx += separation(tileWidth);
-                    TileGui.meldArtwork(graphics, player.layout(meld, seat), tx, tileY, tileWidth, 0, preset, material, dye, backPreset, artwork);
+                    TileGui.meldArtwork(graphics, player.layout(meld, seat), tx, tileY, tileWidth, 0, preset, appearance, artwork);
                     tx += TileGui.meldWidth(player.layout(meld, seat), tileWidth);
                 }
             }

@@ -48,7 +48,7 @@ final class RiichiHud {
      * interface units so it keeps the seated size.
      */
     private void immersiveHeader(Font font, GuiGraphics graphics, RiichiView view, List<Integer> indicators, Component details,
-                                 TileFacePreset preset, TileMaterial material, DyeColor dye, ResourceLocation backPreset) {
+                                 TileFacePreset preset, TileAppearance appearance) {
         var settings = TableSettings.get();
         boolean deposits = settings.show(TableSettings.Information.DEPOSITS), dora = settings.show(TableSettings.Information.DORA);
         if (!dora && !deposits) return;
@@ -57,7 +57,7 @@ final class RiichiHud {
         graphics.pose().pushPose();
         graphics.pose().translate(margin, margin, 0);
         graphics.pose().scale(unit, unit, 1);
-        var size = cornerHeader(font, graphics, indicators, view.honba(), view.riichiSticks(), dora, deposits, preset, material, dye, backPreset);
+        var size = cornerHeader(font, graphics, indicators, view.honba(), view.riichiSticks(), dora, deposits, preset, appearance);
         graphics.pose().popPose();
         regions.add(new Region(margin, margin, Math.round(size[0] * unit), Math.round(size[1] * unit), details));
     }
@@ -78,6 +78,12 @@ final class RiichiHud {
     /** Draws the compact indicator and deposit panel in interface units. */
     static int[] cornerHeader(Font font, GuiGraphics graphics, List<Integer> indicators, int honbaCount, int riichiCount,
                               boolean dora, boolean deposits, TileFacePreset preset, TileMaterial material, DyeColor dye, ResourceLocation backPreset) {
+        return cornerHeader(font, graphics, indicators, honbaCount, riichiCount, dora, deposits, preset,
+            TileAppearance.uniform(material, dye, backPreset));
+    }
+
+    static int[] cornerHeader(Font font, GuiGraphics graphics, List<Integer> indicators, int honbaCount, int riichiCount,
+                              boolean dora, boolean deposits, TileFacePreset preset, TileAppearance appearance) {
         String honba = "×" + honbaCount, riichiSticks = "×" + riichiCount;
         int tiles = dora ? CORNER_SLOTS * CORNER_TILE : 0;
         int sticks = deposits ? cornerSticksWidth(font, honba, riichiSticks) : 0;
@@ -89,7 +95,7 @@ final class RiichiHud {
             for (int slot = 0; slot < CORNER_SLOTS; slot++) {
                 boolean shown = slot < indicators.size();
                 TileGui.tile3d(graphics, shown ? indicators.get(slot) : -1, (width - tiles) / 2 + slot * CORNER_TILE, y, CORNER_TILE,
-                    !shown, false, false, false, INDICATOR_DEPTH, preset, material, dye, backPreset);
+                    !shown, false, false, false, INDICATOR_DEPTH, preset, appearance);
             }
             y += CORNER_TILE_HEIGHT + 4;
         }
@@ -109,8 +115,7 @@ final class RiichiHud {
     }
 
     private void seatedHeader(Font font, GuiGraphics graphics, RiichiView view, int available, TileFacePreset preset,
-                              TileMaterial material, DyeColor dye, ResourceLocation backPreset,
-                              List<Integer> indicators, Component details) {
+                              TileAppearance appearance, List<Integer> indicators, Component details) {
         var settings = TableSettings.get();
         Component title = settings.show(TableSettings.Information.ROUND) ? Component.translatable("ui.mchjong.round.short",
                 Component.translatable("wind.mchjong." + WINDS[Math.min(3, view.round() / view.rules().players())]),
@@ -169,7 +174,7 @@ final class RiichiHud {
             int tileY = 12, x = indicatorX;
             for (int tile : indicators) {
                 TileGui.tile3d(graphics, tile, x, tileY, indicatorWidth, false, false, false, false,
-                    INDICATOR_DEPTH, preset, material, dye, backPreset);
+                    INDICATOR_DEPTH, preset, appearance);
                 x += indicatorWidth;
             }
             regions.addFirst(new Region(indicatorX, tileY, indicatorSpan, Math.round(indicatorWidth * TileDimensions.LARGE.ratio()) + INDICATOR_DEPTH,
@@ -200,6 +205,12 @@ final class RiichiHud {
     void render(Font font, GuiGraphics graphics, RiichiView view, TableRoomView room, BotServiceState botService,
                 int width, TileFacePreset preset,
                 TileMaterial material, DyeColor dye, ResourceLocation backPreset, TableBoard board, boolean differences) {
+        render(font, graphics, view, room, botService, width, preset,
+            TileAppearance.uniform(material, dye, backPreset), board, differences);
+    }
+
+    void render(Font font, GuiGraphics graphics, RiichiView view, TableRoomView room, BotServiceState botService,
+                int width, TileFacePreset preset, TileAppearance appearance, TableBoard board, boolean differences) {
         clear();
         TableSettings settings = TableSettings.get();
         Component details = Component.translatable(view.rules().translationKey()).append("\n").append(RiichiTableScreen.roundName(view))
@@ -212,8 +223,8 @@ final class RiichiHud {
         boolean seated = board == null;
         if (!TableResults.available(view)) {
             if (seated) seatedHeader(font, graphics, view, TableHud.seatedHeaderWidth(width),
-                preset, material, dye, backPreset, indicators, details);
-            else immersiveHeader(font, graphics, view, indicators, details, preset, material, dye, backPreset);
+                preset, appearance, indicators, details);
+            else immersiveHeader(font, graphics, view, indicators, details, preset, appearance);
         }
         int cardWidth = (width - 16 - (view.seats().size() - 1) * 4) / view.seats().size();
         int top = CARD_TOP;
@@ -331,7 +342,7 @@ final class RiichiHud {
                     else {
                         int meldX = x + 5;
                         for (var meld : player.melds()) {
-                            TileGui.meld(graphics, meld, seat, meldX, top + 26, tileWidth, preset, material, dye, backPreset);
+                            TileGui.meld(graphics, meld, seat, meldX, top + 26, tileWidth, preset, appearance);
                             meldX += TileGui.meldWidth(meld, seat, tileWidth) + 2;
                         }
                     }
@@ -351,6 +362,11 @@ final class RiichiHud {
 
     void renderFocus(Font font, GuiGraphics graphics, RiichiView view, int width, int canvasHeight, boolean immersive,
                      List<net.minecraft.client.gui.navigation.ScreenRectangle> occupied, TileFacePreset preset) {
+        renderFocus(font, graphics, view, width, canvasHeight, immersive, occupied, preset, TileAppearance.DEFAULT);
+    }
+
+    void renderFocus(Font font, GuiGraphics graphics, RiichiView view, int width, int canvasHeight, boolean immersive,
+                     List<net.minecraft.client.gui.navigation.ScreenRectangle> occupied, TileFacePreset preset, TileAppearance appearance) {
         var settings = TableSettings.get();
         // Immersive, the river outlines the focused discard itself; the badge stands in only for a hidden river.
         if (view.focus() != null && (!immersive && settings.show(TableSettings.Information.FOCUS) || !settings.showRiver)) {
@@ -367,7 +383,7 @@ final class RiichiHud {
             if (span > 28 * scale) textScaled(font, graphics, focus, Math.round(x + 4 * scale), Math.round(y + 5 * scale),
                 Math.round(span - 22 * scale), MahjongUi.ACCENT, scale);
             TileGui.tile(graphics, view.focus().tile(), Math.round(x + span - 15 * scale), Math.round(y + scale),
-                Math.round(9 * scale), false, false, false, preset);
+                Math.round(9 * scale), false, false, false, false, preset, appearance);
             regions.add(new Region(x, y, span, height, RiichiTableScreen.playerName(view, view.focus().seat()).copy().append("  ").append(focus)));
         }
     }
