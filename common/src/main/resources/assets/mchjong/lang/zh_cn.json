@@ -2036,6 +2036,8 @@
   "room.mchjong.equipment.face.description": "所用牌组的牌面设计要一致。",
   "room.mchjong.equipment.flowers": "花牌不完整",
   "room.mchjong.equipment.flowers.description": "当前规则需要八张花牌，与其他牌放在同一个麻将盒中。",
+  "room.mchjong.equipment.glass_tiles": "缺少玻璃牌",
+  "room.mchjong.equipment.glass_tiles.description": "鹫巢麻将要求同一个麻将盒内有每种牌各三张玻璃牌，牌背一致，牌面设计与其余的牌相同。每种牌的第四张不能是玻璃牌，可以放在同一个麻将盒中，也可以放在另一个麻将盒中。",
   "room.mchjong.equipment.invalid_case": "麻将盒内容无效",
   "room.mchjong.equipment.invalid_case.description": "请检查麻将盒的各个槽位与物品数量。",
   "room.mchjong.equipment.material": "牌材质不一致",

@@ -2036,6 +2036,8 @@
   "room.mchjong.equipment.face.description": "所用牌組的牌面設計要一致。",
   "room.mchjong.equipment.flowers": "花牌不完整",
   "room.mchjong.equipment.flowers.description": "目前規則需要 8 張花牌，與其他牌放在同一個麻將盒中。",
+  "room.mchjong.equipment.glass_tiles": "缺少玻璃牌",
+  "room.mchjong.equipment.glass_tiles.description": "鷲巢麻將要求同一個麻將盒內有每種牌各三張玻璃牌，牌背一致，牌面設計與其餘的牌相同。每種牌的第四張不能是玻璃牌，可以放在同一個麻將盒中，也可以放在另一個麻將盒中。",
   "room.mchjong.equipment.invalid_case": "麻將盒內容無效",
   "room.mchjong.equipment.invalid_case.description": "請檢查麻將盒的各個欄位與物品數量。",
   "room.mchjong.equipment.material": "牌材質不一致",

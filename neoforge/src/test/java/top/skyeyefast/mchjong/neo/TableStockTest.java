@@ -10,12 +10,14 @@ import net.minecraft.world.item.component.ItemContainerContents;
 import net.neoforged.testframework.junit.EphemeralTestServerProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import top.skyeyefast.mchjong.engine.PreparationProblem;
 import top.skyeyefast.mchjong.engine.RiichiRuleOption;
 import top.skyeyefast.mchjong.engine.RiichiPreset;
 import top.skyeyefast.mchjong.engine.RiichiSession;
 import top.skyeyefast.mchjong.engine.PaymentMedium;
 import top.skyeyefast.mchjong.item.MahjongComponents;
 import top.skyeyefast.mchjong.item.MahjongSupplies;
+import top.skyeyefast.mchjong.item.TileFacePreset;
 import top.skyeyefast.mchjong.item.TileMaterial;
 import top.skyeyefast.mchjong.world.MahjongContent;
 import top.skyeyefast.mchjong.world.TableEquipment;
@@ -164,6 +166,106 @@ class TableStockTest {
         restored.load(saved, server.registryAccess());
         restored.selectSession(mcr);
         assertEquals(1, restored.activeBox(), "A save without active_box derives the first qualifying box");
+    }
+
+    @Test void washizuRequiresPairedGlassAndOpaqueBoxes(MinecraftServer server) {
+        var equipment = new TableEquipment(() -> {}, () -> true);
+        equipment.installCloth(new ItemStack(MahjongContent.CLOTH_ITEM));
+        var washizu = new RiichiSession(UUID.randomUUID(), RiichiPreset.WASHIZU, 1);
+
+        var opaqueBox = MahjongSupplies.completeBox(TileMaterial.BONE, DyeColor.BLUE);
+        equipment.boxes().setItem(0, opaqueBox);
+        equipment.selectSession(washizu);
+        assertEquals(-1, equipment.activeBox());
+        assertEquals(-1, equipment.glassBox());
+        assertNull(equipment.glassAppearance());
+        assertNull(equipment.stock(washizu));
+        assertEquals(java.util.List.of(PreparationProblem.GLASS_TILES), equipment.preparationProblems(washizu, true));
+
+        var kantoGlass = MahjongSupplies.completeBox(TileMaterial.GLASS, DyeColor.RED);
+        var kantoContents = MahjongSupplies.contents(kantoGlass);
+        for (var stack : kantoContents) if (stack.is(MahjongContent.TILE_ITEM)) stack.set(MahjongComponents.FACE_PRESET, TileFacePreset.KANTO);
+        MahjongSupplies.setContents(kantoGlass, kantoContents);
+        equipment.boxes().setItem(1, kantoGlass);
+        assertEquals(java.util.List.of(PreparationProblem.FACE), equipment.preparationProblems(washizu, true));
+
+        var glassBox = MahjongSupplies.completeBox(TileMaterial.GLASS, DyeColor.RED);
+        equipment.boxes().setItem(1, glassBox);
+        assertTrue(equipment.preparationProblems(washizu, true).isEmpty());
+        assertEquals(0, equipment.activeBox());
+        assertEquals(1, equipment.glassBox());
+        assertEquals(TileMaterial.BONE, equipment.material());
+        assertEquals(DyeColor.BLUE, equipment.back());
+        assertNotNull(equipment.glassAppearance());
+        assertEquals(TileMaterial.GLASS, equipment.glassAppearance().material());
+        assertEquals(DyeColor.RED, equipment.glassAppearance().back());
+        assertEquals(TileFacePreset.KANSAI, equipment.glassAppearance().face());
+        var stock = equipment.stock(washizu);
+        assertNotNull(stock);
+        assertEquals(0, stock.boxSlot());
+        assertEquals(1, stock.glassBoxSlot());
+        assertEquals(equipment.glassAppearance(), stock.glassAppearance());
+        assertEquals(136, stock.tiles().size());
+
+        equipment.setAlternateBoxes(true);
+        assertFalse(equipment.quickDeal());
+        assertFalse(equipment.advanceActiveBox());
+
+        var update = new net.minecraft.nbt.CompoundTag();
+        equipment.writeAppearance(update);
+        var client = new TableEquipment(() -> {}, () -> true);
+        client.load(update, server.registryAccess());
+        assertEquals(equipment.glassAppearance(), client.glassAppearance());
+
+        var saved = new net.minecraft.nbt.CompoundTag();
+        equipment.save(saved, server.registryAccess());
+        assertTrue(saved.contains("glass_box"));
+        saved.remove("glass_box");
+        var restored = new TableEquipment(() -> {}, () -> true);
+        restored.load(saved, server.registryAccess());
+        restored.selectSession(washizu);
+        assertEquals(0, restored.activeBox());
+        assertEquals(1, restored.glassBox());
+    }
+
+    @Test void ordinaryPresetStillSelectsSingleBoxWithoutGlassPart(MinecraftServer server) {
+        var equipment = new TableEquipment(() -> {}, () -> true);
+        equipment.installCloth(new ItemStack(MahjongContent.CLOTH_ITEM));
+        equipment.boxes().setItem(0, MahjongSupplies.completeBox(TileMaterial.BONE, DyeColor.BLUE));
+        equipment.boxes().setItem(1, MahjongSupplies.completeBox(TileMaterial.GLASS, DyeColor.RED));
+
+        var washizu = new RiichiSession(UUID.randomUUID(), RiichiPreset.WASHIZU, 1);
+        equipment.selectSession(washizu);
+        assertEquals(1, equipment.glassBox());
+        assertNotNull(equipment.glassAppearance());
+
+        var client = new TableEquipment(() -> {}, () -> true);
+        var glassUpdate = new net.minecraft.nbt.CompoundTag();
+        equipment.writeAppearance(glassUpdate);
+        client.load(glassUpdate, server.registryAccess());
+        assertNotNull(client.glassAppearance());
+
+        var wrc = new RiichiSession(UUID.randomUUID(), RiichiPreset.WRC, 1);
+        assertTrue(equipment.selectSession(wrc));
+        assertEquals(0, equipment.activeBox());
+        assertEquals(-1, equipment.glassBox());
+        assertNull(equipment.glassAppearance());
+        assertTrue(equipment.preparationProblems(wrc, true).isEmpty());
+        var stock = equipment.stock(wrc);
+        assertNotNull(stock);
+        assertEquals(0, stock.boxSlot());
+        assertEquals(-1, stock.glassBoxSlot());
+        assertNull(stock.glassAppearance());
+
+        var ordinaryUpdate = new net.minecraft.nbt.CompoundTag();
+        equipment.writeAppearance(ordinaryUpdate);
+        assertFalse(ordinaryUpdate.contains("glass_tile_back"));
+        client.load(ordinaryUpdate, server.registryAccess());
+        assertNull(client.glassAppearance());
+
+        var saved = new net.minecraft.nbt.CompoundTag();
+        equipment.save(saved, server.registryAccess());
+        assertFalse(saved.contains("glass_box"));
     }
 
     private static RiichiSession riichi(boolean bankruptcy) {

@@ -94,6 +94,7 @@ public final class MahjongTableScreen extends AbstractContainerScreen<MahjongTab
     @Override protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         MahjongUi.text(graphics, font, title, MahjongUi.INSET, MahjongUi.INSET, CONTENT_WIDTH, MahjongUi.TEXT, true);
         int active = menu.activeBox();
+        int glass = menu.glassBox();
         if (menu.isAutomatic()) {
             boolean hasMagazine = menu.hasMagazine();
             for (int box = 0; box < TableEquipment.BOX_SLOTS; box++) {
@@ -102,7 +103,7 @@ public final class MahjongTableScreen extends AbstractContainerScreen<MahjongTab
                 MahjongUi.text(graphics, font, Component.translatable("storage.mchjong.box", box + 1),
                     labelX, 23, width, MahjongUi.MUTED, true);
                 if (box < TableEquipment.BASE_BOX_SLOTS || hasMagazine) {
-                    renderBoxStatus(graphics, active == box, target.hasItem(), labelX, width);
+                    renderBoxStatus(graphics, active == box || glass == box, target.hasItem(), labelX, width);
                 }
             }
             var magazine = menu.slots.get(MahjongTableMenu.MAGAZINE_SLOT);
@@ -117,7 +118,7 @@ public final class MahjongTableScreen extends AbstractContainerScreen<MahjongTab
                 int width = 52, labelX = target.x + 8 - width / 2;
                 MahjongUi.text(graphics, font, Component.translatable("storage.mchjong.box", box + 1),
                     labelX, 23, width, MahjongUi.MUTED, true);
-                renderBoxStatus(graphics, active == box, target.hasItem(), labelX, width);
+                renderBoxStatus(graphics, active == box || glass == box, target.hasItem(), labelX, width);
             }
             var scorer = menu.slots.get(MahjongTableMenu.SCORER_SLOT);
             int width = 92, labelX = scorer.x + 8 - width / 2;

@@ -2036,6 +2036,8 @@
   "room.mchjong.equipment.face.description": "使用する牌一式の牌面デザインを揃えてください。",
   "room.mchjong.equipment.flowers": "花牌が揃っていません",
   "room.mchjong.equipment.flowers.description": "このルールでは、8枚の花牌をほかの牌と同じ麻雀牌ケースに入れてください。",
+  "room.mchjong.equipment.glass_tiles": "ガラス牌が足りません",
+  "room.mchjong.equipment.glass_tiles.description": "鷲巣麻雀では、各種類3枚ずつのガラス牌が1つの麻雀牌ケースに揃っている必要があります。背面を揃え、牌面のデザインは残りの牌と同じにしてください。各種類の4枚目はガラス以外の牌で、同じケースに入れても別のケースに入れてもかまいません。",
   "room.mchjong.equipment.invalid_case": "麻雀牌ケースの内容が無効です",
   "room.mchjong.equipment.invalid_case.description": "麻雀牌ケースのスロットとアイテム数を確認してください。",
   "room.mchjong.equipment.material": "牌の材質が異なります",

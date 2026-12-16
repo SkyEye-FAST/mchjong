@@ -2036,6 +2036,8 @@
   "room.mchjong.equipment.face.description": "The selected set must share one face design.",
   "room.mchjong.equipment.flowers": "Incomplete Flower Set",
   "room.mchjong.equipment.flowers.description": "These rules need the eight flowers in the same mahjong box as the other tiles.",
+  "room.mchjong.equipment.glass_tiles": "Missing Glass Tiles",
+  "room.mchjong.equipment.glass_tiles.description": "Washizu mahjong needs three glass tiles of every kind in one mahjong box, with matching backs and the same face design as the other tiles. The fourth tile of each kind must not be glass; it can be in the same mahjong box or in another one.",
   "room.mchjong.equipment.invalid_case": "Invalid Box Contents",
   "room.mchjong.equipment.invalid_case.description": "Check the mahjong box slots and item counts.",
   "room.mchjong.equipment.material": "Tile Materials Differ",

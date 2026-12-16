@@ -497,6 +497,8 @@ public abstract class TableSession {
     public boolean requiresPaymentReserve() { return true; }
     /** Whether this session cannot be played on a manual table. */
     public boolean requiresAutomaticTable() { return false; }
+    /** Whether this session pairs a glass set with an opaque set. */
+    public boolean requiresGlassSet() { return false; }
     /** Returns the seat's current payment balance, saturated at the {@code int} bounds. */
     public abstract int paymentBalance(int seat);
     public int paymentDeposits() { return 0; }

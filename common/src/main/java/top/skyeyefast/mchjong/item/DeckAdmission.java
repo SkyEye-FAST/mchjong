@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
@@ -33,19 +34,27 @@ public final class DeckAdmission {
     }
 
     public static Check inspect(ItemStack box, int[] required) {
+        return inspect(box, required, ignored -> true);
+    }
+
+    public static Check inspect(ItemStack box, int[] required, Predicate<TileMaterial> materials) {
         if (box.isEmpty()) return new Check(null, List.of(PreparationProblem.CASE), total(required));
         if (!MahjongSupplies.validBox(box)) return new Check(null, List.of(PreparationProblem.INVALID_CASE), total(required));
-        return inspect(MahjongSupplies.contents(box), required);
+        return inspect(MahjongSupplies.contents(box), required, materials);
     }
 
     public static Check inspect(List<ItemStack> items, int[] required) {
+        return inspect(items, required, ignored -> true);
+    }
+
+    public static Check inspect(List<ItemStack> items, int[] required, Predicate<TileMaterial> materials) {
         var stocks = new LinkedHashMap<Appearance, int[]>();
         for (var stack : items) {
             if (stack.isEmpty() || MahjongSupplies.dyeSlotItem(stack)) continue;
             if (!MahjongSupplies.storable(stack)) return new Check(null, List.of(PreparationProblem.INVALID_CASE), total(required));
             if (!stack.is(MahjongContent.TILE_ITEM)) continue;
             var tile = MahjongSupplies.tile(stack);
-            if (tile.blank()) continue;
+            if (tile.blank() || !materials.test(tile.material())) continue;
             int index = tile.face() * 2 + (tile.red() ? 1 : 0);
             if (required[index] == 0) continue;
             var appearance = new Appearance(tile.material(), MahjongSupplies.back(stack), MahjongSupplies.facePreset(stack), MahjongSupplies.backPreset(stack));

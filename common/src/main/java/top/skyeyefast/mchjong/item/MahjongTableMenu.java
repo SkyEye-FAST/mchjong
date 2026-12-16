@@ -26,6 +26,7 @@ public final class MahjongTableMenu extends AbstractContainerMenu {
     private final MahjongTableBlockEntity table;
     private final DataSlot cloth = DataSlot.standalone();
     private final DataSlot selectedBox = DataSlot.standalone();
+    private final DataSlot selectedGlassBox = DataSlot.standalone();
     private final DataSlot automatic = DataSlot.standalone();
     private final DataSlot manualPayments = DataSlot.standalone();
     private final DataSlot alternateBoxes = DataSlot.standalone();
@@ -43,6 +44,8 @@ public final class MahjongTableMenu extends AbstractContainerMenu {
         addDataSlot(cloth);
         selectedBox.set(-1);
         addDataSlot(selectedBox);
+        selectedGlassBox.set(-1);
+        addDataSlot(selectedGlassBox);
         automatic.set(table != null && table.automatic() ? 1 : 0);
         addDataSlot(automatic);
         manualPayments.set(table != null && table.equipment().manualPayments() ? 1 : 0);
@@ -100,6 +103,7 @@ public final class MahjongTableMenu extends AbstractContainerMenu {
 
     public boolean hasCloth() { return cloth.get() != 0; }
     public int activeBox() { return selectedBox.get(); }
+    public int glassBox() { return selectedGlassBox.get(); }
     public boolean isAutomatic() { return automatic.get() != 0; }
     public boolean manualPayments() { return manualPayments.get() != 0; }
     public boolean alternateBoxes() { return alternateBoxes.get() != 0; }
@@ -116,6 +120,7 @@ public final class MahjongTableMenu extends AbstractContainerMenu {
         if (table != null) {
             cloth.set(table.equipment().hasCloth() ? 1 : 0);
             selectedBox.set(table.equipment().activeBox());
+            selectedGlassBox.set(table.equipment().glassBox());
             automatic.set(table.automatic() ? 1 : 0);
             manualPayments.set(table.equipment().manualPayments() ? 1 : 0);
             alternateBoxes.set(table.equipment().alternateBoxes() ? 1 : 0);
