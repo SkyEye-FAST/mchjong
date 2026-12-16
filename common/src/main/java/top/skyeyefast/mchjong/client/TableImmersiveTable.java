@@ -290,9 +290,10 @@ final class TableImmersiveTable {
     static double discardSourceX(TableBoardState.Seat player, int seat, int viewer, int players, int tile, boolean tsumogiri) {
         int index = player.hand().indexOf(tile);
         // Hidden identities remain unknown; a draw still has a public end-of-hand position.
-        double slot = index >= 0 ? index + .5 : tsumogiri ? player.hand().size() - .5 : player.hand().size() / 2.0;
+        boolean drawnEnd = tsumogiri && player.drawn() != top.skyeyefast.mchjong.engine.Tile.ABSENT;
+        double slot = index >= 0 ? index + .5 : drawnEnd ? player.hand().size() - .5 : player.hand().size() / 2.0;
         return handLeft(player, seat, viewer, players) + slot * dimensions(player.variant()).width() * WORLD_SCALE
-            + (tsumogiri && player.drawn() != top.skyeyefast.mchjong.engine.Tile.ABSENT ? RiichiTableScene.DRAW_GAP * WORLD_SCALE : 0);
+            + (drawnEnd ? RiichiTableScene.DRAW_GAP * WORLD_SCALE : 0);
     }
 
     private void river(TableBoardState view, int seat, int suppressed) {

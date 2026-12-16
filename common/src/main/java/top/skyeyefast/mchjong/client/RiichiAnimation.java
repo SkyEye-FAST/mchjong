@@ -256,8 +256,10 @@ public final class RiichiAnimation implements TableDeal {
                     discard = next.seats().get(seat).river().get(index);
                     if (source == null) {
                         // Hidden hands expose only the distinction, never a guessed physical identity.
-                        int count = view.seats().get(seat).hand().size();
-                        int slot = discard.tsumogiri() ? count - 1 : Math.max(0, (count - 1) / 2);
+                        var oldSeat = view.seats().get(seat);
+                        int count = oldSeat.hand().size();
+                        int slot = discard.tsumogiri() && oldSeat.drawn() != Tile.ABSENT
+                            ? count - 1 : Math.max(0, (count - 1) / 2);
                         source = sources.get(new Key(RiichiTableScene.Area.HAND, seat, slot));
                     }
                 }
