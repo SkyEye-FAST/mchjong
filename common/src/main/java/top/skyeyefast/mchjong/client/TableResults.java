@@ -15,6 +15,7 @@ import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.DyeColor;
 import top.skyeyefast.mchjong.engine.RiichiView;
 import top.skyeyefast.mchjong.item.TileFacePreset;
@@ -170,7 +171,12 @@ public final class TableResults extends AbstractWidget {
         var washizu = view.washizu();
         if (washizu == null) return;
         Component series = RiichiHud.washizuSeries(washizu);
-        int titleScale = width >= 340 ? 2 : 1;
+        var outcomeLines = washizu.outcome() == RiichiView.Washizu.Outcome.NONE
+            ? List.<FormattedCharSequence>of() : font.split(washizuOutcome(washizu), Math.max(40, width - 16));
+        int outcomeHeight = 10 + outcomeLines.size() * 10;
+        // Below the title: plaques, the outcome, and a charges groove tall enough for every charge row.
+        int below = 52 + (outcomeLines.isEmpty() ? 0 : outcomeHeight + 6) + 21 + 13 * Math.max(1, washizu.charges().size());
+        int titleScale = width >= 340 && 22 + below <= height ? 2 : 1;
         MahjongUi.big(graphics, font, series, 0, 0, TEXT, titleScale, -1);
         int y = 8 * titleScale + 6;
         int gap = 6;
@@ -204,13 +210,10 @@ public final class TableResults extends AbstractWidget {
                 after == 0 ? MahjongUi.NEGATIVE : TEXT);
         }
         y += cardHeight + 6;
-        if (washizu.outcome() != RiichiView.Washizu.Outcome.NONE) {
-            Component outcome = washizuOutcome(washizu);
-            var lines = font.split(outcome, Math.max(40, width - 16));
-            int outcomeHeight = 10 + lines.size() * 10;
+        if (!outcomeLines.isEmpty()) {
             MahjongUi.groove(graphics, 0, y, width, outcomeHeight);
-            for (int i = 0; i < lines.size(); i++) {
-                graphics.drawString(font, lines.get(i), 8, y + 6 + i * 10, GOLD, true);
+            for (int i = 0; i < outcomeLines.size(); i++) {
+                graphics.drawString(font, outcomeLines.get(i), 8, y + 6 + i * 10, GOLD, true);
             }
             y += outcomeHeight + 6;
         }
