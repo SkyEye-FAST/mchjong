@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - Check a saved Riichi mahjong rule template against its own Red Fives setting before loading it, not against the rules being edited.
+- Let Restore Defaults on the Riichi mahjong rules screen pick a Red Fives setting the table's box can supply, and let the player-count buttons open any preset the table can supply.
 - Play the tile draw sound for the replacement tile after a concealed kan, an added kan or a North on an automatic mahjong table.
 
 ## [0.14.1] - 2026-12-15

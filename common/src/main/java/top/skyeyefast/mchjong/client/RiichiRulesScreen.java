@@ -111,17 +111,20 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
         return null;
     }
 
-    /** The draft switched to another preset, with a red-five setting the table can supply when the carried one is not. */
-    private RiichiRules proposal(RiichiPreset preset) {
-        if (preset == draft.preset()) return draft;
-        var proposal = draft.withPreset(preset);
-        if (canSupplyRules(proposal)) return proposal;
+    private RiichiRules suppliable(RiichiRules rules) {
+        if (canSupplyRules(rules)) return rules;
+        var preset = rules.preset();
         for (var reds : new RedFives[]{preset.defaultRedFives(), RedFives.THREE, RedFives.FOUR, RedFives.NONE}) {
-            if (preset.allows(reds) && canSupplyReds(proposal.sanma(), reds)) {
-                return proposal.with(RiichiRuleOption.RED_FIVES, reds.ordinal());
+            if (preset.allows(reds) && canSupplyReds(rules.sanma(), reds)) {
+                return rules.with(RiichiRuleOption.RED_FIVES, reds.ordinal());
             }
         }
-        return proposal;
+        return rules;
+    }
+
+    /** The draft switched to another preset, with a red-five setting the table can supply when the carried one is not. */
+    private RiichiRules proposal(RiichiPreset preset) {
+        return preset == draft.preset() ? draft : suppliable(draft.withPreset(preset));
     }
 
     private Component rulesReason(RiichiRules proposal) {
@@ -189,7 +192,7 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
         if (count == draft.players() || countReason(count) != null) return;
         var corresponding = Arrays.stream(RiichiPreset.values()).filter(p -> p.players() == count
             && p.presetKey().equals(draft.preset().presetKey())).findFirst();
-        if (corresponding.isPresent()) {
+        if (corresponding.isPresent() && presetReason(corresponding.get()) == null) {
             selectPreset(corresponding.get());
             rebuildWidgets();
         } else {
@@ -202,8 +205,8 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
         if (reason != null || count == draft.players()) return reason;
         var presets = Arrays.stream(RiichiPreset.values()).filter(p -> p.players() == count).toList();
         var family = presets.stream().filter(p -> p.presetKey().equals(draft.preset().presetKey())).findFirst();
-        if (family.isPresent()) return presetReason(family.get());
-        return presets.stream().anyMatch(p -> presetReason(p) == null) ? null : presetReason(presets.getFirst());
+        if (family.isPresent() && presetReason(family.get()) == null) return null;
+        return presets.stream().anyMatch(p -> presetReason(p) == null) ? null : presetReason(family.orElse(presets.getFirst()));
     }
 
     @Override protected Section buildContent() {
@@ -239,14 +242,15 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
         if (group == Category.BASIC) {
             trailing.add(y -> {
                 var reset = addKeyedWidget("restore_defaults", MahjongButton.create(text("rules.mchjong.restore_defaults"), ignored -> {
-                    draft = draft.preset().config();
+                    draft = suppliable(draft.preset().config());
                     numbers.clear();
                     rejected = false;
                     rebuildWidgets();
                 }).bounds(layout.bodyLeft(), y, layout.bodyWidth(), 20).build());
-                bind(reset, () -> editReason(room()) != null ? editReason(room())
-                    : !canSupplyRules(draft.preset().config())
-                        ? text("rules.mchjong.insufficient_reds") : null, null);
+                bind(reset, () -> {
+                    var reason = editReason(room());
+                    return reason != null ? reason : rulesReason(suppliable(draft.preset().config()));
+                }, null);
             });
             trailing.add(y -> addKeyedWidget("templates", MahjongButton.create(text("rules.mchjong.templates"), ignored ->
                 minecraft.setScreen(new RuleTemplatesScreen<>(this, MahjongVariant.RIICHI, RiichiRules.class, () -> draft,
