@@ -350,13 +350,22 @@ class TableControlTest {
         int moved = ownerSeat.hand().getLast();
         int anchor = ownerSeat.hand().getFirst();
         assertTrue(game.reorderHand(id(target), game.decision(), moved, anchor, false));
-        var manualOwner = game.view(id(target)).seats().get(target).hand();
-        var manualOther = game.view(id(other)).seats().get(target).hand();
-        assertEquals(moved, manualOwner.getFirst());
-        for (int i = 0; i < manualOwner.size(); i++) {
-            int tile = manualOwner.get(i);
-            assertEquals(game.rules.glassTile(tile) ? tile : Tile.HIDDEN, manualOther.get(i));
+        var manualOwner = game.view(id(target)).seats().get(target);
+        var manualOther = game.view(id(other)).seats().get(target);
+        var manualSpectator = game.spectatorView(SpectatorHandVisibility.HIDDEN).seats().get(target);
+        assertEquals(moved, manualOwner.hand().getFirst());
+        assertEquals(moved, manualOwner.drawn());
+        assertEquals(Tile.ABSENT, manualOther.drawn());
+        assertEquals(Tile.ABSENT, manualSpectator.drawn());
+        for (int i = 0; i < manualOwner.hand().size(); i++) {
+            int tile = manualOwner.hand().get(i);
+            assertEquals(game.rules.glassTile(tile) ? tile : Tile.HIDDEN, manualOther.hand().get(i));
         }
+        assertTrue(game.reorderHand(id(target), game.decision(), moved, manualOwner.hand().getLast(), true));
+        int expectedOtherDrawn = game.rules.glassTile(moved) ? moved : Tile.HIDDEN;
+        assertEquals(moved, game.view(id(target)).seats().get(target).drawn());
+        assertEquals(expectedOtherDrawn, game.view(id(other)).seats().get(target).drawn());
+        assertEquals(expectedOtherDrawn, game.spectatorView(SpectatorHandVisibility.HIDDEN).seats().get(target).drawn());
     }
 
     @Test void strictJsonFillsMissingRiichiRuleOptionsWithPresetDefaults() {

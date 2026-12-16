@@ -98,8 +98,10 @@ public record RiichiView(UUID tableId, long revision, long decision, int handNum
             if (game.phase == RiichiGame.Phase.REACTION && seat == game.lastFrom)
                 focus = new RiichiView.Focus(seat, game.lastTile, game.pending != null,
                     game.pending == null ? player.river.size() - 1 : hand.indexOf(game.lastTile));
+            // Other viewers see a drawn-tile gap only while the real drawn tile remains at the rightmost slot.
+            boolean showDrawn = player.drawn >= 0 && (seat == viewer || !hand.isEmpty() && hand.get(hand.size() - 1) == player.drawn);
             if (!visible) hand.replaceAll(tile -> game.rules.glassTile(tile) ? tile : Tile.HIDDEN);
-            int drawn = player.drawn < 0 ? Tile.ABSENT
+            int drawn = !showDrawn ? Tile.ABSENT
                 : visible || game.rules.glassTile(player.drawn) ? player.drawn : Tile.HIDDEN;
             seats.add(new RiichiView.Seat(player.member.entityBot, player.member.name, player.member.id != null, player.member.bot, player.member.ready, player.points,
                 hand, drawn,

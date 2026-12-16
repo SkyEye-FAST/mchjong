@@ -55,7 +55,8 @@ public final class RiichiAudioEvents {
             }
             if (next.norths().size() > old.norths().size())
                 cues.add(voice("nuki", seat));
-            if (next.drawn() != Tile.ABSENT && (old.drawn() == Tile.ABSENT || next.hand().size() > old.hand().size()))
+            if (after.decision() != before.decision() && next.drawn() != Tile.ABSENT
+                && (old.drawn() == Tile.ABSENT || next.hand().size() > old.hand().size()))
                 cues.add(effect("tile_draw", 0));
         }
         boolean ended = after.phase() == RiichiView.Phase.HAND_END || after.phase() == RiichiView.Phase.MATCH_END;
