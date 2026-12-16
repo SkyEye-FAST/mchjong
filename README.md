@@ -46,7 +46,7 @@ The variant determines which tile set you need:
 | Hong Kong mahjong | 4 | 144 tiles with flowers; 136 tiles when the Flowers rule is off |
 | Zung Jung mahjong | 4 | 136 tiles without flowers |
 
-The three-player Riichi mahjong set excludes the character tiles numbered two through eight. Every variant requires a complete set with matching material, back color and design in a single mahjong box. The table selects the tiles it needs from that box and leaves spare tiles in storage.
+The three-player Riichi mahjong set excludes the character tiles numbered two through eight. Every variant requires a complete set with matching material, back color and design in a single mahjong box. The table selects the tiles it needs from that box and leaves spare tiles in storage. The Washizu mahjong preset of Riichi mahjong instead needs three glass tiles of each kind with matching backs in one mahjong box, and a fourth non-glass tile of each kind with the same face design in that box or another one.
 
 To make a new set, use a stonecutter to produce blank tiles. Open a held mahjong box, insert matching blank tiles manually or with Fill Tiles into the 45 tile slots (136 or 144 tiles for a complete set), and insert Mahjong Dye into the dye slot. Choose a face preset and select Apply. Printing produces ordinary fives; use Red Dora Dye on individual fives when your chosen Riichi mahjong preset requires red fives. Undo Dye reverses that conversion, while reprinting a complete set restores all its ordinary fives.
 
@@ -56,7 +56,7 @@ Craft a match monitor to turn a table's public state into redstone signals. Plac
 
 ### Starting a match
 
-Sit on a stool to join the room. The first human player becomes the host and can choose the variant and rule preset before preparing seats. Riichi mahjong offers Mahjong Soul, Tenhou, M.League, JPML A and WRC presets; only Mahjong Soul and Tenhou provide three-player presets. Sichuan mahjong offers MIL SBR 2025 and T/TFMJ 01-2024 presets, while Taiwanese mahjong offers Pocket and Southern presets.
+Sit on a stool to join the room. The first human player becomes the host and can choose the variant and rule preset before preparing seats. Riichi mahjong offers Mahjong Soul, Tenhou, M.League, JPML A, WRC and Washizu mahjong presets; only Mahjong Soul and Tenhou provide three-player presets. Washizu mahjong, based on the game in the manga Akagi, is played on an automatic mahjong table with glass tiles that every player can see. Two teams play a series of hanchan for stakes, and the handbook explains its rules. Its matches do not count toward statistics, leaderboards, advancements or experience, and they do not use external computer opponents or Bot Advice. Sichuan mahjong offers MIL SBR 2025 and T/TFMJ 01-2024 presets, while Taiwanese mahjong offers Pocket and Southern presets.
 
 Edit match settings in the rule editor and select Apply Rules to save them. Riichi, Sichuan, Taiwanese and Hong Kong room rule editors also support saving and loading local room rule templates. Wait for confirmation before continuing; Cancel discards edits that have not been submitted. Invite other players or fill empty seats with computer opponents. Once the roster is complete, start seat assignment. Each human player must occupy the assigned stool and select Ready.
 

@@ -122,6 +122,21 @@ Japanese keeps `国際公式麻雀` as this project's variant label. The establi
 
 Established Japanese short forms are different from arbitrary truncations. `三麻`, `四麻`, `三人打ち` and `四人打ち` can describe player-count modes in an identified mahjong context, as in [SEGA's rule headings](https://sega-mj.com/players/gameguide/manual/rule/rule_b/). They do not justify calling `台湾麻雀` merely `台湾`, or `四川麻雀` merely `四川`. Keep `リーチ麻雀` when naming that game, while `リーチ` remains its action label and `立直` its scoring name. Similarly, do not truncate `国際公式麻雀` to `国際公式` or `中国`.
 
+Washizu mahjong is a Riichi mahjong rule preset, not a variant. It is named `鹫巢麻将`/`鷲巢麻將` in Chinese, `鷲巣麻雀` in Japanese and Washizu mahjong in English prose (Washizu Mahjong in labels). Never shorten it to `鹫巢`/`鷲巢`/`鷲巣` or Washizu. The handbook names its source, the manga *Akagi* (`斗牌传说`/`鬥牌傳說`, `アカギ`), where it introduces the preset; other text does not use the manga's characters or story. Its terms are:
+
+| Concept | Chinese | Japanese | English |
+| --- | --- | --- | --- |
+| Team that issues the challenge | 挑战方/挑戰方 | 挑戦側 | challenger team |
+| Team that accepts it | 应战方/應戰方 | 応戦側 | defender team |
+| Leading player of a team | 主将/主將 | 主将 | captain |
+| Other player of a team | 搭档/搭檔 | 相方 | partner |
+| Points a team can lose | 赌注/賭注 | 賭け金 | stake |
+| Hanchan played in a row | 连战/連戰 | 連戦 | series |
+| Transparent tile | 玻璃牌 | ガラス牌 | glass tile |
+| Fourth tile of each kind | 普通牌 | 普通の牌 | opaque tile |
+
+A role label that stands alone names the team as well, as in `挑战方主将` or Defender Partner.
+
 ### Scoring units
 
 The scoring category, its numerical value and the resulting score change are different quantities. Identify which one a field represents before translating it.

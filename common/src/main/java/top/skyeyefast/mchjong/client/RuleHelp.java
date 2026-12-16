@@ -161,7 +161,8 @@ public final class RuleHelp {
             case MIN_RIICHI_WALL, NEEDS_RIICHI_DEPOSIT -> "manual.mchjong.entry.riichi_riichi.riichi";
             case DRAWS_CLEAR_FURITEN, CALLS_CLEAR_FURITEN, YAKULESS_FURITEN -> "manual.mchjong.entry.riichi_furiten.clear";
             case ROB_NORTH_WITHOUT_KOKUSHI -> "manual.mchjong.entry.riichi_sanma.north";
-            case WASHIZU_HANCHAN, WASHIZU_CHALLENGER_STAKE, WASHIZU_DEFENDER_STAKE -> null;
+            case WASHIZU_HANCHAN -> "manual.mchjong.entry.riichi_washizu.series";
+            case WASHIZU_CHALLENGER_STAKE, WASHIZU_DEFENDER_STAKE -> "manual.mchjong.entry.riichi_washizu.stakes";
             default -> "manual.mchjong.entry.riichi_presets.floating"; // Floating placement, shared ranks and the uma matrix.
         };
     }
