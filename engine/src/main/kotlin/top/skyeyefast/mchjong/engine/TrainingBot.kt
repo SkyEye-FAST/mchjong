@@ -80,6 +80,8 @@ internal class TrainingBot private constructor(
         val drawn = view.seats()[view.viewerSeat()].drawn()
         val indices = view.actions().indices.sortedWith(
             compareBy<Int> { stable(view.actions()[it]) }
+                // Washizu mahjong glass copies are already seen, so give them up before an opaque copy of the same face.
+                .thenBy { view.actions()[it].tiles().count { tile -> !view.rules().glassTile(tile) } }
                 .thenByDescending {
                     val action = view.actions()[it]
                     (action.type() == DISCARD || action.type() == RIICHI) && action.tiles().first() == drawn

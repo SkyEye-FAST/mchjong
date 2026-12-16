@@ -1359,7 +1359,9 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
                         ? MeldLayout.onBoard(preview.meld(), view.viewerSeat(), view.viewerSeat(), view.rules().players(),
                             top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI, false)
                         : MeldLayout.of(preview.meld(), view.viewerSeat());
-                    TileGui.meldArtwork(graphics, layout, 0, 0, 9, 0, facePreset(), appearance, TileMesh::face);
+                    // A body strip tells glass and opaque copies apart, which separate otherwise identical Washizu mahjong calls.
+                    int depth = appearance.hasGlass() && appearance.hasOpaque() ? 2 : 0;
+                    TileGui.meldArtwork(graphics, layout, 0, 0, 9, depth, facePreset(), appearance, TileMesh::face);
                 }
                 else for (int i = 0; i < preview.tiles().size(); i++)
                     TileGui.tile(graphics, preview.tiles().get(i), i * 13, 0, 9, false, false, false, false, facePreset(), appearance);

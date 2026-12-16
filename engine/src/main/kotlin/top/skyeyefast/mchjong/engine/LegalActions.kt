@@ -2,7 +2,7 @@ package top.skyeyefast.mchjong.engine
 
 import top.skyeyefast.mchjong.engine.RiichiAction.Type.*
 
-/** Computes all choices, including alternate red-five consumption, before issuing a decision. */
+/** Computes all choices, including alternate red-five and Washizu mahjong glass-copy consumption, before issuing a decision. */
 internal object LegalActions {
     @JvmStatic
     fun onTurn(game: RiichiGame, seat: Int): List<RiichiAction> {
@@ -115,9 +115,9 @@ internal object LegalActions {
             }
         }
         if (actions.isNotEmpty()) actions += RiichiAction(PASS)
-        // Physical copies with the same face and red status make the same call.
+        // Physical copies with the same face, red status and Washizu mahjong material make the same call.
         return actions.distinctBy { action ->
-            action.type() to action.tiles().map { Tile.kind(it) to Tile.red(it) }
+            action.type() to action.tiles().map { Triple(Tile.kind(it), Tile.red(it), game.rules.glassTile(it)) }
         }
     }
 

@@ -594,6 +594,25 @@ class TrainingBotTest {
         }
     }
 
+    @Test void washizuCallsAndBotsKeepTheOpaqueCopyHidden() {
+        var game = hand("123m456p789s1z777z4z", RiichiPreset.WASHIZU.config());
+        int opaque = Tile.id(Tile.parseKind("7z"), 0, false), glass = Tile.id(Tile.parseKind("7z"), 1, false);
+        int otherGlass = Tile.id(Tile.parseKind("7z"), 2, false);
+        game.options.set(0, List.of(new RiichiAction(RiichiAction.Type.DISCARD, opaque), new RiichiAction(RiichiAction.Type.DISCARD, glass)));
+        for (var level : BotDifficulty.values()) assertEquals(glass, choice(game, level).tiles().getFirst(), level.name());
+
+        game.players[0].hand.remove(Integer.valueOf(game.players[0].drawn));
+        game.players[0].drawn = Tile.ABSENT;
+        game.phase = RiichiGame.Phase.REACTION;
+        game.lastFrom = 2;
+        game.lastTile = Tile.id(Tile.parseKind("7z"), 3, false);
+        game.pending = null;
+        var calls = LegalActions.onReaction(game, 0);
+        assertTrue(calls.contains(new RiichiAction(RiichiAction.Type.PON, List.of(opaque, glass))), calls::toString);
+        assertTrue(calls.contains(new RiichiAction(RiichiAction.Type.PON, List.of(glass, otherGlass))), calls::toString);
+        assertEquals(2, calls.stream().filter(action -> action.type() == RiichiAction.Type.PON).count(), calls::toString);
+    }
+
     @Test void washizuPartnerFeedsPrincipalAndPassesRonOnPrincipal() {
         var game = hand("23m456p789s555z22z", RiichiPreset.WASHIZU.config());
         game.players[0].hand = new ArrayList<>(glassTiles("23m456p789s555z22z", 1));
