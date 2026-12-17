@@ -204,6 +204,8 @@ public final class TableSettings {
     public boolean show(Information information) {
         return information == Information.REMAINING && !showRiver || !hiddenInformation.contains(information);
     }
+    boolean showRemainingWithoutHeader() { return !showRiver && !show(Information.ROUND_STATUS); }
+
     public void toggle(Information information) {
         if (!hiddenInformation.remove(information)) hiddenInformation.add(information);
     }

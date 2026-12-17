@@ -165,6 +165,15 @@ final class TableHud {
         return TableToolbar.left(width, false, false) - 8 - 4;
     }
 
+    static final int SEATED_REMAINING_BOTTOM = 16;
+
+    static ScreenRectangle seatedRemaining(Font font, GuiGraphics g, int width, int remaining) {
+        var label = Component.translatable("ui.mchjong.remaining.short", remaining);
+        int span = Math.min(seatedHeaderWidth(width), font.width(label));
+        MahjongUi.text(g, font, label, 8, 6, span, MahjongUi.MUTED, false, true);
+        return new ScreenRectangle(8, 6, span, SEATED_REMAINING_BOTTOM - 6);
+    }
+
     static void status(Font font, GuiGraphics g, Component message, int color, int width, int height,
                        boolean immersive, List<ScreenRectangle> occupied) {
         if (immersive) {
@@ -188,6 +197,7 @@ final class TableHud {
         var settings = TableSettings.get();
         boolean headerShown = !immersive && settings.show(TableSettings.Information.ROUND_STATUS)
             && (settings.show(TableSettings.Information.ROUND) || settings.show(TableSettings.Information.REMAINING));
+        int informationBottom = 0;
         if (headerShown) {
             Component round = settings.show(TableSettings.Information.ROUND)
                 ? state.indicator() == null ? state.roundLabel() : state.indicator().title() : Component.empty();
@@ -198,8 +208,14 @@ final class TableHud {
             var headerBox = new ScreenRectangle(8, 6, header, RiichiHud.HEADER_HEIGHT);
             occupied.add(headerBox);
             if (regions != null) regions.add(headerBox);
+            informationBottom = headerBox.bottom();
             MahjongUi.text(g, font, round, 14, 12, header - 14, MahjongUi.TEXT, false, true);
             MahjongUi.text(g, font, remaining, 14, 22, header - 14, MahjongUi.MUTED, false, true);
+        } else if (!immersive && settings.showRemainingWithoutHeader() && state.remaining() >= 0) {
+            var remaining = seatedRemaining(font, g, width, state.remaining());
+            occupied.add(remaining);
+            if (regions != null) regions.add(remaining);
+            informationBottom = remaining.bottom();
         }
         boolean visible = settings.show(TableSettings.Information.SEAT_CARDS) && (settings.show(TableSettings.Information.NAMES)
             || settings.show(TableSettings.Information.POINTS)
@@ -264,7 +280,7 @@ final class TableHud {
             float scale = TableCanvas.interfaceScale(immersive);
             var label = Component.translatable("ui.mchjong.focus");
             int preferred = immersive ? (visible ? TableCanvas.card(1).bottom() : 0) + Math.round(4 * scale)
-                : visible ? 84 : headerShown ? 6 + RiichiHud.HEADER_HEIGHT + 4 : 4;
+                : visible ? 84 : informationBottom + 4;
             int badge = Math.round(17 * scale);
             var bounds = TableStatusLayout.focus(width, height, Math.round((font.width(label) + 27) * scale),
                 badge, Math.round(4 * scale), preferred, occupied);

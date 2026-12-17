@@ -324,14 +324,20 @@ class TableLayoutTest {
         assertFalse(settings.show(TableSettings.Information.REMAINING));
         settings.showRiver = false;
         assertTrue(settings.show(TableSettings.Information.REMAINING));
+        assertFalse(settings.showRemainingWithoutHeader());
+        settings.toggle(TableSettings.Information.ROUND_STATUS);
+        assertFalse(settings.show(TableSettings.Information.ROUND_STATUS));
+        assertTrue(settings.showRemainingWithoutHeader());
         settings.toggle(TableSettings.Information.REMAINING);
         settings.toggle(TableSettings.Information.REMAINING);
         assertTrue(settings.show(TableSettings.Information.REMAINING));
         settings.showRiver = true;
         assertFalse(settings.show(TableSettings.Information.REMAINING));
+        assertFalse(settings.showRemainingWithoutHeader());
         settings.reset();
         assertTrue(settings.showRiver);
         assertTrue(settings.show(TableSettings.Information.REMAINING));
+        assertTrue(settings.show(TableSettings.Information.ROUND_STATUS));
     }
 
     @Test void riverVisibilityAndRemainingPreferencesSurviveSaving(@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory) throws Exception {

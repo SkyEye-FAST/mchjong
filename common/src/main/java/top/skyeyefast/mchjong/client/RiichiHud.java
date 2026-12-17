@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.DyeColor;
@@ -25,6 +26,18 @@ final class RiichiHud {
     private record Region(int x, int y, int width, int height, Component text) {
         boolean contains(double px, double py) { return px >= x && px < x + width && py >= y && py < y + height; }
     }
+    private record Corner(int margin, int width, int height, float scale, boolean dora, boolean deposits, Component label) {
+        int right() { return margin + Math.round(width * scale); }
+        int bottom() { return margin + Math.round(height * scale); }
+    }
+    private record SeatText(Component name, Component ready, Component role, Component line, Component hover,
+                            PlayerPresence presence, boolean disconnected) {
+        boolean fitsInline(Font font, int width) {
+            int nameWidth = font.width(name), readyWidth = font.width(ready), lineWidth = font.width(line);
+            return (nameWidth == 0 ? 0 : nameWidth + 14)
+                + (readyWidth == 0 ? 0 : readyWidth + 4) + (lineWidth == 0 ? 0 : lineWidth + 4) <= width;
+        }
+    }
     private final List<Region> regions = new ArrayList<>();
     private boolean cardsVisible;
     private RiichiView furitenView;
@@ -39,36 +52,45 @@ final class RiichiHud {
         if (settings.show(TableSettings.Information.ROUND_STATUS)
             && (settings.show(TableSettings.Information.ROUND) || settings.show(TableSettings.Information.REMAINING)))
             return 6 + HEADER_HEIGHT + 4;
+        if (settings.showRemainingWithoutHeader()) return TableHud.SEATED_REMAINING_BOTTOM + 4;
         return 4;
     }
 
     static int immersiveCornerBottom(Font font, RiichiView view) {
-        var settings = TableSettings.get();
-        boolean deposits = settings.show(TableSettings.Information.DEPOSITS), dora = settings.show(TableSettings.Information.DORA);
-        if (!settings.show(TableSettings.Information.ROUND_STATUS) || !dora && !deposits) return 0;
-        float unit = immersiveCornerScale(font, view, dora, deposits);
-        return Math.round(4 * TableCanvas.interfaceScale(true)) + Math.round(cornerHeight(dora, deposits) * unit);
+        var corner = immersiveCorner(font, view, TableSettings.get());
+        return corner == null ? 0 : corner.bottom();
     }
 
-    private static float immersiveCornerScale(Font font, RiichiView view, boolean dora, boolean deposits) {
+    private static Corner immersiveCorner(Font font, RiichiView view, TableSettings settings) {
+        if (TableResults.available(view) || !settings.show(TableSettings.Information.ROUND_STATUS)) return null;
+        boolean deposits = settings.show(TableSettings.Information.DEPOSITS), dora = settings.show(TableSettings.Information.DORA);
+        Component label = Component.empty();
+        int width, height;
+        if (dora || deposits) {
+            width = cornerWidth(font, view.honba(), view.riichiSticks(), dora, deposits);
+            height = cornerHeight(dora, deposits);
+        } else if (showWashizuLedger(view, settings)) {
+            label = settings.show(TableSettings.Information.ROUND) ? washizuSeries(view.washizu())
+                : Component.translatable("washizu.mchjong.ledger_title");
+            width = Math.max(TableCanvas.PORTRAIT, font.width(label) + 12);
+            height = font.lineHeight + 12;
+        } else return null;
         float unit = TableCanvas.interfaceScale(true);
+        int margin = Math.round(4 * unit);
         if (view.washizu() != null) {
             // The left rail carries readable glass tiles right up to its far end.
-            int margin = Math.round(4 * unit);
-            int width = cornerWidth(font, view.honba(), view.riichiSticks(), dora, deposits);
-            int available = TableCanvas.sideSeatWidth(margin, Math.round(cornerHeight(dora, deposits) * unit), width, margin);
+            int available = TableCanvas.sideSeatWidth(margin, Math.round(height * unit), width, margin);
             unit = Math.min(unit, available / (float) width);
         }
-        return unit;
+        return new Corner(margin, width, height, unit, dora, deposits, label);
     }
 
     static boolean compactToolbar() {
         // Keep the full captions, but trim padding before the controls reach the opposite glass tiles.
         return TableCanvas.units(24, true) > 68;
     }
-    List<net.minecraft.client.gui.navigation.ScreenRectangle> bounds() {
-        return regions.stream().map(region -> new net.minecraft.client.gui.navigation.ScreenRectangle(
-            region.x(), region.y(), region.width(), region.height())).toList();
+    List<ScreenRectangle> bounds() {
+        return regions.stream().map(region -> new ScreenRectangle(region.x(), region.y(), region.width(), region.height())).toList();
     }
     boolean contains(double x, double y) { return regions.stream().anyMatch(region -> region.contains(x, y)); }
     int hintHalfWidth(int center, int bottom, int halfWidth, int height) {
@@ -83,21 +105,21 @@ final class RiichiHud {
      * Immersive, the indicators and the table deposits share one framed box in the top-left corner, drawn in
      * interface units so it keeps the seated size.
      */
-    private int immersiveHeader(Font font, GuiGraphics graphics, RiichiView view, List<Integer> indicators, Component details,
-                                TileFacePreset preset, TileAppearance appearance) {
-        var settings = TableSettings.get();
-        boolean deposits = settings.show(TableSettings.Information.DEPOSITS), dora = settings.show(TableSettings.Information.DORA);
-        if (!dora && !deposits) return 0;
-        int margin = Math.round(4 * TableCanvas.interfaceScale(true));
-        float unit = immersiveCornerScale(font, view, dora, deposits);
+    private void immersiveHeader(Font font, GuiGraphics graphics, RiichiView view, Corner corner, List<Integer> indicators,
+                                 Component details, Component ledger, TileFacePreset preset, TileAppearance appearance) {
+        boolean showTiles = corner.dora() || corner.deposits();
         graphics.pose().pushPose();
-        graphics.pose().translate(margin, margin, 0);
-        graphics.pose().scale(unit, unit, 1);
-        var size = cornerHeader(font, graphics, indicators, view.honba(), view.riichiSticks(), dora, deposits, preset, appearance);
+        graphics.pose().translate(corner.margin(), corner.margin(), 0);
+        graphics.pose().scale(corner.scale(), corner.scale(), 1);
+        if (showTiles) cornerHeader(font, graphics, indicators, view.honba(), view.riichiSticks(),
+            corner.dora(), corner.deposits(), preset, appearance);
+        else {
+            MahjongUi.panel(graphics, 0, 0, corner.width(), corner.height());
+            graphics.drawString(font, corner.label(), 6, 6, MahjongUi.TEXT, true);
+        }
         graphics.pose().popPose();
-        int width = Math.round(size[0] * unit);
-        regions.add(new Region(margin, margin, width, Math.round(size[1] * unit), details));
-        return margin + width;
+        regions.add(new Region(corner.margin(), corner.margin(), corner.right() - corner.margin(),
+            corner.bottom() - corner.margin(), showTiles ? details : ledger));
     }
 
     private static int cornerSticksWidth(Font font, String honba, String riichiSticks) {
@@ -153,7 +175,7 @@ final class RiichiHud {
     }
 
     private void seatedHeader(Font font, GuiGraphics graphics, RiichiView view, int available, TileFacePreset preset,
-                              TileAppearance appearance, List<Integer> indicators, Component details) {
+                              TileAppearance appearance, List<Integer> indicators, Component details, Component ledger) {
         var settings = TableSettings.get();
         Component roundShort = Component.translatable("ui.mchjong.round.short",
             Component.translatable("wind.mchjong." + WINDS[Math.min(3, view.round() / view.rules().players())]),
@@ -167,7 +189,11 @@ final class RiichiHud {
         boolean showRemaining = settings.show(TableSettings.Information.REMAINING);
         Component remaining = showRemaining ? CountedText.of("ui.mchjong.remaining", 0, view.remaining()) : Component.empty();
         boolean deposits = settings.show(TableSettings.Information.DEPOSITS);
-        if (title.getString().isEmpty() && !showRemaining && !deposits && indicators.isEmpty()) return;
+        if (title.getString().isEmpty() && !showRemaining && !deposits && indicators.isEmpty()) {
+            if (!showWashizuLedger(view, settings)) return;
+            title = Component.translatable("washizu.mchjong.ledger_title");
+            details = ledger;
+        }
 
         String honba = "×" + view.honba(), riichiSticks = "×" + view.riichiSticks();
         int countSpan = font.width(honba) + font.width(riichiSticks) + 6;
@@ -262,26 +288,29 @@ final class RiichiHud {
         clear();
         TableSettings settings = TableSettings.get();
         boolean washizu = view.washizu() != null;
-        Component details = Component.translatable(view.rules().translationKey()).append("\n").append(RiichiTableScreen.roundName(view))
-            .append("\n").append(CountedText.of("ui.mchjong.table_deposits", 1, view.honba(), view.riichiSticks()));
-        if (washizu) {
-            Component ledgerTooltip = washizuLedgerTooltip(view.washizu(), settings);
-            if (!ledgerTooltip.getString().isEmpty()) details = details.copy().append("\n").append(ledgerTooltip);
-        }
-        var indicators = new ArrayList<Integer>();
-        if (settings.show(TableSettings.Information.DORA)) for (int i = 0; i < 5; i++) {
-            int index = view.wall().size() - 5 - 2 * i;
-            if (index >= 0 && view.wall().get(index) >= 0) indicators.add(view.wall().get(index));
-        }
         boolean seated = board == null;
-        int cornerRight = 0;
-        if (!TableResults.available(view) && settings.show(TableSettings.Information.ROUND_STATUS)) {
-            if (seated) seatedHeader(font, graphics, view, TableHud.seatedHeaderWidth(width),
-                preset, appearance, indicators, details);
-            else cornerRight = immersiveHeader(font, graphics, view, indicators, details, preset, appearance);
+        var corner = seated ? null : immersiveCorner(font, view, settings);
+        if (!TableResults.available(view)) {
+            if (settings.show(TableSettings.Information.ROUND_STATUS) && (seated || corner != null)) {
+                Component ledger = washizu ? washizuLedgerTooltip(view.washizu(), settings) : Component.empty();
+                Component details = Component.translatable(view.rules().translationKey()).append("\n").append(RiichiTableScreen.roundName(view))
+                    .append("\n").append(CountedText.of("ui.mchjong.table_deposits", 1, view.honba(), view.riichiSticks()));
+                if (showWashizuLedger(view, settings)) details = details.copy().append("\n").append(ledger);
+                var indicators = new ArrayList<Integer>();
+                if (settings.show(TableSettings.Information.DORA)) for (int i = 0; i < 5; i++) {
+                    int index = view.wall().size() - 5 - 2 * i;
+                    if (index >= 0 && view.wall().get(index) >= 0) indicators.add(view.wall().get(index));
+                }
+                if (seated) seatedHeader(font, graphics, view, TableHud.seatedHeaderWidth(width),
+                    preset, appearance, indicators, details, ledger);
+                else immersiveHeader(font, graphics, view, corner, indicators, details, ledger, preset, appearance);
+            } else if (seated && settings.showRemainingWithoutHeader()) {
+                var remaining = TableHud.seatedRemaining(font, graphics, width, view.remaining());
+                regions.add(new Region(remaining.left(), remaining.top(), remaining.width(), remaining.height(),
+                    CountedText.of("ui.mchjong.remaining", 0, view.remaining())));
+            }
         }
-        int cardWidth = (width - 16 - (view.seats().size() - 1) * 4) / view.seats().size();
-        int top = CARD_TOP;
+        int seatedCardWidth = (width - 16 - (view.seats().size() - 1) * 4) / view.seats().size();
         boolean reveal = view.exhaustiveDraw();
         boolean seatsVisible = settings.show(TableSettings.Information.SEAT_CARDS) && (reveal
             || settings.show(TableSettings.Information.NAMES) || settings.show(TableSettings.Information.WINDS)
@@ -290,11 +319,10 @@ final class RiichiHud {
             || settings.show(TableSettings.Information.STATUS) || settings.show(TableSettings.Information.MELDS));
         cardsVisible = seatsVisible;
         boolean labelsOnCards = board != null && board.perspective() && settings.panelText == TableSettings.PanelText.VIEWER;
-        boolean namesBesidePoints = seatsVisible && seated && washizu && settings.show(TableSettings.Information.ROLES)
-            && namesFitBesidePoints(font, view, cardWidth, differences);
+        boolean immersive = board != null && board.perspective();
+        var labels = new ArrayList<SeatText>(view.seats().size());
         for (int seat = 0; seatsVisible && seat < view.seats().size(); seat++) {
             var player = view.seats().get(seat);
-            var participant = room != null && seat < room.seats().size() ? room.seats().get(seat).participant() : null;
             PlayerPresence presence = room != null && seat < room.seats().size() ? room.seats().get(seat).presence() : null;
             boolean disconnected = player.occupied() && !player.bot() && presence == PlayerPresence.DISCONNECTED;
             Component wind = Component.translatable("wind.mchjong." + WINDS[Math.floorMod(seat - view.dealer(), view.rules().players())]);
@@ -329,14 +357,23 @@ final class RiichiHud {
             }
             if (reveal) hover = hover.copy().append("\n").append(ready);
             if (player.occupied() && (!player.bot() || player.entityBot()) && presence == PlayerPresence.AWAY) {
-                if (board == null || !board.perspective())
-                    shortLine = appendStatus(shortLine, Component.translatable("room.mchjong.away.short"));
+                if (!immersive) shortLine = appendStatus(shortLine, Component.translatable("room.mchjong.away.short"));
                 hover = hover.copy().append("\n").append(Component.translatable("room.mchjong.away"));
             } else if (disconnected) {
-                if (board == null || !board.perspective())
-                    shortLine = appendStatus(shortLine, Component.translatable("room.mchjong.disconnected.short"));
+                if (!immersive) shortLine = appendStatus(shortLine, Component.translatable("room.mchjong.disconnected.short"));
                 hover = hover.copy().append("\n").append(RoomMembers.presence(presence));
             }
+            labels.add(new SeatText(name, ready, seatRole, shortLine, hover, presence, disconnected));
+        }
+        boolean namesBesidePoints = seated && washizu && settings.show(TableSettings.Information.ROLES)
+            && labels.stream().allMatch(label -> label.fitsInline(font, seatedCardWidth - 10));
+        for (int seat = 0; seat < labels.size(); seat++) {
+            var player = view.seats().get(seat);
+            var participant = room != null && seat < room.seats().size() ? room.seats().get(seat).participant() : null;
+            var seatText = labels.get(seat);
+            Component name = seatText.name(), ready = seatText.ready(), seatRole = seatText.role(), shortLine = seatText.line();
+            boolean disconnected = seatText.disconnected();
+            int cardWidth = seatedCardWidth;
             int x = 8 + seat * (cardWidth + 4);
             boolean meldSummary = seated && !reveal && settings.show(TableSettings.Information.MELDS) && !player.melds().isEmpty();
             int summaryWidth = meldSummary ? summaryTileWidth(player.melds(), seat, cardWidth - 10) : 0;
@@ -345,12 +382,12 @@ final class RiichiHud {
             // tall; a meld summary always keeps them there to stay above the far glass rail.
             boolean inlinePoints = roleOffset > 0 && (namesBesidePoints || meldSummary);
             int cardHeight = seatedCardHeight(meldSummary, summaryWidth) + (inlinePoints ? 0 : roleOffset);
-            top = reveal ? 32 : CARD_TOP;
+            if (inlinePoints && !meldSummary) cardHeight += 2; // The riichi marker sits just beneath the role line.
+            int top = reveal ? 32 : CARD_TOP;
             if (board != null) {
                 var card = board.card(seat);
                 x = card.x(); top = card.y(); cardWidth = card.width(); cardHeight = card.height();
             }
-            boolean immersive = board != null && board.perspective();
             boolean turn = seat == view.turn() && settings.show(TableSettings.Information.TURN);
             if (!immersive) TableHud.surface(graphics, x, top, cardWidth, cardHeight, false, seat == view.viewerSeat(), turn);
             boolean riichi = !reveal && player.riichi() && settings.show(TableSettings.Information.STATUS);
@@ -361,12 +398,9 @@ final class RiichiHud {
                     float unit = TableCanvas.interfaceScale(true);
                     int side = TableBoard.side(seat, view.viewerSeat(), view.seats().size());
                     if (washizu && side == 2) {
-                        int corner = cornerRight > 0 ? cornerWidth(font, view.honba(), view.riichiSticks(),
-                            settings.show(TableSettings.Information.DORA), settings.show(TableSettings.Information.DEPOSITS)) : 0;
-                        int left = Math.round((corner > 0 ? corner + 8 : 4) * unit);
-                        if (riichi) left = Math.max(left, cornerRight > 0
-                            ? cornerRight + Math.round((CORNER_STICK + 6) * unit)
-                            : Math.round((CORNER_STICK + 7) * unit));
+                        int left = corner == null ? Math.round(4 * unit) : corner.right() + Math.round(4 * unit);
+                        if (riichi) left = Math.max(left, corner == null ? Math.round((CORNER_STICK + 7) * unit)
+                            : corner.right() + Math.round((CORNER_STICK + 6) * unit));
                         int right = TableToolbar.left(width, true, false, compactToolbar()) - Math.round(3 * unit);
                         cardWidth = Math.max(1, Math.min(Math.round(122 * unit), right - left));
                         x = Math.max(left, Math.min((width - cardWidth) / 2, right - cardWidth));
@@ -378,8 +412,7 @@ final class RiichiHud {
                     }
                     if (!seatRole.getString().isEmpty() && (side == 1 || side == 3)) {
                         cardHeight += Math.round(TableHud.SIDE_ROLE_HEIGHT * unit);
-                        if (side == 3 && cornerRight > 0) top = Math.max(top, Math.round((5 + cornerHeight(
-                            settings.show(TableSettings.Information.DORA), settings.show(TableSettings.Information.DEPOSITS))) * unit));
+                        if (side == 3 && corner != null) top = Math.max(top, corner.bottom() + Math.round(unit));
                         int margin = Math.round((labelsOnCards ? 2 : 4) * unit);
                         cardWidth = TableCanvas.sideSeatWidth(top, cardHeight, 104, margin);
                         if (side == 1) x = width - margin - cardWidth;
@@ -393,7 +426,7 @@ final class RiichiHud {
                             cardWidth = right - x;
                         }
                     }
-                    var box = new net.minecraft.client.gui.navigation.ScreenRectangle(x, top, cardWidth, cardHeight);
+                    var box = new ScreenRectangle(x, top, cardWidth, cardHeight);
                     TableHud.immersiveSeat(graphics, font, box, !reveal && !labelsOnCards && name.getString().isEmpty() ? shortLine : name,
                         ready, labelsOnCards ? shortLine : Component.empty(), seatRole,
                         disconnected ? MahjongUi.NEGATIVE : MahjongUi.TEXT, seat == view.viewerSeat(), turn,
@@ -411,11 +444,11 @@ final class RiichiHud {
                     }
                     int marker = Math.round(6 * unit), markerX = x + cardWidth - marker, markerY = top;
                     if (disconnected) graphics.fill(markerX, markerY, markerX + marker, markerY + marker, MahjongUi.NEGATIVE);
-                    else if (presence == PlayerPresence.AWAY) graphics.renderOutline(markerX, markerY, marker, marker, MahjongUi.MUTED);
+                    else if (seatText.presence() == PlayerPresence.AWAY) graphics.renderOutline(markerX, markerY, marker, marker, MahjongUi.MUTED);
                 } else {
                     int inset = name.getString().isEmpty() ? 0 : PlayerPortrait.draw(graphics, participant == null ? null : participant.id(), player.entityBot(), player.bot(), player.name(), x + 4, top + 3, 14);
-                    Component label = name.getString().isEmpty() ? shortLine : name;
-                    text(font, graphics, label, x + 4 + inset, top + 6, cardWidth - 8 - inset,
+                    Component caption = name.getString().isEmpty() ? shortLine : name;
+                    text(font, graphics, caption, x + 4 + inset, top + 6, cardWidth - 8 - inset,
                         disconnected ? MahjongUi.NEGATIVE : MahjongUi.TEXT);
                     if (board.scoresOnCards() && !name.getString().isEmpty()) text(font, graphics, shortLine, x + 4, top + 17,
                         cardWidth - 8, disconnected ? MahjongUi.NEGATIVE : turn ? MahjongUi.ACCENT : MahjongUi.MUTED);
@@ -424,7 +457,7 @@ final class RiichiHud {
                 int pointWidth = inlinePoints ? Math.min(cardWidth - 10, font.width(shortLine)) : 0;
                 int readyWidth = font.width(ready);
                 int textWidth = cardWidth - 10 - (reveal ? readyWidth + 4 : 0) - (pointWidth > 0 ? pointWidth + 4 : 0);
-                int inset = name.getString().isEmpty() || inlinePoints && textWidth < 40 ? 0
+                int inset = name.getString().isEmpty() || inlinePoints && textWidth - font.width(name) < 14 ? 0
                     : PlayerPortrait.draw(graphics, participant == null ? null : participant.id(), player.entityBot(), player.bot(), player.name(), x + 5, top + 2, 10);
                 int nameWidth = Math.max(0, textWidth - inset);
                 text(font, graphics, name, x + 5 + inset, top + 3, nameWidth,
@@ -449,7 +482,7 @@ final class RiichiHud {
                     }
                 }
             }
-            regions.add(new Region(x, top, cardWidth, cardHeight, hover));
+            regions.add(new Region(x, top, cardWidth, cardHeight, seatText.hover()));
             if (seat == view.viewerSeat() && settings.show(TableSettings.Information.STATUS) && furiten(view)) {
                 Component label = Component.translatable("ui.mchjong.furiten");
                 float scale = TableCanvas.interfaceScale(board != null && board.perspective());
@@ -469,16 +502,6 @@ final class RiichiHud {
             : RiichiTableScreen.playerName(view, seat);
     }
 
-    /** Whether every seated card can show its portrait, whole name and points on one row. */
-    private static boolean namesFitBesidePoints(Font font, RiichiView view, int cardWidth, boolean differences) {
-        boolean points = TableSettings.get().show(TableSettings.Information.POINTS);
-        for (int seat = 0; seat < view.seats().size(); seat++) {
-            int pointWidth = points ? font.width(TablePointDisplay.component(view, seat, differences)) : 0;
-            if (14 + font.width(cardName(view, seat)) + 4 + pointWidth > cardWidth - 10) return false;
-        }
-        return true;
-    }
-
     static Component washizuSeries(RiichiView.Washizu washizu) {
         return Component.translatable("washizu.mchjong.series_hanchan", washizu.hanchan(), washizu.totalHanchan());
     }
@@ -487,6 +510,10 @@ final class RiichiHud {
         return team == RiichiView.Washizu.Team.CHALLENGER
             ? Component.translatable("washizu.mchjong.stake.challenger", washizu.challengerRemaining(), washizu.challengerInitial())
             : Component.translatable("washizu.mchjong.stake.defender", washizu.defenderRemaining(), washizu.defenderInitial());
+    }
+
+    private static boolean showWashizuLedger(RiichiView view, TableSettings settings) {
+        return view.washizu() != null && (settings.show(TableSettings.Information.ROUND) || settings.show(TableSettings.Information.POINTS));
     }
 
     private static Component washizuLedgerTooltip(RiichiView.Washizu washizu, TableSettings settings) {
