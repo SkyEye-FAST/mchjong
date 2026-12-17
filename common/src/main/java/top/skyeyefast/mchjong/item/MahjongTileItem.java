@@ -15,13 +15,13 @@ public class MahjongTileItem extends MahjongSupplyItem {
 
     @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        level.playSound(null, player.getX(), player.getY(), player.getZ(), MahjongSounds.TILE_THROW,
-            SoundSource.NEUTRAL, 0.5F, 0.4F / (level.getRandom().nextFloat() * 0.4F + 0.8F));
         if (!level.isClientSide) {
             ThrownMahjongTile tile = new ThrownMahjongTile(level, player);
             tile.setItem(stack);
             tile.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0F, 1.5F, 1.0F);
-            level.addFreshEntity(tile);
+            if (!level.addFreshEntity(tile)) return InteractionResultHolder.fail(stack);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(), MahjongSounds.TILE_THROW,
+                SoundSource.NEUTRAL, 0.5F, 0.4F / (level.getRandom().nextFloat() * 0.4F + 0.8F));
         }
         player.awardStat(Stats.ITEM_USED.get(this));
         stack.consume(1, player);

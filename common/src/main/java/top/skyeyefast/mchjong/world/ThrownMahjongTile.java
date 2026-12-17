@@ -1,8 +1,8 @@
 package top.skyeyefast.mchjong.world;
 
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ThrowableItemProjectile;
 import net.minecraft.world.item.Item;
@@ -15,9 +15,24 @@ import net.minecraft.world.phys.HitResult;
  * their tiles drop nothing.
  */
 public final class ThrownMahjongTile extends ThrowableItemProjectile {
+    private boolean dropsTile;
+
     public ThrownMahjongTile(EntityType<? extends ThrownMahjongTile> type, Level level) { super(type, level); }
 
-    public ThrownMahjongTile(Level level, LivingEntity shooter) { super(MahjongContent.THROWN_TILE, shooter, level); }
+    public ThrownMahjongTile(Level level, Player shooter) {
+        super(MahjongContent.THROWN_TILE, shooter, level);
+        dropsTile = !shooter.hasInfiniteMaterials();
+    }
+
+    @Override public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putBoolean("DropsTile", dropsTile);
+    }
+
+    @Override public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        dropsTile = tag.getBoolean("DropsTile");
+    }
 
     @Override protected Item getDefaultItem() { return MahjongContent.TILE_ITEM; }
 
@@ -30,9 +45,7 @@ public final class ThrownMahjongTile extends ThrowableItemProjectile {
         super.onHit(result);
         if (!level().isClientSide) {
             level().playSound(null, getX(), getY(), getZ(), MahjongSounds.TILE_HIT, SoundSource.NEUTRAL);
-            if (!(getOwner() instanceof Player player && player.hasInfiniteMaterials())) {
-                spawnAtLocation(getItem().copy());
-            }
+            if (dropsTile) spawnAtLocation(getItem().copy());
             discard();
         }
     }

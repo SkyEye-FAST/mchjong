@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Base thrown mahjong tile drops on the mode at the time of the throw, even if the thrower later changes modes or disconnects.
 - Keep reaction choices and clocks on screen when seat cards are hidden. Keep Washizu mahjong stakes and required remaining-tile counts accessible, and prevent drawn-hand labels from overlapping scores.
 - Keep Washizu mahjong series through short disconnects and world reloads, record stake changes in replays, and correct bot decisions, stake rounding, and the table and results layouts.
 - Check a saved Riichi mahjong rule template against its own Red Fives setting before loading it, not against the rules being edited.
