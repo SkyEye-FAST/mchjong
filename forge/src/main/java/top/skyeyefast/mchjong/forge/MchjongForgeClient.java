@@ -3,6 +3,7 @@ package top.skyeyefast.mchjong.forge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraftforge.api.distmarker.Dist;
@@ -66,6 +67,7 @@ public final class MchjongForgeClient {
         event.registerBlockEntityRenderer(MahjongContent.TABLE_ENTITY, MahjongTableRenderer::new);
         event.registerBlockEntityRenderer(MahjongContent.STOOL_ENTITY, FurnitureRenderer::new);
         event.registerEntityRenderer(MahjongContent.SEAT_ENTITY, SeatRenderer::new);
+        event.registerEntityRenderer(MahjongContent.THROWN_TILE, ThrownItemRenderer::new);
     }
 
     @Mod.EventBusSubscriber(modid = MahjongContent.MOD_ID, value = Dist.CLIENT)

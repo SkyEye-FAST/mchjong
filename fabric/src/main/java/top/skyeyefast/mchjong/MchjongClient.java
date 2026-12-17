@@ -3,6 +3,7 @@ package top.skyeyefast.mchjong;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
+import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import top.skyeyefast.mchjong.client.ClientVariantDefinitions;
 import top.skyeyefast.mchjong.client.MahjongTableRenderer;
@@ -62,6 +63,7 @@ public final class MchjongClient implements ClientModInitializer {
         for (var item : top.skyeyefast.mchjong.client.MahjongItemRenderer.items())
             net.fabricmc.fabric.api.client.rendering.v1.BuiltinItemRendererRegistry.INSTANCE.register(item, itemRenderer::renderByItem);
         EntityRendererRegistry.register(MahjongContent.SEAT_ENTITY, SeatRenderer::new);
+        EntityRendererRegistry.register(MahjongContent.THROWN_TILE, ThrownItemRenderer::new);
         ClientBotAdvice.initialize(() -> ClientPlayNetworking.canSend(BotAdviceRequest.TYPE));
         ClientPlayNetworking.registerGlobalReceiver(BotAdviceReply.TYPE,
             (payload, context) -> context.client().execute(() -> ClientBotAdvice.receive(payload)));
