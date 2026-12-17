@@ -6,6 +6,13 @@ data class RiichiReplay(val rules: RiichiRules, val initialDealer: Int, val redF
     init {
         require(rules.allows(redFives) && initialDealer in 0 until rules.players() && hands.size <= 1024)
         require(hands.all { it.initialHands.size == rules.players() })
+        require(hands.all { hand ->
+            val stakes = hand.washizu
+            stakes == null || rules.preset() == RiichiPreset.WASHIZU &&
+                stakes.totalHanchan() == rules.washizuHanchan() &&
+                stakes.challengerInitial() == rules.washizuChallengerStake() &&
+                stakes.defenderInitial() == rules.washizuDefenderStake()
+        }) { "Replay stakes do not match the rules" }
     }
 
     override fun handCount(): Int = hands.size

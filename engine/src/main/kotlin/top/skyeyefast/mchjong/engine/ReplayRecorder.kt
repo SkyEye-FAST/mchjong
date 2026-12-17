@@ -157,13 +157,13 @@ internal class ReplayRecorder(game: RiichiGame) {
     }
 
     fun finish(game: RiichiGame): ReplayHand {
-        val publicSeats = game.view(null).seats()
+        val view = game.view(null)
         val allSeats = mutableListOf<RiichiView.Seat>()
         for (i in 0 until game.rules.players()) {
-            val visible = publicSeats[i]
+            val visible = view.seats()[i]
             val player = game.players[i]
             val hand = player.hand.toMutableList()
-            hand.sortWith(Tile.ORDER)
+            hand.sortWith(game.rules.handOrder())
             if (player.drawn >= 0 && hand.remove(player.drawn)) hand += player.drawn
             allSeats += RiichiView.Seat(
                 visible.entityBot(),
@@ -207,6 +207,7 @@ internal class ReplayRecorder(game: RiichiGame) {
             java.util.List.copyOf(game.finalScores),
             java.util.List.copyOf(game.finalRanks),
             java.util.List.copyOf(game.transfers),
+            view.washizu(),
         )
     }
 

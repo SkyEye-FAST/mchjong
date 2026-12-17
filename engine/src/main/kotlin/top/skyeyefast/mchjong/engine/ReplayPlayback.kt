@@ -102,7 +102,7 @@ object ReplayPlayback {
             }
         }
         val view = seats.mapIndexed { i, seat ->
-            seat.hand.sortWith(Tile.ORDER)
+            seat.hand.sortWith(match.rules.handOrder())
             if (seat.drawn >= 0 && seat.hand.remove(seat.drawn)) seat.hand += seat.drawn
             val player = match.participants[i]
             RiichiView.Seat(

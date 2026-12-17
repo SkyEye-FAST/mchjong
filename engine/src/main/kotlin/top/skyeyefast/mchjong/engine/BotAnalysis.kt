@@ -139,11 +139,17 @@ internal class BotAnalysis(private val view: RiichiView, private val level: BotD
     }
 
     init {
-        // The playing composition, not equipment stock or physical-copy identities.
-        for (tile in Tile.set(view.rules().sanma(), view.rules().redFives())) unseen[face(tile)]++
-        for (tile in VisibleTiles.tiles(view)) unseen[face(tile)]--
+        // Unseen glass can be drawn, but it cannot be in an opponent's hidden hand.
+        val opaque = if (view.rules().preset() == RiichiPreset.WASHIZU) IntArray(68) else null
+        fun account(tile: Int, delta: Int) {
+            val face = face(tile)
+            unseen[face] += delta
+            if (opaque != null && !view.rules().glassTile(tile)) opaque[face] += delta
+        }
+        for (tile in Tile.set(view.rules().sanma(), view.rules().redFives())) account(tile, 1)
+        for (tile in VisibleTiles.tiles(view)) account(tile, -1)
         for (i in unseen.indices) unseen[i] = maxOf(0, unseen[i])
-        defence = BotDefence(view, level, value, unseen)
+        defence = BotDefence(view, level, value, unseen, opaque ?: unseen)
     }
 
     fun initial(): State {
@@ -191,14 +197,17 @@ internal class BotAnalysis(private val view: RiichiView, private val level: BotD
 
     /** One draw and best discard; unseen tiles are an exchangeable sampling approximation,
      * including opponents' tiles/dead wall, never a claim about the actual live wall. */
-    fun distance(state: State): Int = if (
-            view.phase() == RiichiView.Phase.REACTION &&
-            state.melds().size == view.seats()[view.viewerSeat()].melds().size
-        ) {
-            Math.floorMod(view.viewerSeat() - view.turn(), view.rules().players())
-        } else {
-            view.rules().players()
+    fun distance(state: State): Int {
+        val players = view.rules().players()
+        if (view.phase() == RiichiView.Phase.REACTION) {
+            if (state.melds().size == view.seats()[view.viewerSeat()].melds().size) {
+                return Math.floorMod(view.viewerSeat() - view.turn(), players)
+            }
+            // The post-call discard itself uses one of the remaining 70 slots.
+            if (view.rules().holeWall()) return players + 1
         }
+        return players
+    }
 
     fun canReachNextTurn(state: State): Boolean = view.remaining() >= maxOf(1, distance(state))
 
@@ -363,13 +372,18 @@ internal class BotAnalysis(private val view: RiichiView, private val level: BotD
         var utility = evaluated.utility
         var selected = evaluated
         var riichi = 0.0
+        val remainingWall = view.remaining() - when {
+            !replacement -> maxOf(1, distance)
+            view.rules().holeWall() && view.phase() == RiichiView.Phase.TURN -> 0
+            else -> 1
+        }
         if (shape.shanten == 0 && !next.riichi() && next.melds().all { it.closed() } &&
-            view.remaining() - (if (replacement) 1 else maxOf(1, distance)) >= view.rules().minRiichiWall() &&
+            remainingWall >= view.rules().minRiichiWall() &&
             (!view.rules().needsRiichiDeposit() || view.seats()[view.viewerSeat()].points() >= 1000)) {
             val declared = State(next.hand(), next.melds(), next.norths(), next.river(), true, next.ronBlocked(), before.riichiHan())
             val ready = evaluate(declared, shape, remaining)
             val deferral = if (fromReady) 0.5 else 0.0
-            val cost = riichiCost(ready, view.remaining() - (if (replacement) 1 else maxOf(1, distance))) + deferral
+            val cost = riichiCost(ready, remainingWall) + deferral
             if (ready.utility - cost > utility) {
                 utility = ready.utility
                 selected = ready

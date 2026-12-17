@@ -88,10 +88,34 @@ public final class TileMesh {
     public static void drawArtwork(PoseStack pose, VertexConsumer vertices, int face, int light, TileDimensions dimensions) {
         if (face < 0 || face >= 45) throw new IllegalArgumentException("Invalid tile artwork");
         drawWhiteFront(pose, vertices, light);
+        engraving(pose, vertices, face, light, dimensions, DEPTH / 2, false);
+    }
+
+    /**
+     * Draws the printed face on the rear of the white plate, mirrored as it shows from behind through a standing
+     * glass tile.
+     */
+    public static void drawRearFace(PoseStack pose, VertexConsumer vertices, int tile, int light,
+                                    TileDimensions dimensions) {
+        if (tile < 0) return;
+        engraving(pose, vertices, face(tile), light, dimensions, CORE_FRONT - .0004f, true);
+    }
+
+    /** Draws only the face of a tile, a white plate and its engraving, in the pose's z = 0 plane without a body. */
+    public static void drawProjectedFace(PoseStack pose, VertexConsumer vertices, int tile, int light,
+                                         TileDimensions dimensions) {
+        cap(pose, vertices, CAP_OUTLINE, 0, false, false, false, 0xffffffff, light);
+        engraving(pose, vertices, face(tile), light, dimensions, .0004f, false);
+    }
+
+    private static void engraving(PoseStack pose, VertexConsumer vertices, int face, int light, TileDimensions dimensions,
+                                  float z, boolean rear) {
         float[] region = artworkRegion(face, ART_HEIGHT / ART_WIDTH * dimensions.ratio() / TileDimensions.CANONICAL.ratio());
         float u0 = (region[0] + 0.5f) / ATLAS_WIDTH, v0 = (region[1] + 0.5f) / ATLAS_HEIGHT;
         float u1 = (region[0] + region[2] - 0.5f) / ATLAS_WIDTH, v1 = (region[1] + region[3] - 0.5f) / ATLAS_HEIGHT;
-        texturedFace(pose, vertices, u0, v0, u1, v1, ART_WIDTH, ART_HEIGHT, DEPTH / 2, light, false, 0xffffffff);
+        // A rear quad faces backwards but keeps the front's image, so the engraving reads mirrored from behind.
+        if (rear) texturedFace(pose, vertices, u1, v0, u0, v1, ART_WIDTH, ART_HEIGHT, z, light, true, 0xffffffff);
+        else texturedFace(pose, vertices, u0, v0, u1, v1, ART_WIDTH, ART_HEIGHT, z, light, false, 0xffffffff);
     }
 
     /**

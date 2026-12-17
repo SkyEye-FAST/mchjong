@@ -29,6 +29,15 @@ internal class TrainingBot private constructor(
     private val analysis = BotAnalysis(view, level)
     private val defence = analysis.defence
     private val initial = analysis.initial()
+    private val minDiscardDanger = if (defence.hasPrincipal()) {
+        view.actions().asSequence()
+            .filter { it.type() == DISCARD }
+            .minOfOrNull { defence.danger(it.tiles().first()) } ?: 0.0
+    } else {
+        0.0
+    }
+
+    private fun sashikomi(tile: Int): Double = defence.sashikomiBonus(tile, minDiscardDanger)
 
     @JvmRecord
     data class Adjustments(val action: Double, val danger: Double, val reserve: Double, val riichi: Double,
@@ -71,6 +80,8 @@ internal class TrainingBot private constructor(
         val drawn = view.seats()[view.viewerSeat()].drawn()
         val indices = view.actions().indices.sortedWith(
             compareBy<Int> { stable(view.actions()[it]) }
+                // Washizu mahjong glass copies are already seen, so give them up before an opaque copy of the same face.
+                .thenBy { view.actions()[it].tiles().count { tile -> !view.rules().glassTile(tile) } }
                 .thenByDescending {
                     val action = view.actions()[it]
                     (action.type() == DISCARD || action.type() == RIICHI) && action.tiles().first() == drawn
@@ -121,7 +132,7 @@ internal class TrainingBot private constructor(
             fold = if (pass >= 0) baseline else choices.asSequence()
                 .filter { view.actions()[it.index].type() == DISCARD }
                 .minWithOrNull(compareBy<Choice> { defence.danger(it.discard) }
-                    .thenByDescending { it.evaluation.utility }.thenBy { it.key }) ?: baseline
+                    .thenByDescending { it.evaluation.utility + sashikomi(it.discard) }.thenBy { it.key }) ?: baseline
             val safe = fold
             // Judge a call by the resulting hand. A valuable, fast continuation
             // can justify attacking even when the unchanged hand would fold.
@@ -152,7 +163,9 @@ internal class TrainingBot private constructor(
             // must actually search a retreat, while dead/yakuless routes can escape.
             val safer = candidate.discard >= 0 && baseline.discard >= 0 &&
                 defence.danger(candidate.discard) < defence.danger(baseline.discard)
-            val retreat = candidate.evaluation.shanten > minimum && !candidate.replacement && candidate !== fold && !safer
+            val feedsPrincipal = candidate.discard >= 0 && sashikomi(candidate.discard) > 0.0
+            val retreat = candidate.evaluation.shanten > minimum && !candidate.replacement && candidate !== fold &&
+                !safer && !feedsPrincipal
             if (retreat && viable(baseline) && baseline.evaluation.live > 0 && !searchDecision) {
                 continue
             }
@@ -211,7 +224,11 @@ internal class TrainingBot private constructor(
         // discard is no more dangerous; dead/yakuless waits still count as tenpai.
         val current = settlement(selected)
         val danger = defence.danger(selected.discard)
-        val better = discards.filter { defence.danger(it.discard) <= danger && settlement(it) > current }
+        val better = discards.filter {
+            defence.danger(it.discard) <= danger &&
+                sashikomi(it.discard) >= sashikomi(selected.discard) &&
+                settlement(it) > current
+        }
             .minWithOrNull(compareByDescending<Choice> { settlement(it) }
                 .thenBy { defence.danger(it.discard) }.thenByDescending { score(it) }.thenBy { it.key })
             ?: return selected
@@ -281,7 +298,7 @@ internal class TrainingBot private constructor(
                 callCost += 2.5
             }
         }
-        return Adjustments(candidate.adjustment,
+        return Adjustments(candidate.adjustment + sashikomi(candidate.discard),
             if (candidate.discard >= 0) defence.penalty(candidate.discard, defence.mode(candidate.evaluation)) else 0.0,
             defence.reserve(candidate.state),
             if (type == RIICHI) analysis.riichiCost(candidate.evaluation) else 0.0,
@@ -346,7 +363,7 @@ internal class TrainingBot private constructor(
     private fun declarationCost(action: RiichiAction, after: BotAnalysis.State, shape: TileEfficiency): Double {
         val tile = action.tiles().first()
         val nuki = action.type() == NUKI
-        var risk = if (action.type() == OPEN_KAN) 0.0 else defence.danger(tile)
+        var risk = if (action.type() == OPEN_KAN) 0.0 else defence.danger(tile, action.type() == ADDED_KAN)
         if (action.type() == CLOSED_KAN) {
             risk *= if (view.rules().robConcealedKan() && Tile.terminalOrHonor(Tile.kind(tile))) 0.08 else 0.0
         }
@@ -380,8 +397,7 @@ internal class TrainingBot private constructor(
                 val opponent = view.seats()[threat.seat]
                 val publicCount = opponent.melds().sumOf { meld -> meld.tiles().count { Tile.kind(it) == kind } } +
                     opponent.norths().count { Tile.kind(it) == kind }
-                val concealed = opponent.hand().size * (analysis.unseen[kind] + analysis.unseen[kind + 34]) /
-                    maxOf(1, total).toDouble()
+                val concealed = defence.expectedHandCount(threat, kind)
                 val winWeight = maxOf(0.28, threat.pressure) *
                     if (uraEnabled && (threat.riichi || threat.closed)) 1.35 else 1.0
                 opponents += weight * winWeight * (publicCount + concealed)
@@ -398,10 +414,23 @@ internal class TrainingBot private constructor(
             if (view.actions().isEmpty()) throw IllegalArgumentException("A bot needs a legal decision")
             for (type in listOf(RON, TSUMO, SKIP_SETTLEMENT, NEXT, SHUFFLE, BUILD_WALL, PICK_UP_DICE, ROLL_DICE, TAKE_PACKET, DRAW)) {
                 val index = index(view.actions(), type)
-                if (index >= 0) return index
+                if (index >= 0) {
+                    if (type == RON && partnerOnOwnPrincipal(view)) {
+                        val pass = index(view.actions(), PASS)
+                        if (pass >= 0) return pass
+                        continue
+                    }
+                    return index
+                }
             }
             if (view.actions().size == 1) return 0
             return TrainingBot(view, level).choose()
+        }
+
+        private fun partnerOnOwnPrincipal(view: RiichiView): Boolean {
+            if (view.rules().preset() != RiichiPreset.WASHIZU) return false
+            val focus = view.focus() ?: return false
+            return WashizuSeries.isPartnerOf(view.viewerSeat(), focus.seat())
         }
 
         private fun index(actions: List<RiichiAction>, type: RiichiAction.Type): Int = actions.indexOfFirst { it.type() == type }

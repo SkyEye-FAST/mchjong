@@ -66,6 +66,19 @@ class BotServicePositionTest {
         assertTrue(game.join(host, "Host", 0));
         assertTrue(game.roomView(host).actions().stream().noneMatch(action ->
             action.type() == RoomAction.Type.SET_BOT && action.arguments().get(1) == 2));
+
+        for (boolean forced : new boolean[]{false, true}) {
+            assertTrue(game.configureRules(host, game.decision(), RiichiPreset.TENHOU_4.config()));
+            var lobby = game.roomView(host);
+            int external = lobby.actions().indexOf(new RoomAction(RoomAction.Type.SET_BOT, java.util.List.of(1, 2)));
+            assertTrue(game.actRoom(host, lobby.tableId(), lobby.incarnation(), lobby.decision(), external));
+            assertEquals(bot.id(), game.externalBotId(1));
+            if (forced) game.configureWorld(new WorldPolicy(true, false, true, 5_000, false, true, true, true, RiichiPreset.WASHIZU));
+            else assertTrue(game.configureRules(host, game.decision(), RiichiPreset.WASHIZU.config()));
+            assertEquals(RiichiPreset.WASHIZU, game.rules().preset());
+            assertFalse(game.occupied(1));
+            assertTrue(game.canStartMatch());
+        }
     }
 
     @Test void botPositionKeepsPrivateDrawsAndRejectsStaleOrIllegalResponses() {

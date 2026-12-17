@@ -15,7 +15,22 @@ class RiichiDecisionTest {
     private static RiichiView view(UUID table, long revision, long decision, int viewer, List<RiichiAction> actions) {
         return new RiichiView(table, revision, decision, 1, RiichiPreset.MAHJONG_SOUL_4.config(), RiichiView.Phase.TURN,
             viewer, 0, 0, 0, 0, 0, 70, 0, List.of(), null, List.of(), actions, List.of(), "playing", List.of(), List.of(), List.of(),
-            top.skyeyefast.mchjong.engine.TimeControl.DEFAULT, List.of(), List.of(), top.skyeyefast.mchjong.engine.PlayerHandVisibility.SELF, false, null, null, null, false, 1, java.util.Map.of(), List.of(), null, List.of());
+            top.skyeyefast.mchjong.engine.TimeControl.DEFAULT, List.of(), List.of(), top.skyeyefast.mchjong.engine.PlayerHandVisibility.SELF, false, null, null, null, false, 1, java.util.Map.of(), List.of(), null, List.of(), null);
+    }
+
+    @Test void washizuMaterialChoicesKeepServerIndicesAndImmediateRonAndPassOnEveryPage() {
+        var actions = new java.util.ArrayList<RiichiAction>();
+        actions.add(new RiichiAction(RiichiAction.Type.RON, 12));
+        for (int first : List.of(4, 5)) for (int second : List.of(8, 9))
+            actions.add(new RiichiAction(RiichiAction.Type.CHI, List.of(first, second)));
+        actions.add(new RiichiAction(RiichiAction.Type.PON, List.of(13, 14)));
+        actions.add(new RiichiAction(RiichiAction.Type.PASS));
+        var indices = java.util.stream.IntStream.range(0, actions.size()).boxed().toList();
+        var first = ActionPreview.calls(actions, indices, 6, 0);
+        var last = ActionPreview.calls(actions, indices, 6, 99);
+        assertEquals(2, first.pages());
+        assertEquals(List.of(0, 1, 2, 3, 6), first.choices());
+        assertEquals(List.of(0, 4, 5, 6), last.choices());
     }
 
     @Test void aRequestCanOnlyBeSentOnceAndHeartbeatsDoNotUnlockIt() {

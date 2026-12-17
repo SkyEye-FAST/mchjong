@@ -4,6 +4,7 @@ import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -24,6 +25,7 @@ import top.skyeyefast.mchjong.world.FurnitureBlockEntity;
 import top.skyeyefast.mchjong.world.MahjongContent;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 import top.skyeyefast.mchjong.world.SeatEntity;
+import top.skyeyefast.mchjong.world.ThrownMahjongTile;
 
 @EventBusSubscriber(modid = MahjongContent.MOD_ID, value = Dist.CLIENT)
 public final class MchjongNeoForgeClient {
@@ -52,6 +54,8 @@ public final class MchjongNeoForgeClient {
             registry.register(MahjongContent.id("mahjong_stool"), stool);
         });
         event.register(ClientRegistries.ENTITY_RENDERER, MahjongContent.id("seat"), () -> (EntityRendererProvider<SeatEntity>) SeatRenderer::new);
+        event.register(ClientRegistries.ENTITY_RENDERER, MahjongContent.id("mahjong_tile"),
+            () -> (EntityRendererProvider<ThrownMahjongTile>) ThrownItemRenderer::new);
     }
     @SubscribeEvent public static void resources(net.neoforged.neoforge.client.event.AddClientReloadListenersEvent event) {
         event.addListener(MahjongContent.id("tile_face_presets"), (net.minecraft.server.packs.resources.ResourceManagerReloadListener)

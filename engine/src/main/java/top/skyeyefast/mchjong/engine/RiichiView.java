@@ -3,6 +3,7 @@ package top.skyeyefast.mchjong.engine;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 /** The live S2C view. Private hands are redacted; completed replays use a separate authorized channel. */
@@ -14,7 +15,8 @@ public record RiichiView(UUID tableId, long revision, long decision, int handNum
                         TimeControl timeControl, List<TimeControl.Clock> clocks, List<Integer> finalRanks,
                         PlayerHandVisibility playerHandVisibility, boolean openHands, ExitVote exitVote, ManualHandlingView handling, RiichiAutoPlay autoPlay,
                         boolean ronBlocked, int riichiHan, Map<Integer, Long> riichiSafeTiles,
-                        List<ExternalBot> externalBots, SettlementTiming.View settlement, List<PointTransfer> transfers) {
+                        List<ExternalBot> externalBots, SettlementTiming.View settlement, List<PointTransfer> transfers,
+                        Washizu washizu) {
     public enum Phase { SHUFFLE, BUILD_WALL, DEAL, DRAW, TURN, REACTION, HAND_END, MATCH_END }
     // ronBlocked and riichiHan describe only the recipient. riichiHan is the
     // established declaration, or the current declaration's one/two-han value.
@@ -40,6 +42,32 @@ public record RiichiView(UUID tableId, long revision, long decision, int handNum
     }
     /** A declaration or discard is public, even while its reaction window is open. */
     public record Focus(int seat, int tile, boolean declaration, int index) {}
+    /** Public Washizu mahjong series progress and team stake ledger; null for other presets. */
+    public record Washizu(int hanchan, int totalHanchan,
+                          int challengerInitial, int challengerRemaining,
+                          int defenderInitial, int defenderRemaining,
+                          List<Charge> charges, Outcome outcome) {
+        public enum Team { CHALLENGER, DEFENDER }
+        public enum Reason { DIRECT_TRANSFER, END_OF_HANCHAN }
+        public enum Outcome { NONE, CHALLENGER, DEFENDER }
+        public record Charge(Team team, int amount, Reason reason) {
+            public Charge {
+                Objects.requireNonNull(team);
+                Objects.requireNonNull(reason);
+                if (amount <= 0) throw new IllegalArgumentException("Invalid stake charge amount");
+            }
+        }
+
+        public Washizu {
+            charges = charges == null ? List.of() : List.copyOf(charges);
+            Objects.requireNonNull(outcome);
+            if (hanchan < 1 || totalHanchan < 1 || hanchan > totalHanchan
+                || challengerInitial <= 0 || defenderInitial <= 0
+                || challengerRemaining < 0 || challengerRemaining > challengerInitial
+                || defenderRemaining < 0 || defenderRemaining > defenderInitial)
+                throw new IllegalArgumentException("Invalid Washizu series view");
+        }
+    }
     public boolean exhaustiveDraw() { return result.equals("exhaustive") && wins.isEmpty(); }
 
     public RiichiView {
@@ -63,15 +91,20 @@ public record RiichiView(UUID tableId, long revision, long decision, int handNum
                 || viewer >= 0 && game.playerHandVisibility.reveals(game.players[viewer].riichi)
                 || viewer < 0 && spectatorVisibility.reveals(game.playerHandVisibility));
             List<Integer> hand = new ArrayList<>(player.hand);
-            if (game.manual || player.autoPlay.sort()) hand.sort(Tile.ORDER);
-            if (player.drawn >= 0 && (seat != viewer || game.manual || player.autoPlay.sort())
+            boolean washizu = game.rules.preset() == RiichiPreset.WASHIZU;
+            if (game.manual || player.autoPlay.sort()) hand.sort(game.rules.handOrder());
+            if (player.drawn >= 0 && (game.manual || player.autoPlay.sort() || !washizu && seat != viewer)
                 && hand.remove(Integer.valueOf(player.drawn))) hand.add(player.drawn);
             if (game.phase == RiichiGame.Phase.REACTION && seat == game.lastFrom)
                 focus = new RiichiView.Focus(seat, game.lastTile, game.pending != null,
                     game.pending == null ? player.river.size() - 1 : hand.indexOf(game.lastTile));
-            if (!visible) hand.replaceAll(tile -> Tile.HIDDEN);
+            // Other viewers see a drawn-tile gap only while the real drawn tile remains at the rightmost slot.
+            boolean showDrawn = player.drawn >= 0 && (seat == viewer || !hand.isEmpty() && hand.get(hand.size() - 1) == player.drawn);
+            if (!visible) hand.replaceAll(tile -> game.rules.glassTile(tile) ? tile : Tile.HIDDEN);
+            int drawn = !showDrawn ? Tile.ABSENT
+                : visible || game.rules.glassTile(player.drawn) ? player.drawn : Tile.HIDDEN;
             seats.add(new RiichiView.Seat(player.member.entityBot, player.member.name, player.member.id != null, player.member.bot, player.member.ready, player.points,
-                hand, player.drawn < 0 ? Tile.ABSENT : visible ? player.drawn : Tile.HIDDEN,
+                hand, drawn,
                 player.melds, player.river, player.norths, player.riichi, game.exposed[seat], player.doubleRiichi));
         }
         boolean ura = game.rules.uraDora() && game.wins.stream().anyMatch(win -> game.players[win.seat()].riichi);
@@ -86,6 +119,6 @@ public record RiichiView(UUID tableId, long revision, long decision, int handNum
             viewer >= 0 && (game.players[viewer].temporaryFuriten || game.players[viewer].riichiFuriten),
             viewer < 0 ? 0 : game.players[viewer].doubleRiichi || game.players[viewer].firstTurn && game.uninterrupted ? 2 : 1,
             game.recorder == null ? Map.of() : game.recorder.riichiSafeTiles(),
-            game.session.externalBots(), game.session.settlementView(), game.transfers);
+            game.session.externalBots(), game.session.settlementView(), game.transfers, game.session.washizuView());
     }
 }

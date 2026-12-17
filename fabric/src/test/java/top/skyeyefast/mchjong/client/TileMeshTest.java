@@ -218,4 +218,18 @@ class TileMeshTest {
             assertTrue(front.vertices.stream().anyMatch(vertex -> vertex.u < .9f), "Blank front must sample its material texture");
         }
     }
+
+    @Test void rearFaceFacesBackOutwardAndReadsLeftToRight() {
+        var mesh = new Mesh();
+        TileMesh.drawRearFace(new PoseStack(), mesh, top.skyeyefast.mchjong.engine.Tile.id(0, 1, false), 0, RiichiTableScene.DIMENSIONS);
+        assertEquals(4, mesh.vertices.size());
+        var a = mesh.vertices.get(0);
+        var b = mesh.vertices.get(1);
+        var c = mesh.vertices.get(2);
+        var normal = new Vector3f(b.position).sub(a.position).cross(new Vector3f(c.position).sub(a.position)).normalize();
+        assertEquals(-1f, normal.z, 1e-6f);
+        assertTrue(a.position.x > b.position.x, "Viewer on the far side sees +x on the left");
+        assertTrue(a.u < b.u, "Glyph reads left to right without mirroring");
+        assertTrue(a.position.z < TileMesh.CORE_FRONT && a.position.z > TileMesh.CORE_BACK);
+    }
 }

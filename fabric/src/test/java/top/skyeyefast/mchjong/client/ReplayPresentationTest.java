@@ -159,7 +159,7 @@ class ReplayPresentationTest {
         );
         var hand = new ReplayHand(1, 0, 0, 0, 2, List.of(25000, 25000, 25000, 25000), dealt, List.of(end - 5),
             wall, events, List.of(), seats, List.of(), "exhaustive", List.of(-1000, 0, 0, 0),
-            List.of(end - 5), List.of(), List.of(), List.of(), List.of());
+            List.of(end - 5), List.of(), List.of(), List.of(), List.of(), null);
         var match = new ReplayMatch(new UUID(84, 1), TABLE, 1, 2,
             PLAYERS.stream().map(p -> new ReplayMatch.Participant(p.id(), p.name(), false)).toList(),
             MahjongVariant.RIICHI, false, new RiichiReplay(RiichiPreset.MAHJONG_SOUL_4.config(), 0, RedFives.THREE, List.of(hand)));

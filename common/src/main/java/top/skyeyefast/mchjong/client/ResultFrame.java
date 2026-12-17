@@ -12,8 +12,9 @@ import net.minecraft.network.chat.Component;
  * the primary action at the right. The point changes keep this layout without the panel. Units are canvas pixels;
  * {@code scale} is {@link TableCanvas#interfaceScale}.
  */
-record ResultFrame(int width, int height, float scale, int toolbarLeft) {
+record ResultFrame(int width, int height, float scale, int toolbarLeft, boolean stackedTabs) {
     ResultFrame(int width, int height, float scale) { this(width, height, scale, width); }
+    ResultFrame(int width, int height, float scale, int toolbarLeft) { this(width, height, scale, toolbarLeft, false); }
 
     private int units(float value) { return Math.round(value * scale); }
 
@@ -30,11 +31,26 @@ record ResultFrame(int width, int height, float scale, int toolbarLeft) {
     /** The toolbar's row, shared by the page tabs. */
     int top() { return contentStart(scale); }
     /** Leaves room for the selected tile to lift. */
-    int tabTop() { return top() + 2; }
-    int tabHeight() { return units(20); }
+    int tabTop() { return top() + (stackedTabs ? units(24) : 2); }
+    int tabHeight() { return units(stackedTabs ? 16 : 20); }
 
     static Component tabLabel(TableResults.Page page) {
         return Component.translatable("ui.mchjong.result_page." + page.ordinal());
+    }
+
+    static Component shortTabLabel(TableResults.Page page) {
+        return page == TableResults.Page.PAYMENTS ? tabLabel(page)
+            : Component.translatable("ui.mchjong.result_page." + page.ordinal() + ".short");
+    }
+
+    /** Move the tabs below the toolbar when even their compact labels would be lost. */
+    ResultFrame fitTabs(Font font, List<TableResults.Page> pages) {
+        int span = tabWidth(font, pages, scale);
+        for (var page : pages) {
+            if (page != TableResults.Page.PAYMENTS && units(font.width(shortTabLabel(page))) + MahjongButton.CAPTION_PADDING > span)
+                return new ResultFrame(width, height, scale, right() + units(4), true);
+        }
+        return this;
     }
 
     /** The nonempty set of page tabs shares one width, fitted to the captions and limited by the toolbar. */
@@ -52,15 +68,28 @@ record ResultFrame(int width, int height, float scale, int toolbarLeft) {
 
     /** The settlement between the tabs and the foot. */
     ScreenRectangle body() {
-        int top = tabTop() + tabHeight() + units(8);
-        return new ScreenRectangle(left(), top, right() - left(), footer() - units(8) - top);
+        int top = tabTop() + tabHeight() + units(stackedTabs ? 4 : 8);
+        return new ScreenRectangle(left(), top, right() - left(), footer() - units(stackedTabs ? 6 : 8) - top);
     }
 
-    ScreenRectangle tableButton() { return new ScreenRectangle(left(), footer(), units(100), footerHeight()); }
+    record Footer(ScreenRectangle table, ScreenRectangle calculator, ScreenRectangle drawer, ScreenRectangle primary) {}
 
-    ScreenRectangle primary() {
-        int span = Math.min(units(170), (right() - left()) / 2);
-        return new ScreenRectangle(right() - span, footer(), span, footerHeight());
+    /** Reserve a share of the footer for every visible action before widening the primary button. */
+    Footer buttons(int calculatorWidth, int drawerWidth) {
+        int count = 2 + (calculatorWidth > 0 ? 1 : 0) + (drawerWidth > 0 ? 1 : 0);
+        int gap = units(6), available = right() - left() - (count - 1) * gap;
+        int share = available / count;
+        int tableWidth = Math.min(units(100), share);
+        drawerWidth = Math.min(drawerWidth, share);
+        int primaryWidth = Math.min(Math.min(units(170), (right() - left()) / 2),
+            Math.max(share, available - tableWidth - drawerWidth - calculatorWidth));
+        calculatorWidth = Math.min(calculatorWidth, available - tableWidth - drawerWidth - primaryWidth);
+        var table = new ScreenRectangle(left(), footer(), tableWidth, footerHeight());
+        var calculator = calculatorWidth == 0 ? null : new ScreenRectangle(table.right() + gap, footer(), calculatorWidth, footerHeight());
+        var primary = new ScreenRectangle(right() - primaryWidth, footer(), primaryWidth, footerHeight());
+        int from = calculator == null ? table.right() : calculator.right();
+        var drawer = drawerWidth == 0 ? null : new ScreenRectangle((from + primary.left() - drawerWidth) / 2, footer(), drawerWidth, footerHeight());
+        return new Footer(table, calculator, drawer, primary);
     }
 
     /**

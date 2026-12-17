@@ -31,6 +31,12 @@ public final class TileGui {
         drawTile(graphics, tile, x, y, width, back, sideways, marked, dimmed, 0, preset, material, dye, backPreset);
     }
 
+    static void tile(GuiGraphicsExtractor graphics, int tile, int x, int y, int width, boolean back, boolean sideways,
+                     boolean marked, boolean dimmed, TileFacePreset preset, TileAppearance appearance) {
+        var style = appearance.of(tile);
+        drawTile(graphics, tile, x, y, width, back, sideways, marked, dimmed, 0, preset, style.material(), style.back(), style.backPreset());
+    }
+
     public static void tile3d(GuiGraphicsExtractor graphics, int tile, int x, int y, int width, boolean back, boolean sideways,
                               boolean marked, boolean dimmed, int depth, TileFacePreset preset, TileMaterial material, DyeColor dye) {
         tile3d(graphics, tile, x, y, width, back, sideways, marked, dimmed, depth, preset, material, dye, TileBackPresets.DEFAULT);
@@ -39,6 +45,12 @@ public final class TileGui {
                               boolean marked, boolean dimmed, int depth, TileFacePreset preset, TileMaterial material, DyeColor dye,
                               Identifier backPreset) {
         drawTile(graphics, tile, x, y, width, back, sideways, marked, dimmed, Math.max(1, depth), preset, material, dye, backPreset);
+    }
+
+    static void tile3d(GuiGraphicsExtractor graphics, int tile, int x, int y, int width, boolean back, boolean sideways,
+                       boolean marked, boolean dimmed, int depth, TileFacePreset preset, TileAppearance appearance) {
+        var style = appearance.of(tile);
+        drawTile(graphics, tile, x, y, width, back, sideways, marked, dimmed, Math.max(1, depth), preset, style.material(), style.back(), style.backPreset());
     }
 
     private static void drawTile(GuiGraphicsExtractor graphics, int tile, int x, int y, int width, boolean back, boolean sideways,
@@ -59,6 +71,14 @@ public final class TileGui {
                             boolean marked, boolean dimmed, int depth, TileFacePreset preset, TileMaterial material, DyeColor dye,
                             Identifier backPreset, java.util.function.IntUnaryOperator artwork, TileDimensions dimensions) {
         drawTile(graphics, tile, x, y, width, back, sideways, marked, dimmed, depth, preset, material, dye, backPreset,
+            tile < 0 || back ? -1 : artwork.applyAsInt(tile), dimensions);
+    }
+
+    static void tileArtwork(GuiGraphicsExtractor graphics, int tile, int x, int y, int width, boolean back, boolean sideways,
+                            boolean marked, boolean dimmed, int depth, TileFacePreset preset, TileAppearance appearance,
+                            java.util.function.IntUnaryOperator artwork, TileDimensions dimensions) {
+        var style = appearance.of(tile);
+        drawTile(graphics, tile, x, y, width, back, sideways, marked, dimmed, depth, preset, style.material(), style.back(), style.backPreset(),
             tile < 0 || back ? -1 : artwork.applyAsInt(tile), dimensions);
     }
 
@@ -138,6 +158,11 @@ public final class TileGui {
         meld(graphics, meld, owner, x, y, tileWidth, 0, preset, material, dye, backPreset);
     }
 
+    static void meld(GuiGraphicsExtractor graphics, Meld meld, int owner, int x, int y, int tileWidth, TileFacePreset preset,
+                     TileAppearance appearance) {
+        meldArtwork(graphics, MeldLayout.of(meld, owner), x, y, tileWidth, 0, preset, appearance, TileMesh::face);
+    }
+
     private static void meld(GuiGraphicsExtractor graphics, Meld meld, int owner, int x, int y, int tileWidth, int depth,
                              TileFacePreset preset, TileMaterial material, DyeColor dye, Identifier backPreset) {
         meldArtwork(graphics, meld, owner, x, y, tileWidth, depth, preset, material, dye, backPreset, TileMesh::face);
@@ -151,6 +176,12 @@ public final class TileGui {
     static void meldArtwork(GuiGraphicsExtractor graphics, MeldLayout layout, int x, int y, int tileWidth, int depth,
                             TileFacePreset preset, TileMaterial material, DyeColor dye, Identifier backPreset,
                             java.util.function.IntUnaryOperator artwork) {
+        meldArtwork(graphics, layout, x, y, tileWidth, depth, preset, TileAppearance.uniform(material, dye, backPreset), artwork);
+    }
+
+    static void meldArtwork(GuiGraphicsExtractor graphics, MeldLayout layout, int x, int y, int tileWidth, int depth,
+                            TileFacePreset preset, TileAppearance appearance,
+                            java.util.function.IntUnaryOperator artwork) {
         double scale = tileWidth / (double) layout.dimensions().width();
         // Paint the rear added-kan tile first so its body and shadow stay behind the called tile.
         for (var part : layout.parts().stream()
@@ -160,7 +191,7 @@ public final class TileGui {
             int px = x + (int) Math.round((part.x() - span / 2) * scale);
             int py = y + (int) Math.round((part.z() + layout.dimensions().height() / 2.0 - tileDepth / 2) * scale);
             tileArtwork(graphics, part.tile(), px, py, tileWidth, part.back(), part.sideways(), part.sideways(), false,
-                depth, preset, material, dye, backPreset, artwork, layout.dimensions());
+                depth, preset, appearance, artwork, layout.dimensions());
         }
     }
 }

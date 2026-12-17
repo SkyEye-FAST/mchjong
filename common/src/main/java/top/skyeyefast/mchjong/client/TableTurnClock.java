@@ -40,6 +40,17 @@ final class TableTurnClock extends AbstractWidget {
         }
     }
 
+    void updateImmersive(TimeControl.Clock clock, int actionsLeft, int actionTop, int bottom, float scale, int leftClearance) {
+        int gap = Math.round(4 * scale);
+        update(clock, actionsLeft - gap, bottom, scale);
+        if (getX() < leftClearance + gap) {
+            // Above the strip, keep the clock between the center panel and the right-hand tile rail.
+            int innerX = TableCanvas.WIDTH * 2 / 3 - getWidth() / 2;
+            setX(Math.min(TableCanvas.WIDTH - gap - getWidth(), Math.max(innerX, Math.max(leftClearance + gap, actionsLeft))));
+            setY(actionTop - getHeight() - gap);
+        }
+    }
+
     @Override protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
         var font = Minecraft.getInstance().font;
         boolean usingReserve = clock.moveTicks() == 0;

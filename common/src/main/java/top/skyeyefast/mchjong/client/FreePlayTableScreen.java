@@ -238,17 +238,24 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
         addRenderableWidget(dice);
 
         float scale = contentScale();
+        var settings = TableSettings.get();
         int drawerBottom = 0;
         if (viewerSeat >= 0) {
+            int seatedTop = settings.show(TableSettings.Information.SEAT_CARDS) ? RiichiHud.SEATED_CARD_BOTTOM + 4
+                : RiichiHud.seatedContentTop();
             var drawerButton = immersive()
                 ? TableToolbar.immersiveDrawer(pos, viewerSeat, this::cancelHandDrag)
-                : TableToolbar.drawer(pos, viewerSeat, 8, RiichiHud.SEATED_CARD_BOTTOM + 4, scale, this::cancelHandDrag);
+                : TableToolbar.drawer(pos, viewerSeat, 8, seatedTop, scale, this::cancelHandDrag);
             addRenderableWidget(drawerButton);
             drawerBottom = drawerButton.getBottom();
         }
 
+        int automationExtraTop = immersive() && !settings.show(TableSettings.Information.SEAT_CARDS) && cornerShown(profile)
+            ? Math.round((4 + RiichiHud.cornerHeight(settings.show(TableSettings.Information.DORA),
+                settings.show(TableSettings.Information.DEPOSITS))) * scale)
+            : 0;
         int automationBottom = 0;
-        for (var toggle : automation.build(uiWidth(), immersive() ? uiHeight() - 32 : uiHeight() - 17, immersive())) {
+        for (var toggle : automation.build(uiWidth(), immersive() ? uiHeight() - 32 : uiHeight() - 17, immersive(), automationExtraTop)) {
             addRenderableWidget(toggle);
             automationBottom = Math.max(automationBottom, toggle.getBottom());
         }
@@ -317,13 +324,19 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
             repeat > 0, () -> sendAction(FreePlayAction.Type.REPEAT_COUNT, -1)));
 
         float s = contentScale();
+        var settings = TableSettings.get();
         if (immersive()) {
             column(tools, Math.round(4 * s), automationBottom + Math.round(6 * s), false);
-            int markerTop = (drawerBottom > 0 ? drawerBottom : TableCanvas.card(1).bottom()) + Math.round(6 * s);
+            int markerTop = (drawerBottom > 0 ? drawerBottom : settings.show(TableSettings.Information.SEAT_CARDS)
+                ? TableCanvas.card(1).bottom() : Math.round(24 * s)) + Math.round(6 * s);
             column(markers, uiWidth() - Math.round(4 * s), markerTop, true);
         } else {
-            column(tools, 8, Math.max(RiichiHud.SEATED_CARD_BOTTOM, drawerBottom) + 4, false);
-            column(markers, uiWidth() - 8, RiichiHud.SEATED_CARD_BOTTOM + 4, true);
+            int leftTop = settings.show(TableSettings.Information.SEAT_CARDS) ? RiichiHud.SEATED_CARD_BOTTOM
+                : RiichiHud.seatedContentTop() - 4;
+            int rightTop = settings.show(TableSettings.Information.SEAT_CARDS) ? RiichiHud.SEATED_CARD_BOTTOM + 4
+                : 8 + Math.round(20 * s) + 4;
+            column(tools, 8, Math.max(leftTop, drawerBottom) + 4, false);
+            column(markers, uiWidth() - 8, rightTop, true);
         }
     }
 
@@ -871,6 +884,7 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
     private boolean cornerShown(FreePlayProfile profile) {
         var settings = TableSettings.get();
         return immersive() && profile.variant() == top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI
+            && settings.show(TableSettings.Information.ROUND_STATUS)
             && (settings.show(TableSettings.Information.DORA) || settings.show(TableSettings.Information.DEPOSITS));
     }
 

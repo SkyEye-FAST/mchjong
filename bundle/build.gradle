@@ -33,7 +33,7 @@ jar { archiveClassifier = 'empty' }
 
 shadowJar {
     archiveClassifier = ''
-    from(rootProject.files('LICENSE', 'NOTICE.md'))
+    from(rootProject.file('LICENSE'))
     addMultiReleaseAttribute = false
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
     relocate 'mahjongutils', 'top.skyeyefast.mchjong.internal.mahjongutils'
@@ -66,9 +66,12 @@ def engineSources = files({
     project(':engine').sourceSets.main.allSource.matching { include '**/*.java', '**/*.kt' }
 })
 
+def engineRuleReferences = rootProject.file('engine/src/main/resources/META-INF/licenses/mchjong-rule-references.md')
+
 tasks.register('sourcesJar', Jar) {
     archiveClassifier = 'sources'
-    from(engineSources, rootProject.files('LICENSE', 'NOTICE.md'))
+    from(engineSources, rootProject.file('LICENSE'))
+    from(engineRuleReferences) { into 'META-INF/licenses' }
 }
 
 javadoc {
@@ -81,7 +84,8 @@ javadoc {
 
 tasks.register('javadocJar', Jar) {
     archiveClassifier = 'javadoc'
-    from(tasks.named('javadoc'), rootProject.files('LICENSE', 'NOTICE.md'))
+    from(tasks.named('javadoc'), rootProject.file('LICENSE'))
+    from(engineRuleReferences) { into 'META-INF/licenses' }
 }
 
 def engineVersion = "${mod_version}"

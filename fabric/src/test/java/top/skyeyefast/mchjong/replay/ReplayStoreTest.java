@@ -66,7 +66,7 @@ class ReplayStoreTest {
             List.of(35000,35000,35000), dealt, List.of(132), wall, List.of(), List.of(), seats, List.of(), "nine_terminals",
             List.of(0,0,0), List.of(132), List.of(),
             complete && number + 1 == hands ? List.of(10.0, 0.0, -10.0) : List.of(),
-            complete && number + 1 == hands ? List.of(1, 2, 3) : List.of(), List.of())).toList();
+            complete && number + 1 == hands ? List.of(1, 2, 3) : List.of(), List.of(), null)).toList();
         return new ReplayMatch(id, new UUID(2, 1), 1, 2, players, MahjongVariant.RIICHI, complete,
             new RiichiReplay(RiichiPreset.TENHOU_3.config(), 0, top.skyeyefast.mchjong.engine.RedFives.THREE, records));
     }

@@ -2,7 +2,7 @@ package top.skyeyefast.mchjong.engine
 
 import java.util.HashSet
 
-/** Public table information and the recipient's own hand, never opponents' concealed tiles. */
+/** Public table information, the recipient's own hand, and opponents' public glass tiles. */
 object VisibleTiles {
     @JvmStatic fun counts(view: RiichiView): IntArray = counts(tiles(view))
     @JvmStatic fun counts(view: McrView): IntArray = counts(tiles(view))
@@ -18,7 +18,10 @@ object VisibleTiles {
         { it.melds() },
         { it.river().map { discard -> discard.tile() } },
     ) {
-        for (seat in view.seats()) addAll(seat.norths())
+        for (seat in view.seats()) {
+            for (tile in seat.hand()) if (view.rules().glassTile(tile)) add(tile)
+            addAll(seat.norths())
+        }
         addAll(view.wall())
         view.focus()?.let { add(it.tile()) }
     }

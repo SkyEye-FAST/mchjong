@@ -23,6 +23,7 @@ import net.minecraft.world.item.component.ItemContainerContents;
 import top.skyeyefast.mchjong.item.FurnitureWood;
 import top.skyeyefast.mchjong.item.MahjongComponents;
 import top.skyeyefast.mchjong.item.MahjongSupplyItem;
+import top.skyeyefast.mchjong.item.MahjongTileItem;
 import top.skyeyefast.mchjong.item.MahjongBoxItem;
 import top.skyeyefast.mchjong.item.TileData;
 
@@ -43,7 +44,7 @@ public final class MahjongContent {
     public static final Item CALCULATOR = new MahjongCalculatorItem(item("mahjong_calculator").stacksTo(1));
     public static final Item STOOL_ITEM = new MahjongStoolItem(STOOL, furniture("mahjong_stool").component(DataComponents.BASE_COLOR, DyeColor.WHITE));
     public static final Item CLOTH_ITEM = new MahjongSupplyItem(item("table_cloth").component(DataComponents.BASE_COLOR, DyeColor.CYAN));
-    public static final Item TILE_ITEM = new MahjongSupplyItem(item("mahjong_tile").component(MahjongComponents.TILE, TileData.BLANK)
+    public static final Item TILE_ITEM = new MahjongTileItem(item("mahjong_tile").component(MahjongComponents.TILE, TileData.BLANK)
         .component(MahjongComponents.FACE_PRESET, top.skyeyefast.mchjong.item.TileFacePreset.KANSAI));
     public static final Item POINT_STICK = new MahjongSupplyItem(item("point_stick").component(MahjongComponents.POINTS, 0));
     public static final Item SCORING_CARD = new MahjongSupplyItem(item("scoring_card").component(MahjongComponents.POINTS, 0));
@@ -76,6 +77,7 @@ public final class MahjongContent {
     public static BlockEntityType<FurnitureBlockEntity> STOOL_ENTITY;
     public static BlockEntityType<MatchMonitorBlockEntity> MONITOR_ENTITY;
     public static EntityType<SeatEntity> SEAT_ENTITY;
+    public static EntityType<ThrownMahjongTile> THROWN_TILE;
     public static final net.minecraft.world.inventory.MenuType<top.skyeyefast.mchjong.item.MahjongBoxMenu> BOX_MENU =
         new net.minecraft.world.inventory.MenuType<>(top.skyeyefast.mchjong.item.MahjongBoxMenu::new, net.minecraft.world.flag.FeatureFlags.VANILLA_SET);
     public static final net.minecraft.world.inventory.MenuType<top.skyeyefast.mchjong.item.MahjongTableMenu> TABLE_MENU =

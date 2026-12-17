@@ -61,10 +61,14 @@ public enum RiichiRuleOption {
     SUUKANTSU_PAO(Group.PAYMENTS, RiichiPreset::suukantsuPao),
     WHOLE_HAND_PAO(Group.PAYMENTS, RiichiPreset::wholeHandPao),
     PAO_RON_HONBA_BY_DISCARDER(Group.PAYMENTS, RiichiPreset::paoRonHonbaByDiscarder),
-    PAO_TSUMO_HONBA_SHARED(Group.PAYMENTS, r -> r == RiichiPreset.WRC);
+    PAO_TSUMO_HONBA_SHARED(Group.PAYMENTS, r -> r == RiichiPreset.WRC),
+
+    WASHIZU_HANCHAN(Group.WASHIZU, 1, 6, 1, r -> 1),
+    WASHIZU_CHALLENGER_STAKE(Group.WASHIZU, 1_000, 1_000_000, 1_000, r -> 20_000),
+    WASHIZU_DEFENDER_STAKE(Group.WASHIZU, 1_000, 10_000_000, 1_000, r -> 500_000);
 
     public enum Group {
-        POINTS, UMA, SCORING, FLOW, CALLS, PAYMENTS;
+        POINTS, UMA, SCORING, FLOW, CALLS, PAYMENTS, WASHIZU;
         public String translationKey() { return "rules.mchjong.group." + name().toLowerCase(Locale.ROOT); }
     }
 
@@ -119,7 +123,13 @@ public enum RiichiRuleOption {
     public int placementRank() { return group == Group.UMA ? Character.digit(name().charAt(name().length() - 1), 10) : 0; }
     public int floatingPlayers() { return name().startsWith("FLOAT_") ? Character.digit(name().charAt(6), 10) : -1; }
 
+    boolean applicable(RiichiPreset preset) {
+        return preset != RiichiPreset.WASHIZU || group != Group.PAYMENTS && this != ROB_NORTH_WITHOUT_KOKUSHI;
+    }
+
     public boolean visible(RiichiRules rules) {
+        if (!applicable(rules.preset())) return false;
+        if (group == Group.WASHIZU) return rules.preset() == RiichiPreset.WASHIZU;
         if (group != Group.UMA) return true;
         if (placementRank() > rules.players()) return false;
         return floatingPlayers() >= 0 ? rules.floatingPlacement()
