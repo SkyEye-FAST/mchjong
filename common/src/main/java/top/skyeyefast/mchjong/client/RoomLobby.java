@@ -624,10 +624,10 @@ public final class RoomLobby {
                         wordX = word(graphics, font, RoomMembers.botName(room, bots, seat), wordX, wordY, textRight, MahjongUi.fade(MahjongUi.MUTED, alpha));
                     if (player.ready()) word(graphics, font, Component.translatable("ui.mchjong.ready"), wordX, wordY, textRight, MahjongUi.fade(MahjongUi.POSITIVE, alpha));
                 }
-                var status = RoomMembers.status(room, bots, seat);
+                var status = RoomMembers.status(room, bots, seat, role);
                 var hover = name.copy();
-                if (role != null) hover.append("\n").append(role);
                 if (!empty) hover.append("\n").append(status);
+                else if (role != null) hover.append("\n").append(role);
                 if (player.id() != null && state.wind() >= 0) {
                     var position = top.skyeyefast.mchjong.world.TableGeometry.stool(pos, state.wind());
                     hover.append("\n").append(role != null
