@@ -609,8 +609,12 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
 
     private int actionPreviewWidth(RiichiView view, RiichiAction action) {
         ActionPreview preview = ActionPreview.of(view, action);
-        // The button draws 9-pixel tiles; a meld keeps the same right margin as single tiles.
-        if (preview.meld() != null) return TileGui.meldWidth(preview.meld(), view.viewerSeat(), 9) + 10;
+        if (preview.meld() != null) {
+            // An added kan stacks its fourth tile above the row, which only the taller Seated View button holds.
+            if (immersive() && preview.meld().type() == top.skyeyefast.mchjong.engine.Meld.Type.ADDED_QUAD) return 0;
+            // The button draws 9-pixel tiles; a meld keeps the same right margin as single tiles.
+            return TileGui.meldWidth(preview.meld(), view.viewerSeat(), 9) + 10;
+        }
         return preview.tiles().isEmpty() ? 0 : preview.tiles().size() * 13 + 6;
     }
 
