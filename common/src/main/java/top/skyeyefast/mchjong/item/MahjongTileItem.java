@@ -22,9 +22,9 @@ public class MahjongTileItem extends MahjongSupplyItem {
             if (!level.addFreshEntity(tile)) return InteractionResultHolder.fail(stack);
             level.playSound(null, player.getX(), player.getY(), player.getZ(), MahjongSounds.TILE_THROW,
                 SoundSource.NEUTRAL, 0.5F, 0.4F / (level.getRandom().nextFloat() * 0.4F + 0.8F));
+            player.awardStat(Stats.ITEM_USED.get(this));
+            if (!player.getAbilities().instabuild) stack.shrink(1);
         }
-        player.awardStat(Stats.ITEM_USED.get(this));
-        if (!player.getAbilities().instabuild) stack.shrink(1);
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
     }
 }

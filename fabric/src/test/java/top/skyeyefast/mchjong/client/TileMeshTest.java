@@ -215,9 +215,10 @@ class TileMeshTest {
         }
     }
 
-    @Test void rearFaceFacesBackOutwardAndReadsLeftToRight() {
+    @Test void rearFaceMirrorsTheReadableTableProjection() {
         var mesh = new Mesh();
-        TileMesh.drawRearFace(new PoseStack(), mesh, top.skyeyefast.mchjong.engine.Tile.id(0, 1, false), 0, RiichiTableScene.DIMENSIONS);
+        int tile = top.skyeyefast.mchjong.engine.Tile.id(0, 1, false);
+        TileMesh.drawRearFace(new PoseStack(), mesh, tile, 0, RiichiTableScene.DIMENSIONS);
         assertEquals(4, mesh.vertices.size());
         var a = mesh.vertices.get(0);
         var b = mesh.vertices.get(1);
@@ -225,7 +226,16 @@ class TileMeshTest {
         var normal = new Vector3f(b.position).sub(a.position).cross(new Vector3f(c.position).sub(a.position)).normalize();
         assertEquals(-1f, normal.z, 1e-6f);
         assertTrue(a.position.x > b.position.x, "Viewer on the far side sees +x on the left");
-        assertTrue(a.u < b.u, "Glyph reads left to right without mirroring");
+        assertTrue(a.u > b.u, "The engraving reads backwards through the glass");
+        var projection = new Mesh();
+        TileMesh.drawProjectedFace(new PoseStack(), projection, tile, 0, RiichiTableScene.DIMENSIONS);
+        // The projected engraving is the last quad, above the white plate.
+        int engraving = projection.vertices.size() - 4;
+        var left = projection.vertices.get(engraving);
+        var right = projection.vertices.get(engraving + 1);
+        assertTrue(left.position.x < right.position.x && left.u < right.u, "The table projection stays readable");
+        assertEquals(right.u, a.u);
+        assertEquals(left.u, b.u);
         assertTrue(a.position.z < TileMesh.CORE_FRONT && a.position.z > TileMesh.CORE_BACK);
     }
 }
