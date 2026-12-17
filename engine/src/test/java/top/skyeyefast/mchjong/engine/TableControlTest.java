@@ -79,6 +79,16 @@ class TableControlTest {
             assertEquals(2, variant.withPreset(RiichiPreset.WRC).matchLength());
             assertTrue(variant.with(RiichiRuleOption.STARTING_POINTS, rules.startingPoints() + 100).custom());
         }
+        var washizu = RiichiPreset.WASHIZU.config();
+        var old = json.toJsonTree(washizu).getAsJsonObject();
+        for (var option : RiichiRuleOption.values()) {
+            if (option.group() != RiichiRuleOption.Group.PAYMENTS && option != RiichiRuleOption.ROB_NORTH_WITHOUT_KOKUSHI) continue;
+            assertFalse(option.visible(washizu));
+            old.getAsJsonObject("settings").addProperty(option.name(), 1);
+            assertEquals(washizu, washizu.with(option, 1));
+            assertThrows(IllegalArgumentException.class, () -> washizu.with(option, 2));
+        }
+        assertEquals(washizu, json.fromJson(old, RiichiRules.class));
         var custom = RiichiPreset.M_LEAGUE.config().with(RiichiRuleOption.STARTING_POINTS, 28000)
             .with(RiichiRuleOption.RETURN_POINTS, 35000).with(RiichiRuleOption.TARGET_POINTS, 40000)
             .with(RiichiRuleOption.UMA_1, 25600).with(RiichiRuleOption.IPPATSU, 0).with(RiichiRuleOption.RED_FIVES, RedFives.NONE.ordinal())

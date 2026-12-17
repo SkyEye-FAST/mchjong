@@ -11,32 +11,19 @@ internal object WashizuWaits {
         val tenpaiProbability: Double,
         val waitProbability: DoubleArray,
         val hasTenpaiSample: Boolean,
+        val chankanWaits: Long = 0L,
     )
 
-    fun estimate(view: RiichiView, isRiichi: BooleanArray, needed: BooleanArray): Array<SeatEstimate?> {
+    fun estimate(view: RiichiView, isRiichi: BooleanArray, needed: BooleanArray, opaque: IntArray): Array<SeatEstimate?> {
         val players = view.rules().players()
         val result = arrayOfNulls<SeatEstimate>(players)
-        val pool = unseenOpaqueKinds(view)
+        val pool = opaque.indices.filter { opaque[it] > 0 }.toIntArray()
         val baseSeed = viewSeed(view)
         for (seat in 0..<players) {
             if (!needed[seat]) continue
             result[seat] = estimateSeat(view, seat, isRiichi[seat], pool, baseSeed)
         }
         return result
-    }
-
-    private fun unseenOpaqueKinds(view: RiichiView): IntArray {
-        val seenOpaque = BooleanArray(34)
-        for (tile in VisibleTiles.tiles(view)) {
-            val physical = Tile.physicalId(tile)
-            if (physical % 4 == 0) seenOpaque[physical / 4] = true
-        }
-        var count = 0
-        for (kind in 0..<34) if (!seenOpaque[kind]) count++
-        val pool = IntArray(count)
-        var index = 0
-        for (kind in 0..<34) if (!seenOpaque[kind]) pool[index++] = kind
-        return pool
     }
 
     private fun estimateSeat(
@@ -141,7 +128,30 @@ internal object WashizuWaits {
                 if (waitCounts[kind] > 0) waitProb[kind] = waitCounts[kind] / denom
             }
         }
-        return SeatEstimate(tenpaiProb, waitProb, tenpaiCount > 0)
+        // A fully visible formal wait can still lack a yaku. Keep structural tenpai
+        // for exhaustive draws, but only feed or avoid tiles that can actually ron.
+        var chankanWaits = 0L
+        if (hiddenCount == 0 && tenpaiCount > 0 && handSize + 3 * opponent.melds().size == 13) {
+            val wind = Math.floorMod(seat - view.dealer(), view.rules().players())
+            val lastDiscard = view.remaining() == (if (view.phase() == RiichiView.Phase.REACTION) 1 else 0)
+            val extra = buildList {
+                if (riichi) add(if (opponent.doubleRiichi()) "WRichi" else "Richi")
+                if (lastDiscard) add("Houtei")
+                if (view.rules().renhouMangan() && opponent.river().isEmpty() &&
+                    view.phase() == RiichiView.Phase.TURN && view.seats().all { it.melds().isEmpty() }) add("Renhou")
+            }
+            fun canRon(kind: Int, circumstances: List<String>) = RiichiHandAnalyzer.score(
+                opponent.hand(), opponent.melds(), kind * 4, false, wind,
+                view.round() / view.rules().players(), 0, circumstances, view.rules(),
+            ) != null
+            for (kind in waitProb.indices) {
+                if (waitProb[kind] == 0.0 || canRon(kind, extra)) continue
+                waitProb[kind] = 0.0
+                if (view.actions().any { it.type() == RiichiAction.Type.ADDED_KAN && Tile.kind(it.tiles().first()) == kind } &&
+                    canRon(kind, extra + "Chankan")) chankanWaits = chankanWaits or (1L shl kind)
+            }
+        }
+        return SeatEstimate(tenpaiProb, waitProb, tenpaiCount > 0, chankanWaits)
     }
 
     private fun combinationsCapped(n: Int, k: Int, cap: Int): Int {

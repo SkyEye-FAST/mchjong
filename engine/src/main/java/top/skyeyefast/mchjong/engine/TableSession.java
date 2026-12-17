@@ -50,6 +50,7 @@ public abstract class TableSession {
     long exitVoteSequence;
     int exitCooldown;
     private int idleMatchTicks;
+    private int disconnectedHostTicks;
     private int lobbyTicks;
     protected transient TableDebugSettings debug = new TableDebugSettings();
     boolean debugTainted;
@@ -360,13 +361,7 @@ public abstract class TableSession {
         return mask;
     }
 
-    public boolean hasSeatedHuman() {
-        for (int seat = 0; seat < capacity; seat++) {
-            Participant participant = participants[seat];
-            if (participant.id != null && !participant.bot && participant.presence == PlayerPresence.SEATED) return true;
-        }
-        return false;
-    }
+    public boolean hasSeatedHuman() { return seatedHumanMask() != 0; }
 
     public boolean paused() {
         return lifecycle != Lifecycle.FINISHED && waitingForHuman() && settlementView() == null;
@@ -549,7 +544,7 @@ public abstract class TableSession {
 
     private int pointsTicks() { return debug.resultTicks(SettlementTiming.POINTS_TICKS); }
 
-    private int settlementVoters() {
+    private int seatedHumanMask() {
         int humans = 0;
         for (int seat = 0; seat < capacity; seat++)
             if (occupied(seat) && !participants[seat].bot && participants[seat].presence == PlayerPresence.SEATED)
@@ -566,11 +561,11 @@ public abstract class TableSession {
     }
 
     final boolean settle(int seat, boolean presented) {
-        if (seat < 0 || (settlementVoters() & (1 << seat)) == 0 || exitVote != null) return false;
+        if (seat < 0 || (seatedHumanMask() & (1 << seat)) == 0 || exitVote != null) return false;
         var view = settlementView();
         if (view == null || view.standings() && !returnAfterStandings()) return false;
         if (!(presented ? settlement.acknowledge(seat) : settlement.vote(seat))) return false;
-        if (!presented && settlement.voted(settlementVoters())) advanceSettlement();
+        if (!presented && settlement.voted(seatedHumanMask())) advanceSettlement();
         else changed(false);
         return true;
     }
@@ -599,7 +594,7 @@ public abstract class TableSession {
         if (before == null) return false;
         if (before.standings() && !returnAfterStandings()) {
             // A host-controlled standings page has no countdown to release the table.
-            int seated = settlementVoters();
+            int seated = seatedHumanMask();
             int host = host();
             if (seated == 0) {
                 if (waitingForHuman()) tickIdleMatch();
@@ -608,7 +603,7 @@ public abstract class TableSession {
             }
             return true;
         }
-        if (settlement.tick(settlementVoters(), pointsTicks())) advanceSettlement();
+        if (settlement.tick(seatedHumanMask(), pointsTicks())) advanceSettlement();
         else {
             var after = settlement.view();
             if (before.stage() != after.stage()) releasePendingAdvancements();
@@ -628,6 +623,8 @@ public abstract class TableSession {
     protected boolean canStartMatch() { return true; }
     /** Whether seat assignment keeps every participant on their current stool instead of shuffling winds. */
     protected boolean fixedSeats() { return false; }
+    /** A match continuing across a lobby keeps its roster through short disconnects and world reloads. */
+    boolean continuingMatch() { return false; }
     public boolean allowsCompanionPlayers() { return false; }
 
     boolean removeDisallowedLobbyBots() {
@@ -730,7 +727,11 @@ public abstract class TableSession {
         if (seat < 0 || participants[seat].bot) return;
         if (lobby()) {
             if (exitVote != null) cancelExit();
-            removeMember(seat);
+            if (!voluntary && continuingMatch()) {
+                participants[seat].presence = PlayerPresence.DISCONNECTED;
+                participants[seat].ready = false;
+                changed(true);
+            } else removeMember(seat);
             return;
         }
         if (participants[seat].presence == PlayerPresence.DISCONNECTED) return;
@@ -932,8 +933,16 @@ public abstract class TableSession {
                 changed(lobby());
             }
         }
-        if (lobby() && hostId != null && allHumansDisconnected()) closeMatch();
-        if (hasSeatedHuman()) idleMatchTicks = 0;
+        int seated = seatedHumanMask();
+        if (lobby() && hostId != null && allHumansDisconnected()) {
+            if (continuingMatch()) tickIdleMatch();
+            else closeMatch();
+        }
+        if (lobby() && continuingMatch() && seated != 0 && host() >= 0 && presence(host()) == PlayerPresence.DISCONNECTED) {
+            if (++disconnectedHostTicks >= AWAY_GRACE_TICKS)
+                transferHost(hostId, participants[Integer.numberOfTrailingZeros(seated)].id);
+        } else disconnectedHostTicks = 0;
+        if (seated != 0) idleMatchTicks = 0;
         if (exitVote != null) {
             if (exitVote.ticksLeft() <= 1) cancelExit();
             else {
@@ -1083,7 +1092,9 @@ public abstract class TableSession {
             }
             if (target != seat && member.id != null && !member.bot) {
                 actions.add(new RoomAction(RoomAction.Type.TRANSFER_HOST, target));
-                if (member.presence != PlayerPresence.DISCONNECTED) actions.add(new RoomAction(RoomAction.Type.KICK, target));
+                // When a bot cannot replace an offline player, the host still needs a way to free that seat.
+                if (member.presence != PlayerPresence.DISCONNECTED || !bots)
+                    actions.add(new RoomAction(RoomAction.Type.KICK, target));
             }
         }
         return List.copyOf(actions);

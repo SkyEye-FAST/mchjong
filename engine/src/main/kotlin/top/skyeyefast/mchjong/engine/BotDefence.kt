@@ -6,6 +6,7 @@ internal class BotDefence(
     private val level: BotDifficulty,
     private val value: BotValue,
     unseen: IntArray,
+    concealed: IntArray,
 ) {
     enum class Mode { PUSH, CAUTIOUS, FOLD }
 
@@ -19,6 +20,8 @@ internal class BotDefence(
         val fixedMelds: Int,
         val baseHan: Double,
         val weight: Double = 1.0,
+        val glass: List<Int> = emptyList(),
+        val chankanWaits: Long = 0L,
     )
 
     private val washizu = view.rules().preset() == RiichiPreset.WASHIZU
@@ -27,15 +30,16 @@ internal class BotDefence(
     private var principalWaits = DoubleArray(34)
     private var principalBaseHan = 0.0
     private val unseenKinds = IntArray(34) { unseen[it] + unseen[it + 34] }
+    private val concealedKinds = if (washizu) IntArray(34) { concealed[it] + concealed[it + 34] } else unseenKinds
+    private val concealedTotal = maxOf(1, concealed.sum())
     @JvmField
     val threats = mutableListOf<Threat>()
     private val risks = Array(view.rules().players()) { DoubleArray(34) }
     private val threatValues = Array(view.rules().players()) { DoubleArray(7) { -1.0 } }
 
     init {
-        val total = unseen.sum()
         var bonusMass = 0.0
-        unseen.forEachIndexed { face, count ->
+        concealed.forEachIndexed { face, count ->
             if (count > 0) bonusMass += count * value.bonus(BotAnalysis.tile(face))
         }
         val reactionSeat = if (view.phase() == RiichiView.Phase.REACTION && view.focus()?.declaration() == false) {
@@ -55,7 +59,7 @@ internal class BotDefence(
                 neededEstimates[seat] = WashizuSeries.dangerWeight(view.viewerSeat(), seat) > 0.0 || seat == principalSeat
             }
         }
-        val washizuEstimates = if (washizu) WashizuWaits.estimate(view, riichiFlags, neededEstimates) else null
+        val washizuEstimates = if (washizu) WashizuWaits.estimate(view, riichiFlags, neededEstimates, concealedKinds) else null
         for (seat in view.seats().indices) {
             if (seat == view.viewerSeat()) continue
             val weight = if (washizu) WashizuSeries.dangerWeight(view.viewerSeat(), seat) else 1.0
@@ -80,7 +84,9 @@ internal class BotDefence(
             // Conditional payout scenarios use actual point tables. Concealed
             // bonuses are an exchangeable estimate from public remaining counts,
             // never an inspection of concealed identities or an asserted han.
-            val hiddenBonus = opponent.hand().size * bonusMass / maxOf(1, total)
+            val glass = if (washizu) opponent.hand().filter(view.rules()::glassTile) else emptyList()
+            bonus += glass.sumOf(value::bonus)
+            val hiddenBonus = (opponent.hand().size - glass.size) * bonusMass / concealedTotal
             val baseHan = maxOf(view.rules().minHan().toDouble(), han.toDouble()) + bonus + hiddenBonus
             val estimate = RiichiHandAnalyzer.estimatedPayment(
                 baseHan,
@@ -100,7 +106,8 @@ internal class BotDefence(
                     continue
                 }
                 val pressure = glassEstimate?.tenpaiProbability ?: if (isRiichi) 1.0 else 0.0
-                val threat = Threat(seat, river, pressure, estimate, open == 0, isRiichi, opponent.melds().size, baseHan, weight)
+                val threat = Threat(seat, river, pressure, estimate, open == 0, isRiichi, opponent.melds().size,
+                    baseHan, weight, glass, glassEstimate?.chankanWaits ?: 0L)
                 threats += threat
                 val useFallback = glassEstimate == null || (isRiichi && !glassEstimate.hasTenpaiSample)
                 for (kind in 0 until 34) {
@@ -208,6 +215,11 @@ internal class BotDefence(
 
     fun riskAgainst(seat: Int, kind: Int): Double = risks[seat][kind]
 
+    fun expectedHandCount(threat: Threat, kind: Int): Double {
+        val hidden = view.seats()[threat.seat].hand().size - threat.glass.size
+        return threat.glass.count { Tile.kind(it) == kind } + hidden * concealedKinds[kind] / concealedTotal.toDouble()
+    }
+
     fun hasPrincipal(): Boolean = principalSeat >= 0
 
     private fun principalValue(extraBonus: Int): Double {
@@ -237,11 +249,13 @@ internal class BotDefence(
         return SASHIKOMI_SCALE * principalTenpai * waitProb * principalValue(value.bonus(tile)) / 3000.0
     }
 
-    fun danger(tile: Int): Double {
+    @JvmOverloads
+    fun danger(tile: Int, addedKan: Boolean = false): Double {
         val kind = Tile.kind(tile)
         val bonus = value.bonus(tile)
         return threats.sumOf { threat ->
-            threat.weight * risks[threat.seat][kind] * threat.pressure * threatValue(threat, bonus) / 3000.0
+            val risk = if (addedKan && contains(threat.chankanWaits, kind)) 1.0 else risks[threat.seat][kind]
+            threat.weight * risk * threat.pressure * threatValue(threat, bonus) / 3000.0
         }
     }
 

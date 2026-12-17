@@ -576,8 +576,9 @@ class TrainingBotTest {
 
     @Test void washizuPrincipalAvoidsOtherPrincipalsVisibleWinningTile() {
         var game = hand("123m246p578s14p22s3z", RiichiPreset.WASHIZU.config());
+        game.wall.tiles.set(game.wall.dora.getFirst(), Tile.id(Tile.RED, 1, false));
         // Seat 1 (own partner) is visibly tenpai on 3z, which must not register as a threat to seat 0.
-        game.players[1].hand = new ArrayList<>(glassTiles("234m456p789s111p3z", 1));
+        game.players[1].hand = new ArrayList<>(glassTiles("234m456p789s555z3z", 1));
         var partnerOnly = new BotAnalysis(game.view(game.players[0].member.id), BotDifficulty.HARD).defence;
         assertEquals(0.0, partnerOnly.pressure(), 1e-9);
         assertTrue(partnerOnly.threats.stream().noneMatch(t -> t.getSeat() == 1));
@@ -585,13 +586,27 @@ class TrainingBotTest {
 
         // Seat 2 (defender principal) is visibly tenpai on 3z with all glass tiles; seat 0 must keep 3z.
         game.players[1].hand = new ArrayList<>();
-        game.players[2].hand = new ArrayList<>(glassTiles("234m456p789s111p3z", 1));
+        game.players[2].hand = new ArrayList<>(glassTiles("234m456p789s555z3z", 1));
         var defence = new BotAnalysis(game.view(game.players[0].member.id), BotDifficulty.HARD).defence;
+        var threat = defence.threats.getFirst();
+        assertEquals(3.0, defence.expectedHandCount(threat, Tile.WHITE));
+        assertEquals(4.0, threat.getBaseHan()); // White dragons and all three visible dora.
         assertEquals(1.0, defence.riskAgainst(2, Tile.WEST), 1e-9);
         assertTrue(defence.danger(Tile.id(Tile.WEST, 0, false)) > 0.0);
         for (var level : BotDifficulty.values()) {
             assertNotEquals(Tile.WEST, Tile.kind(choice(game, level).tiles().getFirst()), level.name());
         }
+
+        // This alternative hand has the same formal wait but needs houtei for a legal ron.
+        game.players[2].hand = new ArrayList<>(glassTiles("234m456p789s111p3z", 1));
+        int west = Tile.id(Tile.WEST, 0, false);
+        assertNull(LegalActions.score(game, 2, west, false));
+        var noYaku = new BotAnalysis(game.view(game.players[0].member.id), BotDifficulty.HARD).defence;
+        assertEquals(1.0, noYaku.pressure());
+        assertEquals(0.0, noYaku.riskAgainst(2, Tile.WEST));
+        game.wall.cursor = game.wall.liveEnd;
+        assertNotNull(LegalActions.score(game, 2, west, false));
+        assertEquals(1.0, new BotAnalysis(game.view(game.players[0].member.id), BotDifficulty.HARD).defence.riskAgainst(2, Tile.WEST));
     }
 
     @Test void washizuCallsAndBotsKeepTheOpaqueCopyHidden() {
@@ -611,17 +626,32 @@ class TrainingBotTest {
         assertTrue(calls.contains(new RiichiAction(RiichiAction.Type.PON, List.of(opaque, glass))), calls::toString);
         assertTrue(calls.contains(new RiichiAction(RiichiAction.Type.PON, List.of(glass, otherGlass))), calls::toString);
         assertEquals(2, calls.stream().filter(action -> action.type() == RiichiAction.Type.PON).count(), calls::toString);
+
+        // At discard 66, passing still allows a draw. Calling uses slot 67 and leaves only three more.
+        game.turn = game.lastFrom;
+        game.wall.cursor = game.wall.liveEnd - 4;
+        var analysis = new BotAnalysis(game.view(game.players[0].member.id), BotDifficulty.HARD);
+        var pon = new Meld(Meld.Type.TRIPLET, List.of(glass, otherGlass, game.lastTile), 2, game.lastTile);
+        var called = new BotAnalysis.State(TestHands.tiles("123m456p789s1z"), List.of(pon), List.of(), 0L, false, false, 1);
+        assertTrue(analysis.canReachNextTurn(analysis.initial()));
+        assertFalse(analysis.canReachNextTurn(called));
     }
 
     @Test void washizuPartnerFeedsPrincipalAndPassesRonOnPrincipal() {
         var game = hand("23m456p789s555z22z", RiichiPreset.WASHIZU.config());
-        game.players[0].hand = new ArrayList<>(glassTiles("23m456p789s555z22z", 1));
+        game.players[0].drawn = Tile.ABSENT;
         game.players[1].hand = new ArrayList<>(TestHands.tiles("345m234p678s22p56s7z"));
         game.players[1].drawn = game.players[1].hand.getLast();
         game.turn = 1;
         game.options.set(1, game.players[1].hand.stream().map(t -> new RiichiAction(RiichiAction.Type.DISCARD, t)).toList());
 
+        // A yakuless captain must not induce a deliberate deal-in.
+        game.players[0].hand = new ArrayList<>(glassTiles("23m456p789s111p22z", 1));
+        var noYaku = new BotAnalysis(game.view(game.players[1].member.id), BotDifficulty.HARD).defence;
+        assertEquals(0.0, noYaku.sashikomiBonus(Tile.id(Tile.parseKind("4m"), 0, false), 0.0));
+
         // Seat 0 visibly waits on 1m/4m; seat 1 breaks 345m to feed 4m when safe against the other team.
+        game.players[0].hand = new ArrayList<>(glassTiles("23m456p789s555z22z", 1));
         for (var level : BotDifficulty.values()) {
             var view = game.view(game.players[1].member.id);
             var selected = view.actions().get(TrainingBot.choose(view, level));

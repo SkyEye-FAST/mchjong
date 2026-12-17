@@ -71,6 +71,7 @@ class GameLifecycleTest {
         var replay = CalculatorImports.fromReplay(game.replay, 0).getFirst();
         var saved = JsonParser.parseString(TableSessionCodec.save(session)).getAsJsonObject();
         var legacy = saved.getAsJsonObject("replays").getAsJsonObject(game.replay.id().toString());
+        legacy.getAsJsonObject("riichi").getAsJsonArray("hands").get(0).getAsJsonObject().remove("washizu");
         legacy.getAsJsonObject("riichi").getAsJsonArray("hands").get(0).getAsJsonObject()
             .getAsJsonArray("wins").get(0).getAsJsonObject().remove("circumstances");
         saved.getAsJsonObject("state").getAsJsonObject("game").getAsJsonArray("wins")
@@ -829,10 +830,23 @@ class GameLifecycleTest {
         RiichiGame game = session.game();
         game.round = 7;
         game.riichiSticks = deposits;
-        for (int seat = 0; seat < 4; seat++) game.players[seat].points = scores[seat];
+        for (int seat = 0; seat < 4; seat++) {
+            game.players[seat].resetHand(); // Random initial hands must not trigger noten payments.
+            game.players[seat].points = scores[seat];
+        }
         RiichiSettlement.exhaustive(game);
         assertEquals(RiichiGame.Phase.MATCH_END, game.phase());
         return game;
+    }
+
+    @Test void washizuSharedRankStakeRoundsHalfUp() {
+        var rules = RiichiPreset.WASHIZU.config().with(RiichiRuleOption.UMA_1, 30_300);
+        var game = finish(rules, new int[]{26_200, 26_200, 24_000, 23_600}, 0);
+        var series = game.view(null).washizu();
+        // Shared first scores 26.35 vs -16.0. The 42,350-point gap rounds up to 42,400.
+        assertEquals(List.of(new RiichiView.Washizu.Charge(
+            RiichiView.Washizu.Team.DEFENDER, 42_400, RiichiView.Washizu.Reason.END_OF_HANCHAN)), series.charges());
+        assertEquals(RiichiView.Washizu.Outcome.CHALLENGER, series.outcome());
     }
 
     @Test void washizuHoleModeEndsAtSeventiethDiscardWithKansAndDoesNotShrinkLiveWall() {
@@ -991,12 +1005,48 @@ class GameLifecycleTest {
         session.returnToLobby(true);
         assertNotNull(session.washizuSeries());
         assertTrue(session.washizuSeries().charges().isEmpty());
-        session = reloadMounted(session);
+        String lobby = TableSessionCodec.save(session);
+        session = (RiichiSession) TableSessionCodec.restore(lobby);
+        session.synchronizeSeats(Map.of(), Set.of());
+        session.tick(); // No one has reconnected on the first server tick after a restart.
         assertNotNull(session.washizuSeries());
         assertEquals(1, session.washizuSeries().hanchan());
 
-        // Start hanchan 2: same initial dealer and carried-over allowances.
-        startPositioned(session);
+        var idle = (RiichiSession) TableSessionCodec.restore(lobby);
+        for (int tick = 1; tick < TableSession.IDLE_MATCH_TICKS; tick++) idle.tick();
+        assertNotNull(idle.washizuSeries());
+        idle.tick();
+        assertNull(idle.washizuSeries());
+        assertEquals(-1, idle.host());
+
+        UUID captain = new UUID(94, 10);
+        assertTrue(session.join(captain, "Player 0", 0));
+        session.unseat(captain, false);
+        assertNotNull(session.washizuSeries());
+        var left = (RiichiSession) TableSessionCodec.restore(lobby);
+        left.unseat(captain, true);
+        assertNull(left.washizuSeries());
+
+        // Recover the host without changing seats. Removing a missing player is possible even without bots.
+        UUID partner = new UUID(94, 11);
+        assertTrue(session.join(partner, "Player 1", 1));
+        for (int tick = 1; tick < TableSession.AWAY_GRACE_TICKS; tick++) session.tick();
+        assertEquals(0, session.host());
+        session.tick();
+        assertEquals(1, session.host());
+        session.configureWorld(new WorldPolicy(true, false, true, 5_000, true, false, false, true, null));
+        var replacing = (RiichiSession) TableSessionCodec.restore(TableSessionCodec.save(session));
+        replacing.configureWorld(session.worldPolicy);
+        assertTrue(replacing.join(partner, "Player 1", 1));
+        assertTrue(replacing.actRoom(partner, replacing.decision(), new RoomAction(RoomAction.Type.KICK, 0)));
+        assertNull(replacing.washizuSeries());
+        assertTrue(replacing.actRoom(partner, replacing.decision(), new RoomAction(RoomAction.Type.KICK, 2)));
+
+        // Start hanchan 2 through the lobby: same initial dealer and carried-over allowances.
+        for (int seat = 0; seat < 4; seat++) assertTrue(session.join(new UUID(94, seat + 10), "Player " + seat, seat));
+        assertTrue(session.actRoom(partner, session.decision(), new RoomAction(RoomAction.Type.BEGIN_SEATING)));
+        for (int seat = 0; seat < 4; seat++)
+            assertTrue(session.actRoom(new UUID(94, seat + 10), session.decision(), new RoomAction(RoomAction.Type.READY)));
         RiichiGame second = session.game();
         assertEquals(firstDealer, second.initialDealer);
         assertEquals(2, second.view(null).washizu().hanchan());
@@ -1004,6 +1054,9 @@ class GameLifecycleTest {
         session = reloadMounted(session);
         second = session.game();
         assertEquals(2, second.view(null).washizu().hanchan());
+        var incomplete = JsonParser.parseString(TableSessionCodec.save(session)).getAsJsonObject();
+        incomplete.getAsJsonObject("state").remove("washizuSeries");
+        assertThrows(IllegalArgumentException.class, () -> TableSessionCodec.restore(incomplete.toString()));
 
         // Exhaust challenger's remaining allowance on round 0: hanchan ends at once with no end-of-hanchan charge.
         second.round = 0;
@@ -1020,6 +1073,11 @@ class GameLifecycleTest {
         assertEquals(1, exhaustedView.charges().size());
         assertEquals(expectedFirst.challengerRemaining(), exhaustedView.charges().getFirst().amount());
         assertEquals(RiichiView.Washizu.Reason.DIRECT_TRANSFER, exhaustedView.charges().getFirst().reason());
+        assertFalse(TenhouReplay.supports(second.replay));
+        var replay = ReplayCodec.decode(ReplayCodec.encode(second.replay), ReplayMatch.class);
+        assertEquals(exhaustedView, replay.payload(RiichiReplay.class).hands().getFirst().washizu());
+        for (var seat : ReplayPlayback.at(replay, 0, 0).seats())
+            assertEquals(seat.hand().stream().sorted(rules.handOrder()).toList(), seat.hand());
 
         // Abandoning: changing rules between hanchan discards the in-progress series.
         var abandon = new RiichiSession(new UUID(94, 2), rules, 943);

@@ -151,6 +151,7 @@ public final class RiichiSession extends TableSession {
     @Override public boolean requiresAutomaticTable() { return rules.preset() == RiichiPreset.WASHIZU; }
     @Override public boolean requiresGlassSet() { return rules.preset() == RiichiPreset.WASHIZU; }
     @Override protected boolean fixedSeats() { return rules.preset() == RiichiPreset.WASHIZU; }
+    @Override boolean continuingMatch() { return washizuSeries != null; }
 
     @Override public boolean equipped() {
         return suppliedTiles.size() == (rules.sanma() ? 108 : 136) && rules.allows(RedFives.of(suppliedTiles));
@@ -201,7 +202,17 @@ public final class RiichiSession extends TableSession {
         rules = config;
         capacity = config.players();
         washizuSeries = null;
+        releaseDisallowedExternalBots();
         resetReadiness();
+    }
+
+    private void releaseDisallowedExternalBots() {
+        if (rules.allowsExternalBots()) return;
+        for (int seat = 0; seat < capacity; seat++) {
+            if (externalBotId(seat) == null) continue;
+            resetSeating();
+            removeMember(seat);
+        }
     }
 
     @Override public void configureWorld(WorldPolicy policy) {
@@ -310,8 +321,10 @@ public final class RiichiSession extends TableSession {
         session.archiveQueue.addAll(state.archiveQueue());
         session.pendingExperience.putAll(state.pendingExperience());
         session.washizuSeries = state.washizuSeries();
-        if (session.lobby() && session.washizuSeries != null && !session.rosterMatchesSeries())
-            session.washizuSeries = null;
+        if (session.lobby()) {
+            session.releaseDisallowedExternalBots();
+            if (session.washizuSeries != null && !session.rosterMatchesSeries()) session.washizuSeries = null;
+        }
         if (state.game() != null) session.game = RiichiGameState.restore(session, state.game());
         return session;
     }
@@ -339,6 +352,9 @@ public final class RiichiSession extends TableSession {
                 || game != null && (room.lifecycle() == Lifecycle.FINISHED)
                     != (game.phase() == RiichiGame.Phase.MATCH_END))
                 throw new IllegalArgumentException("Invalid Riichi session state");
+            if (game != null && rules.preset() == RiichiPreset.WASHIZU && (washizuSeries == null || room.manual()
+                || room.participants().stream().anyMatch(member -> member.externalBotId() != null)))
+                throw new IllegalArgumentException("Invalid Washizu match setup");
             if (washizuSeries != null) {
                 if (!washizuSeries.matchesRules(rules))
                     throw new IllegalArgumentException("Washizu series does not match the rules");
@@ -348,7 +364,8 @@ public final class RiichiSession extends TableSession {
                         throw new IllegalArgumentException("Invalid Washizu series lobby state");
                 } else {
                     if (game.initialDealer() != washizuSeries.initialDealer()
-                        || washizuSeries.finished() && game.phase() != RiichiGame.Phase.MATCH_END
+                        || washizuSeries.finished() != (game.phase() == RiichiGame.Phase.MATCH_END
+                            && (washizuSeries.exhausted() || washizuSeries.hanchan() == washizuSeries.totalHanchan()))
                         || game.phase() != RiichiGame.Phase.HAND_END && game.phase() != RiichiGame.Phase.MATCH_END
                             && !washizuSeries.charges().isEmpty())
                         throw new IllegalArgumentException("Invalid Washizu series match state");

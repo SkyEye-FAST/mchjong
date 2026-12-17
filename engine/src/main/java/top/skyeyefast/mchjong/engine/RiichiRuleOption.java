@@ -123,7 +123,12 @@ public enum RiichiRuleOption {
     public int placementRank() { return group == Group.UMA ? Character.digit(name().charAt(name().length() - 1), 10) : 0; }
     public int floatingPlayers() { return name().startsWith("FLOAT_") ? Character.digit(name().charAt(6), 10) : -1; }
 
+    boolean applicable(RiichiPreset preset) {
+        return preset != RiichiPreset.WASHIZU || group != Group.PAYMENTS && this != ROB_NORTH_WITHOUT_KOKUSHI;
+    }
+
     public boolean visible(RiichiRules rules) {
+        if (!applicable(rules.preset())) return false;
         if (group == Group.WASHIZU) return rules.preset() == RiichiPreset.WASHIZU;
         if (group != Group.UMA) return true;
         if (placementRank() > rules.players()) return false;

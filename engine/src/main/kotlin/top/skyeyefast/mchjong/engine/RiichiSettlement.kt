@@ -273,18 +273,18 @@ internal object RiichiSettlement {
             }
             for (i in group.indices) {
                 val seat = group[i]
-                val share = if (game.rules.roundSharedPlacement()) {
-                    (Math.floorDiv(placement / 100, group.size) + if (i < Math.floorMod(placement / 100, group.size)) 1 else 0) / 10.0
-                } else {
-                    placement / (1000.0 * group.size)
+                // Combine points before converting to thousands. Two rounded doubles
+                // can put an exact 50-point Washizu stake tie just below half.
+                fun share(total: Int, points: Int = 0): Double {
+                    if (!game.rules.roundSharedPlacement()) {
+                        return (points.toLong() * group.size + total) / (1000.0 * group.size)
+                    }
+                    val units = Math.floorDiv(total / 100, group.size) + if (i < Math.floorMod(total / 100, group.size)) 1 else 0
+                    return (points + units * 100L) / 1000.0
                 }
                 game.finalRanks[seat] = rank
-                game.finalScores[seat] = (game.players[seat].points - game.rules.returnPoints()) / 1000.0 + share
-                val umaShare = if (game.rules.roundSharedPlacement()) {
-                    (Math.floorDiv(umaPlacement / 100, group.size) + if (i < Math.floorMod(umaPlacement / 100, group.size)) 1 else 0) / 10.0
-                } else {
-                    umaPlacement / (1000.0 * group.size)
-                }
+                game.finalScores[seat] = share(placement, game.players[seat].points - game.rules.returnPoints())
+                val umaShare = share(umaPlacement)
                 game.finalUma[seat] = umaShare
                 val player = game.players[seat]
                 if (game.rules.preset() != RiichiPreset.WASHIZU && player.member.id != null && !player.member.bot) {

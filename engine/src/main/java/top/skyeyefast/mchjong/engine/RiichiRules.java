@@ -17,12 +17,14 @@ public record RiichiRules(RiichiPreset preset, Map<RiichiRuleOption, Integer> se
             throw new IllegalArgumentException("Mahjong Soul ancient awards require four players");
         var copy = new EnumMap<RiichiRuleOption, Integer>(RiichiRuleOption.class);
         copy.putAll(settings);
-        settings = java.util.Collections.unmodifiableMap(copy);
-        if (settings.size() != RiichiRuleOption.values().length) throw new IllegalArgumentException("Incomplete rules");
+        if (copy.size() != RiichiRuleOption.values().length) throw new IllegalArgumentException("Incomplete rules");
         for (var option : RiichiRuleOption.values()) {
-            var value = settings.get(option);
+            var value = copy.get(option);
             if (value == null || !option.valid(value)) throw new IllegalArgumentException("Invalid rule: " + option);
+            // Old Washizu templates could toggle pao and north robbery without changing play.
+            if (!option.applicable(preset)) copy.put(option, option.defaultValue(preset));
         }
+        settings = java.util.Collections.unmodifiableMap(copy);
     }
 
     public static RiichiRules from(RiichiPreset preset) {

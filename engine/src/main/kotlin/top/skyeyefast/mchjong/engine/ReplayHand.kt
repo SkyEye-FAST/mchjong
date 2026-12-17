@@ -23,6 +23,7 @@ data class ReplayHand(
     val finalScores: List<Double>,
     val finalRanks: List<Int>,
     val transfers: List<PointTransfer>?,
+    val washizu: RiichiView.Washizu?,
 ) : ReplayPayload.Hand {
     enum class Kind { DRAW, DISCARD, MELD, NUKI, RIICHI, DORA }
 

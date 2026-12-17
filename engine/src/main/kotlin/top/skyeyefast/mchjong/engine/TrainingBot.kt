@@ -363,7 +363,7 @@ internal class TrainingBot private constructor(
     private fun declarationCost(action: RiichiAction, after: BotAnalysis.State, shape: TileEfficiency): Double {
         val tile = action.tiles().first()
         val nuki = action.type() == NUKI
-        var risk = if (action.type() == OPEN_KAN) 0.0 else defence.danger(tile)
+        var risk = if (action.type() == OPEN_KAN) 0.0 else defence.danger(tile, action.type() == ADDED_KAN)
         if (action.type() == CLOSED_KAN) {
             risk *= if (view.rules().robConcealedKan() && Tile.terminalOrHonor(Tile.kind(tile))) 0.08 else 0.0
         }
@@ -397,8 +397,7 @@ internal class TrainingBot private constructor(
                 val opponent = view.seats()[threat.seat]
                 val publicCount = opponent.melds().sumOf { meld -> meld.tiles().count { Tile.kind(it) == kind } } +
                     opponent.norths().count { Tile.kind(it) == kind }
-                val concealed = opponent.hand().size * (analysis.unseen[kind] + analysis.unseen[kind + 34]) /
-                    maxOf(1, total).toDouble()
+                val concealed = defence.expectedHandCount(threat, kind)
                 val winWeight = maxOf(0.28, threat.pressure) *
                     if (uraEnabled && (threat.riichi || threat.closed)) 1.35 else 1.0
                 opponents += weight * winWeight * (publicCount + concealed)
