@@ -85,12 +85,14 @@ public final class RiichiAnimation implements TableDeal {
     boolean lifting(long now) { return now < liftUntil; }
 
     @Override public double dealProgress(int seat, int index, long now) {
-        if (!dealing(now)) return 1;
+        if (!dealing(now) && (!moving(now) || !view.rules().holeWall())) return 1;
         for (var target : settled) {
             var piece = target.piece();
             if (piece.area() != RiichiTableScene.Area.HAND || piece.seat() != seat || piece.index() != index) continue;
             var motion = motions.get(key(piece));
             if (motion == null || motion.duration() == 0) return 1;
+            // After the deal, only actual draws fly from the hole. Sorting moves stay on the rail.
+            if (!dealing(now) && motion.from().piece().area() != RiichiTableScene.Area.WALL) return 1;
             return Math.clamp((now - motion.start()) / (double) motion.duration(), 0, 1);
         }
         return 1;
@@ -259,7 +261,7 @@ public final class RiichiAnimation implements TableDeal {
         for (Frame target : targets) {
             Key key = key(target.piece());
             Motion prior = motions.get(key);
-            if (prior != null && prior.to().equals(target) && prior.start() + prior.duration() > now) {
+            if (prior != null && !replacement.test(target.piece()) && prior.to().equals(target) && prior.start() + prior.duration() > now) {
                 updates.put(key, prior);
                 finish = Math.max(finish, prior.start() + prior.duration());
                 continue;
@@ -279,19 +281,7 @@ public final class RiichiAnimation implements TableDeal {
                     if (source == null) {
                         // Hidden hands expose only the distinction, never a guessed physical identity.
                         var oldSeat = view.seats().get(seat);
-                        int count = oldSeat.hand().size();
-                        int slot;
-                        if (discard.tsumogiri() && oldSeat.drawn() != Tile.ABSENT) {
-                            slot = count - 1;
-                        } else {
-                            // Visible glass tiles are keyed by tile id, so pick the middle hidden hand slot.
-                            int limit = oldSeat.drawn() != Tile.ABSENT ? count - 1 : count;
-                            var hidden = new ArrayList<Integer>(limit);
-                            for (int i = 0; i < limit; i++) {
-                                if (oldSeat.hand().get(i) < 0) hidden.add(i);
-                            }
-                            slot = hidden.isEmpty() ? Math.max(0, (count - 1) / 2) : hidden.get((hidden.size() - 1) / 2);
-                        }
+                        int slot = RiichiTableScene.hiddenDiscardSlot(oldSeat.hand(), oldSeat.drawn(), discard.tsumogiri());
                         source = sources.get(new Key(RiichiTableScene.Area.HAND, seat, slot));
                     }
                 }

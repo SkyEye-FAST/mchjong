@@ -8,9 +8,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
-import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
-import top.skyeyefast.mchjong.engine.RiichiReplay;
 import top.skyeyefast.mchjong.item.TileFacePreset;
 import top.skyeyefast.mchjong.item.TileMaterial;
 
@@ -25,15 +23,14 @@ final class ReplayWallPanel extends AbstractWidget {
     private ReplayPresentation.Frame frame;
 
     ReplayWallPanel(Font font, ReplayMatch match, ReplayPresentation playback, TileFacePreset preset,
-                    TileAppearance appearance, int x, int y, int width, int height) {
-        super(x, y, width, height, Component.translatable("replay.mchjong.wall"));
+                    TileAppearance appearance, boolean holeWall, int x, int y, int width, int height) {
+        super(x, y, width, height, Component.translatable(holeWall ? "ui.mchjong.result_indicators" : "replay.mchjong.wall"));
         this.font = font;
         this.match = match;
         this.playback = playback;
         this.preset = preset;
         this.appearance = appearance;
-        this.holeWall = match.variant() == MahjongVariant.RIICHI
-            && match.payload(RiichiReplay.class).rules().holeWall();
+        this.holeWall = holeWall;
     }
 
     void show(ReplayPresentation.Frame frame) { this.frame = frame; }
@@ -171,6 +168,6 @@ final class ReplayWallPanel extends AbstractWidget {
 
     @Override protected void updateWidgetNarration(NarrationElementOutput output) {
         output.add(NarratedElementType.TITLE, getMessage());
-        output.add(NarratedElementType.USAGE, Component.translatable(holeWall ? "ui.mchjong.result_indicators" : "replay.mchjong.wall_help"));
+        if (!holeWall) output.add(NarratedElementType.USAGE, Component.translatable("replay.mchjong.wall_help"));
     }
 }

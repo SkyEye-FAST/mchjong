@@ -66,7 +66,8 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
 
     private List<Category> visibleCategories() {
         return Arrays.stream(Category.values())
-            .filter(value -> value != Category.WASHIZU || draft != null && draft.preset() == RiichiPreset.WASHIZU)
+            .filter(group -> draft == null ? group != Category.WASHIZU
+                : Arrays.stream(RiichiRuleOption.values()).anyMatch(option -> group.contains(option) && option.visible(draft)))
             .toList();
     }
 

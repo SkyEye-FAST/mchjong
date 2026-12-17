@@ -135,7 +135,7 @@ public record TableResultState(Component heading, int viewerSeat, List<Seat> sea
         var replay = match.payload(RiichiReplay.class);
         return new TableResultState(Component.translatable("result.mchjong." + hand.result()), viewer, seats, wins, riichiDrawWaits(seats, exhaustive),
             hand.deltas(), hand.finalRanks(), List.of(), hand.finalScores(), List.of(),
-            java.util.Objects.requireNonNullElse(hand.transfers(), List.of()), hand.dealer(), replay.initialDealer(), replay.rules().sharedRanks());
+            java.util.Objects.requireNonNullElse(hand.transfers(), List.of()), hand.dealer(), replay.initialDealer(), replay.rules().sharedRanks(), hand.washizu());
     }
     /** Receipt rows of a scored Riichi hand, named after the table's yaku selection. */
     static List<Row> riichiRows(YakuSelection selection, List<ScoreAnnouncements.Row> rows) {

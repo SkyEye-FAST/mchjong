@@ -193,6 +193,15 @@ public final class RiichiTableScene {
             new Vec3(0, TableGeometry.FELT_Y - .08, 0), seat * 90, true, true);
     }
 
+    /** Opaque tedashi comes from the middle hidden slot, never from a visible glass tile or the separate draw. */
+    static int hiddenDiscardSlot(List<Integer> hand, int drawn, boolean tsumogiri) {
+        if (tsumogiri && drawn != Tile.ABSENT) return hand.size() - 1;
+        int limit = drawn != Tile.ABSENT ? hand.size() - 1 : hand.size();
+        var hidden = new ArrayList<Integer>();
+        for (int i = 0; i < limit; i++) if (hand.get(i) < 0) hidden.add(i);
+        return hidden.isEmpty() ? Math.max(0, (hand.size() - 1) / 2) : hidden.get((hidden.size() - 1) / 2);
+    }
+
     /** A complete wall is reconstructed with hidden sentinels, never guessed tile identities. */
     public static Piece wallPiece(RiichiView view, int index, boolean complete) {
         int size = view.wall().size();

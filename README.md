@@ -141,7 +141,7 @@ Set `"advice": true` in the same file to enable the Bot Advice control for seate
 
 Open Replays at the table or run `/mchjong replays` to browse matches in which you participated, filter by variant or completion status, or switch to local mode to open native JSON exports saved under `<game directory>/replays/mchjong/`. Select a match, then use the hand selector, timeline, keyboard shortcuts (`Space`, arrow keys, `[` and `]`), tile-face preset selector and viewpoint control to review its completed hands. Spectators cannot retrieve another player's replay, and opening a replay does not pause a live match.
 
-The export button saves a file under `<game directory>/replays/mchjong/`. Riichi mahjong matches with default scoring awards use Tenhou JSON. Other variants, and Riichi mahjong matches with modified award selections, use native replay JSON. Native records include the original wall and concealed hands, so sharing an export can reveal information that was hidden during play.
+The export button saves a file under `<game directory>/replays/mchjong/`. Washizu mahjong uses native replay JSON to preserve glass tiles and stake changes. Other Riichi mahjong presets use Tenhou JSON with the default scoring awards. All other matches use the native format. Native records include the original wall and concealed hands, so sharing an export can reveal information that was hidden during play.
 
 Deleting an entry removes it from your replay list without removing other participants' access or previously exported files. Server administrators should include `<world>/data/mchjong/replays/` in world backups to preserve the archives.
 

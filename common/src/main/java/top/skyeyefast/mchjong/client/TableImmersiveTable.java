@@ -291,7 +291,9 @@ final class TableImmersiveTable {
         int index = player.hand().indexOf(tile);
         // Hidden identities remain unknown; a draw still has a public end-of-hand position.
         boolean drawnEnd = tsumogiri && player.drawn() != top.skyeyefast.mchjong.engine.Tile.ABSENT;
-        double slot = index >= 0 ? index + .5 : drawnEnd ? player.hand().size() - .5 : player.hand().size() / 2.0;
+        if (index < 0 && (drawnEnd || player.hand().stream().anyMatch(id -> id >= 0)))
+            index = RiichiTableScene.hiddenDiscardSlot(player.hand(), player.drawn(), tsumogiri);
+        double slot = index >= 0 ? index + .5 : player.hand().size() / 2.0;
         return handLeft(player, seat, viewer, players) + slot * dimensions(player.variant()).width() * WORLD_SCALE
             + (drawnEnd ? RiichiTableScene.DRAW_GAP * WORLD_SCALE : 0);
     }

@@ -1,5 +1,7 @@
 package top.skyeyefast.mchjong.client;
 
+import top.skyeyefast.mchjong.engine.MahjongVariant;
+
 /** The action strip uses the same compact grid in every ruleset. */
 record TableActionLayout(int columns, int width, int height, int gap, int left, int top, int spanHeight, int topCount) {
     static TableActionLayout of(int count, int canvasWidth, int canvasHeight, int handTop,
@@ -33,6 +35,19 @@ record TableActionLayout(int columns, int width, int height, int gap, int left, 
         top = (handTop < 0 ? canvasHeight - (immersive ? 112 : 24) : handTop - (immersive ? TableCanvas.units(4, true) : 12)) - span;
         int topCount = immersive && rows > 1 && count % columns != 0 ? count % columns : columns;
         return new TableActionLayout(columns, width, height, gap, left, top, span, topCount);
+    }
+    TableActionLayout callRows(boolean immersive) {
+        int span = immersive ? 2 * height + gap : height;
+        return new TableActionLayout(columns, width, height, gap, left, top + spanHeight - span, span, columns);
+    }
+
+    /** The upper row clears the right opponent's glass tiles; the lower one stays beside the viewer's card. */
+    int callX(int slot) {
+        if (spanHeight <= height || slot >= topCount) return x(slot);
+        double rail = TableImmersiveTable.outerRail(1)
+            - TableImmersiveTable.dimensions(MahjongVariant.RIICHI).height() * TableImmersiveTable.WORLD_SCALE / 2;
+        int right = (int) TableProjection.project(rail, 0, 0).x() - gap;
+        return x(slot) - Math.max(0, x(topCount - 1) + width - right);
     }
     int x(int slot) { return left + column(slot) * (width + gap); }
     int y(int slot) { return top + row(slot) * (height + gap); }

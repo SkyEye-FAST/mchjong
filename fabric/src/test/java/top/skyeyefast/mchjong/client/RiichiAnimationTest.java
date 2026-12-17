@@ -295,6 +295,7 @@ class RiichiAnimationTest {
         assertEquals(0, drawStart.piece().position().x, 1e-6);
         assertEquals(0, drawStart.piece().position().z, 1e-6);
         assertEquals(Tile.HIDDEN, drawStart.piece().tile());
+        assertEquals(.5, animation.dealProgress(1, 2, 3250), 1e-6);
         assertEquals(drawnTile, tile(animation.sample(3500), drawnTile).piece().tile());
     }
 
@@ -336,6 +337,10 @@ class RiichiAnimationTest {
         assertEquals(hiddenMid.piece().position(), start.piece().position());
         assertNotEquals(rightEnd.piece().position(), start.piece().position());
         assertEquals(Tile.HIDDEN, start.piece().tile());
+        var oldSeat = TableBoardState.seat(initial.seats().get(1));
+        double spacing = TableImmersiveTable.dimensions(oldSeat.variant()).width() * TableImmersiveTable.WORLD_SCALE;
+        assertEquals(TableImmersiveTable.handLeft(oldSeat, 1, 0, 4) + 11.5 * spacing,
+            TableImmersiveTable.discardSourceX(oldSeat, 1, 0, 4, Tile.id(10, 0, false), false), 1e-6);
     }
 
     @Test void washizuConcealedKanReplacementDrawStartsAtHoleWhileHiddenMeldTileFliesFromHand() {
@@ -369,6 +374,8 @@ class RiichiAnimationTest {
                 && frame.piece().area() == RiichiTableScene.Area.MELD && frame.piece().index() == 0).findFirst().orElseThrow();
 
             assertEquals(RiichiTableScene.holePiece(1, 10).position(), drawStart.piece().position());
+            assertEquals(.5, animation.dealProgress(1, 10, 250), 1e-6);
+            assertEquals(1, animation.dealProgress(1, 7, 250), 1e-6);
             assertNotEquals(hiddenMeldEnd.piece().position(), hiddenMeldStart.piece().position());
         }
     }
