@@ -371,20 +371,19 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         updateScene();
         board = null;
         int layoutWidth = uiWidth(), layoutHeight = uiHeight();
-        int washizuAutomationOffset = immersive() && view.washizu() != null && TableSettings.get().show(TableSettings.Information.WINDS)
-            ? TableCanvas.units(TableHud.SIDE_ROLE_HEIGHT, true) : 0;
-        int handHeight = layoutHeight - (immersive() ? automation.available() || view.washizu() != null ? 60 : 30 : 0);
+        int automationOffset = immersiveAutomationTopOffset(view);
+        int handHeight = layoutHeight - (immersive() ? automation.available() ? 60 : 30 : 0);
         hand = immersive()
             && !view.seats().get(view.viewerSeat()).hand().isEmpty()
             ? new TableHand(view.seats().get(view.viewerSeat()), view.viewerSeat(), view.rules().players(), layoutWidth, handHeight,
-                TableHand.IMMERSIVE_TILE_WIDTH, true, automation.immersiveHandClearance(layoutWidth, washizuAutomationOffset)) : null;
+                TableHand.IMMERSIVE_TILE_WIDTH, true, automation.immersiveHandClearance(layoutWidth, automationOffset)) : null;
         prepareImmersiveMotion(previous, view, handHeight, oldSelected, oldHovered);
         presentedView = view;
         if (!view.seats().get(view.viewerSeat()).hand().contains(selectedTile)) selectedTile = Tile.ABSENT;
         if (view.actions().stream().noneMatch(action -> action.type() == RiichiAction.Type.RIICHI)) choosingRiichi = false;
         var drawer = buildToolbar(view);
         automation.build(layoutWidth, immersive() ? layoutHeight - 32 : hand == null ? layoutHeight - 17 : hand.top() - 8,
-            immersive(), washizuAutomationOffset).forEach(this::addRenderableWidget);
+            immersive(), automationOffset).forEach(this::addRenderableWidget);
         automation.restoreFocus(automationFocus);
         if (view.exitVote() != null) { buildExitVote(view); return; }
         List<Integer> choices = new ArrayList<>();
@@ -541,8 +540,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             TableHand.Point source = null;
             int sourceWidth = 16;
             if (seat == next.viewerSeat()) {
-                int offset = next.washizu() != null && TableSettings.get().show(TableSettings.Information.WINDS)
-                    ? TableCanvas.units(TableHud.SIDE_ROLE_HEIGHT, true) : 0;
+                int offset = immersiveAutomationTopOffset(next);
                 var oldHand = new TableHand(previous.seats().get(seat), seat, previous.rules().players(), TableCanvas.WIDTH, handHeight,
                     TableHand.IMMERSIVE_TILE_WIDTH, true, automation.immersiveHandClearance(TableCanvas.WIDTH, offset));
                 source = oldHand.point(discard.tile(), oldSelected, oldHovered);
@@ -590,13 +588,22 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             Math.max(2, tileWidth / 8), facePreset(), tileAppearance(view));
     }
 
+    private int immersiveAutomationTopOffset(RiichiView view) {
+        if (!immersive()) return 0;
+        var settings = TableSettings.get();
+        if (!settings.show(TableSettings.Information.SEAT_CARDS)) return RiichiHud.immersiveCornerBottom(font, view);
+        return view.washizu() != null && settings.show(TableSettings.Information.ROLES)
+            ? TableCanvas.units(TableHud.SIDE_ROLE_HEIGHT, true) : 0;
+    }
+
     private MahjongButton buildToolbar(RiichiView view) {
         TableToolbar.build(this, pos, room(), uiWidth(), immersive(), false, immersive() && view.washizu() != null && RiichiHud.compactToolbar(), this::toggleView)
             .forEach(this::addRenderableWidget);
         if (immersive() && view.viewerSeat() >= 0 && manualPayments()) {
             var drawer = TableToolbar.immersiveDrawer(pos, view.viewerSeat(), this::cancelHandling);
             if (view.washizu() != null) {
-                if (TableSettings.get().show(TableSettings.Information.WINDS))
+                var settings = TableSettings.get();
+                if (settings.show(TableSettings.Information.SEAT_CARDS) && settings.show(TableSettings.Information.ROLES))
                     drawer.setY(drawer.getY() + TableCanvas.units(TableHud.SIDE_ROLE_HEIGHT, true));
                 int margin = TableCanvas.units(4, true);
                 int width = TableCanvas.sideSeatWidth(drawer.getY(), drawer.getHeight(), 72, margin);
@@ -920,10 +927,10 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         if (!immersive()) bottom = Math.max(bottom, information.bottom() + 4 + actionHeight + 28);
         // Immersive, the actions sit on the hand and the clock stands above them; seated, the clock lane is below.
         int top = immersive() ? privateHandBounds.top() - Math.round(4 * scale) - actionHeight : bottom - Math.round(28 * scale) - actionHeight;
-        // The bottom strip below the seated hand keeps both glass rails and the focused discard in view.
+        // Keep the call buttons below the seated hand so both glass rails and the focused discard stay in view.
         if (!immersive() && view.washizu() != null && view.phase() == RiichiView.Phase.REACTION
-            && privateHandBounds.bottom() + 3 + actionHeight <= uiHeight() - 18)
-            top = uiHeight() - 18 - actionHeight;
+            && privateHandBounds.bottom() + 3 + actionHeight <= uiHeight() - 4)
+            top = uiHeight() - 4 - actionHeight;
         int shift = top - actionTop;
         for (var button : decisionButtons) button.setY(button.getY() + shift);
         actionTop = top;
@@ -934,7 +941,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
                 int gap = Math.round(4 * scale);
                 int actionsLeft = decisionButtons.stream().mapToInt(AbstractWidget::getX).min().orElse(uiWidth() - Math.round(12 * scale));
                 turnClock.update(clock, actionsLeft - gap, privateHandBounds.top() - gap, scale);
-                if (turnClock.getX() < TableCanvas.card(0).right() + gap) {
+                if (TableSettings.get().show(TableSettings.Information.SEAT_CARDS) && turnClock.getX() < TableCanvas.card(0).right() + gap) {
                     turnClock.setX(actionsLeft);
                     turnClock.setY(actionTop - turnClock.getHeight());
                 }
@@ -1000,7 +1007,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         var occupied = TableHud.exclusions(this, privateHandBounds, hints.popupBounds(), board);
         occupied.addAll(information.bounds());
         int textWidth = (int) Math.ceil(captions.stream().mapToInt(font::width).max().orElse(0) * scale);
-        if (!immersive()) occupied.add(TableHud.seatedHeaderAndCards(uiWidth()));
+        if (!immersive() && information.cardsVisible()) occupied.add(TableHud.seatedCardsBand(uiWidth()));
         var bounds = TableStatusLayout.of(uiWidth(), uiHeight(), textWidth,
             Math.round(((captions.size() - 1) * 13 + font.lineHeight) * scale), Math.round(4 * scale), occupied);
         if (bounds == null) return;

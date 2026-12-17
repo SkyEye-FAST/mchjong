@@ -28,10 +28,12 @@ final class TableToolbar {
         }).bounds(x, y, Math.round(width * scale), Math.round(20 * scale)).build().textScale(scale);
     }
 
-    /** Places the drawer button right-aligned directly below the right seat card in immersive view. */
+    /** Places the drawer button right-aligned below the right seat card in immersive view, or below the toolbar when seat cards are hidden. */
     static MahjongButton immersiveDrawer(BlockPos pos, int side, Runnable before) {
         float scale = TableCanvas.interfaceScale(true);
-        int top = TableCanvas.card(1).bottom() + Math.round(6 * scale);
+        int top = TableSettings.get().show(TableSettings.Information.SEAT_CARDS)
+            ? TableCanvas.card(1).bottom() + Math.round(6 * scale)
+            : Math.round(30 * scale);
         var button = drawer(pos, side, 0, top, scale, before);
         button.setX(TableCanvas.WIDTH - Math.round(4 * scale) - button.getWidth());
         return button;

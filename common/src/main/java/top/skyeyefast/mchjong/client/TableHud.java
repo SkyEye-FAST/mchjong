@@ -157,8 +157,8 @@ final class TableHud {
         return occupied;
     }
 
-    static ScreenRectangle seatedHeaderAndCards(int width) {
-        return new ScreenRectangle(0, 0, width, RiichiHud.SEATED_CARD_BOTTOM);
+    static ScreenRectangle seatedCardsBand(int width) {
+        return new ScreenRectangle(0, RiichiHud.CARD_TOP, width, RiichiHud.SEATED_CARD_BOTTOM - RiichiHud.CARD_TOP);
     }
 
     static int seatedHeaderWidth(int width) {
@@ -186,7 +186,9 @@ final class TableHud {
                        int mouseX, int mouseY, java.util.function.IntUnaryOperator artwork,
                        boolean differences, List<ScreenRectangle> regions) {
         var settings = TableSettings.get();
-        if (!immersive && (settings.show(TableSettings.Information.ROUND) || settings.show(TableSettings.Information.REMAINING))) {
+        boolean headerShown = !immersive && settings.show(TableSettings.Information.ROUND_STATUS)
+            && (settings.show(TableSettings.Information.ROUND) || settings.show(TableSettings.Information.REMAINING));
+        if (headerShown) {
             Component round = settings.show(TableSettings.Information.ROUND)
                 ? state.indicator() == null ? state.roundLabel() : state.indicator().title() : Component.empty();
             Component remaining = settings.show(TableSettings.Information.REMAINING)
@@ -199,10 +201,11 @@ final class TableHud {
             MahjongUi.text(g, font, round, 14, 12, header - 14, MahjongUi.TEXT, false, true);
             MahjongUi.text(g, font, remaining, 14, 22, header - 14, MahjongUi.MUTED, false, true);
         }
-        boolean visible = settings.show(TableSettings.Information.NAMES) || settings.show(TableSettings.Information.POINTS)
+        boolean visible = settings.show(TableSettings.Information.SEAT_CARDS) && (settings.show(TableSettings.Information.NAMES)
+            || settings.show(TableSettings.Information.POINTS)
             || settings.show(TableSettings.Information.WINDS)
             || settings.show(TableSettings.Information.STATUS) || settings.show(TableSettings.Information.MELDS)
-            || settings.show(TableSettings.Information.RANKS);
+            || settings.show(TableSettings.Information.RANKS));
         for (int seat = 0; visible && seat < state.players(); seat++) {
             var p = state.seats().get(seat); var member = room.seats().get(seat);
             int w = (width - 16 - (state.players() - 1) * 4) / state.players(), x = 8 + seat * (w + 4), y = RiichiHud.CARD_TOP;
@@ -255,12 +258,13 @@ final class TableHud {
                 else g.renderTooltip(font, font.split(hover, 260), mouseX, mouseY);
             }
         }
-        if (!immersive) occupied.add(seatedHeaderAndCards(width));
+        if (!immersive && visible) occupied.add(seatedCardsBand(width));
         // Immersive, the river outlines the focused discard itself; the badge stands in only for a hidden river.
         if (room.exitVote() == null && state.focus() != null && (!immersive && settings.show(TableSettings.Information.FOCUS) || !settings.showRiver)) {
             float scale = TableCanvas.interfaceScale(immersive);
             var label = Component.translatable("ui.mchjong.focus");
-            int preferred = immersive ? TableCanvas.card(1).bottom() + Math.round(4 * scale) : 84;
+            int preferred = immersive ? (visible ? TableCanvas.card(1).bottom() : 0) + Math.round(4 * scale)
+                : visible ? 84 : headerShown ? 6 + RiichiHud.HEADER_HEIGHT + 4 : 4;
             int badge = Math.round(17 * scale);
             var bounds = TableStatusLayout.focus(width, height, Math.round((font.width(label) + 27) * scale),
                 badge, Math.round(4 * scale), preferred, occupied);

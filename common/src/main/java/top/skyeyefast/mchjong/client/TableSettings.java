@@ -16,8 +16,9 @@ import top.skyeyefast.mchjong.world.TableGeometry;
 /** Local presentation preferences. Never sent to the server or stored in a table save. */
 public final class TableSettings {
     public enum Information {
+        SEAT_CARDS, ROUND_STATUS,
         RULES, ROUND, REMAINING, DEPOSITS, TURN, DORA, FOCUS,
-        NAMES, WINDS, POINTS, RANKS, STATUS, MELDS, RESULTS, EXPLANATION_MARKS;
+        NAMES, WINDS, ROLES, POINTS, RANKS, STATUS, MELDS, RESULTS, EXPLANATION_MARKS;
 
         public String key() { return "settings.mchjong.info." + name().toLowerCase(Locale.ROOT); }
     }

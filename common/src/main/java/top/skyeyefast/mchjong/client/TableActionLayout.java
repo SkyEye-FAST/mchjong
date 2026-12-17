@@ -17,7 +17,8 @@ record TableActionLayout(int columns, int width, int height, int gap, int left, 
             gap = TableCanvas.units(4, true);
             int maxWidth = TableCanvas.units(76, true);
             int rightMargin = TableCanvas.units(8, true);
-            int available = canvasWidth - rightMargin - (TableCanvas.card(0).right() + gap);
+            int available = canvasWidth - rightMargin - (TableSettings.get().show(TableSettings.Information.SEAT_CARDS)
+                ? TableCanvas.card(0).right() + gap : TableCanvas.toggleColumnRight() + gap);
             int minWidth = Math.clamp(Math.max(TableCanvas.units(40, true), minButtonWidth), 1, Math.min(available, maxWidth));
             columns = Math.min(Math.max(1, count), Math.max(1, (available + gap) / (minWidth + gap)));
             width = Math.clamp((Math.min(canvasWidth * 3 / 5, available) - (columns - 1) * gap) / columns, minWidth, maxWidth);
