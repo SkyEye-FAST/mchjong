@@ -6,6 +6,7 @@ internal class BotDefence(
     private val level: BotDifficulty,
     private val value: BotValue,
     unseen: IntArray,
+    concealed: IntArray,
 ) {
     enum class Mode { PUSH, CAUTIOUS, FOLD }
 
@@ -18,18 +19,27 @@ internal class BotDefence(
         val riichi: Boolean,
         val fixedMelds: Int,
         val baseHan: Double,
+        val weight: Double = 1.0,
+        val glass: List<Int> = emptyList(),
+        val chankanWaits: Long = 0L,
     )
 
+    private val washizu = view.rules().preset() == RiichiPreset.WASHIZU
+    private val principalSeat = if (washizu) WashizuSeries.principalOf(view.viewerSeat()) else -1
+    private var principalTenpai = 0.0
+    private var principalWaits = DoubleArray(34)
+    private var principalBaseHan = 0.0
     private val unseenKinds = IntArray(34) { unseen[it] + unseen[it + 34] }
+    private val concealedKinds = if (washizu) IntArray(34) { concealed[it] + concealed[it + 34] } else unseenKinds
+    private val concealedTotal = maxOf(1, concealed.sum())
     @JvmField
     val threats = mutableListOf<Threat>()
     private val risks = Array(view.rules().players()) { DoubleArray(34) }
     private val threatValues = Array(view.rules().players()) { DoubleArray(7) { -1.0 } }
 
     init {
-        val total = unseen.sum()
         var bonusMass = 0.0
-        unseen.forEachIndexed { face, count ->
+        concealed.forEachIndexed { face, count ->
             if (count > 0) bonusMass += count * value.bonus(BotAnalysis.tile(face))
         }
         val reactionSeat = if (view.phase() == RiichiView.Phase.REACTION && view.focus()?.declaration() == false) {
@@ -37,14 +47,27 @@ internal class BotDefence(
         } else {
             -1
         }
+        val players = view.rules().players()
+        val riichiFlags = BooleanArray(players)
+        val neededEstimates = BooleanArray(players)
         for (seat in view.seats().indices) {
             if (seat == view.viewerSeat()) continue
+            val opponent = view.seats()[seat]
+            val pendingRiichi = seat == reactionSeat && !opponent.riichi() && opponent.river().lastOrNull()?.riichi() == true
+            riichiFlags[seat] = opponent.riichi() || pendingRiichi
+            if (washizu) {
+                neededEstimates[seat] = WashizuSeries.dangerWeight(view.viewerSeat(), seat) > 0.0 || seat == principalSeat
+            }
+        }
+        val washizuEstimates = if (washizu) WashizuWaits.estimate(view, riichiFlags, neededEstimates, concealedKinds) else null
+        for (seat in view.seats().indices) {
+            if (seat == view.viewerSeat()) continue
+            val weight = if (washizu) WashizuSeries.dangerWeight(view.viewerSeat(), seat) else 1.0
             val opponent = view.seats()[seat]
             var river = 0L
             opponent.river().forEach { river = river or (1L shl Tile.kind(it.tile())) }
             val open = opponent.melds().count { !it.closed() }
-            val pendingRiichi = seat == reactionSeat && !opponent.riichi() && opponent.river().lastOrNull()?.riichi() == true
-            val isRiichi = opponent.riichi() || pendingRiichi
+            val isRiichi = riichiFlags[seat]
             var han = if (isRiichi) 1 else 0
             var bonus = opponent.norths().size
             opponent.norths().forEach { bonus += value.bonus(it) }
@@ -58,23 +81,12 @@ internal class BotDefence(
                 }
             }
             if (opponent.melds().size == 4 && opponent.melds().none { it.type() == Meld.Type.SEQUENCE }) han += 2
-            // Visible yaku/bonus content and elapsed turns strengthen an open-hand signal;
-            // neither calls nor discards prove tenpai or concealed yaku.
-            val progress = minOf(1.0, opponent.river().size / 16.0)
-            var pressure = if (isRiichi) {
-                1.0
-            } else if (open == 0) {
-                maxOf(0.0, progress - 0.65) * 0.5
-            } else {
-                minOf(0.9, open * 0.14 + progress * 0.28 + (if (han > 0) 0.12 else 0.0) + minOf(4, bonus) * 0.04)
-            }
-            if (level == BotDifficulty.EASY && !isRiichi && !(open >= 2 && han > 0 && bonus >= 2)) {
-                pressure = 0.0
-            }
             // Conditional payout scenarios use actual point tables. Concealed
             // bonuses are an exchangeable estimate from public remaining counts,
             // never an inspection of concealed identities or an asserted han.
-            val hiddenBonus = opponent.hand().size * bonusMass / maxOf(1, total)
+            val glass = if (washizu) opponent.hand().filter(view.rules()::glassTile) else emptyList()
+            bonus += glass.sumOf(value::bonus)
+            val hiddenBonus = (opponent.hand().size - glass.size) * bonusMass / concealedTotal
             val baseHan = maxOf(view.rules().minHan().toDouble(), han.toDouble()) + bonus + hiddenBonus
             val estimate = RiichiHandAnalyzer.estimatedPayment(
                 baseHan,
@@ -83,9 +95,42 @@ internal class BotDefence(
                 view.rules(),
             )
             threatValues[seat][0] = estimate
-            val threat = Threat(seat, river, pressure, estimate, open == 0, isRiichi, opponent.melds().size, baseHan)
-            threats += threat
-            for (kind in 0 until 34) risks[seat][kind] = risk(threat, kind)
+            if (washizu) {
+                val glassEstimate = washizuEstimates!![seat]
+                if (weight == 0.0) {
+                    if (seat == principalSeat && glassEstimate != null) {
+                        principalTenpai = glassEstimate.tenpaiProbability
+                        principalWaits = glassEstimate.waitProbability
+                        principalBaseHan = baseHan
+                    }
+                    continue
+                }
+                val pressure = glassEstimate?.tenpaiProbability ?: if (isRiichi) 1.0 else 0.0
+                val threat = Threat(seat, river, pressure, estimate, open == 0, isRiichi, opponent.melds().size,
+                    baseHan, weight, glass, glassEstimate?.chankanWaits ?: 0L)
+                threats += threat
+                val useFallback = glassEstimate == null || (isRiichi && !glassEstimate.hasTenpaiSample)
+                for (kind in 0 until 34) {
+                    risks[seat][kind] = if (useFallback) risk(threat, kind) else glassEstimate.waitProbability[kind]
+                }
+            } else {
+                // Visible yaku/bonus content and elapsed turns strengthen an open-hand signal;
+                // neither calls nor discards prove tenpai or concealed yaku.
+                val progress = minOf(1.0, opponent.river().size / 16.0)
+                var pressure = if (isRiichi) {
+                    1.0
+                } else if (open == 0) {
+                    maxOf(0.0, progress - 0.65) * 0.5
+                } else {
+                    minOf(0.9, open * 0.14 + progress * 0.28 + (if (han > 0) 0.12 else 0.0) + minOf(4, bonus) * 0.04)
+                }
+                if (level == BotDifficulty.EASY && !isRiichi && !(open >= 2 && han > 0 && bonus >= 2)) {
+                    pressure = 0.0
+                }
+                val threat = Threat(seat, river, pressure, estimate, open == 0, isRiichi, opponent.melds().size, baseHan)
+                threats += threat
+                for (kind in 0 until 34) risks[seat][kind] = risk(threat, kind)
+            }
         }
     }
 
@@ -170,11 +215,47 @@ internal class BotDefence(
 
     fun riskAgainst(seat: Int, kind: Int): Double = risks[seat][kind]
 
-    fun danger(tile: Int): Double {
+    fun expectedHandCount(threat: Threat, kind: Int): Double {
+        val hidden = view.seats()[threat.seat].hand().size - threat.glass.size
+        return threat.glass.count { Tile.kind(it) == kind } + hidden * concealedKinds[kind] / concealedTotal.toDouble()
+    }
+
+    fun hasPrincipal(): Boolean = principalSeat >= 0
+
+    private fun principalValue(extraBonus: Int): Double {
+        val b = extraBonus.coerceIn(0, 6)
+        val cached = threatValues[principalSeat][b]
+        if (cached >= 0.0) return cached
+        val computed = RiichiHandAnalyzer.estimatedPayment(
+            principalBaseHan + b,
+            principalSeat == view.dealer(),
+            true,
+            view.rules(),
+        )
+        threatValues[principalSeat][b] = computed
+        return computed
+    }
+
+    /**
+     * Sashikomi bonus for a Washizu partner discarding a likely winning tile for its own principal,
+     * applied only when the tile does not raise danger against the other team.
+     */
+    fun sashikomiBonus(tile: Int, minDanger: Double): Double {
+        if (principalSeat < 0 || tile < 0 || principalTenpai <= 0.0) return 0.0
+        val waitProb = principalWaits[Tile.kind(tile)]
+        if (waitProb <= 0.0) return 0.0
+        val tileDanger = danger(tile)
+        if (tileDanger >= 0.08 || tileDanger > minDanger + 0.01) return 0.0
+        return SASHIKOMI_SCALE * principalTenpai * waitProb * principalValue(value.bonus(tile)) / 3000.0
+    }
+
+    @JvmOverloads
+    fun danger(tile: Int, addedKan: Boolean = false): Double {
         val kind = Tile.kind(tile)
         val bonus = value.bonus(tile)
         return threats.sumOf { threat ->
-            risks[threat.seat][kind] * threat.pressure * threatValue(threat, bonus) / 3000.0
+            val risk = if (addedKan && contains(threat.chankanWaits, kind)) 1.0 else risks[threat.seat][kind]
+            threat.weight * risk * threat.pressure * threatValue(threat, bonus) / 3000.0
         }
     }
 
@@ -241,5 +322,9 @@ internal class BotDefence(
         var safeKinds = 0L
         state.hand().forEach { if (danger(it) < 0.08) safeKinds = safeKinds or (1L shl Tile.kind(it)) }
         return minOf(2, java.lang.Long.bitCount(safeKinds)) * 3.0
+    }
+
+    companion object {
+        private const val SASHIKOMI_SCALE = 120.0
     }
 }

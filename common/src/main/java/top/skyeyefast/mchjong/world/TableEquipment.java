@@ -39,9 +39,11 @@ public final class TableEquipment {
     private final SimpleContainer centrePot;
     private ItemStack cloth = ItemStack.EMPTY;
     private List<Integer> requiredTiles;
+    private boolean requiresGlassSet;
     private boolean sessionSelected;
     private boolean matchInProgress;
     private int activeBox = -1;
+    private int glassBox = -1;
     private PaymentMedium paymentMedium = PaymentMedium.POINT_STICKS;
     private int startingBalance;
     private boolean paymentReserve;
@@ -56,12 +58,15 @@ public final class TableEquipment {
         var previousBack = back;
         var previousPreset = preset;
         var previousBackPreset = backPreset;
+        var previousGlassAppearance = glassAppearance;
         sessionSelected = true;
         matchInProgress = !session.lobby();
         requiredTiles = List.copyOf(session.requiredTiles());
+        requiresGlassSet = session.requiresGlassSet();
         refreshSelection();
         return previousMaterial != material || previousBack != back
             || !Objects.equals(previousPreset, preset) || !Objects.equals(previousBackPreset, backPreset)
+            || !Objects.equals(previousGlassAppearance, glassAppearance)
             || previousForceManual != forceManualPayments;
     }
 
@@ -92,6 +97,7 @@ public final class TableEquipment {
     private DyeColor back;
     private TileFacePreset preset = TileFacePreset.KANSAI;
     private Identifier backPreset = DEFAULT_BACK_PRESET;
+    private DeckAdmission.Appearance glassAppearance;
 
     public TableEquipment(Runnable changed, BooleanSupplier automatic) {
         this.changed = changed;
@@ -158,6 +164,7 @@ public final class TableEquipment {
         version++;
         if (!loading) changed.run();
     }
+    public boolean requiresGlassSet() { return requiresGlassSet; }
     public boolean alternateBoxes() { return alternateBoxes; }
     public void setAlternateBoxes(boolean enabled) {
         if (alternateBoxes == enabled) return;
@@ -205,16 +212,43 @@ public final class TableEquipment {
     public DyeColor back() { return back; }
     public TileFacePreset preset() { return preset; }
     public Identifier backPreset() { return backPreset; }
+    public DeckAdmission.Appearance glassAppearance() { return glassAppearance; }
     public int activeBox() { return activeBox; }
+    public int glassBox() { return glassBox; }
 
-    public record Stock(int boxSlot, List<Integer> tiles, DeckAdmission.Appearance appearance) {}
+    public record Stock(int boxSlot, List<Integer> tiles, DeckAdmission.Appearance appearance,
+                        int glassBoxSlot, DeckAdmission.Appearance glassAppearance) {
+        public Stock(int boxSlot, List<Integer> tiles, DeckAdmission.Appearance appearance) {
+            this(boxSlot, tiles, appearance, -1, null);
+        }
+    }
     public record Preparation(List<PreparationProblem> problems, Stock stock) {}
     private record CaseCheck(int slot, DeckAdmission.Check check) {}
+    private record GlassCheck(int opaqueSlot, DeckAdmission.Appearance opaque,
+                              int glassSlot, DeckAdmission.Appearance glass,
+                              List<PreparationProblem> problems) {
+        boolean ready() { return opaque != null && glass != null; }
+    }
 
-    /** Selects the required uniform set from one case without changing either case. */
+    /** Selects the required uniform set without changing any box. */
     public Stock stock(TableSession session) {
         var tiles = session.requiredTiles();
-        if (tiles.equals(requiredTiles)) {
+        if (session.requiresGlassSet()) {
+            if (requiresGlassSet && tiles.equals(requiredTiles)) {
+                int usable = usableSlots();
+                if (activeBox < 0 || activeBox >= usable || glassBox < 0 || glassBox >= usable) return null;
+                var opaque = DeckAdmission.inspect(boxes.getItem(activeBox), glassRequirementCounts(tiles, false), TableEquipment::opaqueMaterial);
+                var glass = DeckAdmission.inspect(boxes.getItem(glassBox), glassRequirementCounts(tiles, true), TableEquipment::glassMaterial);
+                if (opaque.appearance() == null || glass.appearance() == null || !opaque.appearance().face().equals(glass.appearance().face()))
+                    return null;
+                return new Stock(activeBox, List.copyOf(tiles), opaque.appearance(), glassBox, glass.appearance());
+            }
+            var selected = inspectGlassCases(tiles, false);
+            return selected.ready()
+                ? new Stock(selected.opaqueSlot(), List.copyOf(tiles), selected.opaque(), selected.glassSlot(), selected.glass())
+                : null;
+        }
+        if (!requiresGlassSet && tiles.equals(requiredTiles)) {
             if (activeBox < 0 || activeBox >= usableSlots()) return null;
             var check = DeckAdmission.inspect(boxes.getItem(activeBox), requirementCounts(tiles));
             return check.appearance() == null ? null : new Stock(activeBox, List.copyOf(tiles), check.appearance());
@@ -431,21 +465,34 @@ public final class TableEquipment {
     public Preparation prepareSummary(TableSession session, boolean automatic) {
         selectSupplies(session);
         var tiles = session.requiredTiles();
-        CaseCheck selected;
-        if (tiles.equals(requiredTiles) && activeBox >= 0 && activeBox < usableSlots()) {
-            var check = DeckAdmission.inspect(boxes.getItem(activeBox), requirementCounts(tiles));
-            selected = check.appearance() != null ? new CaseCheck(activeBox, check) : inspectCases(tiles);
-        } else {
-            selected = inspectCases(tiles);
-        }
-        var stock = selected.check().appearance() == null ? null
-            : new Stock(selected.slot(), List.copyOf(tiles), selected.check().appearance());
         var problems = new java.util.ArrayList<PreparationProblem>();
+        if (session.requiresAutomaticTable() && !automatic) problems.add(PreparationProblem.AUTOMATIC_TABLE);
         if (!hasCloth()) problems.add(PreparationProblem.CLOTH);
-        problems.addAll(selected.check().problems());
+        Stock stock;
+        if (session.requiresGlassSet()) {
+            var selected = inspectGlassCases(tiles, requiresGlassSet && tiles.equals(requiredTiles));
+            stock = selected.ready()
+                ? new Stock(selected.opaqueSlot(), List.copyOf(tiles), selected.opaque(), selected.glassSlot(), selected.glass())
+                : null;
+            problems.addAll(selected.problems());
+        } else {
+            CaseCheck selected;
+            if (!requiresGlassSet && tiles.equals(requiredTiles) && activeBox >= 0 && activeBox < usableSlots()) {
+                var check = DeckAdmission.inspect(boxes.getItem(activeBox), requirementCounts(tiles));
+                selected = check.appearance() != null ? new CaseCheck(activeBox, check) : inspectCases(tiles);
+            } else {
+                selected = inspectCases(tiles);
+            }
+            stock = selected.check().appearance() == null ? null
+                : new Stock(selected.slot(), List.copyOf(tiles), selected.check().appearance());
+            problems.addAll(selected.check().problems());
+        }
         if (!automatic || manualPayments || forceManualPayments) problems.addAll(preparedSupplies(automatic).problems());
         return new Preparation(List.copyOf(problems), stock);
     }
+
+    private static boolean opaqueMaterial(TileMaterial material) { return material != TileMaterial.GLASS; }
+    private static boolean glassMaterial(TileMaterial material) { return material == TileMaterial.GLASS; }
 
     private static int[] requirementCounts(List<Integer> tiles) {
         var required = new int[2 * (TileData.FIRST_FLOWER + TileData.FLOWER_COUNT)];
@@ -455,6 +502,65 @@ public final class TableEquipment {
             required[2 * face + (Tile.red(tile) ? 1 : 0)]++;
         }
         return required;
+    }
+
+    private static int[] glassRequirementCounts(List<Integer> tiles, boolean glass) {
+        var required = new int[2 * (TileData.FIRST_FLOWER + TileData.FLOWER_COUNT)];
+        for (int tile : tiles) {
+            var flower = FlowerTile.of(tile);
+            boolean tileGlass = flower == null && Tile.physicalId(tile) % 4 != 0;
+            if (tileGlass != glass) continue;
+            int face = flower == null ? Tile.kind(tile) : TileData.FIRST_FLOWER + flower.ordinal();
+            required[2 * face + (Tile.red(tile) ? 1 : 0)]++;
+        }
+        return required;
+    }
+
+    private GlassCheck inspectGlassCases(List<Integer> tiles, boolean preferActive) {
+        var opaqueRequired = glassRequirementCounts(tiles, false);
+        var glassRequired = glassRequirementCounts(tiles, true);
+        int usable = usableSlots();
+        var opaqueChecks = new DeckAdmission.Check[usable];
+        var glassChecks = new DeckAdmission.Check[usable];
+        for (int slot = 0; slot < usable; slot++) {
+            var box = boxes.getItem(slot);
+            opaqueChecks[slot] = DeckAdmission.inspect(box, opaqueRequired, TableEquipment::opaqueMaterial);
+            glassChecks[slot] = DeckAdmission.inspect(box, glassRequired, TableEquipment::glassMaterial);
+        }
+        if (preferActive && activeBox >= 0 && activeBox < usable && glassBox >= 0 && glassBox < usable) {
+            var opaque = opaqueChecks[activeBox].appearance();
+            var glass = glassChecks[glassBox].appearance();
+            if (opaque != null && glass != null && opaque.face().equals(glass.face()))
+                return new GlassCheck(activeBox, opaque, glassBox, glass, List.of());
+        }
+        for (int opaqueSlot = 0; opaqueSlot < usable; opaqueSlot++) {
+            var opaque = opaqueChecks[opaqueSlot].appearance();
+            if (opaque == null) continue;
+            for (int glassSlot = 0; glassSlot < usable; glassSlot++) {
+                var glass = glassChecks[glassSlot].appearance();
+                if (glass != null && opaque.face().equals(glass.face()))
+                    return new GlassCheck(opaqueSlot, opaque, glassSlot, glass, List.of());
+            }
+        }
+        boolean hasOpaque = false, hasGlass = false;
+        CaseCheck bestOpaque = null;
+        for (int slot = 0; slot < usable; slot++) {
+            if (opaqueChecks[slot].appearance() != null) hasOpaque = true;
+            if (glassChecks[slot].appearance() != null) hasGlass = true;
+            var check = opaqueChecks[slot];
+            if (check.appearance() == null && (bestOpaque == null || check.missing() < bestOpaque.check().missing()
+                || check.missing() == bestOpaque.check().missing() && !boxes.getItem(slot).isEmpty())) {
+                bestOpaque = new CaseCheck(slot, check);
+            }
+        }
+        var problems = new java.util.ArrayList<PreparationProblem>();
+        if (hasOpaque && hasGlass) {
+            problems.add(PreparationProblem.FACE);
+        } else {
+            if (!hasOpaque && bestOpaque != null) problems.addAll(bestOpaque.check().problems());
+            if (!hasGlass) problems.add(PreparationProblem.GLASS_TILES);
+        }
+        return new GlassCheck(-1, null, -1, null, List.copyOf(problems));
     }
 
     private CaseCheck inspectCases(List<Integer> tiles) {
@@ -607,7 +713,7 @@ public final class TableEquipment {
     }
 
     private CaseCheck nextQualifyingBox() {
-        if (!automatic.getAsBoolean() || !alternateBoxes) return null;
+        if (!automatic.getAsBoolean() || !alternateBoxes || requiresGlassSet) return null;
         int usable = usableSlots();
         int[] required = requirementCounts(requiredTiles);
         int start = activeBox >= 0 && activeBox < usable ? activeBox : -1;
@@ -641,6 +747,22 @@ public final class TableEquipment {
     }
 
     private void refreshSelection() {
+        if (requiresGlassSet) {
+            var selected = inspectGlassCases(requiredTiles, matchInProgress);
+            if (selected.ready()) {
+                activeBox = selected.opaqueSlot();
+                glassBox = selected.glassSlot();
+                applyAppearance(selected.opaque());
+                glassAppearance = selected.glass();
+                return;
+            }
+            activeBox = -1;
+            glassBox = -1;
+            resetAppearance();
+            return;
+        }
+        glassBox = -1;
+        glassAppearance = null;
         int[] required = requirementCounts(requiredTiles);
         int usable = usableSlots();
         if (matchInProgress && activeBox >= 0 && activeBox < usable) {
@@ -674,6 +796,7 @@ public final class TableEquipment {
         back = null;
         preset = TileFacePreset.KANSAI;
         backPreset = DEFAULT_BACK_PRESET;
+        glassAppearance = null;
     }
 
     public ItemStack installCloth(ItemStack source) {
@@ -702,6 +825,7 @@ public final class TableEquipment {
         output.putBoolean("manual_payments", manualPayments);
         output.putBoolean("alternate_boxes", alternateBoxes);
         output.putInt("active_box", activeBox);
+        if (glassBox >= 0) output.putInt("glass_box", glassBox);
         output.store("cloth", ItemStack.OPTIONAL_CODEC, cloth);
         var storedSticks = output.list("stick_drawers", ItemStack.OPTIONAL_CODEC);
         for (var drawer : drawers) for (int slot = 0; slot < STICK_SLOTS; slot++)
@@ -815,6 +939,13 @@ public final class TableEquipment {
             for (TileMaterial candidate : TileMaterial.values())
                 if (candidate.getSerializedName().equals(value)) material = candidate;
         });
+        input.getInt("glass_tile_back").ifPresentOrElse(id -> {
+            DyeColor glassBack = id < 0 ? null : DyeColor.byId(id);
+            Identifier glassBackPreset = input.getString("glass_tile_back_preset").map(Identifier::parse).orElse(DEFAULT_BACK_PRESET);
+            glassAppearance = new DeckAdmission.Appearance(TileMaterial.GLASS, glassBack, preset, glassBackPreset);
+        }, () -> {
+            if (input.getString("tile_material").isPresent()) glassAppearance = null;
+        });
         version++;
     }
 
@@ -826,5 +957,9 @@ public final class TableEquipment {
         tag.putInt("tile_back", back == null ? -1 : back.getId());
         tag.putString("tile_preset", preset.getSerializedName());
         tag.putString("tile_back_preset", backPreset.toString());
+        if (glassAppearance != null) {
+            tag.putInt("glass_tile_back", glassAppearance.back() == null ? -1 : glassAppearance.back().getId());
+            tag.putString("glass_tile_back_preset", glassAppearance.backPreset().toString());
+        }
     }
 }

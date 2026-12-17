@@ -71,6 +71,8 @@ final class ReplayJson {
     }
 
     static boolean requireFields(JsonElement value, Type type, BiConsumer<JsonElement, Type> requireFields) {
+        if (type == ReplayHand.class && value.isJsonObject() && !value.getAsJsonObject().has("washizu"))
+            value.getAsJsonObject().add("washizu", JsonNull.INSTANCE);
         if ((type == ReplayHand.Win.class || type == RiichiView.Win.class) && value.isJsonObject()
             && !value.getAsJsonObject().has("circumstances"))
             value.getAsJsonObject().add("circumstances", JsonNull.INSTANCE);

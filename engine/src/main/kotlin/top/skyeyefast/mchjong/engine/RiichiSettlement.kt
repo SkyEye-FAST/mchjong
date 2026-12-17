@@ -88,7 +88,7 @@ internal object RiichiSettlement {
 
     fun pao(rules: RiichiRules, score: HandScore, dragon: Int, wind: Int, kan: Int): Map<Int, Int> {
         val liable = LinkedHashMap<Int, Int>()
-        if (score.yakuman() == 0) return liable
+        if (!rules.pao() || score.yakuman() == 0) return liable
         if (dragon >= 0 && score.hasYaku("Daisangen")) merge(liable, dragon, 1)
         if (wind >= 0 && score.hasYaku("Daisushi")) {
             merge(liable, wind, if (rules.doubleYakuman()) 2 else 1)
@@ -145,10 +145,17 @@ internal object RiichiSettlement {
                 }
             }
         } else if (count > 0 && count < game.rules.players()) {
-            val pool = if (game.rules.sanma()) 2000 else 3000
-            val payment = pool / (count * (game.rules.players() - count))
-            for (payer in 0 until game.rules.players()) if (!tenpai[payer]) {
-                for (receiver in 0 until game.rules.players()) if (tenpai[receiver]) transfer(game, payer, receiver, payment)
+            if (game.rules.preset() == RiichiPreset.WASHIZU && count == 2) {
+                for (payer in 0 until 4) if (!tenpai[payer]) {
+                    val receiver = if (tenpai[payer xor 1]) payer xor 1 else payer xor 3
+                    transfer(game, payer, receiver, 1500)
+                }
+            } else {
+                val pool = if (game.rules.sanma()) 2000 else 3000
+                val payment = pool / (count * (game.rules.players() - count))
+                for (payer in 0 until game.rules.players()) if (!tenpai[payer]) {
+                    for (receiver in 0 until game.rules.players()) if (tenpai[receiver]) transfer(game, payer, receiver, payment)
+                }
             }
         }
         finish(game, tenpai[game.dealer], true, false, if (nagashi.isEmpty()) "exhaustive" else "nagashi", before)
@@ -186,9 +193,23 @@ internal object RiichiSettlement {
         game.abortResult = abort
         game.result = reason
         for (player in game.players) player.member.ready = false
-        val end = matchEnds(game)
+        var series = game.session.washizuSeries()
+        if (series != null) {
+            series = series.applyDirectTransfers(game.transfers)
+        }
+        val exhausted = series != null && series.exhausted()
+        val end = exhausted || matchEnds(game)
         game.newDecision(if (end) RiichiGame.Phase.MATCH_END else RiichiGame.Phase.HAND_END)
         if (end) finalScores(game)
+        if (series != null) {
+            if (end && !exhausted) {
+                series = series.applyEndOfHanchan(
+                    game.finalScores[WashizuSeries.CHALLENGER_PRINCIPAL],
+                    game.finalScores[WashizuSeries.DEFENDER_PRINCIPAL],
+                )
+            }
+            game.session.setWashizuSeries(series)
+        }
         game.deltas = ArrayList()
         for (seat in 0 until 4) game.deltas.add(game.players[seat].points - before[seat])
         game.finishReplay()
@@ -252,21 +273,21 @@ internal object RiichiSettlement {
             }
             for (i in group.indices) {
                 val seat = group[i]
-                val share = if (game.rules.roundSharedPlacement()) {
-                    (Math.floorDiv(placement / 100, group.size) + if (i < Math.floorMod(placement / 100, group.size)) 1 else 0) / 10.0
-                } else {
-                    placement / (1000.0 * group.size)
+                // Combine points before converting to thousands. Two rounded doubles
+                // can put an exact 50-point Washizu stake tie just below half.
+                fun share(total: Int, points: Int = 0): Double {
+                    if (!game.rules.roundSharedPlacement()) {
+                        return (points.toLong() * group.size + total) / (1000.0 * group.size)
+                    }
+                    val units = Math.floorDiv(total / 100, group.size) + if (i < Math.floorMod(total / 100, group.size)) 1 else 0
+                    return (points + units * 100L) / 1000.0
                 }
                 game.finalRanks[seat] = rank
-                game.finalScores[seat] = (game.players[seat].points - game.rules.returnPoints()) / 1000.0 + share
-                val umaShare = if (game.rules.roundSharedPlacement()) {
-                    (Math.floorDiv(umaPlacement / 100, group.size) + if (i < Math.floorMod(umaPlacement / 100, group.size)) 1 else 0) / 10.0
-                } else {
-                    umaPlacement / (1000.0 * group.size)
-                }
+                game.finalScores[seat] = share(placement, game.players[seat].points - game.rules.returnPoints())
+                val umaShare = share(umaPlacement)
                 game.finalUma[seat] = umaShare
                 val player = game.players[seat]
-                if (player.member.id != null && !player.member.bot) {
+                if (game.rules.preset() != RiichiPreset.WASHIZU && player.member.id != null && !player.member.bot) {
                     val experience = game.session.worldPolicy.experienceChange(umaShare)
                     if (experience != 0) game.session.pendingExperience.merge(player.member.id, experience, Integer::sum)
                 }

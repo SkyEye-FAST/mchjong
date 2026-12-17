@@ -27,7 +27,7 @@ import top.skyeyefast.mchjong.world.WorldSettings;
 /** Rule draft retained across categories and child screens for Riichi mahjong tables. */
 final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
     private enum Category {
-        BASIC, POINTS, SCORING, FLOW, CALLS, PAYMENTS;
+        BASIC, POINTS, SCORING, FLOW, CALLS, PAYMENTS, WASHIZU;
 
         String key() { return "rules.mchjong.group." + name().toLowerCase(Locale.ROOT); }
 
@@ -41,12 +41,10 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
                 case FLOW -> this == FLOW;
                 case CALLS -> this == CALLS;
                 case PAYMENTS -> this == PAYMENTS;
+                case WASHIZU -> this == WASHIZU;
             };
         }
     }
-
-    private static final List<Component> CATEGORIES = Arrays.stream(Category.values())
-        .map(category -> (Component) Component.translatable(category.key())).toList();
 
     private final Map<RiichiRuleOption, String> numbers = new EnumMap<>(RiichiRuleOption.class);
 
@@ -65,7 +63,17 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
     }
 
     @Override protected void onReload() { numbers.clear(); }
-    @Override protected List<Component> categories() { return CATEGORIES; }
+
+    private List<Category> visibleCategories() {
+        return Arrays.stream(Category.values())
+            .filter(group -> draft == null ? group != Category.WASHIZU
+                : Arrays.stream(RiichiRuleOption.values()).anyMatch(option -> group.contains(option) && option.visible(draft)))
+            .toList();
+    }
+
+    @Override protected List<Component> categories() {
+        return visibleCategories().stream().map(value -> (Component) Component.translatable(value.key())).toList();
+    }
 
     private WorldSettings.Policy worldPolicy() {
         var table = table();
@@ -76,6 +84,11 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
         var table = table();
         return table != null && (table.clientRedOptions() & 1 << ((sanma ? 3 : 0) + reds.ordinal())) != 0;
     }
+
+    private boolean canSupplyRules(RiichiRules proposal) {
+        return proposal.preset() == RiichiPreset.WASHIZU || canSupplyReds(proposal.sanma(), proposal.redFives());
+    }
+
     private Component customReason(TableRoomView room) {
         var reason = editReason(room);
         return reason != null ? reason : worldPolicy() == null || !worldPolicy().allowCustomRules()
@@ -99,15 +112,34 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
         return null;
     }
 
-    private Component presetReason(RiichiPreset preset) {
-        var reason = countReason(preset.players());
+    private RiichiRules suppliable(RiichiRules rules) {
+        if (canSupplyRules(rules)) return rules;
+        var preset = rules.preset();
+        for (var reds : new RedFives[]{preset.defaultRedFives(), RedFives.THREE, RedFives.FOUR, RedFives.NONE}) {
+            if (preset.allows(reds) && canSupplyReds(rules.sanma(), reds)) {
+                return rules.with(RiichiRuleOption.RED_FIVES, reds.ordinal());
+            }
+        }
+        return rules;
+    }
+
+    /** The draft switched to another preset, with a red-five setting the table can supply when the carried one is not. */
+    private RiichiRules proposal(RiichiPreset preset) {
+        return preset == draft.preset() ? draft : suppliable(draft.withPreset(preset));
+    }
+
+    private Component rulesReason(RiichiRules proposal) {
+        var reason = countReason(proposal.players());
         if (reason != null) return reason;
         var world = worldPolicy();
-        if (world == null || world.forcedPreset() != null && world.forcedPreset() != preset) {
+        if (world == null || world.forcedPreset() != null && world.forcedPreset() != proposal.preset()) {
             return text("rules.mchjong.forced_preset");
         }
-        var proposal = preset == draft.preset() ? draft : draft.withPreset(preset);
-        return canSupplyReds(proposal.sanma(), proposal.redFives()) ? null : text("rules.mchjong.insufficient_reds");
+        return canSupplyRules(proposal) ? null : text("rules.mchjong.insufficient_reds");
+    }
+
+    private Component presetReason(RiichiPreset preset) {
+        return rulesReason(proposal(preset));
     }
 
     @Override protected boolean invalid() {
@@ -129,12 +161,12 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
     }
 
     @Override protected boolean canApply(TableRoomView room) {
-        return allowedByWorld() && !invalid() && presetReason(draft.preset()) == null;
+        return allowedByWorld() && !invalid() && rulesReason(draft) == null;
     }
 
     @Override protected Component extraNotice(TableRoomView room) {
         if (!allowedByWorld()) return text("rules.mchjong.custom_locked");
-        if (!canSupplyReds(draft.sanma(), draft.redFives())) return text("rules.mchjong.insufficient_reds");
+        if (!canSupplyRules(draft)) return text("rules.mchjong.insufficient_reds");
         return null;
     }
 
@@ -152,7 +184,7 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
 
     private void selectPreset(RiichiPreset preset) {
         if (preset == draft.preset() || presetReason(preset) != null) return;
-        draft = draft.withPreset(preset);
+        draft = proposal(preset);
         numbers.keySet().removeIf(option -> !preset.adjustable(option));
         rejected = false;
     }
@@ -161,7 +193,7 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
         if (count == draft.players() || countReason(count) != null) return;
         var corresponding = Arrays.stream(RiichiPreset.values()).filter(p -> p.players() == count
             && p.presetKey().equals(draft.preset().presetKey())).findFirst();
-        if (corresponding.isPresent()) {
+        if (corresponding.isPresent() && presetReason(corresponding.get()) == null) {
             selectPreset(corresponding.get());
             rebuildWidgets();
         } else {
@@ -174,12 +206,14 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
         if (reason != null || count == draft.players()) return reason;
         var presets = Arrays.stream(RiichiPreset.values()).filter(p -> p.players() == count).toList();
         var family = presets.stream().filter(p -> p.presetKey().equals(draft.preset().presetKey())).findFirst();
-        if (family.isPresent()) return presetReason(family.get());
-        return presets.stream().anyMatch(p -> presetReason(p) == null) ? null : presetReason(presets.getFirst());
+        if (family.isPresent() && presetReason(family.get()) == null) return null;
+        return presets.stream().anyMatch(p -> presetReason(p) == null) ? null : presetReason(family.orElse(presets.getFirst()));
     }
 
     @Override protected Section buildContent() {
-        var group = Category.values()[category];
+        var visible = visibleCategories();
+        if (category >= visible.size()) category = 0;
+        var group = visible.get(category);
         var rows = new ArrayList<IntConsumer>();
         var checks = new ArrayList<CheckItem>();
         var trailing = new ArrayList<IntConsumer>();
@@ -209,14 +243,15 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
         if (group == Category.BASIC) {
             trailing.add(y -> {
                 var reset = addKeyedWidget("restore_defaults", MahjongButton.create(text("rules.mchjong.restore_defaults"), ignored -> {
-                    draft = draft.preset().config();
+                    draft = suppliable(draft.preset().config());
                     numbers.clear();
                     rejected = false;
                     rebuildWidgets();
                 }).bounds(layout.bodyLeft(), y, layout.bodyWidth(), 20).build());
-                bind(reset, () -> editReason(room()) != null ? editReason(room())
-                    : !canSupplyReds(draft.sanma(), draft.preset().defaultRedFives())
-                        ? text("rules.mchjong.insufficient_reds") : null, null);
+                bind(reset, () -> {
+                    var reason = editReason(room());
+                    return reason != null ? reason : rulesReason(suppliable(draft.preset().config()));
+                }, null);
             });
             trailing.add(y -> addKeyedWidget("templates", MahjongButton.create(text("rules.mchjong.templates"), ignored ->
                 minecraft.setScreen(new RuleTemplatesScreen<>(this, MahjongVariant.RIICHI, RiichiRules.class, () -> draft,
@@ -226,8 +261,8 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
                         rejected = false;
                     },
                     loaded -> {
-                        var presetProblem = presetReason(loaded.preset());
-                        if (presetProblem != null) return presetProblem;
+                        var rulesProblem = rulesReason(loaded);
+                        if (rulesProblem != null) return rulesProblem;
                         return loaded.custom() ? customReason(room()) : editReason(room());
                     })))
                 .bounds(layout.bodyLeft(), y, layout.bodyWidth(), 20).build()));
@@ -283,7 +318,7 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
             for (var reds : RedFives.values()) {
                 var captionText = Component.translatable(reds.translationKey());
                 var choice = addKeyedWidget("option:" + option.name() + ":" + reds.name(), MahjongButton.create(captionText, ignored -> {
-                    if (canSupplyReds(draft.sanma(), reds)) {
+                    if (draft.preset() == RiichiPreset.WASHIZU || canSupplyReds(draft.sanma(), reds)) {
                         draft = draft.with(option, reds.ordinal());
                         rejected = false;
                         rebuildWidgets();
@@ -291,7 +326,8 @@ final class RiichiRulesScreen extends AbstractRulesScreen<RiichiRules> {
                 }).bounds(left + caption + reds.ordinal() * (choiceWidth + 4), y, choiceWidth, 20)
                     .build().selected(draft.redFives() == reds));
                 bind(choice, () -> optionReason(option) != null ? optionReason(option)
-                    : canSupplyReds(draft.sanma(), reds) ? null : text("rules.mchjong.insufficient_reds"),
+                    : draft.preset() == RiichiPreset.WASHIZU || canSupplyReds(draft.sanma(), reds) ? null
+                        : text("rules.mchjong.insufficient_reds"),
                     text("rules.mchjong.red_composition", draft.sanma() ? 0 : reds.count(0), reds.count(1), reds.count(2)));
             }
         } else if (!option.choices().isEmpty()) {

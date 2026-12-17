@@ -220,9 +220,29 @@ final class TableHand {
             preset, material, dye, backPreset, deal, source, now, artwork);
     }
 
+    void render(GuiGraphicsExtractor graphics, int selected, int hovered, IntUnaryOperator highlight, int suppressedTile,
+                TileFacePreset preset, TileAppearance appearance, TableDeal deal, TableBoard.Point source, long now) {
+        render(graphics, value -> value == selected, hovered, highlight, suppressedTile,
+            preset, appearance, deal, source, now, TileMesh::face);
+    }
+
+    void render(GuiGraphicsExtractor graphics, int selected, int hovered, IntUnaryOperator highlight, int suppressedTile,
+                TileFacePreset preset, TileAppearance appearance, TableDeal deal, TableBoard.Point source, long now,
+                IntUnaryOperator artwork) {
+        render(graphics, value -> value == selected, hovered, highlight, suppressedTile,
+            preset, appearance, deal, source, now, artwork);
+    }
+
     void render(GuiGraphicsExtractor graphics, java.util.function.IntPredicate isSelected, int hovered, IntUnaryOperator highlight, int suppressedTile,
                 TileFacePreset preset, TileMaterial material, net.minecraft.world.item.DyeColor dye,
                 net.minecraft.resources.Identifier backPreset, TableDeal deal, TableBoard.Point source, long now,
+                IntUnaryOperator artwork) {
+        render(graphics, isSelected, hovered, highlight, suppressedTile, preset,
+            TileAppearance.uniform(material, dye, backPreset), deal, source, now, artwork);
+    }
+
+    void render(GuiGraphicsExtractor graphics, java.util.function.IntPredicate isSelected, int hovered, IntUnaryOperator highlight, int suppressedTile,
+                TileFacePreset preset, TileAppearance appearance, TableDeal deal, TableBoard.Point source, long now,
                 IntUnaryOperator artwork) {
         if (perspective) {
             boolean empty = tiles.isEmpty() && melds.isEmpty() && bonusTiles.isEmpty();
@@ -246,18 +266,19 @@ final class TableHand {
                 int movingX = (int) Math.round(source.x() + (x(i) + tileWidth / 2.0 - source.x()) * progress);
                 int movingY = (int) Math.round(source.y() + (top + tileHeight / 2.0 - source.y()) * progress
                     - Math.sin(Math.PI * fraction) * 22);
-                TileGui.tileArtwork(graphics, tile, movingX - movingWidth / 2, movingY - movingHeight / 2, movingWidth,
-                    fraction < .45, false, false, false, Math.max(2, movingWidth / 8), preset, material, dye, backPreset, artwork, tileDimensions);
+                int shown = fraction < .45 ? Tile.HIDDEN : tile;
+                TileGui.tileArtwork(graphics, shown, movingX - movingWidth / 2, movingY - movingHeight / 2, movingWidth,
+                    fraction < .45, false, false, false, Math.max(2, movingWidth / 8), preset, appearance, artwork, tileDimensions);
                 continue;
             }
             if (tile != suppressedTile) {
                 TileGui.tileArtwork(graphics, tile, x(i), top, tileWidth, tile < 0, false, false, false,
-                    perspective ? standingDepth(tileWidth) : 0, preset, material, dye, backPreset, artwork, tileDimensions);
+                    perspective ? standingDepth(tileWidth) : 0, preset, appearance, artwork, tileDimensions);
                 if (color != 0) graphics.outline(x(i), top, tileWidth, tileHeight, color);
             }
         }
         if (perspective) {
-            renderPublicTiles(graphics, preset, material, dye, backPreset, artwork);
+            renderPublicTiles(graphics, preset, appearance, artwork);
             return;
         }
         if (chinesePublicArea) return;
@@ -269,16 +290,15 @@ final class TableHand {
         int meldY = y + tileHeight - meldHeight;
         for (var meld : melds) {
             meldX -= TileGui.meldWidth(meld, meldTileWidth);
-            TileGui.meldArtwork(graphics, meld, meldX, meldY, meldTileWidth, 0, preset, material, dye, backPreset, artwork);
+            TileGui.meldArtwork(graphics, meld, meldX, meldY, meldTileWidth, 0, preset, appearance, artwork);
         }
     }
 
-    private void renderPublicTiles(GuiGraphicsExtractor graphics, TileFacePreset preset, TileMaterial material,
-                                   net.minecraft.world.item.DyeColor dye, net.minecraft.resources.Identifier backPreset,
+    private void renderPublicTiles(GuiGraphicsExtractor graphics, TileFacePreset preset, TileAppearance appearance,
                                    IntUnaryOperator artwork) {
         if (melds.isEmpty() && bonusTiles.isEmpty()) return;
         var mesh = new ImmersiveTable(dimensions());
-        mesh.begin(graphics, preset, material, dye, backPreset, artwork);
+        mesh.begin(graphics, preset, appearance, artwork);
         int x = chinesePublicArea ? rowLeft : rowLeft + rowSpan;
         double z = -tileWidth * (double) dimensions().ratio() / 2;
         for (var meld : melds) {
@@ -299,7 +319,7 @@ final class TableHand {
         // Keep the near camera's vertical projection and a constant horizontal scale across the foreground row.
         mesh.paint(graphics, v -> new TableProjection.Point((float) v.x(),
             (float) (baseline + TableProjection.railY(NEAR_RAIL, v.z(), v.h()))),
-            ImmersiveTable.Face::depth, material != TileMaterial.GLASS);
+            ImmersiveTable.Face::depth, !appearance.hasGlass());
     }
 
     private int meldWidth(int width) { return melds.stream().mapToInt(meld -> TileGui.meldWidth(meld, width)).sum(); }

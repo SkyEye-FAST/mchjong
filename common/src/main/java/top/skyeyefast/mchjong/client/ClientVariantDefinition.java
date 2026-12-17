@@ -30,6 +30,8 @@ public interface ClientVariantDefinition {
     boolean lobbyShowing(Screen root, BlockPos pos);
     List<RoomLobby.Option> rulesOptions(Screen parent, MahjongTableBlockEntity table, TableRoomView room);
     default Component presetSubtitle(Screen parent, MahjongTableBlockEntity table) { return Component.empty(); }
+    /** The role a seat's player takes under the table's current rules, shown in the lobby instead of the drawn wind, or {@code null} when seats have no roles. */
+    default Component seatRole(MahjongTableBlockEntity table, int seat) { return null; }
     default boolean supportsClock() { return true; }
 
     MahjongTableRenderer.WorldRender extractWorldRender(MahjongTableBlockEntity table);

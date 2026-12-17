@@ -393,13 +393,19 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             var clock = controls.clock().after(table().clientViewAgeMillis());
             float s = contentScale(); int bottom = clockBottom();
             int clockLane = clock.active() ? 28 : 0;
-            if (!immersive()) bottom = Math.max(bottom, RiichiHud.SEATED_CONTENT_TOP + actionHeight + clockLane);
+            if (!immersive()) bottom = Math.max(bottom, RiichiHud.seatedContentTop() + actionHeight + clockLane);
             // Immersive, the actions sit on the hand and the clock stands above them; seated, the clock lane is below.
             int nextTop = immersive() ? bottom + 12 - Math.round(4 * s) - actionHeight : bottom - clockLane - actionHeight;
             for (var widget : decisionControls) widget.setY(widget.getY() + nextTop - actionTop);
             actionTop = nextTop;
-            int actionsLeft = decisionControls.stream().mapToInt(net.minecraft.client.gui.components.AbstractWidget::getX).min().orElse(uiWidth() - Math.round(12 * s));
-            turnClock.update(clock, immersive() ? actionsLeft - Math.round(4 * s) : uiWidth() - Math.round(16 * s), immersive() ? bottom + 12 - Math.round(4 * s) : bottom, s);
+            if (immersive()) {
+                int gap = Math.round(4 * s);
+                int actionsLeft = decisionControls.stream().mapToInt(AbstractWidget::getX).min().orElse(uiWidth() - Math.round(12 * s));
+                int left = Math.max(TableActionLayout.immersiveLeft(), automation.immersiveRight());
+                turnClock.updateImmersive(clock, actionsLeft, actionTop, bottom + 12 - gap, s, left);
+            } else {
+                turnClock.update(clock, uiWidth() - Math.round(16 * s), bottom, s);
+            }
         }
         var transform = canvas();
         int mx = (int) Math.floor(transform.localX(mouseX)), my = (int) Math.floor(transform.localY(mouseY));

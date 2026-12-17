@@ -18,21 +18,29 @@ final class ReplayWallPanel extends AbstractWidget {
     private final ReplayMatch match;
     private final ReplayPresentation playback;
     private final TileFacePreset preset;
+    private final TileAppearance appearance;
+    private final boolean holeWall;
     private ReplayPresentation.Frame frame;
 
     ReplayWallPanel(Font font, ReplayMatch match, ReplayPresentation playback, TileFacePreset preset,
-                    int x, int y, int width, int height) {
-        super(x, y, width, height, Component.translatable("replay.mchjong.wall"));
+                    TileAppearance appearance, boolean holeWall, int x, int y, int width, int height) {
+        super(x, y, width, height, Component.translatable(holeWall ? "ui.mchjong.result_indicators" : "replay.mchjong.wall"));
         this.font = font;
         this.match = match;
         this.playback = playback;
         this.preset = preset;
+        this.appearance = appearance;
+        this.holeWall = holeWall;
     }
 
     void show(ReplayPresentation.Frame frame) { this.frame = frame; }
 
     @Override public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         if (frame == null) return;
+        if (holeWall) {
+            renderHoleIndicators(graphics);
+            return;
+        }
         int left = getX() + MahjongUi.INSET;
         int span = width - 2 * MahjongUi.INSET;
         var wall = playback.wall();
@@ -97,6 +105,50 @@ final class ReplayWallPanel extends AbstractWidget {
         }
     }
 
+    private void renderHoleIndicators(GuiGraphicsExtractor graphics) {
+        int left = getX() + MahjongUi.INSET;
+        int span = width - 2 * MahjongUi.INSET;
+        int revealed = Math.min(playback.doraSlots().size(), frame.dora().size());
+        var wall = playback.wall();
+        var dimensions = TileDimensions.of(match.variant());
+        boolean showHeader = height >= 2 * MahjongUi.INSET + 56;
+        int inset = showHeader ? MahjongUi.INSET : Math.clamp(height / 12, 2, MahjongUi.INSET / 2);
+        int bodyTop = getY() + inset;
+        if (showHeader) {
+            MahjongUi.panel(graphics, getX(), getY(), width, height);
+            MahjongUi.text(graphics, font, Component.translatable("ui.mchjong.result_indicators"), left, bodyTop, span, MahjongUi.ACCENT, false);
+            bodyTop += 14;
+        } else MahjongUi.groove(graphics, getX(), getY(), width, height);
+        int rows = 2, rowGap = 6;
+        int cardHeight = Math.max(1, (getBottom() - inset - bodyTop - rowGap) / rows);
+        int tileGap = 4;
+        int maxByWidth = Math.max(1, (span - 16 - 4 * tileGap) / 5);
+        int maxByHeight = Math.max(1, (int) ((cardHeight - 20) / (dimensions.ratio() + .15)));
+        int tileWidth = Math.clamp(Math.min(maxByWidth, maxByHeight), 6, 28);
+        int depth = Math.max(2, tileWidth / 8);
+        int tileHeight = Math.round(tileWidth * dimensions.ratio()) + depth;
+        for (int row = 0; row < rows; row++) {
+            boolean ura = row == 1;
+            var slots = ura ? playback.uraSlots() : playback.doraSlots();
+            int y = bodyTop + row * (cardHeight + rowGap);
+            MahjongUi.groove(graphics, left, y, span, cardHeight);
+            Component label = Component.translatable(ura ? "calculator.mchjong.target.ura" : "calculator.mchjong.target.dora");
+            MahjongUi.text(graphics, font, label, left + 6, y + 4, span - 12, MahjongUi.TEXT, false);
+            int count = Math.min(revealed, slots.size());
+            int rowSpan = count * tileWidth + Math.max(0, count - 1) * tileGap;
+            int startX = left + (span - rowSpan) / 2;
+            int startY = y + 14 + Math.max(0, (cardHeight - 16 - tileHeight) / 2);
+            for (int i = 0; i < count; i++) {
+                int tile = wall.get(slots.get(i));
+                int tx = startX + i * (tileWidth + tileGap);
+                TileGui.tileArtwork(graphics, tile, tx, startY, tileWidth, false, false, false, false, depth,
+                    preset, appearance, value -> ClientVariantDefinitions.get(match.variant()).replayArtwork(value), dimensions);
+                graphics.outline(tx, startY, tileWidth, Math.round(tileWidth * dimensions.ratio()),
+                    ura ? MahjongUi.MUTED : MahjongUi.ACCENT);
+            }
+        }
+    }
+
     private Set<Integer> usedTiles() {
         var used = new HashSet<Integer>();
         for (var seat : frame.board().seats()) {
@@ -116,6 +168,6 @@ final class ReplayWallPanel extends AbstractWidget {
 
     @Override protected void updateWidgetNarration(NarrationElementOutput output) {
         output.add(NarratedElementType.TITLE, getMessage());
-        output.add(NarratedElementType.USAGE, Component.translatable("replay.mchjong.wall_help"));
+        if (!holeWall) output.add(NarratedElementType.USAGE, Component.translatable("replay.mchjong.wall_help"));
     }
 }

@@ -3,6 +3,7 @@ package top.skyeyefast.mchjong.neo;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import top.skyeyefast.mchjong.client.MahjongTableRenderer;
 import top.skyeyefast.mchjong.client.SeatRenderer;
@@ -55,5 +56,6 @@ public final class MchjongNeoForgeClient {
         event.registerBlockEntityRenderer(MahjongContent.TABLE_ENTITY, MahjongTableRenderer::new);
         event.registerBlockEntityRenderer(MahjongContent.STOOL_ENTITY, top.skyeyefast.mchjong.client.FurnitureRenderer::new);
         event.registerEntityRenderer(MahjongContent.SEAT_ENTITY, SeatRenderer::new);
+        event.registerEntityRenderer(MahjongContent.THROWN_TILE, ThrownItemRenderer::new);
     }
 }

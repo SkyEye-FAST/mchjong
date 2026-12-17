@@ -23,8 +23,18 @@ import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 /** Settlement stays on the same table canvas, with shared receipt, points and standings tabs. */
 public abstract class TableResultsScreen extends Screen {
     record Presentation(long revision, long decision, int hand, TableBoardState board, TableResultState result, TableRoomView room,
-                        TileFacePreset preset, TileMaterial material, DyeColor back, Identifier backPreset,
-                        DyeColor cloth, java.util.function.IntUnaryOperator artwork, boolean finished) {}
+                        TileFacePreset preset, TileAppearance appearance, boolean holeWall,
+                        DyeColor cloth, java.util.function.IntUnaryOperator artwork, boolean finished) {
+        Presentation(long revision, long decision, int hand, TableBoardState board, TableResultState result, TableRoomView room,
+                     TileFacePreset preset, TileMaterial material, DyeColor back, Identifier backPreset,
+                     DyeColor cloth, java.util.function.IntUnaryOperator artwork, boolean finished) {
+            this(revision, decision, hand, board, result, room, preset, TileAppearance.uniform(material, back, backPreset), false,
+                cloth, artwork, finished);
+        }
+        TileMaterial material() { return appearance.opaque().material(); }
+        DyeColor back() { return appearance.opaque().back(); }
+        Identifier backPreset() { return appearance.opaque().backPreset(); }
+    }
     private final BlockPos pos;
     private final TableViewController camera = new TableViewController();
     protected boolean pending;
@@ -131,28 +141,31 @@ public abstract class TableResultsScreen extends Screen {
         }
         boolean shown = TableSettings.get().show(TableSettings.Information.RESULTS);
         boolean framed = shown && expanded;
-        TableToolbar.build(this, pos, p.room(), w, immersive(), framed, this::toggleView).forEach(this::addRenderableWidget);
-        var frame = new ResultFrame(w, h, s, TableToolbar.left(w, immersive(), framed));
+        boolean compact = !framed && immersive() && p.result().washizu() != null && RiichiHud.compactToolbar();
+        TableToolbar.build(this, pos, p.room(), w, immersive(), framed, compact, this::toggleView).forEach(this::addRenderableWidget);
+        var pages = new java.util.ArrayList<TableResults.Page>();
+        pages.add(TableResults.Page.HAND); pages.add(TableResults.Page.POINTS);
+        if (p.result().washizu() != null) pages.add(TableResults.Page.STAKES);
+        if (standings) pages.add(TableResults.Page.MATCH);
+        if (!p.result().payments().isEmpty()) pages.add(TableResults.Page.PAYMENTS);
+        var frame = new ResultFrame(w, h, s, TableToolbar.left(w, immersive(), framed, compact)).fitTabs(font, pages);
         // Beside the button back to the table, a winning hand can be opened in the calculator.
         var calculatorLabel = Component.translatable("calculator.mchjong.open");
-        int calculatorX = frame.tableButton().right() + Math.round(6 * s);
-        var calculator = framed && !p.result().wins().isEmpty() ? new net.minecraft.client.gui.navigation.ScreenRectangle(
-            calculatorX, frame.footer(), Math.min(Math.round((font.width(calculatorLabel) + 20) * s),
-                frame.primary().left() - Math.round(6 * s) - calculatorX), frame.footerHeight()) : null;
         var table = table();
-        if (table != null && table.manualPayments() && p.room().viewerSeat() >= 0) {
-            // The bottom-right corner stays clear of the status panel, results tabs and confirmation button.
-            var drawer = TableToolbar.drawer(pos, p.room().viewerSeat(), 0, h - Math.round(48 * s), s, () -> {});
-            drawer.setX((framed ? frame.right() : w - Math.round(10 * s)) - drawer.getWidth());
+        var drawer = table != null && table.manualPayments() && p.room().viewerSeat() >= 0
+            ? TableToolbar.drawer(pos, p.room().viewerSeat(), 0, h - Math.round(48 * s), s, () -> {}) : null;
+        var footer = frame.buttons(framed && !p.result().wins().isEmpty() ? Math.round((font.width(calculatorLabel) + 20) * s) : 0,
+            drawer == null ? 0 : drawer.getWidth());
+        var calculator = footer.calculator();
+        if (drawer != null) {
             if (framed) {
-                // An expanded settlement fills that corner, so the drawer joins its foot between the two buttons.
-                int from = calculator != null ? calculator.right() : frame.tableButton().right(), to = frame.primary().left();
-                if (drawer.getWidth() <= to - from - Math.round(12 * s)) drawer.setPosition((from + to - drawer.getWidth()) / 2, frame.footer());
-            }
+                drawer.setWidth(footer.drawer().width());
+                drawer.setPosition(footer.drawer().left(), footer.drawer().top());
+            } else drawer.setX(w - Math.round(10 * s) - drawer.getWidth());
             addRenderableWidget(drawer);
         }
         if (shown) {
-            var tableButton = expanded ? frame.tableButton() : new net.minecraft.client.gui.navigation.ScreenRectangle(Math.round(10 * s), h - Math.round(48 * s), Math.round(100 * s), Math.round(20 * s));
+            var tableButton = expanded ? footer.table() : new ScreenRectangle(Math.round(10 * s), h - Math.round(48 * s), Math.round(100 * s), Math.round(20 * s));
             addRenderableWidget(new MahjongButton(tableButton.left(), tableButton.top(), tableButton.width(), tableButton.height(),
                 Component.translatable(expanded ? "ui.mchjong.view_table" : "ui.mchjong.view_results"), ignored -> {
                     if (revealUntil != 0) {
@@ -167,28 +180,25 @@ public abstract class TableResultsScreen extends Screen {
                     if (inputs.isEmpty()) return;
                     int index = results == null ? 0 : results.selectedWinner();
                     CalculatorScreen.open(this, inputs.get(index < inputs.size() ? index : 0));
-                }).textScale(s));
+                }).shortCaption(Component.translatable("calculator.mchjong.open.short")).textScale(s));
             if (expanded) {
-                var pages = new java.util.ArrayList<TableResults.Page>();
-                pages.add(TableResults.Page.HAND); pages.add(TableResults.Page.POINTS);
-                if (standings) pages.add(TableResults.Page.MATCH);
-                if (!p.result().payments().isEmpty()) pages.add(TableResults.Page.PAYMENTS);
                 int tabWidth = frame.tabWidth(font, pages, s);
                 for (int i = 0; i < pages.size(); i++) { var tab = pages.get(i);
                     addRenderableWidget(new MahjongButton(frame.tabX(i, tabWidth), frame.tabTop(), tabWidth, frame.tabHeight(),
                         ResultFrame.tabLabel(tab), ignored -> {
-                            settlement.select(tab, () -> sendAcknowledge(p, true)); rebuild(); }).selected(tab == settlement.page()).textScale(s));
+                            settlement.select(tab, () -> sendAcknowledge(p, true)); rebuild(); })
+                        .shortCaption(ResultFrame.shortTabLabel(tab)).selected(tab == settlement.page()).textScale(s));
                 }
                 var body = frame.body();
-                results = addRenderableWidget(new TableResults(font, p.result(), p.preset(), p.material(), p.back(), p.backPreset(),
+                results = addRenderableWidget(new TableResults(font, p.result(), p.preset(), p.appearance(),
                     body.left(), body.top(), body.width(), body.height(), winner, settlement.page(), settlement.pageStarted(), s)
                     .readout(settlement.readout()).artwork(p.artwork())
                     .participantIds(seat -> seat < p.room().seats().size() ? p.room().seats().get(seat).participant().id() : null));
             }
         }
         if (results != null) camera.releasePointHold();
-        var primary = framed ? frame.primary()
-            : new net.minecraft.client.gui.navigation.ScreenRectangle((w - Math.min(Math.round(260 * s), w - Math.round(24 * s))) / 2, h - Math.round(26 * s), Math.min(Math.round(260 * s), w - Math.round(24 * s)), Math.round(20 * s));
+        var primary = framed ? footer.primary()
+            : new ScreenRectangle((w - Math.min(Math.round(260 * s), w - Math.round(24 * s))) / 2, h - Math.round(26 * s), Math.min(Math.round(260 * s), w - Math.round(24 * s)), Math.round(20 * s));
         if (useReturnToLobby(p)) {
             int action = p.room().actions().indexOf(new RoomAction(RoomAction.Type.RETURN_TO_LOBBY));
             if (action >= 0) addRenderableWidget(new MahjongButton(primary.left(), primary.top(), primary.width(), primary.height(),
@@ -225,8 +235,8 @@ public abstract class TableResultsScreen extends Screen {
             informationBounds.clear();
             if (immersive()) {
                 g.fill(0, 0, c.width(), c.height(), MahjongUi.INPUT);
-                board = new TableBoard(p.board(), 20, c.width() - 20, 68, c.height() - 112, c.height(), true).table(pos);
-                board.render(g, p.board(), p.preset(), -2, p.material(), p.back(), p.backPreset(), p.cloth(), null, 0, p.artwork(), false);
+                board = new TableBoard(p.board(), 20, c.width() - 20, 68, c.height() - 112, c.height(), true).table(pos).holeWall(p.holeWall());
+                board.render(g, p.board(), p.preset(), -2, p.appearance(), p.cloth(), null, 0, p.artwork(), false);
             }
             if (results == null) renderCollapsedHud(g, p, board, mx, my, c.width(), c.height(), s, informationBounds);
             if (results != null) new ResultFrame(c.width(), c.height(), s).paint(g, settlement.page());

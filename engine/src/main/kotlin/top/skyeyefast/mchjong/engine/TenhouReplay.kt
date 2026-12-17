@@ -14,11 +14,12 @@ private val ReplayMatch.redFives: RedFives get() = payload(RiichiReplay::class.j
  */
 object TenhouReplay {
     @JvmStatic
-    fun supports(match: ReplayMatch): Boolean = match.variant == MahjongVariant.RIICHI && match.rules.yakuSelection().isDefault()
+    fun supports(match: ReplayMatch): Boolean = match.variant == MahjongVariant.RIICHI &&
+        match.rules.preset() != RiichiPreset.WASHIZU && match.rules.yakuSelection().isDefault()
 
     @JvmStatic
     fun export(match: ReplayMatch): Map<String, Any> {
-        require(supports(match)) { "Tenhou export requires Riichi without custom awards" }
+        require(supports(match)) { "Tenhou export does not support Washizu mahjong or custom awards" }
         require(match.hands.isNotEmpty()) { "There are no completed hands to export" }
         val root = linkedMapOf<String, Any>()
         root["ver"] = "2.3"

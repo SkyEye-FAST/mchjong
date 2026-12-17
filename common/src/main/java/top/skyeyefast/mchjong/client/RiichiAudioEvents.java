@@ -42,6 +42,7 @@ public final class RiichiAudioEvents {
                 if (discard.riichi() && !old.riichi())
                     cues.add(new Cue("riichi_stick", next.doubleRiichi() ? "double_riichi" : "riichi", 0, seat));
             }
+            boolean gainedQuad = false;
             for (int i = 0; i < next.melds().size(); i++) {
                 var meld = next.melds().get(i);
                 if (i >= old.melds().size() || meld.type() != old.melds().get(i).type()) {
@@ -50,12 +51,16 @@ public final class RiichiAudioEvents {
                         case TRIPLET -> "pon";
                         case OPEN_QUAD, CONCEALED_QUAD, ADDED_QUAD -> "kan";
                     };
+                    if ("kan".equals(type)) gainedQuad = true;
                     cues.add(voice(type, seat));
                 }
             }
-            if (next.norths().size() > old.norths().size())
+            boolean gainedNorth = next.norths().size() > old.norths().size();
+            if (gainedNorth)
                 cues.add(voice("nuki", seat));
-            if (next.drawn() != Tile.ABSENT && (old.drawn() == Tile.ABSENT || next.hand().size() > old.hand().size()))
+            if (after.decision() != before.decision() && next.drawn() != Tile.ABSENT
+                && (old.drawn() == Tile.ABSENT || next.hand().size() > old.hand().size()
+                    || after.phase() == RiichiView.Phase.TURN && (gainedQuad || gainedNorth)))
                 cues.add(effect("tile_draw", 0));
         }
         boolean ended = after.phase() == RiichiView.Phase.HAND_END || after.phase() == RiichiView.Phase.MATCH_END;

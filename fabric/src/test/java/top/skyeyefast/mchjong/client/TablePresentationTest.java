@@ -209,6 +209,24 @@ class TablePresentationTest {
         assertEquals(seated.top() + seated.height() + seated.gap(), seated.y(3));
     }
 
+    @Test void immersiveWashizuCallPagesFitBetweenTheTogglesAndGlassRailWithSeatCardsHidden() {
+        int scale = TableCanvas.WIDTH / 320;
+        int collapsedEdge = 26 * scale, expandedEdge = (4 + (320 - 28) / 3) * scale;
+        double insideRail = TableImmersiveTable.outerRail(1)
+            - TableImmersiveTable.dimensions(MahjongVariant.RIICHI).height() * TableImmersiveTable.WORLD_SCALE / 2;
+        int railX = (int) TableProjection.project(insideRail, 0, 0).x();
+        for (int toggleRight : new int[]{collapsedEdge, expandedEdge}) {
+            // Twelve material-distinct chi choices and Pass fill more than one page.
+            var layout = TableActionLayout.immersiveCalls(13, 632, collapsedEdge, toggleRight, scale).callRows(true);
+            int columns = layout.columns();
+            assertEquals(toggleRight == collapsedEdge ? 4 : 3, columns);
+            assertTrue(layout.callX(0) >= Math.max(toggleRight, TableCanvas.WIDTH - railX) + layout.gap());
+            assertTrue(layout.callX(columns - 1) + layout.width() + layout.gap() <= railX, "The upper row clears the glass rail");
+            assertTrue(layout.callX(columns) >= toggleRight + layout.gap());
+            assertEquals(TableCanvas.WIDTH - 8 * scale, layout.callX(2 * columns - 1) + layout.width());
+        }
+    }
+
     @Test void immersiveDiscardsLandExactlyAndKeepDistinctUncoloredTrajectories() {
         var start = new TableProjection.Point(600, 680);
         var end = TableProjection.seat(0, -80, 165, new ImmersiveTable(TileDimensions.SMALL).thickness(32));
@@ -266,7 +284,7 @@ class TablePresentationTest {
             List.of(new RiichiView.Win(2, 1, 0, richScore), new RiichiView.Win(3, 1, 0, secondScore)),
             "ron", List.of(0, -13500, 5500, 8000), List.of(), List.of(), base.timeControl(), base.clocks(),
             List.of(), base.playerHandVisibility(), false, null, null, null, false, 0, java.util.Map.of(),
-            base.externalBots(), null, List.of());
+            base.externalBots(), null, List.of(), null);
         var ronResult = TableResultState.riichi(ron);
         var first = ronResult.wins().get(0);
         assertEquals(3900L, first.points());
@@ -286,7 +304,7 @@ class TablePresentationTest {
             List.of(new RiichiView.Win(1, -1, 0, tsumoScore)),
             "tsumo", List.of(-2100, 6300, -1100, -1100), List.of(), List.of(), base.timeControl(), base.clocks(),
             List.of(), base.playerHandVisibility(), false, null, null, null, false, 0, java.util.Map.of(),
-            base.externalBots(), null, List.of());
+            base.externalBots(), null, List.of(), null);
         var tsumoResult = TableResultState.riichi(tsumo);
         var tsumoWin = tsumoResult.wins().getFirst();
         assertEquals(4000L, tsumoWin.points());

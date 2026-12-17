@@ -169,17 +169,21 @@ public record TableCanvas(int screenWidth, int screenHeight, boolean immersive) 
         float unit = interfaceScale(true);
         int margin = Math.round((labelsOnCards() ? 2 : 4) * unit);
         int height = Math.round((PORTRAIT + 2 + sideStripHeight()) * unit);
-        int width = Math.round((labelsOnCards() ? VIEWER_SEAT_WIDTH : SEAT_WIDTH) * unit);
-        if (labelsOnCards()) {
-            // Project a clearance line outside the side rails.
-            double edgeX = -TableImmersiveTable.meldCorner(0);
-            double tileHeight = TileDimensions.LARGE.height() * TableImmersiveTable.WORLD_SCALE;
-            var far = TableProjection.project(edgeX, -425, tileHeight);
-            var near = TableProjection.project(edgeX, 425, tileHeight);
-            float edge = far.x() + (near.x() - far.x()) * (top + height - far.y()) / (near.y() - far.y());
-            width = Math.clamp((int) edge - margin - Math.round(unit), Math.round(PORTRAIT * unit), width);
-        }
+        int width = labelsOnCards() ? sideSeatWidth(top, height, VIEWER_SEAT_WIDTH, margin) : Math.round(SEAT_WIDTH * unit);
         return new ScreenRectangle(right ? WIDTH - margin - width : margin, top, width, height);
+    }
+
+    /** Side card width clamped to the projected clearance outside the side tile rails. */
+    static int sideSeatWidth(int top, int height, int maxUnits, int margin) {
+        float unit = interfaceScale(true);
+        int width = Math.round(maxUnits * unit);
+        // Project a clearance line outside the side rails.
+        double edgeX = -TableImmersiveTable.meldCorner(0);
+        double tileHeight = TileDimensions.LARGE.height() * TableImmersiveTable.WORLD_SCALE;
+        var far = TableProjection.project(edgeX, -425, tileHeight);
+        var near = TableProjection.project(edgeX, 425, tileHeight);
+        float edge = far.x() + (near.x() - far.x()) * (top + height - far.y()) / (near.y() - far.y());
+        return Math.clamp((int) edge - margin - Math.round(unit), Math.round(PORTRAIT * unit), width);
     }
 
     /**

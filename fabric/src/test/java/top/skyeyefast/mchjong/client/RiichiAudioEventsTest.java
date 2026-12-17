@@ -17,13 +17,21 @@ import static org.junit.jupiter.api.Assertions.*;
 class RiichiAudioEventsTest {
     private static final UUID TABLE = new UUID(6, 12);
     private static RiichiView.Seat seat(List<RiichiDiscard> river, List<Meld> melds, List<Integer> norths) {
+        return seat(List.of(), -2, river, melds, norths);
+    }
+    private static RiichiView.Seat seat(List<Integer> hand, int drawn, List<RiichiDiscard> river,
+                                        List<Meld> melds, List<Integer> norths) {
         return new RiichiView.Seat(false, "Player", true, false, false, 25000,
-            List.of(), -2, melds, river, norths, false, false, false);
+            hand, drawn, melds, river, norths, false, false, false);
     }
     private static RiichiView view(long revision, int hand, RiichiView.Phase phase, List<RiichiView.Seat> seats, String result) {
-        return new RiichiView(TABLE, revision, 1, hand, RiichiPreset.TENHOU_4.config(), phase, 0,
+        return view(revision, 1, hand, phase, seats, result);
+    }
+    private static RiichiView view(long revision, long decision, int hand, RiichiView.Phase phase,
+                                   List<RiichiView.Seat> seats, String result) {
+        return new RiichiView(TABLE, revision, decision, hand, RiichiPreset.TENHOU_4.config(), phase, 0,
             0, 0, 0, 0, 0, 70, 0, List.of(), null, seats, List.of(), List.of(), result, List.of(), List.of(), List.of(),
-            TimeControl.DEFAULT, List.of(), List.of(), top.skyeyefast.mchjong.engine.PlayerHandVisibility.SELF, false, null, null, null, false, 1, java.util.Map.of(), List.of(), null, List.of());
+            TimeControl.DEFAULT, List.of(), List.of(), top.skyeyefast.mchjong.engine.PlayerHandVisibility.SELF, false, null, null, null, false, 1, java.util.Map.of(), List.of(), null, List.of(), null);
     }
     private static List<RiichiView.Seat> seats() {
         return new ArrayList<>(Collections.nCopies(4, seat(List.of(), List.of(), List.of())));
@@ -39,7 +47,7 @@ class RiichiAudioEventsTest {
                                      List<RiichiView.Seat> seats, List<Integer> wall) {
         return new RiichiView(TABLE, revision, revision, hand, RiichiPreset.TENHOU_4.config(), RiichiView.Phase.HAND_END, 0,
             0, 0, 0, 0, 0, 0, 0, wall, null, seats, List.of(), wins, "ron", List.of(), List.of(), List.of(),
-            TimeControl.DEFAULT, List.of(), List.of(), top.skyeyefast.mchjong.engine.PlayerHandVisibility.SELF, false, null, null, null, false, 1, java.util.Map.of(), List.of(), null, List.of());
+            TimeControl.DEFAULT, List.of(), List.of(), top.skyeyefast.mchjong.engine.PlayerHandVisibility.SELF, false, null, null, null, false, 1, java.util.Map.of(), List.of(), null, List.of(), null);
     }
 
     @Test void receiptWaitsForEachRecordingThenShowsPointsBeforeTheGrade() {
@@ -260,5 +268,18 @@ class RiichiAudioEventsTest {
         assertEquals(List.of(1, 2), voices.stream().map(RiichiAudioEvents.Cue::seat).toList());
         assertTrue(voices.stream().allMatch(cue -> cue.voice().equals("ron")));
         assertEquals(1, RiichiAudioEvents.between(before, multiple).stream().filter(cue -> "ron".equals(cue.sound())).count());
+    }
+
+    @Test void automaticConcealedKanReplacementDrawPlaysDrawAfterKan() {
+        var beforeSeats = seats();
+        beforeSeats.set(0, seat(Collections.nCopies(14, 0), 3, List.of(), List.of(), List.of()));
+        var before = view(1, 1, 1, RiichiView.Phase.TURN, beforeSeats, "playing");
+        var afterSeats = seats();
+        afterSeats.set(0, seat(Collections.nCopies(11, 4), 8, List.of(),
+            List.of(new Meld(Meld.Type.CONCEALED_QUAD, List.of(0, 1, 2, 3), 0, 0)), List.of()));
+        var after = view(2, 2, 1, RiichiView.Phase.TURN, afterSeats, "playing");
+        var cues = RiichiAudioEvents.between(before, after);
+        assertTrue(cues.stream().anyMatch(cue -> "kan".equals(cue.voice()) && cue.seat() == 0));
+        assertTrue(cues.stream().anyMatch(cue -> "tile_draw".equals(cue.sound())));
     }
 }

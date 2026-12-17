@@ -198,6 +198,21 @@ class RoomSeatingTest {
         assertEquals(RoomSeating.Stage.DRAWING, game.roomView(null).seating());
     }
 
+    @Test void switchingBetweenWashizuFixedSeatsAndTheWindLotteryRestartsSeating() {
+        var lottery = room(false, 4);
+        act(lottery, id(0), RoomAction.Type.BEGIN_SEATING);
+        assertTrue(lottery.configureRules(id(0), lottery.decision, RiichiPreset.WASHIZU.config()));
+        assertEquals(RoomSeating.Stage.GATHERING, lottery.roomView(null).seating());
+
+        var fixed = new RiichiSession(new UUID(11, 19), RiichiPreset.WASHIZU, 17);
+        for (int seat = 0; seat < 4; seat++) assertTrue(fixed.join(id(seat), "Human " + seat, seat));
+        act(fixed, id(0), RoomAction.Type.BEGIN_SEATING);
+        assertEquals(RoomSeating.Stage.POSITIONING, fixed.roomView(null).seating());
+        assertTrue(fixed.configureRules(id(0), fixed.decision, RiichiPreset.TENHOU_4.config()));
+        assertEquals(RoomSeating.Stage.GATHERING, fixed.roomView(null).seating());
+        fixed.validate();
+    }
+
     @Test void companionsKeepTheirIdentityThroughSeatingDifficultyChangesAndReloads() {
         var game = room(false, 1);
         UUID maid = id(8);

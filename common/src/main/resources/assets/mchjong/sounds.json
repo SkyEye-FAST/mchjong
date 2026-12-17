@@ -37,6 +37,13 @@
   "table.draw_end": {"subtitle": "subtitles.mchjong.table.draw_end", "sounds": [{"name": "mchjong:table/draw_end", "volume": 0.80, "stream": false, "attenuation_distance": 12}]},
   "table.match_end": {"subtitle": "subtitles.mchjong.table.match_end", "sounds": [{"name": "mchjong:table/match_end", "volume": 0.90, "stream": false, "attenuation_distance": 12}]},
   "table.countdown": {"subtitle": "subtitles.mchjong.table.countdown", "sounds": [{"name": "mchjong:table/countdown", "volume": 0.70, "stream": false, "attenuation_distance": 12}]},
+  "entity.mahjong_tile.throw": {"subtitle": "subtitles.mchjong.entity.mahjong_tile.throw", "sounds": [{"name": "minecraft:entity.snowball.throw", "type": "event"}]},
+  "entity.mahjong_tile.hit": {"subtitle": "subtitles.mchjong.entity.mahjong_tile.hit", "sounds": [
+    {"name": "mchjong:table/tile_discard_1", "volume": 0.7, "stream": false},
+    {"name": "mchjong:table/tile_discard_2", "volume": 0.7, "stream": false},
+    {"name": "mchjong:table/tile_discard_3", "volume": 0.7, "stream": false},
+    {"name": "mchjong:table/tile_discard_4", "volume": 0.7, "stream": false}
+  ]},
   "voice.riichi": {"subtitle": "action.mchjong.riichi", "sounds": []},
   "voice.double_riichi": {"subtitle": "yaku.mchjong.double_riichi", "sounds": []},
   "voice.chi": {"subtitle": "action.mchjong.chi", "sounds": []},

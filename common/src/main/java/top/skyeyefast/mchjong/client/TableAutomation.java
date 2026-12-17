@@ -55,11 +55,21 @@ final class TableAutomation {
 
     int width(int screenWidth) { return expanded ? Math.min(124, Math.max(96, (screenWidth - 28) / 3)) : 24; }
 
+    /** Right edge of the built frame, including the inset outside the buttons. */
+    int immersiveRight() {
+        return buttons.isEmpty() ? TableCanvas.toggleColumnRight()
+            : Math.max(TableCanvas.toggleColumnRight(), buttons.getFirst().getRight() + TableCanvas.units(2, true));
+    }
+
     int immersiveHandClearance(int canvasWidth) {
+        return immersiveHandClearance(canvasWidth, 0);
+    }
+
+    int immersiveHandClearance(int canvasWidth, int extraTop) {
         if (expanded) {
             int count = options.get().size();
             float unit = TableCanvas.interfaceScale(true);
-            int bottom = immersiveTop(unit) + (count + 1) * Math.round(15 * unit) + 2 * Math.round(2 * unit);
+            int bottom = immersiveTop(unit, extraTop) + (count + 1) * Math.round(15 * unit) + 2 * Math.round(2 * unit);
             if (count > 0 && bottom > TableCanvas.card(0).bottom())
                 return Math.round(4 * unit) + immersiveWidth(canvasWidth, unit);
         }
@@ -70,8 +80,10 @@ final class TableAutomation {
         return Math.round((expanded ? Math.min(124, Math.max(96, (int) (canvasWidth / unit - 28) / 3)) : 20) * unit);
     }
 
-    private static int immersiveTop(float unit) {
-        return TableCanvas.card(3).bottom() + Math.round(4 * unit);
+    private static int immersiveTop(float unit, int extraTop) {
+        if (TableSettings.get().show(TableSettings.Information.SEAT_CARDS))
+            return TableCanvas.card(3).bottom() + Math.round(4 * unit) + extraTop;
+        return Math.max(0, extraTop) + Math.round(4 * unit);
     }
 
     int focusedIndex(GuiEventListener focused) { return focused == null ? -1 : buttons.indexOf(focused); }
@@ -104,6 +116,10 @@ final class TableAutomation {
      * Immersive, it stands on the left edge below the left seat, in interface units.
      */
     List<MahjongButton> build(int screenWidth, int bottom, boolean immersive) {
+        return build(screenWidth, bottom, immersive, 0);
+    }
+
+    List<MahjongButton> build(int screenWidth, int bottom, boolean immersive, int extraTop) {
         buttons = new ArrayList<>();
         var choices = options.get();
         if (choices.isEmpty()) { pending = false; return buttons; }
@@ -115,7 +131,7 @@ final class TableAutomation {
         int width = frameWidth - 2 * inset;
         int height = count * buttonHeight;
         int frameHeight = height + strip + 2 * inset;
-        int frameY = immersive ? immersiveTop(unit) : bottom + inset - frameHeight;
+        int frameY = immersive ? immersiveTop(unit, extraTop) : bottom + inset - frameHeight;
         int origin = frameX + inset, top = frameY + inset;
         // Added first so the group is drawn beneath the toggles; its own bounds are only the arrow strip.
         buttons.add(new MahjongButton(origin, top + height, width, strip,

@@ -36,13 +36,15 @@ public final class RoomMembers {
         for (int i = 0; i < names.size(); i++) text.append(i == 0 ? "" : "  ").append(name(names.get(i)));
         return text;
     }
-    static Component status(TableRoomView room, List<ExternalBot> bots, int seat) {
+    /** A member's status, led by the seat's role when the rules give seats roles, otherwise by the drawn wind. */
+    static Component status(TableRoomView room, List<ExternalBot> bots, int seat, Component role) {
         var state = room.seats().get(seat); var player = state.participant();
         if (player.id() == null) return Component.empty();
         var result = (player.bot() ? botName(room, bots, seat) : presence(state.presence())).copy();
         if (player.bot() && state.presence() != PlayerPresence.SEATED) result.append("  ").append(presence(state.presence()));
         if (player.ready()) result.append("  ").append(Component.translatable("ui.mchjong.ready"));
-        if (state.wind() >= 0) result = Component.translatable("room.mchjong.member", wind(state.wind()), result);
+        if (role != null) result = Component.translatable("room.mchjong.member", role, result);
+        else if (state.wind() >= 0) result = Component.translatable("room.mchjong.member", wind(state.wind()), result);
         if (seat == room.host()) result = Component.translatable("ui.mchjong.annotation", result, Component.translatable("room.mchjong.host.short"));
         return result;
     }
