@@ -30,6 +30,7 @@ public final class MahjongTableMenu extends AbstractContainerMenu {
     private final DataSlot automatic = DataSlot.standalone();
     private final DataSlot manualPayments = DataSlot.standalone();
     private final DataSlot alternateBoxes = DataSlot.standalone();
+    private final DataSlot glassSetRequired = DataSlot.standalone();
     private boolean active = true;
 
     public MahjongTableMenu(int id, Inventory inventory) { this(id, inventory, null); }
@@ -52,6 +53,8 @@ public final class MahjongTableMenu extends AbstractContainerMenu {
         addDataSlot(manualPayments);
         alternateBoxes.set(table != null && table.equipment().alternateBoxes() ? 1 : 0);
         addDataSlot(alternateBoxes);
+        glassSetRequired.set(table != null && table.equipment().requiresGlassSet() ? 1 : 0);
+        addDataSlot(glassSetRequired);
         for (int slot = 0; slot < TableEquipment.BASE_BOX_SLOTS; slot++)
             addSlot(new Slot(contents, slot, 71 + slot * 56, 36) {
                 @Override public int getMaxStackSize() { return 1; }
@@ -107,6 +110,7 @@ public final class MahjongTableMenu extends AbstractContainerMenu {
     public boolean isAutomatic() { return automatic.get() != 0; }
     public boolean manualPayments() { return manualPayments.get() != 0; }
     public boolean alternateBoxes() { return alternateBoxes.get() != 0; }
+    public boolean requiresGlassSet() { return glassSetRequired.get() != 0; }
     public boolean hasMagazine() {
         return table != null ? table.equipment().hasMagazine() : slots.get(MAGAZINE_SLOT).hasItem();
     }
@@ -124,6 +128,7 @@ public final class MahjongTableMenu extends AbstractContainerMenu {
             automatic.set(table.automatic() ? 1 : 0);
             manualPayments.set(table.equipment().manualPayments() ? 1 : 0);
             alternateBoxes.set(table.equipment().alternateBoxes() ? 1 : 0);
+            glassSetRequired.set(table.equipment().requiresGlassSet() ? 1 : 0);
         }
         super.broadcastChanges();
     }
@@ -140,7 +145,7 @@ public final class MahjongTableMenu extends AbstractContainerMenu {
     @Override public boolean clickMenuButton(Player player, int id) {
         if (!stillValid(player) || table == null || !table.automatic()) return false;
         if (id == PHYSICAL_PAYMENTS_BUTTON) table.toggleManualPayments(player);
-        else if (id == ALTERNATE_BOXES_BUTTON) table.toggleAlternateBoxes();
+        else if (id == ALTERNATE_BOXES_BUTTON && !table.equipment().requiresGlassSet()) table.toggleAlternateBoxes();
         else return false;
         broadcastChanges();
         return true;

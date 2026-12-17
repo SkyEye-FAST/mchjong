@@ -190,8 +190,20 @@ class TableStockTest {
         assertEquals(java.util.List.of(PreparationProblem.FACE), equipment.preparationProblems(washizu, true));
 
         var glassBox = MahjongSupplies.completeBox(TileMaterial.GLASS, DyeColor.RED);
+        var glassContents = MahjongSupplies.contents(glassBox);
+        for (var stack : glassContents) if (stack.is(MahjongContent.TILE_ITEM)) stack.setCount(3);
+        var firstGlassStack = glassContents.getFirst();
+        firstGlassStack.shrink(1);
+        MahjongSupplies.setContents(glassBox, glassContents);
+        equipment.boxes().setItem(1, glassBox);
+        assertEquals(java.util.List.of(PreparationProblem.GLASS_TILES), equipment.preparationProblems(washizu, true));
+
+        firstGlassStack.grow(1);
+        MahjongSupplies.setContents(glassBox, glassContents);
         equipment.boxes().setItem(1, glassBox);
         assertTrue(equipment.preparationProblems(washizu, true).isEmpty());
+        assertTrue(equipment.preparationProblems(washizu, false).contains(PreparationProblem.AUTOMATIC_TABLE));
+        assertTrue(equipment.requiresGlassSet());
         assertEquals(0, equipment.activeBox());
         assertEquals(1, equipment.glassBox());
         assertEquals(TileMaterial.BONE, equipment.material());
@@ -250,6 +262,7 @@ class TableStockTest {
         assertEquals(0, equipment.activeBox());
         assertEquals(-1, equipment.glassBox());
         assertNull(equipment.glassAppearance());
+        assertFalse(equipment.requiresGlassSet());
         assertTrue(equipment.preparationProblems(wrc, true).isEmpty());
         var stock = equipment.stock(wrc);
         assertNotNull(stock);

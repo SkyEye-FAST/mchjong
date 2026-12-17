@@ -152,6 +152,7 @@ public final class TableEquipment {
         version++;
         if (!loading) changed.run();
     }
+    public boolean requiresGlassSet() { return requiresGlassSet; }
     public boolean alternateBoxes() { return alternateBoxes; }
     public void setAlternateBoxes(boolean enabled) {
         if (alternateBoxes == enabled) return;

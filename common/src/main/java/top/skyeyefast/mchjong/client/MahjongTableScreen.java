@@ -27,6 +27,7 @@ public final class MahjongTableScreen extends AbstractContainerScreen<MahjongTab
     private boolean builtAutomatic;
     private boolean builtManualPayments;
     private boolean builtAlternateBoxes;
+    private boolean builtGlassSetRequired;
 
     public net.minecraft.client.gui.navigation.ScreenRectangle browserBounds() {
         return new net.minecraft.client.gui.navigation.ScreenRectangle(leftPos, topPos, imageWidth, imageHeight);
@@ -45,6 +46,7 @@ public final class MahjongTableScreen extends AbstractContainerScreen<MahjongTab
         builtAutomatic = menu.isAutomatic();
         builtManualPayments = menu.manualPayments();
         builtAlternateBoxes = menu.alternateBoxes();
+        builtGlassSetRequired = menu.requiresGlassSet();
         imageHeight = builtAutomatic ? AUTOMATIC_HEIGHT : ORDINARY_HEIGHT;
         super.init();
         physicalPayments = null;
@@ -52,8 +54,10 @@ public final class MahjongTableScreen extends AbstractContainerScreen<MahjongTab
         if (builtAutomatic) {
             physicalPayments = addToggle(7, PHYSICAL_PAYMENTS_LABEL, PHYSICAL_PAYMENTS_TOOLTIP,
                 MahjongTableMenu.PHYSICAL_PAYMENTS_BUTTON, builtManualPayments);
-            alternateBoxes = addToggle(153, ALTERNATE_BOXES_LABEL, ALTERNATE_BOXES_TOOLTIP,
-                MahjongTableMenu.ALTERNATE_BOXES_BUTTON, builtAlternateBoxes);
+            if (!builtGlassSetRequired) {
+                alternateBoxes = addToggle(153, ALTERNATE_BOXES_LABEL, ALTERNATE_BOXES_TOOLTIP,
+                    MahjongTableMenu.ALTERNATE_BOXES_BUTTON, builtAlternateBoxes);
+            }
         }
     }
 
@@ -128,9 +132,11 @@ public final class MahjongTableScreen extends AbstractContainerScreen<MahjongTab
             MahjongUi.text(graphics, font, Component.translatable(working ? "storage.mchjong.active" : "storage.mchjong.empty"),
                 labelX, 57, width, working ? MahjongUi.POSITIVE : MahjongUi.MUTED, true);
         }
-        String status = !menu.hasCloth() ? "storage.mchjong.no_cloth" : active < 0 ? "storage.mchjong.no_set" : "storage.mchjong.ready";
+        boolean incompatible = !menu.isAutomatic() && menu.requiresGlassSet();
+        String status = incompatible ? "room.mchjong.equipment.automatic_table"
+            : !menu.hasCloth() ? "storage.mchjong.no_cloth" : active < 0 ? "storage.mchjong.no_set" : "storage.mchjong.ready";
         MahjongUi.text(graphics, font, Component.translatable(status), 12, 79, CONTENT_WIDTH,
-            menu.hasCloth() && active >= 0 ? MahjongUi.POSITIVE : MahjongUi.ACCENT, true);
+            !incompatible && menu.hasCloth() && active >= 0 ? MahjongUi.POSITIVE : MahjongUi.ACCENT, true);
         MahjongUi.text(graphics, font, playerInventoryTitle, 69, 94, 162, MahjongUi.MUTED, false);
     }
 
@@ -141,8 +147,8 @@ public final class MahjongTableScreen extends AbstractContainerScreen<MahjongTab
     }
 
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        // The table type arrives in a data slot after the screen opens; rebuild before drawing the wrong layout.
-        if (menu.isAutomatic() != builtAutomatic) rebuildWidgets();
+        // The table type and rules arrive in data slots after the screen opens.
+        if (menu.isAutomatic() != builtAutomatic || menu.requiresGlassSet() != builtGlassSetRequired) rebuildWidgets();
         else if (builtAutomatic) {
             if (physicalPayments != null && menu.manualPayments() != builtManualPayments) {
                 builtManualPayments = menu.manualPayments();
