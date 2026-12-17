@@ -24,6 +24,13 @@ final class ImmersiveTable {
             for (var v : vertices) sum += .694 * v.z() + .72 * v.h();
             return sum / 4;
         }
+
+        /** Larger for nearer faces, from the squared distance of the center to the table camera. */
+        double nearness() {
+            double x = 0, z = 0, h = 0;
+            for (var v : vertices) { x += v.x(); z += v.z(); h += v.h(); }
+            return -TableProjection.distanceSquared(x / 4, z / 4, h / 4);
+        }
     }
     private final List<Face> faces = new ArrayList<>();
 
@@ -67,7 +74,7 @@ final class ImmersiveTable {
     }
 
     void paint(GuiGraphics graphics) {
-        paint(graphics, v -> TableProjection.project(v.x(), v.z(), v.h()), Face::depth, depthTest);
+        paint(graphics, v -> TableProjection.project(v.x(), v.z(), v.h()), Face::nearness, depthTest);
     }
 
     void paint(GuiGraphics graphics, java.util.function.Function<Vertex, TableProjection.Point> projection,
