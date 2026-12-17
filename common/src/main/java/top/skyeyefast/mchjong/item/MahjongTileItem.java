@@ -21,9 +21,9 @@ public class MahjongTileItem extends MahjongSupplyItem {
             if (!level.addFreshEntity(tile)) return InteractionResult.FAIL;
             level.playSound(null, player.getX(), player.getY(), player.getZ(), MahjongSounds.TILE_THROW,
                 SoundSource.NEUTRAL, 0.5F, 0.4F / (level.getRandom().nextFloat() * 0.4F + 0.8F));
+            player.awardStat(Stats.ITEM_USED.get(this));
+            stack.consume(1, player);
         }
-        player.awardStat(Stats.ITEM_USED.get(this));
-        stack.consume(1, player);
         return InteractionResult.SUCCESS;
     }
 }
