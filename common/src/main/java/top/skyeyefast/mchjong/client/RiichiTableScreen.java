@@ -1338,12 +1338,13 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             // The caption always shows; the tile preview joins it only where both fit.
             if (width < icons + (font.width(getMessage()) + 16) * scale) icons = 0;
             boolean caption = true;
-            int captionWidth = Math.max(16, (int) ((width - icons - 16) / scale));
+            // Paddings are interface units, like the fit check above, so the checked caption never wraps.
+            int captionWidth = Math.max(16, (int) ((width - icons) / scale - 16));
             var wrapped = font.split(getMessage(), captionWidth);
             captionFits(wrapped.size() <= 2);
             var lines = caption ? wrapped.stream().limit(2).toList() : List.<net.minecraft.util.FormattedCharSequence>of();
             graphics.pose().pushPose();
-            graphics.pose().translate(getX() + 8, getY() + height / 2f, 0);
+            graphics.pose().translate(getX() + 8 * scale, getY() + height / 2f, 0);
             graphics.pose().scale(scale, scale, 1);
             int y = -lines.size() * font.lineHeight / 2;
             for (var line : lines) {
@@ -1354,7 +1355,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             graphics.pose().popPose();
             if (icons > 0 && view != null) {
                 ActionPreview preview = ActionPreview.of(view, action);
-                int x = getX() + (caption ? width - icons + 3 : (width - icons) / 2 + 3);
+                float x = getX() + (caption ? width - icons : (width - icons) / 2) + 3 * scale;
                 graphics.pose().pushPose();
                 graphics.pose().translate(x, getY() + (height - Math.round(14 * scale)) / 2, 0);
                 graphics.pose().scale(scale, scale, 1);
