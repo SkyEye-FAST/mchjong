@@ -241,6 +241,9 @@ final class RiichiHud {
             || settings.show(TableSettings.Information.STATUS) || settings.show(TableSettings.Information.MELDS);
         boolean labelsOnCards = board != null && board.perspective() && settings.panelText == TableSettings.PanelText.VIEWER;
         int seatedLedgerTop = CARD_TOP;
+        // The ledger sits below every seat card it spans, which can include the second card when the ledger is wide.
+        var seatedLedger = washizu && seated ? washizuLedgerLines(view.washizu()) : List.<LedgerLine>of();
+        int seatedLedgerRight = seatedLedger.isEmpty() ? 0 : 8 + seatedLedgerWidth(font, seatedLedger, width);
         for (int seat = 0; seatsVisible && seat < view.seats().size(); seat++) {
             var player = view.seats().get(seat);
             var participant = room != null && seat < room.seats().size() ? room.seats().get(seat).participant() : null;
@@ -380,21 +383,24 @@ final class RiichiHud {
                 regions.add(new Region(x, badgeY, badgeWidth, badgeHeight, Component.translatable("ui.mchjong.furiten_hint")));
                 seatBottom = badgeY + badgeHeight;
             }
-            if (seated && seat == 0) seatedLedgerTop = seatBottom + 4;
+            if (seated && x < seatedLedgerRight) seatedLedgerTop = Math.max(seatedLedgerTop, seatBottom + 4);
         }
         if (washizu && !TableResults.available(view)) {
-            if (seated) seatedWashizuLedger(font, graphics, view.washizu(), width, seatedLedgerTop);
+            if (seated) seatedWashizuLedger(font, graphics, view.washizu(), seatedLedger, width, seatedLedgerTop);
             else if (board.perspective()) immersiveWashizuLedger(font, graphics, view.washizu(), width, height > 0 ? height : TableCanvas.HEIGHT);
         }
     }
 
-    private void seatedWashizuLedger(Font font, GuiGraphics graphics, RiichiView.Washizu washizu, int width, int top) {
-        var lines = washizuLedgerLines(washizu);
-        if (lines.isEmpty()) return;
+    private static int seatedLedgerWidth(Font font, List<LedgerLine> lines, int width) {
         int widest = 0;
         for (var line : lines) widest = Math.max(widest, font.width(line.text()));
-        int maxWidth = Math.max(112, width / 2 - 12);
-        int boxWidth = Math.min(maxWidth, widest + 10);
+        return Math.min(Math.max(112, width / 2 - 12), widest + 10);
+    }
+
+    private void seatedWashizuLedger(Font font, GuiGraphics graphics, RiichiView.Washizu washizu, List<LedgerLine> lines,
+                                     int width, int top) {
+        if (lines.isEmpty()) return;
+        int boxWidth = seatedLedgerWidth(font, lines, width);
         int boxHeight = 6 + lines.size() * 9 + Math.max(0, lines.size() - 1);
         int x = 8;
         MahjongUi.groove(graphics, x, top, boxWidth, boxHeight);
