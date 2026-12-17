@@ -91,10 +91,10 @@ final class TableHud {
         if (turn) g.fill(stripX, stripY + stripHeight, stripX + stripWidth, stripY + stripHeight + Math.round(unit), MahjongUi.BRASS);
         g.pose().pushPose();
         int inset = stacked || !row && hasRole ? 2 : 3;
-        float lineUnit = row && hasRole ? stripHeight / (float) stripUnits : unit;
-        g.pose().translate(stripX + inset * unit, stripY + (stripHeight - (stripUnits - 2) * lineUnit) / 2, 0);
-        g.pose().scale(unit, lineUnit, 1);
-        int available = Math.max(0, Math.round(stripWidth / unit) - 2 * inset);
+        float textUnit = row && hasRole ? Math.min(unit, stripHeight / (float) stripUnits) : unit;
+        g.pose().translate(stripX + inset * textUnit, stripY + (stripHeight - (stripUnits - 2) * textUnit) / 2, 0);
+        g.pose().scale(textUnit, textUnit, 1);
+        int available = Math.max(0, Math.round(stripWidth / textUnit) - 2 * inset);
         boolean centered = !row || labelWidth == 0 && !hasRole;
         int nameSpace = !row || labelWidth == 0 ? available : portraitFits || hasRole ? Math.max(0, Math.min(nameWidth, available - labelWidth - separation)) : 0;
         float nameScale = nameWidth == 0 ? 1 : Math.min(1, Math.max(MIN_NAME_SCALE, (float) nameSpace / nameWidth));

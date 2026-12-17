@@ -405,6 +405,10 @@ final class RiichiHud {
                         cardWidth = Math.max(1, Math.min(Math.round(122 * unit), right - left));
                         x = Math.max(left, Math.min((width - cardWidth) / 2, right - cardWidth));
                         top = compactToolbar() ? 0 : Math.round(2 * unit);
+                        // The role needs a second line; a canvas too small for it above the hand shrinks the text.
+                        if (!seatRole.getString().isEmpty()) cardHeight = Math.max(1, Math.min(
+                            Math.round(2 * TableCanvas.NAME_STRIP * unit),
+                            (int) Math.floor(TableImmersiveTable.oppositeHandTop() - unit) - top));
                     }
                     if (!seatRole.getString().isEmpty() && side == 0) {
                         top -= Math.round(5 * unit);
