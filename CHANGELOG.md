@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Check a saved Riichi mahjong rule template against its own Red Fives setting before loading it, not against the rules being edited.
 - Let Restore Defaults on the Riichi mahjong rules screen pick a Red Fives setting the table's box can supply, and let the player-count buttons open any preset the table can supply.
 - Play the tile draw sound for the replacement tile after a concealed kan, an added kan or a North on an automatic mahjong table.
+- Show the called meld on Chi and Pon buttons in Riichi mahjong Immersive View when Show Tiles on Action Buttons is on and the button has room for it.
 
 ## [0.14.1] - 2026-12-15
 

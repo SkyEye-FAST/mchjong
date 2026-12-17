@@ -609,7 +609,8 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
 
     private int actionPreviewWidth(RiichiView view, RiichiAction action) {
         ActionPreview preview = ActionPreview.of(view, action);
-        if (preview.meld() != null) return TileGui.meldWidth(preview.meld(), view.viewerSeat(), 11) + 8;
+        // The button draws 9-pixel tiles; a meld keeps the same right margin as single tiles.
+        if (preview.meld() != null) return TileGui.meldWidth(preview.meld(), view.viewerSeat(), 9) + 10;
         return preview.tiles().isEmpty() ? 0 : preview.tiles().size() * 13 + 6;
     }
 
