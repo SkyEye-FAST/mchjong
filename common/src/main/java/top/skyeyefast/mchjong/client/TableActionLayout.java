@@ -11,32 +11,57 @@ record TableActionLayout(int columns, int width, int height, int gap, int left, 
 
     static TableActionLayout of(int count, int canvasWidth, int canvasHeight, int handTop,
                                boolean immersive, int automationWidth, int minButtonWidth) {
-        int columns, width, height, gap, left, top;
         if (immersive) {
-            // In interface units above the right part of the hand, clear of the viewer's seat card.
-            gap = TableCanvas.units(4, true);
-            int maxWidth = TableCanvas.units(76, true);
-            int rightMargin = TableCanvas.units(8, true);
-            int available = canvasWidth - rightMargin - (TableSettings.get().show(TableSettings.Information.SEAT_CARDS)
-                ? TableCanvas.card(0).right() + gap : TableCanvas.toggleColumnRight() + gap);
-            int minWidth = Math.clamp(Math.max(TableCanvas.units(40, true), minButtonWidth), 1, Math.min(available, maxWidth));
-            columns = Math.min(Math.max(1, count), Math.max(1, (available + gap) / (minWidth + gap)));
-            width = Math.clamp((Math.min(canvasWidth * 3 / 5, available) - (columns - 1) * gap) / columns, minWidth, maxWidth);
-            height = TableCanvas.units(18, true);
-            left = canvasWidth - columns * width - (columns - 1) * gap - rightMargin;
-        } else {
-            int available = canvasWidth - 20 - automationWidth;
-            columns = Math.min(Math.max(1, count), Math.max(1, Math.min(3, available / 88)));
-            width = Math.min(132, (available - (columns - 1) * 4) / columns);
-            height = 26; gap = 4;
-            left = canvasWidth - 10 - columns * (width + gap) + gap;
+            float scale = TableCanvas.interfaceScale(true);
+            int available = canvasWidth - Math.round(8 * scale) - immersiveLeft() - Math.round(4 * scale);
+            return immersive(count, canvasWidth, canvasHeight, handTop, minButtonWidth, available, scale);
         }
+        int available = canvasWidth - 20 - automationWidth;
+        int columns = Math.min(Math.max(1, count), Math.max(1, Math.min(3, available / 88)));
+        int width = Math.min(132, (available - (columns - 1) * 4) / columns);
+        int height = 26, gap = 4;
+        int left = canvasWidth - 10 - columns * (width + gap) + gap;
+        int span = Math.max(1, Math.ceilDiv(count, columns)) * (height + gap) - gap;
+        int top = (handTop < 0 ? canvasHeight - 24 : handTop - 12) - span;
+        return new TableActionLayout(columns, width, height, gap, left, top, span, columns);
+    }
+
+    /** Left clearance of the foreground action row, in canvas pixels. */
+    static int immersiveLeft() {
+        return TableSettings.get().show(TableSettings.Information.SEAT_CARDS)
+            ? TableCanvas.card(0).right() : TableCanvas.toggleColumnRight();
+    }
+
+    static TableActionLayout immersiveCalls(int count, int handTop, int foregroundLeft, int toggleRight, float scale) {
+        int gap = Math.round(4 * scale), minWidth = Math.round(40 * scale);
+        int available = TableCanvas.WIDTH - Math.round(8 * scale) - Math.max(foregroundLeft, toggleRight) - gap;
+        // A second row gets a narrower interval: the toggles on the left, the opposing glass hand on the right.
+        if (count > fittingColumns(available, minWidth, gap)) {
+            int right = upperCallRight(gap);
+            int left = Math.max(toggleRight + gap, TableCanvas.WIDTH - right);
+            available = Math.min(available, right - left);
+        }
+        return immersive(count, TableCanvas.WIDTH, TableCanvas.HEIGHT, handTop, 0, available, scale);
+    }
+
+    private static TableActionLayout immersive(int count, int canvasWidth, int canvasHeight, int handTop,
+                                               int minButtonWidth, int available, float scale) {
+        int gap = Math.round(4 * scale), height = Math.round(18 * scale), maxWidth = Math.round(76 * scale);
+        int minWidth = Math.clamp(Math.max(Math.round(40 * scale), minButtonWidth), 1, Math.max(1, Math.min(available, maxWidth)));
+        int columns = Math.min(Math.max(1, count), fittingColumns(available, minWidth, gap));
+        int width = Math.clamp((Math.min(canvasWidth * 3 / 5, available) - (columns - 1) * gap) / columns, minWidth, maxWidth);
+        int left = canvasWidth - Math.round(8 * scale) - columns * (width + gap) + gap;
         int rows = Math.max(1, (count + columns - 1) / columns);
         int span = rows * (height + gap) - gap;
-        top = (handTop < 0 ? canvasHeight - (immersive ? 112 : 24) : handTop - (immersive ? TableCanvas.units(4, true) : 12)) - span;
-        int topCount = immersive && rows > 1 && count % columns != 0 ? count % columns : columns;
+        int top = (handTop < 0 ? canvasHeight - 112 : handTop - gap) - span;
+        int topCount = rows > 1 && count % columns != 0 ? count % columns : columns;
         return new TableActionLayout(columns, width, height, gap, left, top, span, topCount);
     }
+
+    private static int fittingColumns(int available, int minWidth, int gap) {
+        return Math.max(1, (available + gap) / (minWidth + gap));
+    }
+
     TableActionLayout callRows(boolean immersive) {
         int span = immersive ? 2 * height + gap : height;
         return new TableActionLayout(columns, width, height, gap, left, top + spanHeight - span, span, columns);
@@ -45,10 +70,13 @@ record TableActionLayout(int columns, int width, int height, int gap, int left, 
     /** The upper row clears the right opponent's glass tiles; the lower one stays beside the viewer's card. */
     int callX(int slot) {
         if (spanHeight <= height || slot >= topCount) return x(slot);
+        return x(slot) - Math.max(0, x(topCount - 1) + width - upperCallRight(gap));
+    }
+
+    private static int upperCallRight(int gap) {
         double rail = TableImmersiveTable.outerRail(1)
             - TableImmersiveTable.dimensions(MahjongVariant.RIICHI).height() * TableImmersiveTable.WORLD_SCALE / 2;
-        int right = (int) TableProjection.project(rail, 0, 0).x() - gap;
-        return x(slot) - Math.max(0, x(topCount - 1) + width - right);
+        return (int) TableProjection.project(rail, 0, 0).x() - gap;
     }
     int x(int slot) { return left + column(slot) * (width + gap); }
     int y(int slot) { return top + row(slot) * (height + gap); }

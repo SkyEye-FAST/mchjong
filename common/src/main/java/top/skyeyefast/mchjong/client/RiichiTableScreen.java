@@ -404,7 +404,10 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         if (compactActions) {
             float unit = TableCanvas.interfaceScale(true);
             int adviceWidth = offerAdvice ? (int) Math.ceil(font.width(adviceLabel) * unit) + MahjongButton.CAPTION_PADDING : 0;
-            grid = TableActionLayout.of(count, layoutWidth, layoutHeight, hand == null ? -1 : hand.top(), true, 0, adviceWidth);
+            int handTop = hand == null ? -1 : hand.top();
+            grid = washizuCalls
+                ? TableActionLayout.immersiveCalls(count, handTop, TableActionLayout.immersiveLeft(), automation.immersiveRight(), unit)
+                : TableActionLayout.of(count, layoutWidth, layoutHeight, handTop, true, 0, adviceWidth);
             actionTop = grid.top();
             actionHeight = count == 0 ? 0 : grid.spanHeight();
         } else {
@@ -940,11 +943,8 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             if (immersive()) {
                 int gap = Math.round(4 * scale);
                 int actionsLeft = decisionButtons.stream().mapToInt(AbstractWidget::getX).min().orElse(uiWidth() - Math.round(12 * scale));
-                turnClock.update(clock, actionsLeft - gap, privateHandBounds.top() - gap, scale);
-                if (TableSettings.get().show(TableSettings.Information.SEAT_CARDS) && turnClock.getX() < TableCanvas.card(0).right() + gap) {
-                    turnClock.setX(actionsLeft);
-                    turnClock.setY(actionTop - turnClock.getHeight());
-                }
+                int left = Math.max(TableActionLayout.immersiveLeft(), automation.immersiveRight());
+                turnClock.updateImmersive(clock, actionsLeft, actionTop, privateHandBounds.top() - gap, scale, left);
             } else {
                 turnClock.update(clock, uiWidth() - Math.round(16 * scale), bottom, scale);
             }

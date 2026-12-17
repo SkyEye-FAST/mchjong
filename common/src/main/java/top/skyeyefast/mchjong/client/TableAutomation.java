@@ -55,6 +55,12 @@ final class TableAutomation {
 
     int width(int screenWidth) { return expanded ? Math.min(124, Math.max(96, (screenWidth - 28) / 3)) : 24; }
 
+    /** Right edge of the built frame, including the inset outside the buttons. */
+    int immersiveRight() {
+        return buttons.isEmpty() ? TableCanvas.toggleColumnRight()
+            : Math.max(TableCanvas.toggleColumnRight(), buttons.getFirst().getRight() + TableCanvas.units(2, true));
+    }
+
     int immersiveHandClearance(int canvasWidth) {
         return immersiveHandClearance(canvasWidth, 0);
     }

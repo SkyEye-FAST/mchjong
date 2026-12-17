@@ -403,8 +403,14 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             int nextTop = immersive() ? bottom + 12 - Math.round(4 * s) - actionHeight : bottom - clockLane - actionHeight;
             for (var widget : decisionControls) widget.setY(widget.getY() + nextTop - actionTop);
             actionTop = nextTop;
-            int actionsLeft = decisionControls.stream().mapToInt(net.minecraft.client.gui.components.AbstractWidget::getX).min().orElse(uiWidth() - Math.round(12 * s));
-            turnClock.update(clock, immersive() ? actionsLeft - Math.round(4 * s) : uiWidth() - Math.round(16 * s), immersive() ? bottom + 12 - Math.round(4 * s) : bottom, s);
+            if (immersive()) {
+                int gap = Math.round(4 * s);
+                int actionsLeft = decisionControls.stream().mapToInt(AbstractWidget::getX).min().orElse(uiWidth() - Math.round(12 * s));
+                int left = Math.max(TableActionLayout.immersiveLeft(), automation.immersiveRight());
+                turnClock.updateImmersive(clock, actionsLeft, actionTop, bottom + 12 - gap, s, left);
+            } else {
+                turnClock.update(clock, uiWidth() - Math.round(16 * s), bottom, s);
+            }
         }
         var transform = canvas();
         int mx = (int) Math.floor(transform.localX(mouseX)), my = (int) Math.floor(transform.localY(mouseY));
