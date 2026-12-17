@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
+import java.util.function.IntSupplier;
 
 /** The dead wall grows into the live wall after each replacement draw. */
 final class Wall {
@@ -20,6 +21,8 @@ final class Wall {
     int breakOffset;
     long openingSeed;
     int diceOne, diceTwo;
+    private boolean hole;
+    private IntSupplier holeRemaining;
 
     record Saved(List<Integer> tiles, List<Integer> initialTiles, List<Integer> replacements, List<Integer> dora, List<Integer> ura,
                  int cursor, int liveEnd, int replacementIndex, int revealed, int pendingIndicators,
@@ -78,6 +81,7 @@ final class Wall {
         if (!Tile.validSet(supplied) || supplied.size() != (rules.sanma() ? 108 : 136) || !rules.allows(RedFives.of(supplied)))
             throw new IllegalArgumentException("A wall requires one complete supplied set");
         tiles = new ArrayList<>(supplied);
+        hole = rules.holeWall();
         var random = new Random(seed);
         Collections.shuffle(tiles, random);
         captureInitial();
@@ -96,7 +100,15 @@ final class Wall {
         // Replacement slots never overlap the indicator stacks.
     }
 
-    int remaining() { return Math.max(0, liveEnd - cursor); }
+    void attach(RiichiGame game) {
+        hole = game.rules.holeWall();
+        holeRemaining = hole ? game::holeRemaining : null;
+    }
+
+    int remaining() {
+        int live = Math.max(0, liveEnd - cursor);
+        return holeRemaining == null ? live : Math.min(live, holeRemaining.getAsInt());
+    }
     void open(RiichiRules rules, int dealer) {
         if (diceOne != 0 || cursor != 0) throw new IllegalStateException("Wall already opened");
         var random = new Random(openingSeed);
@@ -131,7 +143,7 @@ final class Wall {
         int tile = take(slot);
         // The last live tile becomes dead in place; the drawn replacement slot stays empty.
         // Moving it into that slot would make the physical wall and the next draw disagree.
-        liveEnd--;
+        if (!hole) liveEnd--;
         return tile;
     }
 

@@ -51,7 +51,8 @@ class WallInvariantTest {
             }
             assertFalse(wall.canReplace());
             while (wall.remaining() > 0) assertTrue(taken.add(wall.draw()));
-            assertEquals(14, wall.tiles.stream().filter(t -> t >= 0).count());
+            // A central hole keeps every live tile drawable after replacements; only the indicator slots remain.
+            assertEquals(rules.holeWall() ? 10 : 14, wall.tiles.stream().filter(t -> t >= 0).count());
             for (int tile : wall.tiles) if (tile >= 0) assertTrue(taken.add(tile));
             assertEquals(new HashSet<>(Tile.set(rules.sanma(), composition)), taken);
             assertEquals(composition.total() - (rules.sanma() ? composition.count(0) : 0), taken.stream().filter(Tile::red).count());

@@ -34,21 +34,21 @@ class RiichiAnimationTest {
         return new RiichiView(TABLE, 2, 2, 1, rules, RiichiView.Phase.TURN, 0, 0, 0, 0, 0, 0,
             wall.size() - rules.players() * 13 - 15, 12, wall, null, seats, List.of(new RiichiAction(RiichiAction.Type.DISCARD, 13)),
             List.of(), "playing", Collections.nCopies(rules.players(), 0), List.of(), List.of(),
-            top.skyeyefast.mchjong.engine.TimeControl.DEFAULT, List.of(), List.of(), top.skyeyefast.mchjong.engine.PlayerHandVisibility.SELF, false, null, null, null, false, 1, java.util.Map.of(), List.of(), null, List.of());
+            top.skyeyefast.mchjong.engine.TimeControl.DEFAULT, List.of(), List.of(), top.skyeyefast.mchjong.engine.PlayerHandVisibility.SELF, false, null, null, null, false, 1, java.util.Map.of(), List.of(), null, List.of(), null);
     }
 
     private static RiichiView preparation(RiichiRules rules) {
         return new RiichiView(TABLE, 1, 1, 1, rules, RiichiView.Phase.SHUFFLE, 0, 0, 0, 0, 0, 0, 0, 0, List.of(), null,
             Collections.nCopies(rules.players(), seat(List.of(), Tile.ABSENT, List.of(), List.of(), false)), List.of(),
             List.of(), "playing", Collections.nCopies(rules.players(), 0), List.of(), List.of(),
-            top.skyeyefast.mchjong.engine.TimeControl.DEFAULT, List.of(), List.of(), top.skyeyefast.mchjong.engine.PlayerHandVisibility.SELF, false, null, null, null, false, 1, java.util.Map.of(), List.of(), null, List.of());
+            top.skyeyefast.mchjong.engine.TimeControl.DEFAULT, List.of(), List.of(), top.skyeyefast.mchjong.engine.PlayerHandVisibility.SELF, false, null, null, null, false, 1, java.util.Map.of(), List.of(), null, List.of(), null);
     }
 
     private static RiichiView update(RiichiView old, List<RiichiView.Seat> seats, int viewer) {
         return new RiichiView(old.tableId(), old.revision() + 1, old.decision() + 1, old.handNumber(), old.rules(), old.phase(),
             viewer, old.dealer(), old.round(), old.honba(), old.riichiSticks(), old.turn(), old.remaining(), old.wallBreak(),
             old.wall(), old.focus(), seats, old.actions(), old.wins(), old.result(), old.deltas(), old.finalScores(), old.finalUma(),
-            old.timeControl(), old.clocks(), old.finalRanks(), old.playerHandVisibility(), old.openHands(), old.exitVote(), old.handling(), old.autoPlay(), old.ronBlocked(), old.riichiHan(), old.riichiSafeTiles(), old.externalBots(), old.settlement(), old.transfers());
+            old.timeControl(), old.clocks(), old.finalRanks(), old.playerHandVisibility(), old.openHands(), old.exitVote(), old.handling(), old.autoPlay(), old.ronBlocked(), old.riichiHan(), old.riichiSafeTiles(), old.externalBots(), old.settlement(), old.transfers(), old.washizu());
     }
 
     private static RiichiAnimation.Frame tile(List<RiichiAnimation.Frame> frames, int tile) {
@@ -241,12 +241,12 @@ class RiichiAnimationTest {
             var built = new RiichiView(base.tableId(), 2, 2, 1, base.rules(), RiichiView.Phase.BUILD_WALL, 0,
                 0, 0, 0, 0, 0, size - 14, 0, wall, null, base.seats(), List.of(), List.of(), "playing",
                 Collections.nCopies(players, 0), List.of(), List.of(), base.timeControl(), List.of(), List.of(), top.skyeyefast.mchjong.engine.PlayerHandVisibility.SELF, false, null,
-                handling, null, false, 1, java.util.Map.of(), List.of(), null, List.of());
+                handling, null, false, 1, java.util.Map.of(), List.of(), null, List.of(), null);
             int wallBreak = 2 * (size / (2 * players) + 3);
             var opened = new RiichiView(base.tableId(), 3, 3, 1, base.rules(), RiichiView.Phase.DEAL, 0,
                 0, 0, 0, 0, 0, size - 14, wallBreak, wall, null, base.seats(), List.of(), List.of(), "playing",
                 Collections.nCopies(players, 0), List.of(), List.of(), base.timeControl(), List.of(), List.of(), top.skyeyefast.mchjong.engine.PlayerHandVisibility.SELF, false, null,
-                new top.skyeyefast.mchjong.engine.ManualHandlingView((1 << players) - 1, 0, 4, 3, 4, 0, false), null, false, 1, java.util.Map.of(), List.of(), null, List.of());
+                new top.skyeyefast.mchjong.engine.ManualHandlingView((1 << players) - 1, 0, 4, 3, 4, 0, false), null, false, 1, java.util.Map.of(), List.of(), null, List.of(), null);
             var animation = new RiichiAnimation();
             animation.accept(built, TableSession.DEAL_TICKS, 0);
             var positions = animation.sample(0).stream().filter(frame -> frame.piece().area() == RiichiTableScene.Area.WALL)
@@ -255,6 +255,128 @@ class RiichiAnimationTest {
             assertEquals(positions, animation.sample(100).stream().filter(frame -> frame.piece().area() == RiichiTableScene.Area.WALL)
                 .map(frame -> frame.piece().position()).collect(java.util.stream.Collectors.toSet()));
             assertFalse(animation.moving(101));
+        }
+    }
+
+    @Test void washizuOmitsWallPiecesAndDealsAndDrawsFromTheCentralHole() {
+        var rules = RiichiPreset.WASHIZU.config();
+        var wall = new ArrayList<>(Collections.nCopies(136, Tile.HIDDEN));
+        for (int i = 0; i < 53; i++) wall.set(i, Tile.ABSENT);
+        int doraSlot = 136 - 5;
+        int doraTile = Tile.id(0, 1, false);
+        wall.set(doraSlot, doraTile);
+        var seats = new ArrayList<RiichiView.Seat>();
+        seats.add(seat(IntStream.range(0, 14).boxed().toList(), 13, List.of(), List.of(), false));
+        for (int i = 1; i < 4; i++) seats.add(seat(List.of(Tile.HIDDEN, Tile.id(i, 1, false)), Tile.ABSENT, List.of(), List.of(), false));
+        var initial = new RiichiView(TABLE, 2, 2, 1, rules, RiichiView.Phase.TURN, 0, 0, 0, 0, 0, 0,
+            69, 12, wall, null, seats, List.of(new RiichiAction(RiichiAction.Type.DISCARD, 13)),
+            List.of(), "playing", Collections.nCopies(4, 0), List.of(), List.of(),
+            top.skyeyefast.mchjong.engine.TimeControl.DEFAULT, List.of(), List.of(), top.skyeyefast.mchjong.engine.PlayerHandVisibility.SELF, false, null, null, null, false, 1, java.util.Map.of(), List.of(), null, List.of(), null);
+        var scene = RiichiTableScene.build(initial);
+        var wallPieces = scene.stream().filter(piece -> piece.area() == RiichiTableScene.Area.WALL).toList();
+        assertEquals(1, wallPieces.size());
+        assertEquals(doraTile, wallPieces.getFirst().tile());
+        assertFalse(wallPieces.getFirst().back());
+
+        var animation = new RiichiAnimation();
+        animation.acceptLobby(TABLE, 0, 0);
+        animation.accept(initial, TableSession.DEAL_TICKS, 100);
+        assertFalse(animation.lifting(100));
+        assertTrue(animation.sample(100).stream().allMatch(frame -> Math.hypot(frame.piece().position().x, frame.piece().position().z) < 1e-6));
+        assertEquals(animation.settled(), animation.sample(3000));
+
+        // Drawing a glass tile in Washizu starts hidden at the central hole and reveals in flight.
+        int drawnTile = Tile.id(10, 2, false);
+        var nextSeats = new ArrayList<>(seats);
+        nextSeats.set(1, seat(List.of(Tile.HIDDEN, Tile.id(1, 1, false), drawnTile), drawnTile, List.of(), List.of(), false));
+        animation.accept(update(initial, nextSeats, 0), TableSession.DEAL_TICKS, 3100);
+        var drawStart = animation.sample(3100).stream().filter(frame -> frame.piece().seat() == 1
+            && frame.piece().area() == RiichiTableScene.Area.HAND && frame.piece().index() == 2).findFirst().orElseThrow();
+        assertEquals(0, drawStart.piece().position().x, 1e-6);
+        assertEquals(0, drawStart.piece().position().z, 1e-6);
+        assertEquals(Tile.HIDDEN, drawStart.piece().tile());
+        assertEquals(.5, animation.dealProgress(1, 2, 3250), 1e-6);
+        assertEquals(drawnTile, tile(animation.sample(3500), drawnTile).piece().tile());
+    }
+
+    private static RiichiView washizuTurn(List<Integer> seat1Hand, int seat1Drawn) {
+        var rules = RiichiPreset.WASHIZU.config();
+        var wall = new ArrayList<>(Collections.nCopies(136, Tile.HIDDEN));
+        for (int i = 0; i < 53; i++) wall.set(i, Tile.ABSENT);
+        var seats = new ArrayList<RiichiView.Seat>();
+        seats.add(seat(IntStream.range(0, 13).boxed().toList(), Tile.ABSENT, List.of(), List.of(), false));
+        seats.add(seat(seat1Hand, seat1Drawn, List.of(), List.of(), false));
+        seats.add(seat(Collections.nCopies(13, Tile.HIDDEN), Tile.ABSENT, List.of(), List.of(), false));
+        seats.add(seat(Collections.nCopies(13, Tile.HIDDEN), Tile.ABSENT, List.of(), List.of(), false));
+        return new RiichiView(TABLE, 2, 2, 1, rules, RiichiView.Phase.TURN, 0, 0, 0, 0, 0, 1,
+            69, 12, wall, null, seats, List.of(), List.of(), "playing", Collections.nCopies(4, 0), List.of(), List.of(),
+            top.skyeyefast.mchjong.engine.TimeControl.DEFAULT, List.of(), List.of(), top.skyeyefast.mchjong.engine.PlayerHandVisibility.SELF,
+            false, null, null, null, false, 1, java.util.Map.of(), List.of(), null, List.of(), null);
+    }
+
+    @Test void washizuHiddenTedashiDiscardStartsFromHiddenMidHandSlot() {
+        var oldHand = new ArrayList<Integer>();
+        for (int kind = 0; kind < 10; kind++) oldHand.add(Tile.id(kind, 1, false));
+        for (int i = 0; i < 4; i++) oldHand.add(Tile.HIDDEN);
+        var initial = washizuTurn(oldHand, Tile.HIDDEN);
+        var animation = new RiichiAnimation();
+        animation.accept(initial, TableSession.DEAL_TICKS, 0);
+        var frames = animation.sample(0);
+        var hiddenMid = frames.stream().filter(frame -> frame.piece().seat() == 1
+            && frame.piece().area() == RiichiTableScene.Area.HAND && frame.piece().index() == 11).findFirst().orElseThrow();
+        var rightEnd = frames.stream().filter(frame -> frame.piece().seat() == 1
+            && frame.piece().area() == RiichiTableScene.Area.HAND && frame.piece().index() == 13).findFirst().orElseThrow();
+
+        var seats = new ArrayList<>(initial.seats());
+        var nextHand = oldHand.subList(0, 13);
+        seats.set(1, seat(nextHand, Tile.ABSENT, List.of(),
+            List.of(new RiichiDiscard(Tile.id(10, 0, false), false, false, false)), false));
+        animation.accept(update(initial, seats, 0), TableSession.DEAL_TICKS, 100);
+        var start = animation.sample(100).stream().filter(frame -> frame.piece().area() == RiichiTableScene.Area.RIVER)
+            .findFirst().orElseThrow();
+        assertEquals(hiddenMid.piece().position(), start.piece().position());
+        assertNotEquals(rightEnd.piece().position(), start.piece().position());
+        assertEquals(Tile.HIDDEN, start.piece().tile());
+        var oldSeat = TableBoardState.seat(initial.seats().get(1));
+        double spacing = TableImmersiveTable.dimensions(oldSeat.variant()).width() * TableImmersiveTable.WORLD_SCALE;
+        assertEquals(TableImmersiveTable.handLeft(oldSeat, 1, 0, 4) + 11.5 * spacing,
+            TableImmersiveTable.discardSourceX(oldSeat, 1, 0, 4, Tile.id(10, 0, false), false), 1e-6);
+    }
+
+    @Test void washizuConcealedKanReplacementDrawStartsAtHoleWhileHiddenMeldTileFliesFromHand() {
+        // An opaque replacement is hidden from other viewers and shares its key with the vacated hand slot.
+        for (int replacement : List.of(Tile.id(11, 1, false), Tile.HIDDEN)) {
+            var oldHand = new ArrayList<Integer>();
+            for (int kind = 0; kind < 7; kind++) oldHand.add(Tile.id(kind, 1, false));
+            for (int copy = 1; copy <= 3; copy++) oldHand.add(Tile.id(10, copy, false));
+            for (int i = 0; i < 4; i++) oldHand.add(Tile.HIDDEN);
+            var initial = washizuTurn(oldHand, Tile.HIDDEN);
+            var animation = new RiichiAnimation();
+            animation.accept(initial, TableSession.DEAL_TICKS, 0);
+
+            var nextHand = new ArrayList<Integer>();
+            for (int kind = 0; kind < 7; kind++) nextHand.add(Tile.id(kind, 1, false));
+            for (int i = 0; i < 3; i++) nextHand.add(Tile.HIDDEN);
+            nextHand.add(replacement);
+            var seats = new ArrayList<>(initial.seats());
+            seats.set(1, seat(nextHand, replacement, List.of(new Meld(Meld.Type.CONCEALED_QUAD,
+                List.of(Tile.id(10, 0, false), Tile.id(10, 1, false), Tile.id(10, 2, false), Tile.id(10, 3, false)),
+                1, Tile.ABSENT)), List.of(), false));
+            animation.accept(update(initial, seats, 0), TableSession.DEAL_TICKS, 100);
+
+            var startFrames = animation.sample(100);
+            var settledFrames = animation.settled();
+            var drawStart = startFrames.stream().filter(frame -> frame.piece().seat() == 1
+                && frame.piece().area() == RiichiTableScene.Area.HAND && frame.piece().index() == 10).findFirst().orElseThrow();
+            var hiddenMeldStart = startFrames.stream().filter(frame -> frame.piece().seat() == 1
+                && frame.piece().area() == RiichiTableScene.Area.MELD && frame.piece().index() == 0).findFirst().orElseThrow();
+            var hiddenMeldEnd = settledFrames.stream().filter(frame -> frame.piece().seat() == 1
+                && frame.piece().area() == RiichiTableScene.Area.MELD && frame.piece().index() == 0).findFirst().orElseThrow();
+
+            assertEquals(RiichiTableScene.holePiece(1, 10).position(), drawStart.piece().position());
+            assertEquals(.5, animation.dealProgress(1, 10, 250), 1e-6);
+            assertEquals(1, animation.dealProgress(1, 7, 250), 1e-6);
+            assertNotEquals(hiddenMeldEnd.piece().position(), hiddenMeldStart.piece().position());
         }
     }
 }

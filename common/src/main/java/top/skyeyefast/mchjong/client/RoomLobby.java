@@ -565,10 +565,13 @@ public final class RoomLobby {
         MahjongUi.groove(graphics, l.left(), l.linksTop(), l.sidebarWidth(), 4 * Layout.LINK + 2);
         if (tab == 0) {
             int count = room.seats().size(), rowHeight = l.rowHeight(count);
-            var bots = RoomMembers.externalBots(table());
+            var table = table();
+            var definition = ClientVariantDefinitions.get(room.variant());
+            var bots = RoomMembers.externalBots(table);
             MahjongUi.scissor(graphics, l.bodyLeft(), l.contentTop(), l.right(), rosterBottom(room));
             for (int seat = 0; seat < count; seat++) {
                 var state = room.seats().get(seat); var player = state.participant();
+                var role = table == null ? null : definition.seatRole(table, seat);
                 int x = l.bodyLeft(), y = l.rowTop(count, seat), rowWidth = l.bodyWidth();
                 float enter = rosterEnter(seat), alpha = UiMotion.alpha(enter);
                 if (alpha <= 0.03f) continue;
@@ -580,13 +583,15 @@ public final class RoomLobby {
                 else MahjongUi.groove(graphics, x, y, rowWidth, rowHeight, alpha);
                 boolean tall = rowHeight >= 30;
                 int textX = x + 8;
-                if (state.wind() >= 0) {
-                    var wind = Component.translatable("wind.mchjong." + WINDS[state.wind()] + ".short");
-                    int scale = tall ? 2 : 1;
-                    MahjongUi.big(graphics, font, wind, textX + 10, y + (rowHeight - 8 * scale) / 2,
-                        MahjongUi.fade(state.wind() == 0 ? MahjongUi.SEAL : MahjongUi.TEXT, alpha), scale, 0);
+                if (role == null) {
+                    if (state.wind() >= 0) {
+                        var wind = Component.translatable("wind.mchjong." + WINDS[state.wind()] + ".short");
+                        int scale = tall ? 2 : 1;
+                        MahjongUi.big(graphics, font, wind, textX + 10, y + (rowHeight - 8 * scale) / 2,
+                            MahjongUi.fade(state.wind() == 0 ? MahjongUi.SEAL : MahjongUi.TEXT, alpha), scale, 0);
+                    }
+                    textX += 28;
                 }
-                textX += 28;
                 int textRight = x + rowWidth - 10 - controlsWidth(room, seat) - 8;
                 int face = net.minecraft.util.Mth.clamp(rowHeight - 12, 8, 30);
                 int faceY = y + (rowHeight - face) / 2;
@@ -601,6 +606,13 @@ public final class RoomLobby {
                 MahjongUi.text(graphics, font, name, textX, nameY, nameWidth,
                     MahjongUi.fade(empty ? MahjongUi.MUTED : MahjongUi.TEXT, alpha), false, true);
                 int wordX = tall ? textX : textX + nameWidth + 10, wordY = tall ? y + rowHeight / 2 + 3 : nameY;
+                if (role != null) {
+                    int roleWidth = Math.max(0, Math.min(textRight - wordX, font.width(role)));
+                    if (roleWidth > 0) {
+                        MahjongUi.text(graphics, font, role, wordX, wordY, roleWidth, MahjongUi.fade(MahjongUi.TEXT, alpha), false, true);
+                        wordX += roleWidth + 10;
+                    }
+                }
                 if (!empty) {
                     // Status words stand on their own in their colors: host, kind or presence, then readiness.
                     if (seat == room.host()) wordX = word(graphics, font, Component.translatable("room.mchjong.host.short"), wordX, wordY, textRight, MahjongUi.fade(MahjongUi.ACCENT, alpha));
@@ -612,20 +624,24 @@ public final class RoomLobby {
                         wordX = word(graphics, font, RoomMembers.botName(room, bots, seat), wordX, wordY, textRight, MahjongUi.fade(MahjongUi.MUTED, alpha));
                     if (player.ready()) word(graphics, font, Component.translatable("ui.mchjong.ready"), wordX, wordY, textRight, MahjongUi.fade(MahjongUi.POSITIVE, alpha));
                 }
-                var status = RoomMembers.status(room, bots, seat);
-                var hover = name.copy().append("\n").append(status);
+                var status = RoomMembers.status(room, bots, seat, role);
+                var hover = name.copy();
+                if (!empty) hover.append("\n").append(status);
+                else if (role != null) hover.append("\n").append(role);
                 if (player.id() != null && state.wind() >= 0) {
                     var position = top.skyeyefast.mchjong.world.TableGeometry.stool(pos, state.wind());
-                    hover.append("\n").append(Component.translatable("room.mchjong.position", RoomMembers.wind(state.wind()), position.getX(), position.getY(), position.getZ()));
+                    hover.append("\n").append(role != null
+                        ? Component.translatable("room.mchjong.role_position", role, position.getX(), position.getY(), position.getZ())
+                        : Component.translatable("room.mchjong.position", RoomMembers.wind(state.wind()), position.getX(), position.getY(), position.getZ()));
                 }
-                var service = table() == null ? null : table().clientBotService();
+                var service = table == null ? null : table.clientBotService();
                 String error = service == null || seat >= service.seatErrors().size() ? null : service.seatErrors().get(seat);
                 if (error != null) {
                     MahjongUi.text(graphics, font, Component.literal("!"), textRight + 2, y + (rowHeight - 8) / 2, 8, MahjongUi.fade(MahjongUi.NEGATIVE, alpha), false, true);
                     hover.append("\n").append(Component.translatable("bot.mchjong.service." + error));
                 }
                 graphics.pose().popPose();
-                if (!empty && mouseX >= x + offset && mouseX < Math.min(l.right(), textRight + offset) && mouseY >= y && mouseY < y + rowHeight)
+                if ((!empty || role != null) && mouseX >= x + offset && mouseX < Math.min(l.right(), textRight + offset) && mouseY >= y && mouseY < y + rowHeight)
                     parent.setTooltipForNextRenderPass(font.split(hover, 240));
             }
             graphics.disableScissor();

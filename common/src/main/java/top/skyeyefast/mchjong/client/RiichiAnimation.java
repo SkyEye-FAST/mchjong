@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import net.minecraft.world.phys.Vec3;
+import top.skyeyefast.mchjong.engine.Meld;
 import top.skyeyefast.mchjong.engine.RiichiDiscard;
 import top.skyeyefast.mchjong.engine.RiichiView;
 import top.skyeyefast.mchjong.engine.TableSession;
@@ -84,12 +85,14 @@ public final class RiichiAnimation implements TableDeal {
     boolean lifting(long now) { return now < liftUntil; }
 
     @Override public double dealProgress(int seat, int index, long now) {
-        if (!dealing(now)) return 1;
+        if (!dealing(now) && (!moving(now) || !view.rules().holeWall())) return 1;
         for (var target : settled) {
             var piece = target.piece();
             if (piece.area() != RiichiTableScene.Area.HAND || piece.seat() != seat || piece.index() != index) continue;
             var motion = motions.get(key(piece));
             if (motion == null || motion.duration() == 0) return 1;
+            // After the deal, only actual draws fly from the hole. Sorting moves stay on the rail.
+            if (!dealing(now) && motion.from().piece().area() != RiichiTableScene.Area.WALL) return 1;
             return net.minecraft.util.Mth.clamp((now - motion.start()) / (double) motion.duration(), 0, 1);
         }
         return 1;
@@ -174,17 +177,31 @@ public final class RiichiAnimation implements TableDeal {
         var schedule = WallLift.dealSchedule(dealTicks);
         var updates = new HashMap<Key, Motion>();
         int players = next.rules().players();
+        boolean hole = next.rules().holeWall();
         for (Frame target : targets) {
             var piece = target.piece();
             Motion motion;
             if (piece.area() == RiichiTableScene.Area.HAND) {
                 int offset = Math.floorMod(piece.seat() - next.dealer(), players);
                 int index = piece.index();
-                int slot = index < 12 ? index / 4 * players * 4 + offset * 4 + index % 4
-                    : index == 12 ? 12 * players + offset : 13 * players;
-                Frame source = frame(RiichiTableScene.wallPiece(next, slot, true));
+                Frame source;
+                long staged;
+                if (hole) {
+                    source = frame(RiichiTableScene.holePiece(piece.seat(), -1));
+                    staged = -1;
+                } else {
+                    int slot = index < 12 ? index / 4 * players * 4 + offset * 4 + index % 4
+                        : index == 12 ? 12 * players + offset : 13 * players;
+                    source = frame(RiichiTableScene.wallPiece(next, slot, true));
+                    staged = now;
+                }
                 motion = new Motion(source, target, WallLift.dealFlightStart(schedule, now, 3, players, offset, index),
-                    WallLift.FLIGHT_DURATION, 0.16, now);
+                    WallLift.FLIGHT_DURATION, 0.16, staged);
+            } else if (hole) {
+                Frame source = frame(RiichiTableScene.holePiece(piece.seat(), piece.index()));
+                long duration = Math.min(WallLift.FLIGHT_DURATION, schedule.durationMillis());
+                long start = now + Math.max(0, schedule.durationMillis() - duration);
+                motion = new Motion(source, target, start, duration, 0.12, -1);
             } else {
                 Frame source = moved(target, piece.position().add(0, -WallLift.DEPTH, 0), piece.yaw(), target.pitch(), piece.tile(), piece.back());
                 motion = new Motion(source, target, now + WallLift.delay(piece.index()), WallLift.DURATION, 0, -1);
@@ -194,7 +211,7 @@ public final class RiichiAnimation implements TableDeal {
         settled = targets;
         motions = updates;
         ending = openingUntil = now + schedule.durationMillis();
-        liftUntil = WallLift.finish(now);
+        liftUntil = hole ? now : WallLift.finish(now);
         cues = List.of();
         java.util.Arrays.fill(riichiStarted, now - 1000);
     }
@@ -208,8 +225,28 @@ public final class RiichiAnimation implements TableDeal {
             if (view.wallBreak() != next.wallBreak() && settled.get(i).piece().area() == RiichiTableScene.Area.WALL)
                 wallSlots.put(settled.get(i).piece().position(), before.get(i));
         }
+        // A hole-wall kan or North moves its tiles and draws the replacement in one view; the replacement comes from the hole,
+        // leaving the hidden hand sources to the tiles that went to the meld.
+        boolean[] replacementDraw = new boolean[next.seats().size()];
+        if (next.rules().holeWall() && next.phase() == RiichiView.Phase.TURN) {
+            for (int seat = 0; seat < next.seats().size(); seat++) {
+                var oldSeat = view.seats().get(seat);
+                var nextSeat = next.seats().get(seat);
+                if (nextSeat.drawn() == Tile.ABSENT) continue;
+                boolean gained = nextSeat.norths().size() > oldSeat.norths().size();
+                for (int i = 0; i < nextSeat.melds().size() && !gained; i++) {
+                    var type = nextSeat.melds().get(i).type();
+                    gained = (type == Meld.Type.OPEN_QUAD || type == Meld.Type.CONCEALED_QUAD || type == Meld.Type.ADDED_QUAD)
+                        && (i >= oldSeat.melds().size() || type != oldSeat.melds().get(i).type());
+                }
+                replacementDraw[seat] = gained;
+            }
+        }
+        java.util.function.Predicate<RiichiTableScene.Piece> replacement = piece -> piece.area() == RiichiTableScene.Area.HAND
+            && replacementDraw[piece.seat()] && piece.index() == next.seats().get(piece.seat()).hand().size() - 1;
         Set<Key> targetKeys = new HashSet<>();
-        targets.forEach(target -> targetKeys.add(key(target.piece())));
+        // An opaque replacement shares its key with the vacated hand slot, which stays free for the meld.
+        targets.forEach(target -> { if (!replacement.test(target.piece())) targetKeys.add(key(target.piece())); });
         List<Frame> drawn = new ArrayList<>();
         List<Frame> concealed = new ArrayList<>();
         for (var entry : sources.entrySet()) if (!targetKeys.contains(entry.getKey())) {
@@ -224,12 +261,13 @@ public final class RiichiAnimation implements TableDeal {
         for (Frame target : targets) {
             Key key = key(target.piece());
             Motion prior = motions.get(key);
-            if (prior != null && prior.to().equals(target) && prior.start() + prior.duration() > now) {
+            if (prior != null && !replacement.test(target.piece()) && prior.to().equals(target) && prior.start() + prior.duration() > now) {
                 updates.put(key, prior);
                 finish = Math.max(finish, prior.start() + prior.duration());
                 continue;
             }
-            Frame source = sources.get(key);
+            var piece = target.piece();
+            Frame source = replacement.test(piece) ? frame(RiichiTableScene.holePiece(piece.seat(), piece.index())) : sources.get(key);
             if (target.piece().area() == RiichiTableScene.Area.WALL && !wallSlots.isEmpty()) {
                 Frame physical = wallSlots.get(target.piece().position());
                 if (physical != null) source = moved(target, physical.piece().position(), physical.piece().yaw(), physical.pitch(),
@@ -242,8 +280,8 @@ public final class RiichiAnimation implements TableDeal {
                     discard = next.seats().get(seat).river().get(index);
                     if (source == null) {
                         // Hidden hands expose only the distinction, never a guessed physical identity.
-                        int count = view.seats().get(seat).hand().size();
-                        int slot = discard.tsumogiri() ? count - 1 : Math.max(0, (count - 1) / 2);
+                        var oldSeat = view.seats().get(seat);
+                        int slot = RiichiTableScene.hiddenDiscardSlot(oldSeat.hand(), oldSeat.drawn(), discard.tsumogiri());
                         source = sources.get(new Key(RiichiTableScene.Area.HAND, seat, slot));
                     }
                 }
@@ -263,6 +301,10 @@ public final class RiichiAnimation implements TableDeal {
                     source = concealed.remove(i);
                     break;
                 }
+            }
+            if (source == null && next.rules().holeWall()
+                && (target.piece().area() == RiichiTableScene.Area.HAND || target.piece().area() == RiichiTableScene.Area.WALL)) {
+                source = frame(RiichiTableScene.holePiece(target.piece().seat(), target.piece().index()));
             }
             if (source == null) source = target;
             boolean moving = source.piece().position().distanceToSqr(target.piece().position()) > 0.0025;

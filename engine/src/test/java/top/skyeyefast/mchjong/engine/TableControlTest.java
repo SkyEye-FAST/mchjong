@@ -79,6 +79,16 @@ class TableControlTest {
             assertEquals(2, variant.withPreset(RiichiPreset.WRC).matchLength());
             assertTrue(variant.with(RiichiRuleOption.STARTING_POINTS, rules.startingPoints() + 100).custom());
         }
+        var washizu = RiichiPreset.WASHIZU.config();
+        var old = json.toJsonTree(washizu).getAsJsonObject();
+        for (var option : RiichiRuleOption.values()) {
+            if (option.group() != RiichiRuleOption.Group.PAYMENTS && option != RiichiRuleOption.ROB_NORTH_WITHOUT_KOKUSHI) continue;
+            assertFalse(option.visible(washizu));
+            old.getAsJsonObject("settings").addProperty(option.name(), 1);
+            assertEquals(washizu, washizu.with(option, 1));
+            assertThrows(IllegalArgumentException.class, () -> washizu.with(option, 2));
+        }
+        assertEquals(washizu, json.fromJson(old, RiichiRules.class));
         var custom = RiichiPreset.M_LEAGUE.config().with(RiichiRuleOption.STARTING_POINTS, 28000)
             .with(RiichiRuleOption.RETURN_POINTS, 35000).with(RiichiRuleOption.TARGET_POINTS, 40000)
             .with(RiichiRuleOption.UMA_1, 25600).with(RiichiRuleOption.IPPATSU, 0).with(RiichiRuleOption.RED_FIVES, RedFives.NONE.ordinal())
@@ -302,5 +312,93 @@ class TableControlTest {
         assertTrue(game.session.answerExit(id(1), game.session.exitVote.id(), true));
         assertEquals(replays, game.session.pendingReplays());
         game.session.validate();
+    }
+
+    @Test void washizuProjectionShowsGlassTilesAndKeepsOpaqueTilesAtRightEnd() {
+        RiichiGame game = game(4, RiichiPreset.WASHIZU, false, PlayerHandVisibility.SELF);
+        int target = game.dealer;
+        int other = (target + 1) % 4;
+        var ownerView = game.view(id(target));
+        var otherView = game.view(id(other));
+        var spectatorView = game.spectatorView(SpectatorHandVisibility.HIDDEN);
+        var ownerSeat = ownerView.seats().get(target);
+        var otherSeat = otherView.seats().get(target);
+        var spectatorSeat = spectatorView.seats().get(target);
+        assertEquals(14, ownerSeat.hand().size());
+        assertEquals(ownerSeat.drawn(), ownerSeat.hand().getLast());
+        // With auto-sort on, glass tiles precede opaque tiles before the drawn tile.
+        boolean seenOpaque = false;
+        int previous = -1;
+        for (int i = 0; i < 13; i++) {
+            int tile = ownerSeat.hand().get(i);
+            boolean glass = game.rules.glassTile(tile);
+            if (!glass) seenOpaque = true;
+            else assertFalse(seenOpaque, "Glass tile must precede opaque tiles");
+            if (i > 0 && game.rules.glassTile(previous) == glass) {
+                assertTrue(Tile.ORDER.compare(previous, tile) < 0);
+            }
+            previous = tile;
+        }
+        // Other players and hidden spectators see glass tiles in the same positions and HIDDEN for opaque tiles.
+        for (var projected : java.util.List.of(otherSeat, spectatorSeat)) {
+            assertEquals(ownerSeat.hand().size(), projected.hand().size());
+            for (int i = 0; i < ownerSeat.hand().size(); i++) {
+                int tile = ownerSeat.hand().get(i);
+                assertEquals(game.rules.glassTile(tile) ? tile : Tile.HIDDEN, projected.hand().get(i));
+            }
+            assertEquals(game.rules.glassTile(ownerSeat.drawn()) ? ownerSeat.drawn() : Tile.HIDDEN, projected.drawn());
+        }
+        var counts = VisibleTiles.counts(otherView);
+        var expectedCounts = new int[34];
+        for (int seat = 0; seat < 4; seat++) {
+            for (int tile : otherView.seats().get(seat).hand()) if (tile >= 0) expectedCounts[Tile.kind(tile)]++;
+        }
+        for (int tile : otherView.wall()) if (tile >= 0) expectedCounts[Tile.kind(tile)]++;
+        assertArrayEquals(expectedCounts, counts);
+        // Turning auto-sort off preserves the glass-then-opaque order and manual reorders match for every viewer.
+        assertTrue(game.configureAutoPlay(id(target), game.decision(), RiichiAutoPlay.Option.SORT, false));
+        int moved = ownerSeat.hand().getLast();
+        int anchor = ownerSeat.hand().getFirst();
+        assertTrue(game.reorderHand(id(target), game.decision(), moved, anchor, false));
+        var manualOwner = game.view(id(target)).seats().get(target);
+        var manualOther = game.view(id(other)).seats().get(target);
+        var manualSpectator = game.spectatorView(SpectatorHandVisibility.HIDDEN).seats().get(target);
+        assertEquals(moved, manualOwner.hand().getFirst());
+        assertEquals(moved, manualOwner.drawn());
+        assertEquals(Tile.ABSENT, manualOther.drawn());
+        assertEquals(Tile.ABSENT, manualSpectator.drawn());
+        for (int i = 0; i < manualOwner.hand().size(); i++) {
+            int tile = manualOwner.hand().get(i);
+            assertEquals(game.rules.glassTile(tile) ? tile : Tile.HIDDEN, manualOther.hand().get(i));
+        }
+        assertTrue(game.reorderHand(id(target), game.decision(), moved, manualOwner.hand().getLast(), true));
+        int expectedOtherDrawn = game.rules.glassTile(moved) ? moved : Tile.HIDDEN;
+        assertEquals(moved, game.view(id(target)).seats().get(target).drawn());
+        assertEquals(expectedOtherDrawn, game.view(id(other)).seats().get(target).drawn());
+        assertEquals(expectedOtherDrawn, game.spectatorView(SpectatorHandVisibility.HIDDEN).seats().get(target).drawn());
+    }
+
+    @Test void strictJsonFillsMissingRiichiRuleOptionsWithPresetDefaults() {
+        var json = new Gson();
+        for (var preset : java.util.List.of(RiichiPreset.TENHOU_4, RiichiPreset.WASHIZU)) {
+            var expected = preset.config();
+            var tree = com.google.gson.JsonParser.parseString(json.toJson(expected)).getAsJsonObject();
+            var settings = tree.getAsJsonObject("settings");
+            settings.remove(RiichiRuleOption.WASHIZU_HANCHAN.name());
+            settings.remove(RiichiRuleOption.WASHIZU_CHALLENGER_STAKE.name());
+            settings.remove(RiichiRuleOption.WASHIZU_DEFENDER_STAKE.name());
+            assertEquals(expected, StrictJson.decode(tree.toString(), RiichiRules.class, 262_144));
+        }
+        var session = new RiichiSession(UUID.randomUUID(), RiichiPreset.TENHOU_4, 77);
+        var saved = com.google.gson.JsonParser.parseString(TableSessionCodec.save(session)).getAsJsonObject();
+        var state = saved.getAsJsonObject("state");
+        state.remove("washizuSeries");
+        var settings = state.getAsJsonObject("rules").getAsJsonObject("settings");
+        settings.remove(RiichiRuleOption.WASHIZU_HANCHAN.name());
+        settings.remove(RiichiRuleOption.WASHIZU_CHALLENGER_STAKE.name());
+        settings.remove(RiichiRuleOption.WASHIZU_DEFENDER_STAKE.name());
+        var restored = (RiichiSession) TableSessionCodec.restore(saved.toString());
+        assertEquals(session.rules(), restored.rules());
+        assertNull(restored.washizuSeries());
     }
 }

@@ -2,10 +2,26 @@
 
 All notable changes to MChjong are documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Added
+
+- Add the Washizu mahjong preset to Riichi mahjong, based on the game in the manga Akagi. Three of the four tiles of each kind are glass and visible to every player and spectator, and the faces of the glass tiles in other players' hands are also projected onto the table in front of those hands. An automatic mahjong table deals and draws all tiles from a hole in its center, and a hand without a win ends in an exhaustive draw after 70 discards. A challenger team and a defender team, each a captain and a partner in fixed seats, play a series of 1 to 6 hanchan for stakes. Direct payments between the captains and the captains' score gap at the end of each hanchan reduce the paying team's stake, and a team whose stake runs out loses the series. The table needs a box of glass tiles and a matching non-glass fourth tile of each kind. Built-in computer players act as teams, and Washizu mahjong matches do not count toward statistics, leaderboards, advancements or experience.
+- Add `TableSession.requiresAutomaticTable()`, `TableSession.requiresGlassSet()` and `TableSession.fixedSeats()` to the Variant API, through which a session can require an automatic mahjong table or a set of glass and opaque tiles, and keep every participant on their current stool instead of shuffling winds. Add `ClientVariantDefinition.seatRole()`, which shows a seat's role in the lobby in place of the drawn wind, and the Washizu mahjong stakes of a hand as `TableResultState.washizu()`.
+- Let Personal Settings hide the seat cards, the round status panel and the Washizu mahjong team roles, each with its own switch on the Information page.
+- Let players throw mahjong tiles like snowballs. A thrown tile deals 1 damage with knockback and then drops as an item where it lands, keeping its face and material. Tiles thrown in Creative mode do not drop.
+
+### Fixed
+
+- Base thrown mahjong tile drops on the mode at the time of the throw, even if the thrower later changes modes or disconnects.
+- Keep reaction choices and clocks on screen when seat cards are hidden. Keep Washizu mahjong stakes and required remaining-tile counts accessible, and prevent drawn-hand labels from overlapping scores.
+- Keep Washizu mahjong series through short disconnects and world reloads, record stake changes in replays, and correct bot decisions, stake rounding, and the table and results layouts.
+- Check a saved Riichi mahjong rule template against its own Red Fives setting before loading it, not against the rules being edited.
+- Let Restore Defaults on the Riichi mahjong rules screen pick a Red Fives setting the table's box can supply, and let the player-count buttons open any preset the table can supply.
+- Play the tile draw sound for the replacement tile after a concealed kan, an added kan or a North on an automatic mahjong table.
+- Show the called meld on Chi and Pon buttons in Riichi mahjong Immersive View when Show Tiles on Action Buttons is on and the button has room for it.
 
 ## [0.14.1] - 2026-12-15
 

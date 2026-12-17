@@ -33,7 +33,8 @@ public final class AdvancementFacts {
         return session.advancementObserver != null && !session.debugTainted
             && VariantDefinitions.get(session.variant()).keepsRecords()
             && (!(session instanceof RiichiSession riichi)
-                || !riichi.openHands() && riichi.playerHandVisibility() == PlayerHandVisibility.SELF);
+                || riichi.rules().preset() != RiichiPreset.WASHIZU
+                    && !riichi.openHands() && riichi.playerHandVisibility() == PlayerHandVisibility.SELF);
     }
 
     static void started(TableSession session) {

@@ -556,4 +556,132 @@ class TrainingBotTest {
         assertEquals(drawnEast, choice(tsumogiri, BotDifficulty.HARD).tiles().getFirst(),
             "Equivalent-face discards should pick the drawn tile to publish tsumogiri");
     }
+
+    private static List<Integer> glassTiles(String text, int startCopy) {
+        int[] nextCopy = new int[34];
+        java.util.Arrays.fill(nextCopy, startCopy);
+        var result = new ArrayList<Integer>();
+        StringBuilder digits = new StringBuilder();
+        for (char c : text.toCharArray()) {
+            if (Character.isDigit(c)) { digits.append(c); continue; }
+            int suit = "mpsz".indexOf(c);
+            for (int i = 0; i < digits.length(); i++) {
+                int kind = suit * 9 + (digits.charAt(i) - '1');
+                result.add(Tile.id(kind, nextCopy[kind]++, false));
+            }
+            digits.setLength(0);
+        }
+        return result;
+    }
+
+    @Test void washizuPrincipalAvoidsOtherPrincipalsVisibleWinningTile() {
+        var game = hand("123m246p578s14p22s3z", RiichiPreset.WASHIZU.config());
+        game.wall.tiles.set(game.wall.dora.getFirst(), Tile.id(Tile.RED, 1, false));
+        // Seat 1 (own partner) is visibly tenpai on 3z, which must not register as a threat to seat 0.
+        game.players[1].hand = new ArrayList<>(glassTiles("234m456p789s555z3z", 1));
+        var partnerOnly = new BotAnalysis(game.view(game.players[0].member.id), BotDifficulty.HARD).defence;
+        assertEquals(0.0, partnerOnly.pressure(), 1e-9);
+        assertTrue(partnerOnly.threats.stream().noneMatch(t -> t.getSeat() == 1));
+        assertEquals(Tile.WEST, Tile.kind(choice(game, BotDifficulty.HARD).tiles().getFirst()));
+
+        // Seat 2 (defender principal) is visibly tenpai on 3z with all glass tiles; seat 0 must keep 3z.
+        game.players[1].hand = new ArrayList<>();
+        game.players[2].hand = new ArrayList<>(glassTiles("234m456p789s555z3z", 1));
+        var defence = new BotAnalysis(game.view(game.players[0].member.id), BotDifficulty.HARD).defence;
+        var threat = defence.threats.getFirst();
+        assertEquals(3.0, defence.expectedHandCount(threat, Tile.WHITE));
+        assertEquals(4.0, threat.getBaseHan()); // White dragons and all three visible dora.
+        assertEquals(1.0, defence.riskAgainst(2, Tile.WEST), 1e-9);
+        assertTrue(defence.danger(Tile.id(Tile.WEST, 0, false)) > 0.0);
+        for (var level : BotDifficulty.values()) {
+            assertNotEquals(Tile.WEST, Tile.kind(choice(game, level).tiles().getFirst()), level.name());
+        }
+
+        // This alternative hand has the same formal wait but needs houtei for a legal ron.
+        game.players[2].hand = new ArrayList<>(glassTiles("234m456p789s111p3z", 1));
+        int west = Tile.id(Tile.WEST, 0, false);
+        assertNull(LegalActions.score(game, 2, west, false));
+        var noYaku = new BotAnalysis(game.view(game.players[0].member.id), BotDifficulty.HARD).defence;
+        assertEquals(1.0, noYaku.pressure());
+        assertEquals(0.0, noYaku.riskAgainst(2, Tile.WEST));
+        game.wall.cursor = game.wall.liveEnd;
+        assertNotNull(LegalActions.score(game, 2, west, false));
+        assertEquals(1.0, new BotAnalysis(game.view(game.players[0].member.id), BotDifficulty.HARD).defence.riskAgainst(2, Tile.WEST));
+    }
+
+    @Test void washizuCallsAndBotsKeepTheOpaqueCopyHidden() {
+        var game = hand("123m456p789s1z777z4z", RiichiPreset.WASHIZU.config());
+        int opaque = Tile.id(Tile.parseKind("7z"), 0, false), glass = Tile.id(Tile.parseKind("7z"), 1, false);
+        int otherGlass = Tile.id(Tile.parseKind("7z"), 2, false);
+        game.options.set(0, List.of(new RiichiAction(RiichiAction.Type.DISCARD, opaque), new RiichiAction(RiichiAction.Type.DISCARD, glass)));
+        for (var level : BotDifficulty.values()) assertEquals(glass, choice(game, level).tiles().getFirst(), level.name());
+
+        game.players[0].hand.remove(Integer.valueOf(game.players[0].drawn));
+        game.players[0].drawn = Tile.ABSENT;
+        game.phase = RiichiGame.Phase.REACTION;
+        game.lastFrom = 2;
+        game.lastTile = Tile.id(Tile.parseKind("7z"), 3, false);
+        game.pending = null;
+        var calls = LegalActions.onReaction(game, 0);
+        assertTrue(calls.contains(new RiichiAction(RiichiAction.Type.PON, List.of(opaque, glass))), calls::toString);
+        assertTrue(calls.contains(new RiichiAction(RiichiAction.Type.PON, List.of(glass, otherGlass))), calls::toString);
+        assertEquals(2, calls.stream().filter(action -> action.type() == RiichiAction.Type.PON).count(), calls::toString);
+
+        // At discard 66, passing still allows a draw. Calling uses slot 67 and leaves only three more.
+        game.turn = game.lastFrom;
+        game.wall.cursor = game.wall.liveEnd - 4;
+        var analysis = new BotAnalysis(game.view(game.players[0].member.id), BotDifficulty.HARD);
+        var pon = new Meld(Meld.Type.TRIPLET, List.of(glass, otherGlass, game.lastTile), 2, game.lastTile);
+        var called = new BotAnalysis.State(TestHands.tiles("123m456p789s1z"), List.of(pon), List.of(), 0L, false, false, 1);
+        assertTrue(analysis.canReachNextTurn(analysis.initial()));
+        assertFalse(analysis.canReachNextTurn(called));
+    }
+
+    @Test void washizuPartnerFeedsPrincipalAndPassesRonOnPrincipal() {
+        var game = hand("23m456p789s555z22z", RiichiPreset.WASHIZU.config());
+        game.players[0].drawn = Tile.ABSENT;
+        game.players[1].hand = new ArrayList<>(TestHands.tiles("345m234p678s22p56s7z"));
+        game.players[1].drawn = game.players[1].hand.getLast();
+        game.turn = 1;
+        game.options.set(1, game.players[1].hand.stream().map(t -> new RiichiAction(RiichiAction.Type.DISCARD, t)).toList());
+
+        // A yakuless captain must not induce a deliberate deal-in.
+        game.players[0].hand = new ArrayList<>(glassTiles("23m456p789s111p22z", 1));
+        var noYaku = new BotAnalysis(game.view(game.players[1].member.id), BotDifficulty.HARD).defence;
+        assertEquals(0.0, noYaku.sashikomiBonus(Tile.id(Tile.parseKind("4m"), 0, false), 0.0));
+
+        // Seat 0 visibly waits on 1m/4m; seat 1 breaks 345m to feed 4m when safe against the other team.
+        game.players[0].hand = new ArrayList<>(glassTiles("23m456p789s555z22z", 1));
+        for (var level : BotDifficulty.values()) {
+            var view = game.view(game.players[1].member.id);
+            var selected = view.actions().get(TrainingBot.choose(view, level));
+            assertEquals(Tile.parseKind("4m"), Tile.kind(selected.tiles().getFirst()), level.name());
+        }
+
+        // If the defender principal also visibly waits on 4m, seat 1 must not throw it.
+        game.players[2].hand = new ArrayList<>(glassTiles("123p456s789s666z4m", 1));
+        var viewWithEnemy = game.view(game.players[1].member.id);
+        assertNotEquals(Tile.parseKind("4m"),
+            Tile.kind(viewWithEnemy.actions().get(TrainingBot.choose(viewWithEnemy, BotDifficulty.HARD)).tiles().getFirst()));
+
+        // Seat 1 passes ron (discard and robbing a kan) on seat 0, while seat 0 still rons on seat 1.
+        game.phase = RiichiGame.Phase.REACTION;
+        game.lastFrom = 0;
+        game.lastTile = Tile.id(Tile.parseKind("4m"), 0, false);
+        game.pending = null;
+        game.options.set(1, List.of(new RiichiAction(RiichiAction.Type.RON, game.lastTile), new RiichiAction(RiichiAction.Type.PASS)));
+        for (var level : BotDifficulty.values()) {
+            var view = game.view(game.players[1].member.id);
+            assertEquals(RiichiAction.Type.PASS, view.actions().get(TrainingBot.choose(view, level)).type());
+        }
+        game.pending = new RiichiAction(RiichiAction.Type.ADDED_KAN, game.lastTile);
+        var kanView = game.view(game.players[1].member.id);
+        assertEquals(RiichiAction.Type.PASS, kanView.actions().get(TrainingBot.choose(kanView, BotDifficulty.HARD)).type());
+
+        game.lastFrom = 1;
+        game.pending = null;
+        game.options.set(0, List.of(new RiichiAction(RiichiAction.Type.RON, game.lastTile), new RiichiAction(RiichiAction.Type.PASS)));
+        var principalView = game.view(game.players[0].member.id);
+        assertEquals(RiichiAction.Type.RON, principalView.actions().get(TrainingBot.choose(principalView, BotDifficulty.HARD)).type());
+    }
 }

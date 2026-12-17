@@ -31,6 +31,7 @@ import top.skyeyefast.mchjong.engine.FreePlayProfile;
 import top.skyeyefast.mchjong.engine.FreePlaySession;
 import top.skyeyefast.mchjong.engine.PaymentMedium;
 import top.skyeyefast.mchjong.engine.RiichiGame;
+import top.skyeyefast.mchjong.engine.RiichiPreset;
 import top.skyeyefast.mchjong.engine.RiichiRules;
 import top.skyeyefast.mchjong.engine.RiichiSession;
 import top.skyeyefast.mchjong.engine.MahjongVariant;
@@ -1315,8 +1316,11 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             || !authorizedPlayer(player)) return;
         if (session.incarnation().equals(incarnation) && decision == session.decision()) {
             var rules = proposal.get();
+            // A Washizu mahjong set never fits in one box; the lobby preparation check pairs its glass and opaque boxes.
             if (rules != null
-                && (!(rules instanceof RiichiRules riichi) || equipment.canSupplyReds(riichi.sanma(), riichi.redFives()))
+                && (!(rules instanceof RiichiRules riichi)
+                    || riichi.preset() == RiichiPreset.WASHIZU
+                    || equipment.canSupplyReds(riichi.sanma(), riichi.redFives()))
                 && session.configureRules(player.getUUID(), decision, rules)) {
                 roomConfigurationChanged();
             }

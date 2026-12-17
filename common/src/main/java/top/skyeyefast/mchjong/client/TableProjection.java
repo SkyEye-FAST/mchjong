@@ -17,6 +17,15 @@ final class TableProjection {
 
     static double scale(double z, double height) { return 1 / (1 - (.694 * z + .72 * height) / 1500); }
 
+    /**
+     * Squared distance from the camera. Unlike the depth along the view, it orders faces that differ only across it,
+     * such as the layers of a standing side tile.
+     */
+    static double distanceSquared(double x, double z, double height) {
+        double along = 1500 - (.694 * z + .72 * height), across = .72 * z - .694 * height;
+        return x * x + across * across + along * along;
+    }
+
     /** Vertical displacement at the near rail, in units of its horizontal scale. */
     static double railY(double rail, double z, double height) {
         return (project(0, rail + z, height).y() - project(0, rail, 0).y()) / (ZOOM * scale(rail, 0));

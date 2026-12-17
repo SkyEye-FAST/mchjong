@@ -71,6 +71,7 @@ class GameLifecycleTest {
         var replay = CalculatorImports.fromReplay(game.replay, 0).getFirst();
         var saved = JsonParser.parseString(TableSessionCodec.save(session)).getAsJsonObject();
         var legacy = saved.getAsJsonObject("replays").getAsJsonObject(game.replay.id().toString());
+        legacy.getAsJsonObject("riichi").getAsJsonArray("hands").get(0).getAsJsonObject().remove("washizu");
         legacy.getAsJsonObject("riichi").getAsJsonArray("hands").get(0).getAsJsonObject()
             .getAsJsonArray("wins").get(0).getAsJsonObject().remove("circumstances");
         saved.getAsJsonObject("state").getAsJsonObject("game").getAsJsonArray("wins")
@@ -829,9 +830,267 @@ class GameLifecycleTest {
         RiichiGame game = session.game();
         game.round = 7;
         game.riichiSticks = deposits;
-        for (int seat = 0; seat < 4; seat++) game.players[seat].points = scores[seat];
+        for (int seat = 0; seat < 4; seat++) {
+            game.players[seat].resetHand(); // Random initial hands must not trigger noten payments.
+            game.players[seat].points = scores[seat];
+        }
         RiichiSettlement.exhaustive(game);
         assertEquals(RiichiGame.Phase.MATCH_END, game.phase());
         return game;
+    }
+
+    @Test void washizuSharedRankStakeRoundsHalfUp() {
+        var rules = RiichiPreset.WASHIZU.config().with(RiichiRuleOption.UMA_1, 30_300);
+        var game = finish(rules, new int[]{26_200, 26_200, 24_000, 23_600}, 0);
+        var series = game.view(null).washizu();
+        // Shared first scores 26.35 vs -16.0. The 42,350-point gap rounds up to 42,400.
+        assertEquals(List.of(new RiichiView.Washizu.Charge(
+            RiichiView.Washizu.Team.DEFENDER, 42_400, RiichiView.Washizu.Reason.END_OF_HANCHAN)), series.charges());
+        assertEquals(RiichiView.Washizu.Outcome.CHALLENGER, series.outcome());
+    }
+
+    @Test void washizuHoleModeEndsAtSeventiethDiscardWithKansAndDoesNotShrinkLiveWall() {
+        RiichiGame game = started(RiichiPreset.WASHIZU, 913);
+        int dealer = game.dealer;
+        int initialLiveEnd = game.wall.liveEnd;
+        assertEquals(122, initialLiveEnd);
+        assertEquals(69, game.wall.remaining());
+        // Swap all four copies of 1m into the dealer's hand from the remaining live wall so tile conservation holds.
+        var dealerHand = game.players[dealer].hand;
+        var quad = List.of(0, 1, 2, 3);
+        int swapSlot = 0;
+        for (int tile : quad) {
+            if (dealerHand.contains(tile)) continue;
+            while (quad.contains(dealerHand.get(swapSlot)) || dealerHand.get(swapSlot) == game.players[dealer].drawn) swapSlot++;
+            int outgoing = dealerHand.get(swapSlot);
+            int wallIndex = game.wall.tiles.indexOf(tile);
+            if (wallIndex >= 0) {
+                game.wall.tiles.set(wallIndex, outgoing);
+            } else {
+                for (int seat = 0; seat < 4; seat++) {
+                    if (seat == dealer) continue;
+                    int idx = game.players[seat].hand.indexOf(tile);
+                    if (idx >= 0) { game.players[seat].hand.set(idx, outgoing); break; }
+                }
+            }
+            dealerHand.set(swapSlot++, tile);
+        }
+        game.options.set(dealer, LegalActions.onTurn(game, dealer));
+        int kanIndex = RiichiGame.indexOf(game.actions(dealer), RiichiAction.Type.CLOSED_KAN);
+        assertTrue(kanIndex >= 0, "Dealer should be able to declare closed kan");
+        assertTrue(game.act(game.players[dealer].member.id, game.decision(), kanIndex));
+        for (int seat = 0; seat < 4 && game.phase() == RiichiGame.Phase.REACTION; seat++) {
+            int pass = RiichiGame.indexOf(game.actions(seat), RiichiAction.Type.PASS);
+            if (pass >= 0) assertTrue(game.act(game.players[seat].member.id, game.decision(), pass));
+        }
+        assertEquals(1, game.kanCount());
+        assertEquals(initialLiveEnd, game.wall.liveEnd, "Replacement draw must not shrink liveEnd in hole mode");
+        assertEquals(69, game.wall.remaining(), "Remaining draws before 70th discard must not shrink after a closed kan");
+        // Discard without claiming or winning until the hand ends at the 70th discard.
+        for (int steps = 0; steps < 300 && game.phase() != RiichiGame.Phase.HAND_END && game.phase() != RiichiGame.Phase.MATCH_END; steps++) {
+            if (game.phase() == RiichiGame.Phase.REACTION) {
+                for (int seat = 0; seat < 4 && game.phase() == RiichiGame.Phase.REACTION; seat++) {
+                    int pass = RiichiGame.indexOf(game.actions(seat), RiichiAction.Type.PASS);
+                    if (pass >= 0) assertTrue(game.act(game.players[seat].member.id, game.decision(), pass));
+                }
+            } else {
+                int seat = game.turn;
+                int discard = RiichiGame.indexOf(game.actions(seat), RiichiAction.Type.DISCARD);
+                assertTrue(discard >= 0);
+                assertTrue(game.act(game.players[seat].member.id, game.decision(), discard));
+            }
+        }
+        assertEquals("exhaustive", game.result);
+        int discards = Arrays.stream(game.players).mapToInt(player -> player.river.size()).sum();
+        assertEquals(70, discards);
+        assertEquals(0, game.wall.remaining());
+        assertEquals(initialLiveEnd, game.wall.liveEnd);
+        game.validate();
+    }
+
+    @Test void washizuTwoTwoNotenPairingAvoidsPrincipalToPrincipalPayments() {
+        var tenpaiHand = TestHands.tiles("123456789m1234p");
+        var notenHand = TestHands.tiles("147m258p369s1234z");
+        int[][] expectedPairs = {
+            // tenpai0, tenpai1, payer0, receiver0, payer1, receiver1
+            {0, 1, 2, 1, 3, 0},
+            {2, 3, 0, 3, 1, 2},
+            {0, 2, 1, 0, 3, 2},
+            {1, 3, 0, 1, 2, 3},
+            {0, 3, 1, 0, 2, 3},
+            {1, 2, 0, 1, 3, 2}
+        };
+        for (int[] spec : expectedPairs) {
+            RiichiGame game = started(RiichiPreset.WASHIZU, 930 + spec[0] * 10L + spec[1]);
+            for (int seat = 0; seat < 4; seat++) {
+                game.players[seat].hand.clear();
+                game.players[seat].hand.addAll(seat == spec[0] || seat == spec[1] ? tenpaiHand : notenHand);
+                game.players[seat].drawn = Tile.ABSENT;
+            }
+            RiichiSettlement.exhaustive(game);
+            assertEquals(List.of(
+                new PointTransfer(spec[2], spec[3], 1500),
+                new PointTransfer(spec[4], spec[5], 1500)
+            ), game.transfers);
+            assertTrue(game.transfers.stream().noneMatch(t ->
+                t.payer() == 0 && t.receiver() == 2 || t.payer() == 2 && t.receiver() == 0));
+            var washizu = game.view(null).washizu();
+            assertNotNull(washizu);
+            assertTrue(washizu.charges().isEmpty());
+            assertEquals(20_000, washizu.challengerRemaining());
+            assertEquals(500_000, washizu.defenderRemaining());
+        }
+        // Standard 1-3 noten still pays 1,000 from each noten player, charging the paying principal.
+        RiichiGame oneThree = started(RiichiPreset.WASHIZU, 991);
+        for (int seat = 0; seat < 4; seat++) {
+            oneThree.players[seat].hand.clear();
+            oneThree.players[seat].hand.addAll(seat == 0 ? tenpaiHand : notenHand);
+            oneThree.players[seat].drawn = Tile.ABSENT;
+        }
+        RiichiSettlement.exhaustive(oneThree);
+        var view = oneThree.view(null).washizu();
+        assertEquals(List.of(new RiichiView.Washizu.Charge(
+            RiichiView.Washizu.Team.DEFENDER, 1000, RiichiView.Washizu.Reason.DIRECT_TRANSFER)), view.charges());
+        assertEquals(499_000, view.defenderRemaining());
+        assertEquals(20_000, view.challengerRemaining());
+    }
+
+    @Test void washizuSeriesTracksDirectTransfersEndOfHanchanPersistenceExhaustionAndAbandoning() {
+        var rules = RiichiPreset.WASHIZU.config()
+            .with(RiichiRuleOption.WASHIZU_HANCHAN, 2)
+            .with(RiichiRuleOption.WASHIZU_CHALLENGER_STAKE, 120_000)
+            .with(RiichiRuleOption.WASHIZU_DEFENDER_STAKE, 500_000);
+        assertFalse(rules.custom());
+        assertTrue(RiichiRuleOption.WASHIZU_HANCHAN.visible(rules));
+        assertFalse(RiichiRuleOption.WASHIZU_HANCHAN.visible(RiichiPreset.TENHOU_4.config()));
+
+        var session = new RiichiSession(new UUID(94, 1), rules, 941);
+        for (int seat = 0; seat < 4; seat++) assertTrue(session.join(new UUID(94, seat + 10), "Player " + seat, seat));
+        startPositioned(session);
+        RiichiGame first = session.game();
+        int firstDealer = first.initialDealer;
+        // Seat 2 (defender principal) rons seat 0 (challenger principal) on the last round with 1 honba and 1 riichi stick.
+        first.round = 7;
+        first.dealer = 1; // Non-dealer win ends the hanchan normally.
+        first.honba = 1;
+        first.riichiSticks = 1;
+        first.players[0].points = 24_000; // 1,000 deposited as riichi stick.
+        first.players[2].hand.clear();
+        first.players[2].hand.addAll(TestHands.tiles("234m456p234s567s2p"));
+        first.players[2].drawn = Tile.ABSENT;
+        RiichiSettlement.win(first, List.of(2), 0, TestHands.tiles("2p").getFirst());
+        assertEquals(RiichiGame.Phase.MATCH_END, first.phase());
+        int directPaid = first.transfers.stream()
+            .filter(t -> t.payer() == 0 && t.receiver() == 2)
+            .mapToInt(t -> (int) t.points()).sum();
+        assertEquals(first.wins.getFirst().score().ron() + 300, directPaid);
+        assertEquals(directPaid + 1000, first.deltas.get(2)); // The 1,000 riichi stick is awarded in points, not charged to stakes.
+        int endCharge = (int) (Math.round(Math.abs(first.finalScores.get(0) - first.finalScores.get(2)) * 10.0) * 100L);
+        assertTrue(endCharge > 0);
+        var playerView = first.view(first.players[0].member.id);
+        var spectatorView = first.spectatorView(SpectatorHandVisibility.HIDDEN);
+        assertEquals(playerView.washizu(), spectatorView.washizu());
+        int remainingAfterFirst = 120_000 - directPaid - endCharge;
+        assertTrue(remainingAfterFirst > 0 && remainingAfterFirst < 48_000);
+        var expectedFirst = new RiichiView.Washizu(1, 2, 120_000, remainingAfterFirst,
+            500_000, 500_000, List.of(
+                new RiichiView.Washizu.Charge(RiichiView.Washizu.Team.CHALLENGER, directPaid, RiichiView.Washizu.Reason.DIRECT_TRANSFER),
+                new RiichiView.Washizu.Charge(RiichiView.Washizu.Team.CHALLENGER, endCharge, RiichiView.Washizu.Reason.END_OF_HANCHAN)
+            ), RiichiView.Washizu.Outcome.NONE);
+        assertEquals(expectedFirst, playerView.washizu());
+        assertEquals(expectedFirst, JSON.fromJson(JSON.toJson(playerView), RiichiView.class).washizu());
+        assertNull(JSON.fromJson(JSON.toJson(started(RiichiPreset.TENHOU_4, 942).view(null)), RiichiView.class).washizu());
+
+        // Return to lobby through the normal flow; series persists across clearMatch() and reload.
+        session.returnToLobby(true);
+        assertNotNull(session.washizuSeries());
+        assertTrue(session.washizuSeries().charges().isEmpty());
+        String lobby = TableSessionCodec.save(session);
+        session = (RiichiSession) TableSessionCodec.restore(lobby);
+        session.synchronizeSeats(Map.of(), Set.of());
+        session.tick(); // No one has reconnected on the first server tick after a restart.
+        assertNotNull(session.washizuSeries());
+        assertEquals(1, session.washizuSeries().hanchan());
+
+        var idle = (RiichiSession) TableSessionCodec.restore(lobby);
+        for (int tick = 1; tick < TableSession.IDLE_MATCH_TICKS; tick++) idle.tick();
+        assertNotNull(idle.washizuSeries());
+        idle.tick();
+        assertNull(idle.washizuSeries());
+        assertEquals(-1, idle.host());
+
+        UUID captain = new UUID(94, 10);
+        assertTrue(session.join(captain, "Player 0", 0));
+        session.unseat(captain, false);
+        assertNotNull(session.washizuSeries());
+        var left = (RiichiSession) TableSessionCodec.restore(lobby);
+        left.unseat(captain, true);
+        assertNull(left.washizuSeries());
+
+        // Recover the host without changing seats. Removing a missing player is possible even without bots.
+        UUID partner = new UUID(94, 11);
+        assertTrue(session.join(partner, "Player 1", 1));
+        for (int tick = 1; tick < TableSession.AWAY_GRACE_TICKS; tick++) session.tick();
+        assertEquals(0, session.host());
+        session.tick();
+        assertEquals(1, session.host());
+        session.configureWorld(new WorldPolicy(true, false, true, 5_000, true, false, false, true, null));
+        var replacing = (RiichiSession) TableSessionCodec.restore(TableSessionCodec.save(session));
+        replacing.configureWorld(session.worldPolicy);
+        assertTrue(replacing.join(partner, "Player 1", 1));
+        assertTrue(replacing.actRoom(partner, replacing.decision(), new RoomAction(RoomAction.Type.KICK, 0)));
+        assertNull(replacing.washizuSeries());
+        assertTrue(replacing.actRoom(partner, replacing.decision(), new RoomAction(RoomAction.Type.KICK, 2)));
+
+        // Start hanchan 2 through the lobby: same initial dealer and carried-over allowances.
+        for (int seat = 0; seat < 4; seat++) assertTrue(session.join(new UUID(94, seat + 10), "Player " + seat, seat));
+        assertTrue(session.actRoom(partner, session.decision(), new RoomAction(RoomAction.Type.BEGIN_SEATING)));
+        for (int seat = 0; seat < 4; seat++)
+            assertTrue(session.actRoom(new UUID(94, seat + 10), session.decision(), new RoomAction(RoomAction.Type.READY)));
+        RiichiGame second = session.game();
+        assertEquals(firstDealer, second.initialDealer);
+        assertEquals(2, second.view(null).washizu().hanchan());
+        assertEquals(expectedFirst.challengerRemaining(), second.view(null).washizu().challengerRemaining());
+        session = reloadMounted(session);
+        second = session.game();
+        assertEquals(2, second.view(null).washizu().hanchan());
+        var incomplete = JsonParser.parseString(TableSessionCodec.save(session)).getAsJsonObject();
+        incomplete.getAsJsonObject("state").remove("washizuSeries");
+        assertThrows(IllegalArgumentException.class, () -> TableSessionCodec.restore(incomplete.toString()));
+
+        // Exhaust challenger's remaining allowance on round 0: hanchan ends at once with no end-of-hanchan charge.
+        second.round = 0;
+        second.dealer = 2;
+        second.players[2].hand.clear();
+        second.players[2].hand.addAll(TestHands.tiles("1112345678999m")); // Dealer Chuuren poutou yakuman (48,000)
+        second.players[2].drawn = Tile.ABSENT;
+        RiichiSettlement.win(second, List.of(2), 0, TestHands.tiles("5m").getFirst());
+        assertEquals(RiichiGame.Phase.MATCH_END, second.phase());
+        assertEquals(4, second.finalScores.size());
+        var exhaustedView = second.view(null).washizu();
+        assertEquals(0, exhaustedView.challengerRemaining());
+        assertEquals(RiichiView.Washizu.Outcome.DEFENDER, exhaustedView.outcome());
+        assertEquals(1, exhaustedView.charges().size());
+        assertEquals(expectedFirst.challengerRemaining(), exhaustedView.charges().getFirst().amount());
+        assertEquals(RiichiView.Washizu.Reason.DIRECT_TRANSFER, exhaustedView.charges().getFirst().reason());
+        assertFalse(TenhouReplay.supports(second.replay));
+        var replay = ReplayCodec.decode(ReplayCodec.encode(second.replay), ReplayMatch.class);
+        assertEquals(exhaustedView, replay.payload(RiichiReplay.class).hands().getFirst().washizu());
+        for (var seat : ReplayPlayback.at(replay, 0, 0).seats())
+            assertEquals(seat.hand().stream().sorted(rules.handOrder()).toList(), seat.hand());
+
+        // Abandoning: changing rules between hanchan discards the in-progress series.
+        var abandon = new RiichiSession(new UUID(94, 2), rules, 943);
+        for (int seat = 0; seat < 4; seat++) assertTrue(abandon.join(new UUID(94, seat + 20), "Player " + seat, seat));
+        startPositioned(abandon);
+        abandon.game().round = 7;
+        abandon.game().dealer = 1;
+        RiichiSettlement.exhaustive(abandon.game());
+        assertEquals(RiichiGame.Phase.MATCH_END, abandon.game().phase());
+        abandon.returnToLobby(true);
+        assertNotNull(abandon.washizuSeries());
+        assertTrue(abandon.configureRules(new UUID(94, 20), abandon.decision(),
+            rules.with(RiichiRuleOption.WASHIZU_HANCHAN, 3)));
+        assertNull(abandon.washizuSeries());
     }
 }

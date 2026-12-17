@@ -13,6 +13,10 @@ public final class MahjongSounds {
     public static final List<String> VOICES = java.util.stream.Stream.concat(
         java.util.stream.Stream.of("riichi", "double_riichi", "chi", "pon", "kan", "nuki", "ron", "tsumo", "draw_end", "match_end"),
         top.skyeyefast.mchjong.engine.ScoreAnnouncements.SUBTITLES.keySet().stream()).toList();
+    public static final SoundEvent TILE_THROW = SoundEvent.createVariableRangeEvent(
+        ResourceIds.of(MahjongContent.MOD_ID, "entity.mahjong_tile.throw"));
+    public static final SoundEvent TILE_HIT = SoundEvent.createVariableRangeEvent(
+        ResourceIds.of(MahjongContent.MOD_ID, "entity.mahjong_tile.hit"));
     public static final Map<String, SoundEvent> EVENTS;
     static {
         var events = new LinkedHashMap<String, SoundEvent>();
@@ -20,6 +24,8 @@ public final class MahjongSounds {
             ResourceIds.of(MahjongContent.MOD_ID, "table." + name))));
         VOICES.forEach(name -> events.put("voice." + name, SoundEvent.createVariableRangeEvent(
             ResourceIds.of(MahjongContent.MOD_ID, "voice." + name))));
+        events.put("entity.mahjong_tile.throw", TILE_THROW);
+        events.put("entity.mahjong_tile.hit", TILE_HIT);
         EVENTS = java.util.Collections.unmodifiableMap(events);
     }
     private MahjongSounds() {}

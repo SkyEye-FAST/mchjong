@@ -16,6 +16,7 @@ import top.skyeyefast.mchjong.engine.MahjongVariant;
 import top.skyeyefast.mchjong.engine.Meld;
 import top.skyeyefast.mchjong.engine.PlayerHandVisibility;
 import top.skyeyefast.mchjong.engine.ReplayMatch;
+import top.skyeyefast.mchjong.engine.RiichiPreset;
 import top.skyeyefast.mchjong.engine.RiichiReplay;
 import top.skyeyefast.mchjong.engine.RiichiRoomSettings;
 import top.skyeyefast.mchjong.engine.RiichiRules;
@@ -176,6 +177,26 @@ final class RiichiClientDefinition implements ClientVariantDefinition {
         var rules = settings.rules();
         return Component.translatable("ui.mchjong.annotation", Component.translatable(rules.preset().presetKey()),
             Component.translatable("ui.mchjong.players." + rules.players()));
+    }
+
+    @Override public Component seatRole(MahjongTableBlockEntity table, int seat) {
+        var settings = settings(table);
+        return settings != null && settings.rules().preset() == RiichiPreset.WASHIZU ? washizuRole(seat) : null;
+    }
+
+    static Component washizuRole(int seat) {
+        return switch (seat) {
+            case 0 -> Component.translatable("washizu.mchjong.role.challenger_principal");
+            case 1 -> Component.translatable("washizu.mchjong.role.challenger_partner");
+            case 2 -> Component.translatable("washizu.mchjong.role.defender_principal");
+            case 3 -> Component.translatable("washizu.mchjong.role.defender_partner");
+            default -> null;
+        };
+    }
+
+    static Component washizuTeam(RiichiView.Washizu.Team team) {
+        return Component.translatable(team == RiichiView.Washizu.Team.CHALLENGER
+            ? "washizu.mchjong.team.challenger" : "washizu.mchjong.team.defender");
     }
 
     @Override public void renderWorld(MahjongTableBlockEntity table, PoseStack pose, MultiBufferSource buffers, int light) {

@@ -19,6 +19,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.CreativeModeTab;
 import top.skyeyefast.mchjong.item.MahjongSupplyItem;
+import top.skyeyefast.mchjong.item.MahjongTileItem;
 import top.skyeyefast.mchjong.item.MahjongBoxItem;
 
 /** Object creation is shared; each loader registers these exact instances. */
@@ -37,7 +38,7 @@ public final class MahjongContent {
     public static final Item CALCULATOR = new MahjongCalculatorItem(new Item.Properties().stacksTo(1));
     public static final Item STOOL_ITEM = new MahjongStoolItem(STOOL, furniture());
     public static final Item CLOTH_ITEM = new MahjongSupplyItem(new Item.Properties());
-    public static final Item TILE_ITEM = new MahjongSupplyItem(new Item.Properties());
+    public static final Item TILE_ITEM = new MahjongTileItem(new Item.Properties());
     public static final Item POINT_STICK = new MahjongSupplyItem(new Item.Properties());
     public static final Item SCORING_CARD = new MahjongSupplyItem(new Item.Properties());
     public static final Item DICE = new Item(new Item.Properties());
@@ -69,6 +70,7 @@ public final class MahjongContent {
     public static BlockEntityType<FurnitureBlockEntity> STOOL_ENTITY;
     public static BlockEntityType<MatchMonitorBlockEntity> MONITOR_ENTITY;
     public static EntityType<SeatEntity> SEAT_ENTITY;
+    public static EntityType<ThrownMahjongTile> THROWN_TILE;
     public static final net.minecraft.world.inventory.MenuType<top.skyeyefast.mchjong.item.MahjongBoxMenu> BOX_MENU =
         new net.minecraft.world.inventory.MenuType<>(top.skyeyefast.mchjong.item.MahjongBoxMenu::new, net.minecraft.world.flag.FeatureFlags.VANILLA_SET);
     public static final net.minecraft.world.inventory.MenuType<top.skyeyefast.mchjong.item.MahjongTableMenu> TABLE_MENU =

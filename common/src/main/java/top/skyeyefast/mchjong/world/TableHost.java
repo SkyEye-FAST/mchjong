@@ -47,7 +47,8 @@ final class TableHost {
         var riichi = riichi();
         if (riichi != null) {
             riichi.configureExternalBots(BotServiceClient.availableBots());
-            if (riichi.lobby() && !equipment.canSupplyReds(riichi.rules().sanma(), riichi.rules().redFives()))
+            if (riichi.lobby() && !riichi.requiresGlassSet()
+                && !equipment.canSupplyReds(riichi.rules().sanma(), riichi.rules().redFives()))
                 for (var reds : new RedFives[]{RedFives.THREE, RedFives.FOUR, RedFives.NONE})
                     if (riichi.rules().preset().allows(reds) && equipment.canSupplyReds(riichi.rules().sanma(), reds)) {
                         riichi.configureStockRedFives(reds);

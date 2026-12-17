@@ -4,7 +4,7 @@ import java.util.Locale;
 
 /** Named rule presets and their adjustable table options. */
 public enum RiichiPreset {
-    MAHJONG_SOUL_4(4), MAHJONG_SOUL_3(3), TENHOU_4(4), TENHOU_3(3), M_LEAGUE(4), JPML_A(4), WRC(4);
+    MAHJONG_SOUL_4(4), MAHJONG_SOUL_3(3), TENHOU_4(4), TENHOU_3(3), M_LEAGUE(4), JPML_A(4), WRC(4), WASHIZU(4);
 
     private final int players;
 
@@ -17,6 +17,7 @@ public enum RiichiPreset {
     public boolean mahjongSoul() { return this == MAHJONG_SOUL_3 || this == MAHJONG_SOUL_4; }
     private boolean online() { return tenhou() || mahjongSoul(); }
     public boolean adjustable(RiichiRuleOption option) {
+        if (this == WASHIZU) return option.group() == RiichiRuleOption.Group.WASHIZU;
         return online() && (option == RiichiRuleOption.KUITAN || option == RiichiRuleOption.RED_FIVES
             || option == RiichiRuleOption.MIN_HAN || option == RiichiRuleOption.MATCH_LENGTH);
     }
@@ -45,7 +46,10 @@ public enum RiichiPreset {
     public boolean needsRiichiDeposit() { return online(); }
     public boolean riichiKanKeepsMelds() { return !online(); }
     public int replacementCapacity() { return sanma() ? 8 : 4; }
-    public boolean suukantsuPao() { return !online(); }
+    public boolean pao() { return this != WASHIZU; }
+    public boolean holeWall() { return this == WASHIZU; }
+    public boolean allowsExternalBots() { return this != WASHIZU; }
+    public boolean suukantsuPao() { return !online() && pao(); }
     public boolean wholeHandPao() { return tenhou(); }
     public boolean nagashiAllowsCalls() { return tenhou(); }
     public boolean sharedRanks() { return !online(); }
@@ -57,7 +61,7 @@ public enum RiichiPreset {
     }
     public int[] placementBonus() {
         if (sanma()) return mahjongSoul() ? new int[]{15, 0, -15} : new int[]{20, 0, -20};
-        if (mLeague()) return new int[]{30, 10, -10, -30};
+        if (mLeague() || this == WASHIZU) return new int[]{30, 10, -10, -30};
         if (this == WRC) return new int[]{15, 5, -5, -15};
         if (this == JPML_A) throw new IllegalStateException("JPML A placement depends on the number of floating players");
         return mahjongSoul() ? new int[]{15, 5, -5, -15} : new int[]{20, 10, -10, -20};

@@ -95,11 +95,13 @@ public final class TableParticipantsScreen extends Screen implements TableChildS
         MahjongUi.text(graphics, font, title, left, top + MahjongUi.INSET, span, MahjongUi.TEXT, false);
         TableRoomView room = room();
         if (room != null) {
+            var table = table();
+            var definition = ClientVariantDefinitions.get(room.variant());
             for (int seat = 0; seat < room.seats().size(); seat++) {
                 var state = room.seats().get(seat);
                 var player = state.participant();
                 Component label = RoomMembers.name(room, seat);
-                Component status = RoomMembers.status(room, externalBots(), seat);
+                Component status = RoomMembers.status(room, externalBots(), seat, table == null ? null : definition.seatRole(table, seat));
                 int textWidth = span - controlsWidth(room, seat) - 8;
                 int inset = PlayerPortrait.draw(graphics, player, left, top + 38 + seat * pitch, 10);
                 int nameColor = !player.bot() && state.presence() == PlayerPresence.DISCONNECTED ? MahjongUi.NEGATIVE : MahjongUi.TEXT;

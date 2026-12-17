@@ -115,7 +115,7 @@ public final class RiichiGame {
     public boolean advicePositionReady() { return !session.dealing() && age > 0 && recordsBotPosition(); }
 
     private boolean recordsBotPosition() {
-        return recorder != null && !manual && session.exitVote == null && !session.paused()
+        return rules.allowsExternalBots() && recorder != null && !manual && session.exitVote == null && !session.paused()
             && (phase == Phase.TURN || phase == Phase.REACTION);
     }
 
@@ -161,7 +161,7 @@ public final class RiichiGame {
             || players[seat].autoPlay.enabled(option) == enabled) return false;
         if (option == RiichiAutoPlay.Option.SORT && !enabled) {
             var player = players[seat];
-            player.hand.sort(Tile.ORDER);
+            player.hand.sort(rules.handOrder());
             if (player.drawn >= 0 && player.hand.remove(Integer.valueOf(player.drawn))) player.hand.add(player.drawn);
         }
         players[seat].autoPlay = players[seat].autoPlay.with(option, enabled);
@@ -260,7 +260,7 @@ public final class RiichiGame {
     }
 
     void startMatch() {
-        initialDealer = dealer = 0;
+        initialDealer = dealer = session.washizuSeries() == null ? 0 : session.washizuSeries().initialDealer();
         round = honba = riichiSticks = 0;
         for (RiichiPlayerState player : players) player.points = rules.startingPoints();
         long now = System.currentTimeMillis();
@@ -283,6 +283,7 @@ public final class RiichiGame {
         pending = null;
         wins.clear(); finalScores.clear(); finalUma.clear(); finalRanks.clear();
         transfers.clear();
+        session.clearWashizuCharges();
         Arrays.fill(reserveTicks, timeControl.reserveSeconds() * 20);
         exposed = new boolean[4];
         deltas = new ArrayList<>(Collections.nCopies(4, 0));
@@ -304,8 +305,21 @@ public final class RiichiGame {
     void createWall() {
         if (!equipped()) throw new IllegalStateException("Cannot deal without a physical set");
         wall = new Wall(rules, session.debug.wallSeed(TableSession.randomSeed(), handNumber - 1), dealer, suppliedTiles, !manual);
+        wall.attach(this);
         session.rigWall(wall, dealer);
         wall.captureInitial();
+    }
+
+    /** Draws remaining before the 70th discard in central-hole mode, derived from rivers and held 14th tiles. */
+    int holeRemaining() {
+        int discards = 0;
+        int holding = 0;
+        for (int seat = 0; seat < rules.players(); seat++) {
+            RiichiPlayerState player = players[seat];
+            discards += player.river.size();
+            if (player.hand.size() + player.melds.size() * 3 == 14) holding = 1;
+        }
+        return Math.max(0, 70 - discards - holding);
     }
 
     int next(int seat) { return (seat + 1) % rules.players(); }
@@ -392,7 +406,8 @@ public final class RiichiGame {
         // The built-in bot takes a legal ron before publishing call-only choices,
         // so a lower-priority call cannot hold up the settlement.
         for (int i = 0; i < rules.players(); i++) if (session.debug.paceMillis == 0
-            && players[i].member.bot && players[i].member.externalBotId == null) {
+            && players[i].member.bot && players[i].member.externalBotId == null
+            && !(rules.preset() == RiichiPreset.WASHIZU && WashizuSeries.isPartnerOf(i, lastFrom))) {
             int ron = indexOf(options.get(i), RON);
             if (ron >= 0) {
                 act(players[i].member.id, session.decision, ron);
@@ -543,6 +558,7 @@ public final class RiichiGame {
     }
 
     private void recordPao(int seat, Meld called) {
+        if (!rules.pao()) return;
         RiichiPlayerState player = players[seat];
         int kind = called.kind();
         if (kind >= Tile.WHITE && player.melds.stream().filter(m -> m.kind() >= Tile.WHITE).count() == 3

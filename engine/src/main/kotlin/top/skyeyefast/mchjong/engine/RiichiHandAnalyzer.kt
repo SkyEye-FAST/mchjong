@@ -25,9 +25,16 @@ object RiichiHandAnalyzer {
         hasRenpuuJyantouHu = rules.doubleWindPairFu(), hasKiriageMangan = rules.kiriageMangan(),
         hasKazoeYakuman = rules.kazoeYakuman(), hasMultipleYakuman = rules.doubleYakuman(), hasComplexYakuman = rules.compoundYakuman())
 
-    private fun tiles(ids: List<Int>) = ids.map { LibraryTile[Tile.notation(Tile.kind(it))] }
+    private val libraryTiles = Array(34) { LibraryTile[Tile.notation(it)] }
+    private val kindByTile = libraryTiles.withIndex().associate { (kind, tile) -> tile to kind }
+    private val kokushiKinds = intArrayOf(0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33)
+    private const val KOKUSHI_MASK =
+        (1L shl 0) or (1L shl 8) or (1L shl 9) or (1L shl 17) or (1L shl 18) or (1L shl 26) or
+            (1L shl 27) or (1L shl 28) or (1L shl 29) or (1L shl 30) or (1L shl 31) or (1L shl 32) or (1L shl 33)
+
+    private fun tiles(ids: List<Int>) = ids.map { libraryTiles[Tile.kind(it)] }
     private fun furo(melds: List<Meld>) = melds.map { Furo(MahjongUtilsInterop.meldNotation(it)) }
-    internal fun kind(tile: LibraryTile) = Tile.parseKind(tile.toString())
+    internal fun kind(tile: LibraryTile) = kindByTile[tile] ?: Tile.parseKind(tile.toString())
 
     // Shanten concerns only the concealed remainder. Passing declared quads to
     // mahjong-utils 0.7.7's move-suggestion API incorrectly suggests declaring those
@@ -57,6 +64,189 @@ object RiichiHandAnalyzer {
             val owned = hand + melds.flatMap { it.tiles() }
             result.advance.map(::kind).filter { wait -> owned.count { Tile.kind(it) == wait } < 4 }.toSortedSet()
         } else emptySet()
+    }
+
+    /**
+     * Bitmask of structural winning kinds for a pre-draw concealed count vector [counts] summing to [handSize],
+     * excluding fifth copies where [counts] + [fixed] reaches 4. Covers regular, seven-pairs and thirteen-orphans
+     * tenpai without heap allocation.
+     */
+    internal fun waitsMask(counts: IntArray, handSize: Int, fixed: IntArray): Long {
+        if (handSize % 3 != 1) return 0L
+        if (handSize == 1) {
+            for (kind in 0..<34) if (counts[kind] == 1) {
+                return if (1 + fixed[kind] < 4) 1L shl kind else 0L
+            }
+            return 0L
+        }
+        var mask = 0L
+        // In a regular complete hand (m melds + 1 pair), one suit/honor bucket has count % 3 == 2 and all others 0.
+        // Removing one tile leaves either (rem1=1, rem2=0) or (rem1=0, rem2=2).
+        var rem1 = 0
+        var rem2 = 0
+        var rem1Bucket = -1
+        var rem2A = -1
+        var rem2B = -1
+        var suitZeroMask = 0
+        for (suit in 0..2) {
+            var sum = 0
+            val base = suit * 9
+            for (i in 0..8) sum += counts[base + i]
+            when (sum % 3) {
+                0 -> if (sum > 0) suitZeroMask = suitZeroMask or (1 shl suit)
+                1 -> {
+                    rem1Bucket = suit
+                    rem1++
+                }
+                2 -> {
+                    if (rem2 == 0) rem2A = suit else rem2B = suit
+                    rem2++
+                }
+            }
+        }
+        for (honor in 27..<34) {
+            when (counts[honor] % 3) {
+                1 -> {
+                    rem1Bucket = honor
+                    rem1++
+                }
+                2 -> {
+                    if (rem2 == 0) rem2A = honor else rem2B = honor
+                    rem2++
+                }
+            }
+        }
+        var regularPossible = (rem1 == 1 && rem2 == 0) || (rem1 == 0 && rem2 == 2)
+        if (regularPossible) {
+            for (suit in 0..2) {
+                if ((suitZeroMask and (1 shl suit)) != 0 && !canFormMelds(counts, suit * 9)) {
+                    regularPossible = false
+                    break
+                }
+            }
+        }
+        if (regularPossible) {
+            if (rem1 == 1) {
+                if (rem1Bucket >= 27) {
+                    if (counts[rem1Bucket] == 1 && 1 + fixed[rem1Bucket] < 4) {
+                        mask = mask or (1L shl rem1Bucket)
+                    }
+                } else {
+                    val base = rem1Bucket * 9
+                    for (r in 0..8) {
+                        val kind = base + r
+                        if (counts[kind] + fixed[kind] >= 4) continue
+                        if (counts[kind] == 0 && (r == 0 || counts[kind - 1] == 0) && (r == 8 || counts[kind + 1] == 0)) continue
+                        counts[kind]++
+                        if (canFormMeldsWithPair(counts, base)) mask = mask or (1L shl kind)
+                        counts[kind]--
+                    }
+                }
+            } else {
+                val pairInA = if (rem2A < 3) canFormMeldsWithPair(counts, rem2A * 9) else counts[rem2A] == 2
+                val pairInB = if (rem2B < 3) canFormMeldsWithPair(counts, rem2B * 9) else counts[rem2B] == 2
+                if (pairInA) mask = mask or meldWaitsInBucket(counts, fixed, rem2B)
+                if (pairInB) mask = mask or meldWaitsInBucket(counts, fixed, rem2A)
+            }
+        }
+        if (handSize != 13) return mask
+        // Check seven pairs (6 distinct pairs + 1 single; quads cannot be split into two pairs).
+        var pairs = 0
+        var single = -1
+        var chitoiOk = true
+        for (kind in 0..<34) {
+            when (counts[kind]) {
+                0 -> Unit
+                1 -> if (single < 0) single = kind else { chitoiOk = false; break }
+                2 -> pairs++
+                else -> { chitoiOk = false; break }
+            }
+        }
+        if (chitoiOk && pairs == 6 && single >= 0 && counts[single] + fixed[single] < 4) {
+            mask = mask or (1L shl single)
+        }
+        if (mask != 0L) return mask
+        // Check thirteen orphans (all 13 tiles are terminals/honors; 12 or 13 distinct kinds).
+        var yaochuSum = 0
+        var distinct = 0
+        var missing = -1
+        for (kind in kokushiKinds) {
+            val c = counts[kind]
+            if (c == 0) {
+                missing = kind
+            } else {
+                yaochuSum += c
+                distinct++
+            }
+        }
+        if (yaochuSum == 13) {
+            if (distinct == 13) return KOKUSHI_MASK
+            if (distinct == 12 && missing >= 0) return 1L shl missing
+        }
+        return 0L
+    }
+
+    private fun meldWaitsInBucket(counts: IntArray, fixed: IntArray, bucket: Int): Long {
+        if (bucket >= 27) {
+            return if (counts[bucket] == 2 && 2 + fixed[bucket] < 4) 1L shl bucket else 0L
+        }
+        var mask = 0L
+        val base = bucket * 9
+        for (r in 0..8) {
+            val kind = base + r
+            if (counts[kind] + fixed[kind] >= 4) continue
+            if (counts[kind] == 0 && (r == 0 || counts[kind - 1] == 0) && (r == 8 || counts[kind + 1] == 0)) continue
+            counts[kind]++
+            if (canFormMelds(counts, base)) mask = mask or (1L shl kind)
+            counts[kind]--
+        }
+        return mask
+    }
+
+    private fun canFormMelds(counts: IntArray, base: Int): Boolean {
+        val c0 = counts[base]
+        var c1 = counts[base + 1]
+        var c2 = counts[base + 2]
+        var c3 = counts[base + 3]
+        var c4 = counts[base + 4]
+        var c5 = counts[base + 5]
+        var c6 = counts[base + 6]
+        var c7 = counts[base + 7]
+        var c8 = counts[base + 8]
+        var r = c0 % 3
+        if (c1 < r || c2 < r) return false
+        c1 -= r; c2 -= r
+        r = c1 % 3
+        if (c2 < r || c3 < r) return false
+        c2 -= r; c3 -= r
+        r = c2 % 3
+        if (c3 < r || c4 < r) return false
+        c3 -= r; c4 -= r
+        r = c3 % 3
+        if (c4 < r || c5 < r) return false
+        c4 -= r; c5 -= r
+        r = c4 % 3
+        if (c5 < r || c6 < r) return false
+        c5 -= r; c6 -= r
+        r = c5 % 3
+        if (c6 < r || c7 < r) return false
+        c6 -= r; c7 -= r
+        r = c6 % 3
+        if (c7 < r || c8 < r) return false
+        c7 -= r; c8 -= r
+        return c7 % 3 == 0 && c8 % 3 == 0
+    }
+
+    private fun canFormMeldsWithPair(counts: IntArray, base: Int): Boolean {
+        for (i in 0..8) {
+            if (counts[base + i] >= 2) {
+                counts[base + i] -= 2
+                val ok = canFormMelds(counts, base)
+                counts[base + i] += 2
+                if (ok) return true
+            }
+        }
+        return false
     }
 
     @JvmStatic

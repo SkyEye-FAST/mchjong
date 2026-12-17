@@ -32,7 +32,7 @@ final class RiichiDefinition implements VariantDefinition {
     @Override public PaymentMedium paymentMedium() { return PaymentMedium.POINT_STICKS; }
     @Override public boolean supportsConvenienceHints() { return true; }
     @Override public List<FreePlayProfile> freePlayProfiles() {
-        return Arrays.stream(RiichiPreset.values()).map(preset -> {
+        return Arrays.stream(RiichiPreset.values()).filter(preset -> preset != RiichiPreset.WASHIZU).map(preset -> {
             var base = preset.config();
             var defaultReds = preset.defaultRedFives();
             var order = new ArrayList<RedFives>();

@@ -34,7 +34,9 @@ class AssetContractTest {
             JsonObject sound = entry.getValue().getAsJsonObject();
             assertTrue(translations.has(sound.get("subtitle").getAsString()), entry.getKey());
             for (var choice : sound.getAsJsonArray("sounds")) {
-                String name = choice.getAsJsonObject().get("name").getAsString();
+                JsonObject choiceObject = choice.getAsJsonObject();
+                String name = choiceObject.get("name").getAsString();
+                if (choiceObject.has("type") && "event".equals(choiceObject.get("type").getAsString())) continue;
                 assertTrue(name.startsWith("mchjong:"), name);
                 byte[] audio = Files.readAllBytes(languages.getParent().resolve("sounds/" + name.substring(8) + ".ogg"));
                 assertEquals("OggS", new String(audio, 0, 4, java.nio.charset.StandardCharsets.US_ASCII), name);

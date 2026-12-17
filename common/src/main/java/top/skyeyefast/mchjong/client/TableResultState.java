@@ -11,7 +11,16 @@ public record TableResultState(Component heading, int viewerSeat, List<Seat> sea
                         List<List<Integer>> drawWaits,
                         List<? extends Number> deltas, List<Integer> finalRanks, List<Double> finalUma,
                         List<Double> finalScores, List<Component> payments, List<PointTransfer> transfers,
-                        int dealer, int firstDealer, boolean sharedRanks) {
+                        int dealer, int firstDealer, boolean sharedRanks, RiichiView.Washizu washizu) {
+    public TableResultState(Component heading, int viewerSeat, List<Seat> seats, List<Win> wins,
+                            List<List<Integer>> drawWaits,
+                            List<? extends Number> deltas, List<Integer> finalRanks, List<Double> finalUma,
+                            List<Double> finalScores, List<Component> payments, List<PointTransfer> transfers,
+                            int dealer, int firstDealer, boolean sharedRanks) {
+        this(heading, viewerSeat, seats, wins, drawWaits, deltas, finalRanks, finalUma, finalScores, payments,
+            transfers, dealer, firstDealer, sharedRanks, null);
+    }
+
     public TableResultState {
         if (!drawWaits.isEmpty() && drawWaits.size() != seats.size())
             throw new IllegalArgumentException("Draw waits must cover every seat");
@@ -82,9 +91,10 @@ public record TableResultState(Component heading, int viewerSeat, List<Seat> sea
                 indicators(view, false), view.seats().get(w.seat()).riichi() ? indicators(view, true) : List.of(),
                 handPoints, riichiNotes(honbaPoints, depositPoints)));
         }
+        int firstDealer = Math.floorMod(view.dealer() - view.round(), view.rules().players());
         return new TableResultState(Component.translatable("result.mchjong." + view.result()), view.viewerSeat(), seats,
             List.copyOf(wins), riichiDrawWaits(seats, view.exhaustiveDraw()), view.deltas(), view.finalRanks(), view.finalUma(), view.finalScores(), List.of(),
-            view.transfers(), view.dealer(), 0, view.rules().sharedRanks());
+            view.transfers(), view.dealer(), firstDealer, view.rules().sharedRanks(), view.washizu());
     }
     TableResultState withViewer(int viewer) {
         if (ClientVariantDefinitions.get(seats.get(0).variant()).hidesOtherReplayHands()) {
@@ -96,10 +106,10 @@ public record TableResultState(Component heading, int viewerSeat, List<Seat> sea
             var visibleWaits = drawWaits.isEmpty() ? drawWaits : java.util.stream.IntStream.range(0, seats.size())
                 .mapToObj(i -> i == viewer ? drawWaits.get(i) : List.<Integer>of()).toList();
             return new TableResultState(heading, viewer, visible, wins, visibleWaits, deltas, finalRanks, finalUma, finalScores, payments,
-                transfers, dealer, firstDealer, sharedRanks);
+                transfers, dealer, firstDealer, sharedRanks, washizu);
         }
         return new TableResultState(heading, viewer, seats, wins, drawWaits, deltas, finalRanks, finalUma, finalScores, payments,
-            transfers, dealer, firstDealer, sharedRanks);
+            transfers, dealer, firstDealer, sharedRanks, washizu);
     }
     static TableResultState replay(ReplayMatch match, ReplayHand hand, int viewer) {
         boolean exhaustive = hand.result().equals("exhaustive") && hand.wins().isEmpty();
@@ -125,7 +135,7 @@ public record TableResultState(Component heading, int viewerSeat, List<Seat> sea
         var replay = match.payload(RiichiReplay.class);
         return new TableResultState(Component.translatable("result.mchjong." + hand.result()), viewer, seats, wins, riichiDrawWaits(seats, exhaustive),
             hand.deltas(), hand.finalRanks(), List.of(), hand.finalScores(), List.of(),
-            java.util.Objects.requireNonNullElse(hand.transfers(), List.of()), hand.dealer(), replay.initialDealer(), replay.rules().sharedRanks());
+            java.util.Objects.requireNonNullElse(hand.transfers(), List.of()), hand.dealer(), replay.initialDealer(), replay.rules().sharedRanks(), hand.washizu());
     }
     /** Receipt rows of a scored Riichi hand, named after the table's yaku selection. */
     static List<Row> riichiRows(YakuSelection selection, List<ScoreAnnouncements.Row> rows) {

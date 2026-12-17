@@ -15,11 +15,7 @@ final class ImmersiveTable {
     private final double ratio;
     ImmersiveTable(TileDimensions dimensions) { this.dimensions = dimensions; ratio = dimensions.ratio(); }
     double thickness(double width) { return width * dimensions.depth() / dimensions.width(); }
-    private int backColor;
-    private int bodyColor;
-    private ResourceLocation backTexture;
-    private ResourceLocation bodyTexture;
-    private ResourceLocation backPattern;
+    private TileAppearance appearance = TileAppearance.DEFAULT;
     private boolean depthTest;
     record Vertex(double x, double z, double h) {}
     record Face(Vertex[] vertices, ResourceLocation texture, float u0, float v0, float u1, float v1, int color, boolean contact) {
@@ -27,6 +23,13 @@ final class ImmersiveTable {
             double sum = 0;
             for (var v : vertices) sum += .694 * v.z() + .72 * v.h();
             return sum / 4;
+        }
+
+        /** Larger for nearer faces, from the squared distance of the center to the table camera. */
+        double nearness() {
+            double x = 0, z = 0, h = 0;
+            for (var v : vertices) { x += v.x(); z += v.z(); h += v.h(); }
+            return -TableProjection.distanceSquared(x / 4, z / 4, h / 4);
         }
     }
     private final List<Face> faces = new ArrayList<>();
@@ -37,14 +40,15 @@ final class ImmersiveTable {
     void begin(GuiGraphics graphics, TileFacePreset preset, TileMaterial material,
                net.minecraft.world.item.DyeColor dye, ResourceLocation backPreset,
                java.util.function.IntUnaryOperator artworkIndex) {
+        begin(graphics, preset, TileAppearance.uniform(material, dye, backPreset), artworkIndex);
+    }
+
+    void begin(GuiGraphics graphics, TileFacePreset preset, TileAppearance appearance,
+               java.util.function.IntUnaryOperator artworkIndex) {
         this.preset = preset;
         this.artworkIndex = artworkIndex;
-        backColor = TileMesh.backColor(material, dye);
-        bodyColor = TileMesh.bodyColor(material, dye);
-        backTexture = TileRenderTypes.backTexture(material, dye);
-        bodyTexture = TileRenderTypes.bodyTexture(material);
-        backPattern = TileBackPresets.texture(backPreset);
-        depthTest = material != TileMaterial.GLASS;
+        this.appearance = appearance;
+        depthTest = !appearance.hasGlass();
         faces.clear();
         graphics.flush();
         if (depthTest) com.mojang.blaze3d.systems.RenderSystem.clear(
@@ -70,7 +74,7 @@ final class ImmersiveTable {
     }
 
     void paint(GuiGraphics graphics) {
-        paint(graphics, v -> TableProjection.project(v.x(), v.z(), v.h()), Face::depth, depthTest);
+        paint(graphics, v -> TableProjection.project(v.x(), v.z(), v.h()), Face::nearness, depthTest);
     }
 
     void paint(GuiGraphics graphics, java.util.function.Function<Vertex, TableProjection.Point> projection,
@@ -94,6 +98,11 @@ final class ImmersiveTable {
     }
 
     void tile(int tile, int side, double x, double z, double width, boolean back, boolean sideways, boolean dim, double h) {
+        var style = appearance.of(tile);
+        int backColor = TileMesh.backColor(style.material(), style.back());
+        int bodyColor = TileMesh.bodyColor(style.material(), style.back());
+        ResourceLocation backTexture = TileRenderTypes.backTexture(style.material(), style.back());
+        ResourceLocation bodyTexture = TileRenderTypes.bodyTexture(style.material());
         double w = sideways ? width * ratio : width, d = sideways ? width : width * ratio;
         double top = h + thickness(width);
         double scale = thickness(width) / TileDimensions.CANONICAL.depth();
@@ -117,22 +126,51 @@ final class ImmersiveTable {
         }
         Vertex[] face = rectangle(side, x - w / 2 + 1, z - d / 2 + 1, x + w / 2 - 1, z + d / 2 - 1, top + .2);
         if (sideways) face = new Vertex[]{face[1], face[2], face[3], face[0]};
-        artwork(face, tile, back, dim, (float) ((width * ratio - 2) / (width - 2)));
+        artwork(face, tile, back, dim, (float) ((width * ratio - 2) / (width - 2)), style);
+    }
+
+    /** Only a tile's face, projected flat onto the cloth without a body. */
+    void face(int tile, int side, double x, double z, double w) {
+        double d = w * ratio;
+        solid(rectangle(side, x - w / 2, z - d / 2, x + w / 2, z + d / 2, .3), 0xfff4f0e5);
+        artwork(rectangle(side, x - w / 2 + 1, z - d / 2 + 1, x + w / 2 - 1, z + d / 2 - 1, .4), tile, false, false,
+            (float) ((d - 2) / (w - 2)), appearance.of(tile));
     }
 
     void standing(int tile, int side, double x, double z, double w) {
+        var style = appearance.of(tile);
+        int backColor = TileMesh.backColor(style.material(), style.back());
+        int bodyColor = TileMesh.bodyColor(style.material(), style.back());
+        ResourceLocation backTexture = TileRenderTypes.backTexture(style.material(), style.back());
+        ResourceLocation bodyTexture = TileRenderTypes.bodyTexture(style.material());
         double d = thickness(w), h = w * ratio;
         double scale = thickness(w) / TileDimensions.CANONICAL.depth();
         double coreBack = TileMesh.CORE_BACK * scale, coreFront = TileMesh.CORE_FRONT * scale;
         contact(side, x, z, w, d);
-        texturedBox(side, x, z + (coreBack - d / 2) / 2, w, coreBack + d / 2, 0, h, backTexture, backColor, w);
-        texturedBox(side, x, z + (coreBack + coreFront) / 2, w, coreFront - coreBack, 0, h, bodyTexture, bodyColor, w);
-        // Keep the opaque face plate closed so its rear is visible through glass.
-        box(side, x, z + (coreFront + d / 2) / 2, w, d / 2 - coreFront, 0, h, 0xfff4f0e5, 0xfff4f0e5);
-        artwork(new Vertex[]{vertex(side, x + w / 2.0 - 1, z - d / 2 - .1, h - 2),
-            vertex(side, x - w / 2.0 + 1, z - d / 2 - .1, h - 2),
-            vertex(side, x - w / 2.0 + 1, z - d / 2 - .1, 2),
-            vertex(side, x + w / 2.0 - 1, z - d / 2 - .1, 2)}, -1, true, false, 0);
+        if (appearance.glassThrough(tile)) {
+            // Paint the white face plate and the engraving first so the translucent glass blends over them. Seen from
+            // behind through the glass, the engraving is mirrored; the face projected onto the cloth stays readable.
+            box(side, x, z + (coreFront + d / 2) / 2, w, d / 2 - coreFront, 0, h, 0xfff4f0e5, 0xfff4f0e5);
+            solid(new Vertex[]{vertex(side, x + w / 2.0, z + coreFront - .05, h),
+                vertex(side, x - w / 2.0, z + coreFront - .05, h),
+                vertex(side, x - w / 2.0, z + coreFront - .05, 0),
+                vertex(side, x + w / 2.0, z + coreFront - .05, 0)}, 0xfff4f0e5);
+            artwork(new Vertex[]{vertex(side, x + w / 2.0 - 1, z + coreFront - .1, h - 2),
+                vertex(side, x - w / 2.0 + 1, z + coreFront - .1, h - 2),
+                vertex(side, x - w / 2.0 + 1, z + coreFront - .1, 2),
+                vertex(side, x + w / 2.0 - 1, z + coreFront - .1, 2)}, tile, false, false, (float) ((h - 4) / (w - 2)), style, true);
+            texturedBox(side, x, z + (coreBack + coreFront) / 2, w, coreFront - coreBack, 0, h, bodyTexture, bodyColor, w);
+            texturedBox(side, x, z + (coreBack - d / 2) / 2, w, coreBack + d / 2, 0, h, backTexture, backColor, w);
+        } else {
+            texturedBox(side, x, z + (coreBack - d / 2) / 2, w, coreBack + d / 2, 0, h, backTexture, backColor, w);
+            texturedBox(side, x, z + (coreBack + coreFront) / 2, w, coreFront - coreBack, 0, h, bodyTexture, bodyColor, w);
+            // Keep the opaque face plate closed so its rear is visible through glass.
+            box(side, x, z + (coreFront + d / 2) / 2, w, d / 2 - coreFront, 0, h, 0xfff4f0e5, 0xfff4f0e5);
+            artwork(new Vertex[]{vertex(side, x + w / 2.0 - 1, z - d / 2 - .1, h - 2),
+                vertex(side, x - w / 2.0 + 1, z - d / 2 - .1, h - 2),
+                vertex(side, x - w / 2.0 + 1, z - d / 2 - .1, 2),
+                vertex(side, x + w / 2.0 - 1, z - d / 2 - .1, 2)}, -1, true, false, 0, style);
+        }
         var front = new Vertex[]{vertex(side, x - w / 2.0, z + d / 2 + .1, h),
             vertex(side, x + w / 2.0, z + d / 2 + .1, h),
             vertex(side, x + w / 2.0, z + d / 2 + .1, 0),
@@ -142,7 +180,7 @@ final class ImmersiveTable {
             artwork(new Vertex[]{vertex(side, x - w / 2.0 + 1, z + d / 2 + .2, h - 2),
                 vertex(side, x + w / 2.0 - 1, z + d / 2 + .2, h - 2),
                 vertex(side, x + w / 2.0 - 1, z + d / 2 + .2, 2),
-                vertex(side, x - w / 2.0 + 1, z + d / 2 + .2, 2)}, tile, false, false, (float) ((h - 4) / (w - 2)));
+                vertex(side, x - w / 2.0 + 1, z + d / 2 + .2, 2)}, tile, false, false, (float) ((h - 4) / (w - 2)), style);
         }
     }
 
@@ -238,16 +276,23 @@ final class ImmersiveTable {
             TileMesh.atlas(preset), TileMesh.SWATCH_U, TileMesh.SWATCH_V, TileMesh.SWATCH_U, TileMesh.SWATCH_V, 0x33000000, true));
     }
     /** Paints a face; {@code aspect} is the face's height over its width, which the engraving's crop follows. */
-    private void artwork(Vertex[] vertices, int tile, boolean back, boolean dim, float aspect) {
+    private void artwork(Vertex[] vertices, int tile, boolean back, boolean dim, float aspect, TileAppearance.Style style) {
+        artwork(vertices, tile, back, dim, aspect, style, false);
+    }
+
+    private void artwork(Vertex[] vertices, int tile, boolean back, boolean dim, float aspect, TileAppearance.Style style,
+                         boolean mirrored) {
         if (back || tile < 0) {
-            faces.add(new Face(vertices, backTexture, 0, 0, 1, 1, backColor, false));
-            faces.add(new Face(vertices, backPattern, 0, 0, 1, 1, 0xffffffff, false));
+            faces.add(new Face(vertices, TileRenderTypes.backTexture(style.material(), style.back()),
+                0, 0, 1, 1, TileMesh.backColor(style.material(), style.back()), false));
+            faces.add(new Face(vertices, TileBackPresets.texture(style.backPreset()), 0, 0, 1, 1, 0xffffffff, false));
             return;
         }
         float[] region = TileMesh.artworkRegion(artworkIndex.applyAsInt(tile), aspect);
+        float left = (region[0] + .5f) / TileMesh.ATLAS_WIDTH, right = (region[0] + region[2] - .5f) / TileMesh.ATLAS_WIDTH;
         faces.add(new Face(vertices, TileMesh.atlas(preset),
-            (region[0] + .5f) / TileMesh.ATLAS_WIDTH, (region[1] + .5f) / TileMesh.ATLAS_HEIGHT,
-            (region[0] + region[2] - .5f) / TileMesh.ATLAS_WIDTH, (region[1] + region[3] - .5f) / TileMesh.ATLAS_HEIGHT,
+            mirrored ? right : left, (region[1] + .5f) / TileMesh.ATLAS_HEIGHT,
+            mirrored ? left : right, (region[1] + region[3] - .5f) / TileMesh.ATLAS_HEIGHT,
             dim ? 0xffa5afa9 : 0xffffffff, false));
     }
     private static Vertex[] rectangle(int side, double x0, double z0, double x1, double z1, double h) {

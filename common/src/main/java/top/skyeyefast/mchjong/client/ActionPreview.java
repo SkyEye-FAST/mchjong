@@ -44,6 +44,29 @@ public record ActionPreview(List<Integer> tiles, Meld meld) {
         return new ActionPreview(tiles, meld);
     }
 
+    record CallPage(List<Integer> choices, int index, int pages) {}
+
+    /** Page only the alternative calls. Preserve server indices and reserve one slot for the page button. */
+    static CallPage calls(List<RiichiAction> actions, List<Integer> choices, int slots, int requested) {
+        var calls = new ArrayList<Integer>();
+        var shown = new ArrayList<Integer>();
+        int pass = -1;
+        for (int index : choices) {
+            switch (actions.get(index).type()) {
+                case RON -> shown.add(index);
+                case PASS -> pass = index;
+                default -> calls.add(index);
+            }
+        }
+        int capacity = Math.max(1, slots - 1 - shown.size() - (pass >= 0 ? 1 : 0));
+        int pages = Math.max(1, ((calls.size() + capacity - 1) / capacity));
+        int page = net.minecraft.util.Mth.clamp(requested, 0, pages - 1);
+        int first = page * capacity;
+        shown.addAll(calls.subList(first, Math.min(first + capacity, calls.size())));
+        if (pass >= 0) shown.add(pass);
+        return new CallPage(shown, page, pages);
+    }
+
     public static boolean consumesHand(RiichiAction action) {
         return switch (action.type()) {
             case CHI, PON, OPEN_KAN, CLOSED_KAN, ADDED_KAN, RIICHI, NUKI -> true;

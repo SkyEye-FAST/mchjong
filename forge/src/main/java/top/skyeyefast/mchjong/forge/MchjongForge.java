@@ -25,6 +25,7 @@ import top.skyeyefast.mchjong.variant.VariantModules;
 import top.skyeyefast.mchjong.world.MahjongContent;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 import top.skyeyefast.mchjong.world.SeatEntity;
+import top.skyeyefast.mchjong.world.ThrownMahjongTile;
 
 @Mod(MahjongContent.MOD_ID)
 public final class MchjongForge {
@@ -114,6 +115,8 @@ public final class MchjongForge {
         DeferredRegister<EntityType<?>> entities = DeferredRegister.create(Registries.ENTITY_TYPE, MahjongContent.MOD_ID);
         entities.register("seat", () -> MahjongContent.SEAT_ENTITY = EntityType.Builder.<SeatEntity>of(SeatEntity::new, MobCategory.MISC)
             .sized(0.3f, 0.1f).clientTrackingRange(10).updateInterval(10).build("mchjong:seat"));
+        entities.register("mahjong_tile", () -> MahjongContent.THROWN_TILE = EntityType.Builder.<ThrownMahjongTile>of(ThrownMahjongTile::new, MobCategory.MISC)
+            .sized(0.25f, 0.25f).clientTrackingRange(4).updateInterval(10).build("mchjong:mahjong_tile"));
         entities.register(bus);
         DeferredRegister<CreativeModeTab> tabs = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MahjongContent.MOD_ID);
         tabs.register("mchjong", () -> CreativeModeTab.builder()

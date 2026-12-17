@@ -30,6 +30,7 @@ import top.skyeyefast.mchjong.variant.VariantModules;
 import top.skyeyefast.mchjong.world.MahjongContent;
 import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 import top.skyeyefast.mchjong.world.SeatEntity;
+import top.skyeyefast.mchjong.world.ThrownMahjongTile;
 
 public class Mchjong implements ModInitializer {
     public static final String MOD_ID = "mchjong";
@@ -107,6 +108,9 @@ public class Mchjong implements ModInitializer {
         MahjongContent.SEAT_ENTITY = Registry.register(BuiltInRegistries.ENTITY_TYPE, MahjongContent.id("seat"),
             EntityType.Builder.<SeatEntity>of(SeatEntity::new, MobCategory.MISC).sized(0.3f, 0.1f)
                 .clientTrackingRange(10).updateInterval(10).build("mchjong:seat"));
+        MahjongContent.THROWN_TILE = Registry.register(BuiltInRegistries.ENTITY_TYPE, MahjongContent.id("mahjong_tile"),
+            EntityType.Builder.<ThrownMahjongTile>of(ThrownMahjongTile::new, MobCategory.MISC).sized(0.25f, 0.25f)
+                .clientTrackingRange(4).updateInterval(10).build("mchjong:mahjong_tile"));
         Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, MahjongContent.TAB_KEY, TAB);
         ServerPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.VoiceChoicePayload.TYPE, (server, player, handler, buffer, sender) -> {
             var payload = top.skyeyefast.mchjong.network.VoiceChoicePayload.decode(buffer);
