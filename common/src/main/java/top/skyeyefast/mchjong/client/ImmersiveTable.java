@@ -148,7 +148,8 @@ final class ImmersiveTable {
         double coreBack = TileMesh.CORE_BACK * scale, coreFront = TileMesh.CORE_FRONT * scale;
         contact(side, x, z, w, d);
         if (appearance.glassThrough(tile)) {
-            // Paint the white face plate and readable rear engraving first so the translucent glass blends over them.
+            // Paint the white face plate and the engraving first so the translucent glass blends over them. Seen from
+            // behind through the glass, the engraving is mirrored; the face projected onto the cloth stays readable.
             box(side, x, z + (coreFront + d / 2) / 2, w, d / 2 - coreFront, 0, h, 0xfff4f0e5, 0xfff4f0e5);
             solid(new Vertex[]{vertex(side, x + w / 2.0, z + coreFront - .05, h),
                 vertex(side, x - w / 2.0, z + coreFront - .05, h),
@@ -157,7 +158,7 @@ final class ImmersiveTable {
             artwork(new Vertex[]{vertex(side, x + w / 2.0 - 1, z + coreFront - .1, h - 2),
                 vertex(side, x - w / 2.0 + 1, z + coreFront - .1, h - 2),
                 vertex(side, x - w / 2.0 + 1, z + coreFront - .1, 2),
-                vertex(side, x + w / 2.0 - 1, z + coreFront - .1, 2)}, tile, false, false, (float) ((h - 4) / (w - 2)), style);
+                vertex(side, x + w / 2.0 - 1, z + coreFront - .1, 2)}, tile, false, false, (float) ((h - 4) / (w - 2)), style, true);
             texturedBox(side, x, z + (coreBack + coreFront) / 2, w, coreFront - coreBack, 0, h, bodyTexture, bodyColor, w);
             texturedBox(side, x, z + (coreBack - d / 2) / 2, w, coreBack + d / 2, 0, h, backTexture, backColor, w);
         } else {
@@ -276,6 +277,11 @@ final class ImmersiveTable {
     }
     /** Paints a face; {@code aspect} is the face's height over its width, which the engraving's crop follows. */
     private void artwork(Vertex[] vertices, int tile, boolean back, boolean dim, float aspect, TileAppearance.Style style) {
+        artwork(vertices, tile, back, dim, aspect, style, false);
+    }
+
+    private void artwork(Vertex[] vertices, int tile, boolean back, boolean dim, float aspect, TileAppearance.Style style,
+                         boolean mirrored) {
         if (back || tile < 0) {
             faces.add(new Face(vertices, TileRenderTypes.backTexture(style.material(), style.back()),
                 0, 0, 1, 1, TileMesh.backColor(style.material(), style.back()), false));
@@ -283,9 +289,10 @@ final class ImmersiveTable {
             return;
         }
         float[] region = TileMesh.artworkRegion(artworkIndex.applyAsInt(tile), aspect);
+        float left = (region[0] + .5f) / TileMesh.ATLAS_WIDTH, right = (region[0] + region[2] - .5f) / TileMesh.ATLAS_WIDTH;
         faces.add(new Face(vertices, TileMesh.atlas(preset),
-            (region[0] + .5f) / TileMesh.ATLAS_WIDTH, (region[1] + .5f) / TileMesh.ATLAS_HEIGHT,
-            (region[0] + region[2] - .5f) / TileMesh.ATLAS_WIDTH, (region[1] + region[3] - .5f) / TileMesh.ATLAS_HEIGHT,
+            mirrored ? right : left, (region[1] + .5f) / TileMesh.ATLAS_HEIGHT,
+            mirrored ? left : right, (region[1] + region[3] - .5f) / TileMesh.ATLAS_HEIGHT,
             dim ? 0xffa5afa9 : 0xffffffff, false));
     }
     private static Vertex[] rectangle(int side, double x0, double z0, double x1, double z1, double h) {

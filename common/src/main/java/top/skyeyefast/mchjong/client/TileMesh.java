@@ -91,7 +91,10 @@ public final class TileMesh {
         engraving(pose, vertices, face, light, dimensions, DEPTH / 2, false);
     }
 
-    /** Draws the printed face on the rear of the white plate so a standing glass tile reads cleanly from behind. */
+    /**
+     * Draws the printed face on the rear of the white plate, mirrored as it shows from behind through a standing
+     * glass tile.
+     */
     public static void drawRearFace(PoseStack pose, VertexConsumer vertices, int tile, int light,
                                     TileDimensions dimensions) {
         if (tile < 0) return;
@@ -106,11 +109,13 @@ public final class TileMesh {
     }
 
     private static void engraving(PoseStack pose, VertexConsumer vertices, int face, int light, TileDimensions dimensions,
-                                  float z, boolean reverse) {
+                                  float z, boolean rear) {
         float[] region = artworkRegion(face, ART_HEIGHT / ART_WIDTH * dimensions.ratio() / TileDimensions.CANONICAL.ratio());
         float u0 = (region[0] + 0.5f) / ATLAS_WIDTH, v0 = (region[1] + 0.5f) / ATLAS_HEIGHT;
         float u1 = (region[0] + region[2] - 0.5f) / ATLAS_WIDTH, v1 = (region[1] + region[3] - 0.5f) / ATLAS_HEIGHT;
-        texturedFace(pose, vertices, u0, v0, u1, v1, ART_WIDTH, ART_HEIGHT, z, light, reverse, 0xffffffff);
+        // A rear quad faces backwards but keeps the front's image, so the engraving reads mirrored from behind.
+        if (rear) texturedFace(pose, vertices, u1, v0, u0, v1, ART_WIDTH, ART_HEIGHT, z, light, true, 0xffffffff);
+        else texturedFace(pose, vertices, u0, v0, u1, v1, ART_WIDTH, ART_HEIGHT, z, light, false, 0xffffffff);
     }
 
     /**
