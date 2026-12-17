@@ -162,7 +162,7 @@ final class TableImmersiveTable {
             mesh.flat(side(view.turn()), -57, 81, 57, 88, 8.5, MahjongUi.ACCENT);
         view.riichiDeposits().forEach((seat, presetId) -> mesh.deposit(side(seat), DEPOSIT_LANE, 8.55, presetId));
         for (int seat = 0; seat < players; seat++) {
-            if (seat != viewer) outer(view.seats().get(seat), seat, view.layHandsOpen(), deal, now);
+            if (seat != viewer) outer(view.seats().get(seat), seat, view.layHandsOpen(), appearance, deal, now);
             else if (!foregroundHand) {
                 norths(seat, view.seats().get(seat));
                 melds(seat, view.seats().get(seat));
@@ -172,12 +172,16 @@ final class TableImmersiveTable {
         mesh.paint(graphics);
     }
 
-    private void outer(TableBoardState.Seat player, int seat, boolean layHandsOpen, TableDeal deal, long now) {
+    private void outer(TableBoardState.Seat player, int seat, boolean layHandsOpen, TileAppearance appearance,
+                       TableDeal deal, long now) {
         int side = side(seat);
         double w = tileWidth;
         double rail = publicAreas.containsKey(seat) ? ChineseTableLayout.handZ(dimensions) * WORLD_SCALE : outerRail(side);
         double handX = publicAreas.containsKey(seat) ? publicAreas.get(seat).handLeft() * WORLD_SCALE - w / 2.0 : handLeft(player, seat, viewer, players);
         double left = handX;
+        // The side hands stand edge-on to the camera, so the face of each visible glass tile is also projected onto
+        // the cloth in front of its slot. The row still clears a three-row river at the opposite hand.
+        double revealZ = rail - thickness(w) / 2 - 2.5 - w * ratio / 2;
         for (int index = 0; index < player.hand().size(); index++) {
             int tile = player.hand().get(index);
             if (index == player.hand().size() - 1 && player.drawn() != top.skyeyefast.mchjong.engine.Tile.ABSENT)
@@ -186,7 +190,11 @@ final class TableImmersiveTable {
             if (fraction > 0) {
                 if (fraction < 1) dealTile(tile, side, handX + w / 2.0, rail, player.exposed() || layHandsOpen, fraction);
                 else if (player.exposed() || layHandsOpen) tile(tile, side, handX + w / 2.0, rail, w, false, false, false, 0);
-                else mesh.standing(tile, side, handX + w / 2.0, rail, w);
+                else {
+                    mesh.standing(tile, side, handX + w / 2.0, rail, w);
+                    // Without an anchor, so hover and discard flights keep using the river and the standing hand.
+                    if (appearance.glassThrough(tile)) mesh.face(tile, side, handX + w / 2.0, revealZ, w);
+                }
             }
             handX += w;
         }
@@ -266,6 +274,12 @@ final class TableImmersiveTable {
 
     static double outerRail(int side) {
         return (side % 2 == 0 ? 425 : 510) - 3 - scaled(TileDimensions.SMALL).height() * WORLD_SCALE / 2;
+    }
+
+    /** The canvas y of the back top edge of the opposite player's standing Riichi mahjong hand. */
+    static float oppositeHandTop() {
+        var tile = dimensions(top.skyeyefast.mchjong.engine.MahjongVariant.RIICHI);
+        return TableProjection.seat(2, 0, outerRail(2) + tile.depth() * WORLD_SCALE / 2, tile.height() * WORLD_SCALE).y();
     }
 
     static double handLeft(TableBoardState.Seat player, int seat, int viewer, int players) {

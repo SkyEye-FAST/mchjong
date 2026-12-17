@@ -122,6 +122,14 @@ final class ImmersiveTable {
         artwork(face, tile, back, dim, (float) ((width * ratio - 2) / (width - 2)), style);
     }
 
+    /** Only a tile's face, projected flat onto the cloth without a body. */
+    void face(int tile, int side, double x, double z, double w) {
+        double d = w * ratio;
+        solid(rectangle(side, x - w / 2, z - d / 2, x + w / 2, z + d / 2, .3), 0xfff4f0e5);
+        artwork(rectangle(side, x - w / 2 + 1, z - d / 2 + 1, x + w / 2 - 1, z + d / 2 - 1, .4), tile, false, false,
+            (float) ((d - 2) / (w - 2)), appearance.of(tile));
+    }
+
     void standing(int tile, int side, double x, double z, double w) {
         var style = appearance.of(tile);
         int backColor = TileMesh.backColor(style.material(), style.back());

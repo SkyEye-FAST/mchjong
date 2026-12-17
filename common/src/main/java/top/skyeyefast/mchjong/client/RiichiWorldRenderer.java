@@ -38,6 +38,7 @@ final class RiichiWorldRenderer {
             tiles(table, appearance, frames, pose, buffers, light, Layer.BODY, false);
         }
         tiles(table, appearance, frames, pose, buffers, light, Layer.FACE, false);
+        projectedFaces(table, view, appearance, frames, pose, buffers, light);
         if (table.hasElectronicScorer() && !hole)
             TableIndicator.render(view, table.getBlockPos(), pose, buffers, light);
         RiichiDeposits.render(view, table.hasElectronicScorer() && !hole, animation, animated, now, pose, buffers, light);
@@ -65,6 +66,34 @@ final class RiichiWorldRenderer {
         FurnitureShape.topQuad(pose, out, -inner, -well, -well, well, HOLE_Y, HOLE_EDGE_COLOR, light);
         FurnitureShape.topQuad(pose, out, well, -well, inner, well, HOLE_Y, HOLE_EDGE_COLOR, light);
         FurnitureShape.topQuad(pose, out, -well, -well, well, well, HOLE_Y, HOLE_COLOR, light);
+    }
+
+    /**
+     * Another player's standing glass tile is hard to read through its body, so its face is also projected onto the
+     * cloth in front of it, facing that player like a discard.
+     */
+    private static void projectedFaces(MahjongTableBlockEntity table, RiichiView view, TileAppearance appearance,
+            java.util.List<RiichiAnimation.Frame> frames, PoseStack pose, MultiBufferSource buffers, int light) {
+        var size = RiichiTableScene.DIMENSIONS;
+        var vertices = buffers.getBuffer(TileRenderTypes.faces(table.equipment().preset()));
+        double standingY = TableGeometry.FELT_Y + size.height() / 2.0;
+        for (RiichiAnimation.Frame frame : frames) {
+            RiichiTableScene.Piece piece = frame.piece();
+            if (piece.area() != RiichiTableScene.Area.HAND || piece.flat() || piece.back()
+                || piece.seat() == view.viewerSeat() || !appearance.glassThrough(piece.tile())) continue;
+            var outward = TableGeometry.orient(0, 0, 1, piece.seat());
+            // A tile still flying to the rail gets its projection when it lands.
+            if (Math.abs(piece.position().dot(outward) - RiichiTableScene.HAND_Z) > 1e-4
+                || Math.abs(piece.position().y - standingY) > 1e-4) continue;
+            var position = piece.position().subtract(outward.scale(size.depth() / 2.0 + .005 + size.height() / 2.0));
+            pose.pushPose();
+            pose.translate(position.x, TableGeometry.FELT_Y + .001, position.z);
+            pose.mulPose(Axis.YP.rotationDegrees(piece.yaw()));
+            pose.mulPose(Axis.XP.rotationDegrees(-90));
+            size.apply(pose);
+            TileMesh.drawProjectedFace(pose, vertices, piece.tile(), light, size);
+            pose.popPose();
+        }
     }
 
     private static void tiles(MahjongTableBlockEntity table, TileAppearance appearance,

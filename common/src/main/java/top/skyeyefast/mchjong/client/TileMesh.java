@@ -88,21 +88,29 @@ public final class TileMesh {
     public static void drawArtwork(PoseStack pose, VertexConsumer vertices, int face, int light, TileDimensions dimensions) {
         if (face < 0 || face >= 45) throw new IllegalArgumentException("Invalid tile artwork");
         drawWhiteFront(pose, vertices, light);
-        float[] region = artworkRegion(face, ART_HEIGHT / ART_WIDTH * dimensions.ratio() / TileDimensions.CANONICAL.ratio());
-        float u0 = (region[0] + 0.5f) / ATLAS_WIDTH, v0 = (region[1] + 0.5f) / ATLAS_HEIGHT;
-        float u1 = (region[0] + region[2] - 0.5f) / ATLAS_WIDTH, v1 = (region[1] + region[3] - 0.5f) / ATLAS_HEIGHT;
-        texturedFace(pose, vertices, u0, v0, u1, v1, ART_WIDTH, ART_HEIGHT, DEPTH / 2, light, false, 0xffffffff);
+        engraving(pose, vertices, face, light, dimensions, DEPTH / 2, false);
     }
 
     /** Draws the printed face on the rear of the white plate so a standing glass tile reads cleanly from behind. */
     public static void drawRearFace(PoseStack pose, VertexConsumer vertices, int tile, int light,
                                     TileDimensions dimensions) {
         if (tile < 0) return;
-        int face = face(tile);
+        engraving(pose, vertices, face(tile), light, dimensions, CORE_FRONT - .0004f, true);
+    }
+
+    /** Draws only the face of a tile, a white plate and its engraving, in the pose's z = 0 plane without a body. */
+    public static void drawProjectedFace(PoseStack pose, VertexConsumer vertices, int tile, int light,
+                                         TileDimensions dimensions) {
+        cap(pose, vertices, CAP_OUTLINE, 0, false, false, false, 0xffffffff, light);
+        engraving(pose, vertices, face(tile), light, dimensions, .0004f, false);
+    }
+
+    private static void engraving(PoseStack pose, VertexConsumer vertices, int face, int light, TileDimensions dimensions,
+                                  float z, boolean reverse) {
         float[] region = artworkRegion(face, ART_HEIGHT / ART_WIDTH * dimensions.ratio() / TileDimensions.CANONICAL.ratio());
         float u0 = (region[0] + 0.5f) / ATLAS_WIDTH, v0 = (region[1] + 0.5f) / ATLAS_HEIGHT;
         float u1 = (region[0] + region[2] - 0.5f) / ATLAS_WIDTH, v1 = (region[1] + region[3] - 0.5f) / ATLAS_HEIGHT;
-        texturedFace(pose, vertices, u0, v0, u1, v1, ART_WIDTH, ART_HEIGHT, CORE_FRONT - .0004f, light, true, 0xffffffff);
+        texturedFace(pose, vertices, u0, v0, u1, v1, ART_WIDTH, ART_HEIGHT, z, light, reverse, 0xffffffff);
     }
 
     /**
