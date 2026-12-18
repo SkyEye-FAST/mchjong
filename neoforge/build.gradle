@@ -36,11 +36,11 @@ neoForge {
 def recipeBrowser = resolveRecipeBrowser(['none', 'jei'])
 dependencies {
     compileOnly "com.electronwill.night-config:toml:${night_config_version}"
-    compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
+    compileOnly "mezz.jei:jei-${jei_minecraft_version}-neoforge-api:${jei_version}"
     if (recipeBrowser == 'jei') {
         // The published mod already contains the JEI libraries listed in its POM.
-        runtimeOnly("mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}") { transitive = false }
-        runtimeOnly "net.mezzdev.config:mezz_config-${minecraft_version}-neoforge:${mezz_config_version}"
+        runtimeOnly("mezz.jei:jei-${jei_minecraft_version}-neoforge:${jei_version}") { transitive = false }
+        runtimeOnly "net.mezzdev.config:mezz_config-${jei_minecraft_version}-neoforge:${mezz_config_version}"
     }
     jarJar project(path: ':bundle', configuration: 'embeddedEngine')
     testImplementation "net.neoforged:testframework:${rootProject.neo_version}"
