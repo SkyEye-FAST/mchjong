@@ -13,6 +13,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Let Personal Settings hide the seat cards, the round status panel and the Washizu mahjong team roles, each with its own switch on the Information page.
 - Let players throw mahjong tiles like snowballs. A thrown tile deals 1 damage with knockback and then drops as an item where it lands, keeping its face and material. Tiles thrown in Creative mode do not drop.
 
+### Changed
+
+- Move the experimental beta downloads from Minecraft 26.4 to 26.4.1.
+
 ### Fixed
 
 - Base thrown mahjong tile drops on the mode at the time of the throw, even if the thrower later changes modes or disconnects. A rejected throw no longer removes a tile from the client inventory.

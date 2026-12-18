@@ -145,7 +145,7 @@ jobs:
           - profile: '26.4'
             directory: exp-26.4
             ref: ${{ needs.validate.outputs.exp_264_ref }}
-            minecraft: '26.4'
+            minecraft: '26.4.1'
             java: '25'
             loaders: fabric neoforge
             submodules: 'false'
@@ -308,7 +308,7 @@ jobs:
           done
           for loader in fabric neoforge; do
             test -f "compat-26.1.2/${loader}/build/libs/mchjong-${loader}-26.1.2-${version}.jar"
-            test -f "exp-26.4/${loader}/build/libs/mchjong-${loader}-26.4-${version}.jar"
+            test -f "exp-26.4/${loader}/build/libs/mchjong-${loader}-26.4.1-${version}.jar"
           done
 
       - name: Publish validated engine to Maven Central
@@ -451,13 +451,13 @@ jobs:
             loaders: neoforge
           - profile: '26.4'
             prefix: exp-26.4/
-            minecraft: '26.4'
+            minecraft: '26.4.1'
             loader: fabric
             label: Fabric
             loaders: fabric
           - profile: '26.4'
             prefix: exp-26.4/
-            minecraft: '26.4'
+            minecraft: '26.4.1'
             loader: neoforge
             label: NeoForge
             loaders: neoforge
