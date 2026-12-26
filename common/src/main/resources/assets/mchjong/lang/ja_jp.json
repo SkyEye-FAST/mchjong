@@ -2206,7 +2206,7 @@
   "rules.mchjong.option.extension.description": "最終局が終わった時点で、誰も終了基準点に達していない場合は延長戦に入ります。",
   "rules.mchjong.option.floating_placement": "浮動ウマ",
   "rules.mchjong.option.floating_placement.description": "終了時に返し点（浮き）以上だった人数に応じて、順位ウマを変動させます。",
-  "rules.mchjong.option.floating_uma": "%s人浮きの%s位ウマ（点）",
+  "rules.mchjong.option.floating_uma": "%1$s人浮きの%2$s位ウマ（点）",
   "rules.mchjong.option.floating_uma.description": "返し点以上が%s人のときの%s位の順位ウマです。",
   "rules.mchjong.option.formal_tenpai_ignores_melds": "純カラ聴牌",
   "rules.mchjong.option.formal_tenpai_ignores_melds.description": "待ち牌を自家の副露や暗槓で使い切っていても、荒牌流局時に聴牌と認めます。",

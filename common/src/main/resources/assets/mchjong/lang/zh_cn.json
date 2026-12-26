@@ -2206,7 +2206,7 @@
   "rules.mchjong.option.extension.description": "最终局结束时，如果没有玩家达到终局基准点，则进入延长战继续对局。",
   "rules.mchjong.option.floating_placement": "浮动马点",
   "rules.mchjong.option.floating_placement.description": "按终局时点数达到返点（浮点）的人数，调整各顺位的马点。",
-  "rules.mchjong.option.floating_uma": "%s人浮点时第%s名马点（点）",
+  "rules.mchjong.option.floating_uma": "%1$s人浮点时第%2$s名马点（点）",
   "rules.mchjong.option.floating_uma.description": "终局时恰好有%s人的点数达到返点时，第%s名的顺位马点（按实际点数填写）。",
   "rules.mchjong.option.formal_tenpai_ignores_melds": "纯空听算作听牌",
   "rules.mchjong.option.formal_tenpai_ignores_melds.description": "荒牌流局时，即使所听的牌已在自家副露或暗杠中用尽，也可算作听牌。",
