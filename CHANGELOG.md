@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Add `TableSession.requiresAutomaticTable()`, `TableSession.requiresGlassSet()` and `TableSession.fixedSeats()` to the Variant API, through which a session can require an automatic mahjong table or a set of glass and opaque tiles, and keep every participant on their current stool instead of shuffling winds. Add `ClientVariantDefinition.seatRole()`, which shows a seat's role in the lobby in place of the drawn wind, and the Washizu mahjong stakes of a hand as `TableResultState.washizu()`.
 - Let Personal Settings hide the seat cards, the round status panel and the Washizu mahjong team roles, each with its own switch on the Information page.
 - Let players throw mahjong tiles like snowballs. A thrown tile deals 1 damage with knockback and then drops as an item where it lands, keeping its face and material. Tiles thrown in Creative mode do not drop.
+- Add a wall-mounted Riichi mahjong scoring chart (`mchjong:scoring_chart`) with one classic dark-oak frame and four selectable sizes (`2x1`, `2x2`, `3x2` default, and `4x3`). Right-clicking a hung chart or using the item in the air opens a close-up table viewer with a Kiriage Mangan toggle, hover breakdowns, and a handbook link. Supplement the Mahjong Manual with complete Riichi mahjong nondealer and dealer scoring tables and a scoring chart equipment entry.
 
 ### Changed
 
