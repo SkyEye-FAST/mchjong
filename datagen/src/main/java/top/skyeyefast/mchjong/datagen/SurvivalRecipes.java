@@ -49,6 +49,9 @@ final class SurvivalRecipes {
         output.write("data/mchjong/recipe/mahjong_calculator.json", Map.of("type", "minecraft:crafting_shapeless",
             "category", "misc", "ingredients", List.of(Map.of("item", "mchjong:electronic_scorer"),
                 Map.of("item", "mchjong:mahjong_tile")), "result", stack("mahjong_calculator", 1, Map.of())));
+        shaped(output, "scoring_chart", List.of("SSS", "PBP", "SSS"),
+            Map.of("S", Map.of("tag", "minecraft:wooden_slabs"), "P", item("paper"), "B", item("black_dye")),
+            stack("scoring_chart", 1, Map.of()));
         for (String wood : WOODS) {
             var key = Map.of("S", item(wood + "_slab"), "F", item(wood + "_fence"));
             String suffix = wood.equals("oak") ? "" : "_" + wood;

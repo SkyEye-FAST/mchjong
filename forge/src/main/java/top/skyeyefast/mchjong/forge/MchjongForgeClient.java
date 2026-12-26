@@ -54,6 +54,7 @@ public final class MchjongForgeClient {
             MenuScreens.register(MahjongContent.TABLE_MENU, MahjongTableScreen::new);
             MenuScreens.register(MahjongContent.STICK_MENU, PointStickScreen::new);
             MenuScreens.register(MahjongContent.MONITOR_MENU, MatchMonitorScreen::new);
+            top.skyeyefast.mchjong.world.ScoringChartEntity.setClientOpener(ScoringChartScreen::open);
             HeldSupplyArm.initialize((model, context, pose, leftHand) -> model.applyTransform(context, pose, leftHand));
             var renderer = new MahjongItemRenderer();
             var extensions = new IClientItemExtensions() {
@@ -68,6 +69,7 @@ public final class MchjongForgeClient {
         event.registerBlockEntityRenderer(MahjongContent.STOOL_ENTITY, FurnitureRenderer::new);
         event.registerEntityRenderer(MahjongContent.SEAT_ENTITY, SeatRenderer::new);
         event.registerEntityRenderer(MahjongContent.THROWN_TILE, ThrownItemRenderer::new);
+        event.registerEntityRenderer(MahjongContent.SCORING_CHART_ENTITY, ScoringChartRenderer::new);
     }
 
     @Mod.EventBusSubscriber(modid = MahjongContent.MOD_ID, value = Dist.CLIENT)

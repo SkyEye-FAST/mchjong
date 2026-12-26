@@ -46,6 +46,11 @@ public final class MahjongCatalog {
         }
         entries.add(new ItemStack(MahjongContent.DICE));
         entries.add(new ItemStack(MahjongContent.CALCULATOR));
+        for (var size : ScoringChartSize.values()) {
+            var chart = new ItemStack(MahjongContent.SCORING_CHART);
+            chart.set(MahjongComponents.CHART_SIZE, size);
+            entries.add(chart);
+        }
         entries.add(new ItemStack(MahjongContent.MAHJONG_DYE));
         entries.add(new ItemStack(MahjongContent.CREATIVE_MAHJONG_DYE));
         entries.add(new ItemStack(MahjongContent.RED_DORA_DYE));

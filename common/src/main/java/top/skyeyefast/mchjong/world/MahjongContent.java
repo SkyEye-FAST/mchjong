@@ -40,6 +40,7 @@ public final class MahjongContent {
     public static final Item AUTO_TABLE_ITEM = new MahjongTableItem(AUTO_TABLE, furniture());
     public static final Item MATCH_MONITOR_ITEM = new MatchMonitorItem(MATCH_MONITOR, new Item.Properties());
     public static final Item CALCULATOR = new MahjongCalculatorItem(new Item.Properties().stacksTo(1));
+    public static final Item SCORING_CHART = new ScoringChartItem(new Item.Properties().component(MahjongComponents.CHART_SIZE, top.skyeyefast.mchjong.item.ScoringChartSize.STANDARD));
     public static final Item STOOL_ITEM = new MahjongStoolItem(STOOL, furniture().component(DataComponents.BASE_COLOR, DyeColor.WHITE));
     public static final Item CLOTH_ITEM = new MahjongSupplyItem(new Item.Properties().component(DataComponents.BASE_COLOR, DyeColor.CYAN));
     public static final Item TILE_ITEM = new MahjongTileItem(new Item.Properties().component(MahjongComponents.TILE, TileData.BLANK)
@@ -76,6 +77,7 @@ public final class MahjongContent {
     public static BlockEntityType<MatchMonitorBlockEntity> MONITOR_ENTITY;
     public static EntityType<SeatEntity> SEAT_ENTITY;
     public static EntityType<ThrownMahjongTile> THROWN_TILE;
+    public static EntityType<ScoringChartEntity> SCORING_CHART_ENTITY;
     public static final net.minecraft.world.inventory.MenuType<top.skyeyefast.mchjong.item.MahjongBoxMenu> BOX_MENU =
         new net.minecraft.world.inventory.MenuType<>(top.skyeyefast.mchjong.item.MahjongBoxMenu::new, net.minecraft.world.flag.FeatureFlags.VANILLA_SET);
     public static final net.minecraft.world.inventory.MenuType<top.skyeyefast.mchjong.item.MahjongTableMenu> TABLE_MENU =

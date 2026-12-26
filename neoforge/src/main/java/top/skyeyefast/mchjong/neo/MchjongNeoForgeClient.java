@@ -35,6 +35,7 @@ public final class MchjongNeoForgeClient {
             event.enqueueWork(top.skyeyefast.mchjong.compat.maid.client.MaidSeatMounts::register);
         event.enqueueWork(() -> top.skyeyefast.mchjong.client.RiichiStickModel.initialize(id -> net.minecraft.client.Minecraft.getInstance()
             .getModelManager().getModel(net.minecraft.client.resources.model.ModelResourceLocation.standalone(id))));
+        event.enqueueWork(() -> top.skyeyefast.mchjong.world.ScoringChartEntity.setClientOpener(top.skyeyefast.mchjong.client.ScoringChartScreen::open));
         if (net.neoforged.fml.ModList.get().isLoaded("create"))
             event.enqueueWork(top.skyeyefast.mchjong.compat.create.CreatePonder::register);
         else if (net.neoforged.fml.ModList.get().isLoaded("ponder"))
@@ -70,5 +71,6 @@ public final class MchjongNeoForgeClient {
         event.registerBlockEntityRenderer(MahjongContent.STOOL_ENTITY, top.skyeyefast.mchjong.client.FurnitureRenderer::new);
         event.registerEntityRenderer(MahjongContent.SEAT_ENTITY, SeatRenderer::new);
         event.registerEntityRenderer(MahjongContent.THROWN_TILE, ThrownItemRenderer::new);
+        event.registerEntityRenderer(MahjongContent.SCORING_CHART_ENTITY, top.skyeyefast.mchjong.client.ScoringChartRenderer::new);
     }
 }

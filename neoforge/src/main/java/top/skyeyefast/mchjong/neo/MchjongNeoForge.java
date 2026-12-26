@@ -122,6 +122,7 @@ public final class MchjongNeoForge {
         items.register("undo_dye", () -> MahjongContent.UNDO_DYE);
         items.register("creative_mahjong_dye", () -> MahjongContent.CREATIVE_MAHJONG_DYE);
         items.register("mahjong_calculator", () -> MahjongContent.CALCULATOR);
+        items.register("scoring_chart", () -> MahjongContent.SCORING_CHART);
         items.register("shuffling_mechanism", () -> MahjongContent.SHUFFLING_MECHANISM);
         items.register("tile_elevator", () -> MahjongContent.TILE_ELEVATOR);
         items.register("electronic_scorer", () -> MahjongContent.ELECTRONIC_SCORER);
@@ -147,6 +148,10 @@ public final class MchjongNeoForge {
             .sized(0.3f, 0.1f).clientTrackingRange(10).updateInterval(10).build("mchjong:seat"));
         entities.register("mahjong_tile", () -> MahjongContent.THROWN_TILE = EntityType.Builder.<ThrownMahjongTile>of(ThrownMahjongTile::new, MobCategory.MISC)
             .sized(0.25f, 0.25f).clientTrackingRange(4).updateInterval(10).build("mchjong:mahjong_tile"));
+        entities.register("scoring_chart", () -> MahjongContent.SCORING_CHART_ENTITY =
+            EntityType.Builder.<top.skyeyefast.mchjong.world.ScoringChartEntity>of(
+                top.skyeyefast.mchjong.world.ScoringChartEntity::new, MobCategory.MISC)
+            .sized(0.5f, 0.5f).clientTrackingRange(10).updateInterval(Integer.MAX_VALUE).build("mchjong:scoring_chart"));
         entities.register(bus);
         DeferredRegister<CreativeModeTab> tabs = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MahjongContent.MOD_ID);
         tabs.register("mchjong", () -> CreativeModeTab.builder()
