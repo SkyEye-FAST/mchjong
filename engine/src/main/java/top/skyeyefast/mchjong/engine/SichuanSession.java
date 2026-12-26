@@ -5,42 +5,30 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-public final class SichuanSession extends TableSession {
+public final class SichuanSession extends ChineseSession {
     private SichuanRules rules = SichuanPreset.SBR_2025.config();
     private SichuanGame game;
     @Override protected long matchDecision() { return game == null ? decision : game.decision(); }
     private List<Integer> stock = List.of();
-    private TimeControl timeControl = TimeControl.DEFAULT;
-    private final List<TimeControl.Clock> clocks = new ArrayList<>();
-    private int age;
     private ReplayMatch replay;
     private SichuanReplayRecorder recorder;
     private final List<ReplayMatch> archiveQueue = new ArrayList<>();
 
     public SichuanSession(UUID tableId, long seed) { this(tableId, seed, SichuanPreset.SBR_2025.config()); }
     public SichuanSession(UUID tableId, long seed, SichuanRules rules) {
-        super(tableId, MahjongVariant.SICHUAN, 4, seed);
+        super(tableId, MahjongVariant.SICHUAN, seed);
         this.rules = Objects.requireNonNull(rules);
     }
     public SichuanGame game() { return game; }
     public SichuanRules rules() { return rules; }
-    public TimeControl timeControl() { return timeControl; }
+
     public SichuanRoomSettings roomSettings() { return new SichuanRoomSettings(rules, timeControl, worldPolicy.allowCustomRules()); }
-    @Override public boolean allowsCompanionPlayers() { return worldPolicy.allowCompanionPlayers(); }
-    protected boolean allowsBots() { return worldPolicy.allowBots(); }
-    protected void addBotChoices(List<RoomAction> actions, int target, Participant member) {
-        if (!member.bot) actions.add(new RoomAction(RoomAction.Type.SET_BOT, List.of(target, 0)));
+
+    @Override boolean restorePreset() {
+        if (SichuanPreset.match(rules) != null) return false;
+        rules = SichuanPreset.SBR_2025.config();
+        return true;
     }
-    protected void setBotChoice(int target, int choice) {
-        if (choice != 0) throw new IllegalArgumentException("Unknown Sichuan bot");
-        setBot(target, BotDifficulty.EASY);
-    }
-    @Override public void configureWorld(WorldPolicy policy) {
-        boolean botsChanged = worldPolicy.allowBots() != policy.allowBots();
-        super.configureWorld(policy);
-        if (removeDisallowedLobbyBots() || botsChanged) changed(lobby());
-    }
-    protected boolean canReturnToLobby(int seat) { return seat == host(); }
     public boolean equipped() { return Tile.validSichuanSet(stock); }
     @Override public List<Integer> requiredTiles() { return Tile.sichuanSet(); }
     @Override public int paymentBalance(int seat) { return startingPaymentBalance() + (game == null ? 0 : game.scores().get(seat)); }
@@ -55,27 +43,23 @@ public final class SichuanSession extends TableSession {
         changed(true);
         return true;
     }
-    public boolean configureClock(UUID actor, TimeControl control) {
-        if (!lobby() || exitVote != null || !isHost(actor)) return false;
-        timeControl = Objects.requireNonNull(control); resetReadiness(); changed(true); return true;
-    }
+
     @Override public boolean configureRules(UUID actor, long expectedDecision, TableRules rules) {
         if (!lobby() || exitVote != null || !isHost(actor) || expectedDecision != decision || !worldPolicy.allowCustomRules()
             || !(rules instanceof SichuanRules proposed)) return false;
         this.rules = proposed; resetReadiness(); changed(true); return true;
     }
     protected void startMatch() {
-        resetAutomation();
         if (!equipped()) throw new IllegalStateException("Cannot start Sichuan without stock");
         game = new SichuanGame(debug.wallSeed(TableSession.randomSeed(), 0), rules, stock, manual); lifecycle = Lifecycle.PLAYING;
         long now = System.currentTimeMillis();
         replay = new ReplayMatch(UUID.randomUUID(), tableId, now, now,
-            participants().stream().map(player -> new ReplayMatch.Participant(player.id(), ReplayMatch.recordedName(player.name()), player.bot())).toList(),
+            recordedRoster(participants()),
             MahjongVariant.SICHUAN, false, new SichuanReplay(rules, List.of()));
         // An ordinary-table hand is recorded from its finished deal.
         recorder = manual ? null : new SichuanReplayRecorder(game);
-        for (int seat = 0; seat < 4; seat++) clocks.add(new TimeControl.Clock(timeControl.moveSeconds() * 20, timeControl.reserveSeconds() * 20, false));
-        age = 0; beginDeal(); renewIncarnation();
+        resetDecision(true);
+        renewIncarnation();
     }
     protected void clearMatch() {
         if (replay != null && !replay.complete() && replay.handCount() > 0) queueReplay();
@@ -89,12 +73,9 @@ public final class SichuanSession extends TableSession {
         return SettlementTiming.receiptTicks(rows, wins.size(), false);
     }
     @Override protected void nextHand() {
-        resetAutomation();
         if (!game.nextHand(debug)) throw new IllegalStateException("Sichuan hand cannot advance");
         if (replay != null) recorder = manual ? null : new SichuanReplayRecorder(game);
-        age = 0; beginDeal();
-        for (int seat = 0; seat < 4; seat++) clocks.set(seat,
-            new TimeControl.Clock(timeControl.moveSeconds() * 20, timeControl.reserveSeconds() * 20, false));
+        resetDecision(true);
         changed(false);
     }
     @Override public boolean act(UUID actor, UUID expectedTable, UUID expectedIncarnation, long expectedDecision, int index) {
@@ -110,11 +91,7 @@ public final class SichuanSession extends TableSession {
             recorder.accepted(before, seat, options, index, game);
             if (game.ended()) finishReplay();
         } else if (replay != null && !game.physicalPhase() && !game.ended()) recorder = new SichuanReplayRecorder(game);
-        if (game.decision() != expectedDecision) {
-            age = 0;
-            for (int target = 0; target < 4; target++) clocks.set(target,
-                new TimeControl.Clock(timeControl.moveSeconds() * 20, clocks.get(target).reserveTicks(), false));
-        }
+        if (game.decision() != expectedDecision) resetDecision(false);
         if (game.phase() == SichuanGame.Phase.MATCH_END) lifecycle = Lifecycle.FINISHED;
         changed(false); return true;
     }

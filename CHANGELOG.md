@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- When a world disallows custom rules, Sichuan mahjong and Taiwanese mahjong lobbies now return to a built-in preset and clear players' ready status. Matches already in progress keep their rules until the players return to the lobby.
 - Name the last-tile option of the hand calculator after the scoring pattern of the selected variant and winning method, such as Last Tile Claim for an MCR win on the final discard, instead of Last Tile of the Wall for every win.
 - Describe wins on another player's tile in the words of the variant in MCR and Taiwanese mahjong, name robbed kongs in the calculator's scoring details, and count points as `分` outside Riichi mahjong in Chinese.
 - Widen the add-bot buttons in the lobby to fit their label, and use the short dora labels in the calculator when the full ones do not fit.

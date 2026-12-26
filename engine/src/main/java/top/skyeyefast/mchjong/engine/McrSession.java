@@ -1,25 +1,21 @@
 package top.skyeyefast.mchjong.engine;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
 /** MCR match state and hand acknowledgements; room authority belongs to TableSession. */
-public final class McrSession extends TableSession {
+public final class McrSession extends ChineseSession {
     private McrGame game;
     @Override protected long matchDecision() { return game == null ? decision : game.decision(); }
     private List<Integer> stock = List.of();
-    private TimeControl timeControl = TimeControl.DEFAULT;
-    private List<TimeControl.Clock> clocks = new ArrayList<>();
-    private int age;
     private ReplayMatch replay;
     private McrReplayRecorder recorder;
     private final List<ReplayMatch> archiveQueue = new ArrayList<>();
 
     public McrSession(UUID tableId, long seed) {
-        super(tableId, MahjongVariant.MCR, 4, seed);
+        super(tableId, MahjongVariant.MCR, seed);
     }
 
     /** Copy the prepared room roster in seat order; never populate it from a client action. */
@@ -45,7 +41,7 @@ public final class McrSession extends TableSession {
         session.stock = state.stock();
         session.game = state.game() == null ? null : McrGame.restore(state.game());
         session.timeControl = state.timeControl();
-        session.clocks = new ArrayList<>(state.clocks());
+        session.clocks.addAll(state.clocks());
         session.age = state.age();
         session.restoreManualTimeout(state.manualTimeout());
         session.replay = state.replay();
@@ -88,16 +84,6 @@ public final class McrSession extends TableSession {
     @Override public List<Integer> requiredTiles() { return Tile.standard144Set(); }
     @Override public int paymentBalance(int seat) { return startingPaymentBalance() + (game == null ? 0 : game.points(seat)); }
 
-    public TimeControl timeControl() { return timeControl; }
-
-    public boolean configureClock(UUID actor, TimeControl control) {
-        if (!lobby() || exitVote != null || !isHost(actor)) return false;
-        timeControl = Objects.requireNonNull(control);
-        resetReadiness();
-        changed(true);
-        return true;
-    }
-
     public boolean configureEquipment(boolean manual, List<Integer> tiles) {
         Objects.requireNonNull(tiles);
         if (!lobby() || exitVote != null) return false;
@@ -113,13 +99,13 @@ public final class McrSession extends TableSession {
 
     protected void startMatch() {
         if (!equipped()) throw new IllegalStateException("Cannot start MCR without its complete stock");
-        roster(participants());
+        var roster = roster(participants());
         long wallSeed = debug.wallSeed(TableSession.randomSeed(), 0);
         long openingSeed = debug.seed == null ? 0L : wallSeed ^ 0x517cc1b727220a95L;
         game = McrGame.fromStock(wallSeed, openingSeed, stock, manual);
         long now = System.currentTimeMillis();
         replay = new ReplayMatch(UUID.randomUUID(), tableId, now, now,
-            participants().stream().map(player -> new ReplayMatch.Participant(player.id(), ReplayMatch.recordedName(player.name()), player.bot())).toList(),
+            recordedRoster(roster),
             MahjongVariant.MCR, false, new McrReplay(List.of()));
         recorder = manual ? null : new McrReplayRecorder(game);
         resetDecision(true);
@@ -180,20 +166,6 @@ public final class McrSession extends TableSession {
             && !game.actions(seat).isEmpty();
     }
 
-    private void resetDecision(boolean newHand) {
-        if (newHand) {
-            resetAutomation();
-            beginDeal();
-        }
-        age = 0;
-        for (int seat = 0; seat < 4; seat++) {
-            int reserve = newHand ? timeControl.reserveSeconds() * 20 : clocks.get(seat).reserveTicks();
-            var clock = new TimeControl.Clock(timeControl.moveSeconds() * 20, reserve, false);
-            if (clocks.size() <= seat) clocks.add(clock);
-            else clocks.set(seat, clock);
-        }
-    }
-
     @Override protected void nextHand() {
         long wallSeed = debug.wallSeed(TableSession.randomSeed(), game.handNumber());
         long openingSeed = debug.seed == null ? 0L : wallSeed ^ 0x517cc1b727220a95L;
@@ -202,25 +174,6 @@ public final class McrSession extends TableSession {
         resetDecision(true);
         changed(false);
     }
-
-    @Override public boolean allowsCompanionPlayers() { return worldPolicy.allowCompanionPlayers(); }
-    @Override protected boolean allowsBots() { return worldPolicy.allowBots(); }
-
-    @Override protected void addBotChoices(List<RoomAction> actions, int target, Participant member) {
-        if (!member.bot) actions.add(new RoomAction(RoomAction.Type.SET_BOT, List.of(target, 0)));
-    }
-
-    @Override protected void setBotChoice(int target, int choice) {
-        if (choice != 0) throw new IllegalArgumentException("Unknown MCR bot");
-        setBot(target, BotDifficulty.EASY);
-    }
-
-    @Override public void configureWorld(WorldPolicy policy) {
-        boolean botsChanged = worldPolicy.allowBots() != policy.allowBots();
-        super.configureWorld(policy);
-        if (removeDisallowedLobbyBots() || botsChanged) changed(lobby());
-    }
-    @Override protected boolean canReturnToLobby(int seat) { return seat == host(); }
 
     /** An absent participant gets the same concealed-data protection as an unprivileged spectator. */
     public View view(UUID recipient) {
@@ -308,15 +261,5 @@ public final class McrSession extends TableSession {
                     || clock.reserveTicks() < 0 || paused && clock.active()))
                 throw new IllegalArgumentException("Invalid MCR session view");
         }
-    }
-
-    private static List<TableParticipant> roster(List<TableParticipant> participants) {
-        var copy = List.copyOf(participants);
-        var identities = new HashSet<UUID>();
-        if (copy.size() != 4
-            || copy.stream().anyMatch(player -> player.id() == null || player.externalBotId() != null
-                || player.bot() && player.difficulty() != BotDifficulty.EASY || !identities.add(player.id())))
-            throw new IllegalArgumentException("An MCR session requires four distinct participants in seat order");
-        return copy;
     }
 }

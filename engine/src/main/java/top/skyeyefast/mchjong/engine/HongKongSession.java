@@ -1,7 +1,6 @@
 package top.skyeyefast.mchjong.engine;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -9,15 +8,12 @@ import java.util.UUID;
 import static top.skyeyefast.mchjong.engine.HongKongAction.Type.*;
 
 /** Hong Kong match progression and hand acknowledgements. TableSession owns room authority. */
-public final class HongKongSession extends TableSession {
+public final class HongKongSession extends ChineseSession {
     private static final int MAX_AGE = 14_400;
 
     private HongKongGame game;
     private HongKongRules rules;
     private List<Integer> stock = List.of();
-    private TimeControl timeControl = TimeControl.DEFAULT;
-    private final List<TimeControl.Clock> clocks = new ArrayList<>();
-    private int age;
     private ReplayMatch replay;
     private final List<ReplayMatch> archiveQueue = new ArrayList<>();
 
@@ -26,7 +22,7 @@ public final class HongKongSession extends TableSession {
     }
 
     HongKongSession(UUID tableId, long seed, HongKongRules rules) {
-        super(tableId, HongKongDefinition.HONG_KONG, 4, seed);
+        super(tableId, HongKongDefinition.HONG_KONG, seed);
         this.rules = Objects.requireNonNull(rules);
     }
 
@@ -46,15 +42,6 @@ public final class HongKongSession extends TableSession {
     }
 
     @Override public int paymentBalance(int seat) { return startingPaymentBalance() + (game == null ? 0 : game.points(seat)); }
-    @Override public TimeControl timeControl() { return timeControl; }
-
-    @Override public boolean configureClock(UUID actor, TimeControl control) {
-        if (!lobby() || exitVote != null || !isHost(actor)) return false;
-        timeControl = Objects.requireNonNull(control);
-        resetReadiness();
-        changed(true);
-        return true;
-    }
 
     @Override public boolean configureEquipment(boolean manual, List<Integer> tiles) {
         Objects.requireNonNull(tiles);
@@ -165,20 +152,6 @@ public final class HongKongSession extends TableSession {
             && !game.actions(seat).isEmpty();
     }
 
-    private void resetDecision(boolean newHand) {
-        if (newHand) {
-            resetAutomation();
-            beginDeal();
-        }
-        age = 0;
-        for (int seat = 0; seat < 4; seat++) {
-            int reserve = newHand ? timeControl.reserveSeconds() * 20 : clocks.get(seat).reserveTicks();
-            var clock = new TimeControl.Clock(timeControl.moveSeconds() * 20, reserve, false);
-            if (clocks.size() <= seat) clocks.add(clock);
-            else clocks.set(seat, clock);
-        }
-    }
-
     @Override protected void nextHand() {
         if (!game.nextHand(debug.wallSeed(TableSession.randomSeed(), game.handNumber())))
             throw new IllegalStateException("Cannot advance Hong Kong hand");
@@ -186,25 +159,6 @@ public final class HongKongSession extends TableSession {
         changed(false);
     }
 
-    @Override public boolean allowsCompanionPlayers() { return worldPolicy.allowCompanionPlayers(); }
-    @Override protected boolean allowsBots() { return worldPolicy.allowBots(); }
-
-    @Override protected void addBotChoices(List<RoomAction> actions, int target, Participant member) {
-        if (!isBot(target)) actions.add(new RoomAction(RoomAction.Type.SET_BOT, List.of(target, 0)));
-    }
-
-    @Override protected void setBotChoice(int target, int choice) {
-        if (choice != 0) throw new IllegalArgumentException("Unknown Hong Kong bot");
-        setBot(target, BotDifficulty.EASY);
-    }
-
-    @Override public void configureWorld(WorldPolicy policy) {
-        boolean botsChanged = worldPolicy.allowBots() != policy.allowBots();
-        super.configureWorld(policy);
-        if (removeDisallowedLobbyBots() || botsChanged) changed(lobby());
-    }
-
-    @Override protected boolean canReturnToLobby(int seat) { return seat == host(); }
     @Override public List<ReplayMatch> pendingReplays() { return List.copyOf(archiveQueue); }
     @Override public void acknowledgeReplay(UUID id) { archiveQueue.removeIf(match -> match.id().equals(id)); }
 
@@ -316,18 +270,5 @@ public final class HongKongSession extends TableSession {
                     || clock.reserveTicks() < 0 || paused && clock.active()))
                 throw new IllegalArgumentException("Invalid Hong Kong table view");
         }
-    }
-
-    private static List<TableParticipant> roster(List<TableParticipant> participants) {
-        var copy = List.copyOf(participants);
-        var identities = new HashSet<UUID>();
-        if (copy.size() != 4 || copy.stream().anyMatch(player -> player.id() == null || player.externalBotId() != null || player.bot() && player.difficulty() != BotDifficulty.EASY
-            || !identities.add(player.id())))
-            throw new IllegalArgumentException("A Hong Kong match requires four distinct participants in seat order");
-        return copy;
-    }
-
-    private static List<ReplayMatch.Participant> recordedRoster(List<TableParticipant> roster) {
-        return roster.stream().map(player -> new ReplayMatch.Participant(player.id(), ReplayMatch.recordedName(player.name()), player.bot())).toList();
     }
 }
