@@ -1,6 +1,5 @@
 package top.skyeyefast.mchjong.client;
 
-import top.skyeyefast.mchjong.text.CountedText;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -648,7 +647,7 @@ public final class TableResults extends AbstractWidget {
             line(graphics, view.name(seat), nameX, by + (height - 8) / 2, right - pointsWidth - 10 - nameX, MahjongUi.fade(TEXT, alpha));
             graphics.pose().popPose();
             int hitX = bx + Math.round(offset);
-            hits.add(new Hit(hitX, by, Math.max(0, x + span - hitX), height, view.name(seat).copy().append("  ").append(CountedText.of("ui.mchjong.points", 0, player.points()))));
+            hits.add(new Hit(hitX, by, Math.max(0, x + span - hitX), height, view.name(seat).copy().append("  ").append(TableResultState.points(player.variant(), player.points()))));
         }
         graphics.disableScissor();
     }
@@ -885,7 +884,7 @@ public final class TableResults extends AbstractWidget {
      * order.
      */
     private int points(GuiGraphics graphics, long gain, int x, int y, int scale) {
-        String full = CountedText.of("ui.mchjong.points", 0, gain).getString(), number = Long.toString(gain);
+        String full = TableResultState.points(view.seats().getFirst().variant(), gain).getString(), number = Long.toString(gain);
         int at = full.indexOf(number);
         String prefix = at < 0 ? "" : full.substring(0, at), suffix = at < 0 ? "" : full.substring(at + number.length());
         if (at < 0) number = full;
@@ -904,7 +903,7 @@ public final class TableResults extends AbstractWidget {
     private Component winnerSummary(TableResultState.Win win) {
         var summary = view.name(win.seat()).copy();
         long gain = win.points() == null ? view.delta(win.seat()) : win.points();
-        summary.append("  ").append(CountedText.of("ui.mchjong.points", 0, gain));
+        summary.append("  ").append(TableResultState.points(view.seats().getFirst().variant(), gain));
         if (!win.grade().getString().isEmpty()) summary.append("  ").append(win.grade());
         for (var row : receipts.get(view.wins().indexOf(win))) {
             summary.append("  ").append(row.label());
@@ -949,7 +948,7 @@ public final class TableResults extends AbstractWidget {
         }
         for (int seat = 0; seat < view.seats().size(); seat++)
             summary.append(". ").append(view.name(seat)).append(" ")
-                .append(CountedText.of("ui.mchjong.points", 0, view.seats().get(seat).points()));
+                .append(TableResultState.points(view.seats().get(seat).variant(), view.seats().get(seat).points()));
         for (var win : view.wins()) summary.append(". ").append(winnerSummary(win));
         output.add(NarratedElementType.TITLE, summary);
         if (!awardHits.isEmpty()) output.add(NarratedElementType.USAGE, Component.translatable("ui.mchjong.result_explanation"));

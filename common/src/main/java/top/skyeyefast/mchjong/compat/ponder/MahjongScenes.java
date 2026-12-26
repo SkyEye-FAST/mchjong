@@ -49,7 +49,7 @@ final class MahjongScenes {
         say(scene, "Place mahjong stools two blocks from the center on each active side",
             Vec3.atCenterOf(TableGeometry.stool(TABLE, 0)));
         scene.rotateCameraY(90);
-        say(scene, "Ordinary and automatic mahjong tables share this compact layout", FELT);
+        say(scene, "Ordinary and automatic mahjong tables share this layout", FELT);
         scene.markAsFinished();
     }
 
@@ -58,7 +58,7 @@ final class MahjongScenes {
         scene.world().showSection(util.select().fromTo(1, 1, 1, 5, 1, 5), Direction.DOWN);
         ItemStack box = MahjongSupplies.completeBox(TileMaterial.BONE, DyeColor.BLUE);
         scene.overlay().showControls(CONTROLS, Pointing.DOWN, 75).rightClick().withItem(box);
-        say(scene, "Fill a mahjong box with a matching set: 136 tiles for four players or 108 for three", FELT);
+        say(scene, "Fill a mahjong box with a matching set of 136 tiles for four players or 108 for three", FELT);
         scene.world().modifyBlockEntity(TABLE, MahjongTableBlockEntity.class,
             table -> table.equipment().boxes().setItem(0, box.copy()));
         scene.overlay().showControls(CONTROLS, Pointing.DOWN, 75).rightClick();
@@ -130,7 +130,7 @@ final class MahjongScenes {
             table.equipment().installCloth(cloth);
             table.equipment().boxes().setItem(0, blueBox.copy());
         });
-        sayNear(scene, "Spread a table cloth and load one complete mahjong box; dice and sticks are unnecessary", FELT);
+        sayNear(scene, "Spread a table cloth and load one complete mahjong box; dice and scoring supplies are unnecessary", FELT);
 
         ItemStack magazine = new ItemStack(MahjongContent.BOX_MAGAZINE);
         scene.overlay().showControls(FELT.add(-0.85, 0.90, 0.85), Pointing.DOWN, 75).withItem(magazine);
@@ -156,7 +156,7 @@ final class MahjongScenes {
         });
         Vec3 drawer = TableGeometry.world(TABLE, TableGeometry.drawerBounds(2).getCenter());
         scene.overlay().showControls(drawer.add(0, 0.55, 0), Pointing.DOWN, 75).rightClick().withItem(stick);
-        sayNear(scene, "Enable Physical Payments to settle hands manually with sticks or cards from the drawers", drawer);
+        sayNear(scene, "Enable Physical Payments to settle hands with point sticks or scoring cards from the drawers", drawer);
 
         scene.world().setBlock(TABLE, MahjongContent.TABLE.defaultBlockState(), false);
         scene.world().modifyBlockEntity(TABLE, MahjongTableBlockEntity.class, table -> {

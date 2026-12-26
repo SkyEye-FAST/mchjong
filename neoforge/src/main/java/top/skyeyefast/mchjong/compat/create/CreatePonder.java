@@ -102,7 +102,7 @@ public final class CreatePonder implements PonderPlugin {
             for (int i = 0; i < inputs.size(); i++) basin.inputInventory.setStackInSlot(i, inputs.get(i).copy());
         });
         show(scene, plate);
-        say(scene, "Under a mechanical press, an empty mahjong box, 144 matching blanks, Mahjong Dye and a printing plate print Kansai faces...");
+        say(scene, "Press an empty mahjong box, 144 matching unengraved tiles, Mahjong Dye and a printing plate to print Kansai faces...");
         var printed = CreateProcessing.pressing(inputs).outputs().getFirst();
         scene.world().modifyBlockEntity(BASIN.above(2), com.simibubi.create.content.kinetics.press.MechanicalPressBlockEntity.class,
             press -> press.getPressingBehaviour().start(com.simibubi.create.content.kinetics.press.PressingBehaviour.Mode.BASIN));
@@ -141,7 +141,7 @@ public final class CreatePonder implements PonderPlugin {
             .setValue(com.simibubi.create.content.kinetics.deployer.DeployerBlock.FACING, Direction.DOWN), false);
         scene.world().setBlock(BASIN, AllBlocks.DEPOT.getDefaultState(), false);
         show(scene, MahjongSupplies.tile(new TileData(13, TileMaterial.BONE, true), 1));
-        say(scene, "Deployers apply Red Dora Dye to 5s of Characters, Circles and Bamboo, and Undo Dye restores them");
+        say(scene, "Deployers apply Red Dora Dye to Fives of Characters, Circles and Bamboo, and Undo Dye restores them");
         scene.world().setBlock(BASIN, AllBlocks.BASIN.getDefaultState(), false);
         scene.world().setBlock(BASIN.above(2), AllBlocks.MECHANICAL_MIXER.getDefaultState(), false);
         show(scene, new ItemStack(MahjongContent.POINT_STICK, 16));

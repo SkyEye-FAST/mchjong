@@ -12,14 +12,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Add `TableSession.requiresAutomaticTable()`, `TableSession.requiresGlassSet()` and `TableSession.fixedSeats()` to the Variant API, through which a session can require an automatic mahjong table or a set of glass and opaque tiles, and keep every participant on their current stool instead of shuffling winds. Add `ClientVariantDefinition.seatRole()`, which shows a seat's role in the lobby in place of the drawn wind, and the Washizu mahjong stakes of a hand as `TableResultState.washizu()`.
 - Let Personal Settings hide the seat cards, the round status panel and the Washizu mahjong team roles, each with its own switch on the Information page.
 - Let players throw mahjong tiles like snowballs. A thrown tile deals 1 damage with knockback and then drops as an item where it lands, keeping its face and material. Tiles thrown in Creative mode do not drop.
-- Add a wall-mounted Riichi mahjong scoring chart (`mchjong:scoring_chart`) with one classic dark-oak frame and four selectable sizes (`2x1`, `2x2`, `3x2` default, and `4x3`). Right-clicking a hung chart or using the item in the air opens a close-up table viewer with a Kiriage Mangan toggle, hover breakdowns, and a handbook link. Supplement the Mahjong Manual with complete Riichi mahjong nondealer and dealer scoring tables and a scoring chart equipment entry.
+- Add a wall-mounted Riichi mahjong scoring chart (`mchjong:scoring_chart`) with one classic dark-oak frame and four selectable sizes (`2x1`, `2x2`, `3x2` default, and `4x3`). Right-clicking a hung chart or using the item in the air opens a close-up table viewer with a Kiriage Mangan toggle, hover breakdowns, and a handbook link. Supplement the Mahjong Handbook with complete Riichi mahjong nondealer and dealer scoring tables and a scoring chart equipment entry.
 
 ### Changed
 
+- Refine the text of all four languages. Remove redundant and ornate phrasing, correct misused terms, follow the punctuation of the vanilla language files, with colons only between a label and its value and no final period in advancement descriptions and single-sentence messages, and shorten English labels that did not fit their controls. Fit Nagashi Mangan on one handbook page, remove duplicate MCR pattern-list introductions and state how Last Tile Claim differs from Last Tile Draw in MCR.
 - Move the experimental beta downloads from Minecraft 26.4 to 26.4.1.
 
 ### Fixed
 
+- Name the last-tile option of the hand calculator after the scoring pattern of the selected variant and winning method, such as Last Tile Claim for an MCR win on the final discard, instead of Last Tile of the Wall for every win.
+- Describe wins on another player's tile in the words of the variant in MCR and Taiwanese mahjong, name robbed kongs in the calculator's scoring details, and count points as `分` outside Riichi mahjong in Chinese.
+- Widen the add-bot buttons in the lobby to fit their label, and use the short dora labels in the calculator when the full ones do not fit.
 - Base thrown mahjong tile drops on the mode at the time of the throw, even if the thrower later changes modes or disconnects. A rejected throw no longer removes a tile from the client inventory.
 - Keep reaction choices and clocks on screen when seat cards are hidden. Keep Washizu mahjong stakes and required remaining-tile counts accessible, and prevent drawn-hand labels from overlapping scores.
 - Keep Washizu mahjong series through short disconnects and world reloads, record stake changes in replays, and correct bot decisions, stake rounding, and the table and results layouts.

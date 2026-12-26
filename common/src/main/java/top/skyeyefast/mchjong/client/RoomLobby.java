@@ -366,7 +366,8 @@ public final class RoomLobby {
             if (!choices.isEmpty() && (participant.id() == null || participant.bot() || room.seats().get(seat).presence() == PlayerPresence.DISCONNECTED)) {
                 var label = choices.size() > 1 ? participant.bot() ? botName(room, seat) : Component.translatable("room.mchjong.add_bot")
                     : choices.getFirst().label();
-                var button = new RosterButton(seat, right - BOT_WIDTH, y, BOT_WIDTH, height, label, anchor -> {
+                int botWidth = botWidth();
+                var button = new RosterButton(seat, right - botWidth, y, botWidth, height, label, anchor -> {
                     if (choices.size() == 1) send(room, choices.getFirst().action());
                     else chooseBot(room, choices, (MahjongButton) anchor);
                 });
@@ -399,10 +400,15 @@ public final class RoomLobby {
 
     private static final int BOT_WIDTH = 72;
 
+    /** Every bot button is as wide as the add-bot label and its dropdown triangle, so the buttons line up. */
+    private static int botWidth() {
+        return RoomLobbyControls.buttonWidth(Component.translatable("room.mchjong.add_bot"), BOT_WIDTH - 16) + 16;
+    }
+
     private int controlsWidth(TableRoomView room, int seat) {
         var state = room.seats().get(seat);
         var player = state.participant();
-        if (!botChoices(room, seat).isEmpty() && (player.id() == null || player.bot() || state.presence() == PlayerPresence.DISCONNECTED)) return BOT_WIDTH;
+        if (!botChoices(room, seat).isEmpty() && (player.id() == null || player.bot() || state.presence() == PlayerPresence.DISCONNECTED)) return botWidth();
         if (!host(room) || player.id() == null || player.bot() || seat == room.host()) return 0;
         int width = RoomLobbyControls.buttonWidth(Component.translatable("room.mchjong.transfer"), BOT_WIDTH);
         if (RoomLobbyControls.find(room, RoomAction.Type.KICK, List.of(seat)) >= 0)

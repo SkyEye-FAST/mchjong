@@ -608,7 +608,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         int nonToggles = 0;
         var toggleLabels = new ArrayList<Component>();
         for (var field : setup.fields()) {
-            if (field.type() == CalculatorField.Type.TOGGLE) toggleLabels.add(text("calculator.mchjong.field." + field.id()));
+            if (field.type() == CalculatorField.Type.TOGGLE) toggleLabels.add(toggleLabel(field));
             else nonToggles++;
         }
         int cols = gridColumns(width);
@@ -868,7 +868,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         int gridRows = gridFields.isEmpty() ? 0 : (gridFields.size() + gridCols - 1) / gridCols;
         int innerH = Math.max(1, gridHeight - 2 * GRID_PAD);
 
-        var toggleLabels = toggleFields.stream().map(f -> text("calculator.mchjong.field." + f.id())).toList();
+        var toggleLabels = toggleFields.stream().map(this::toggleLabel).toList();
         var checkFlow = CheckFlow.layout(font, toggleLabels, checkFlowWidth(gridWidth, 0));
         int minTotalH = gridRows * MIN_GRID_ROW + checkFlow.lines() * CheckFlow.LINE_HEIGHT;
 
@@ -1165,6 +1165,12 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         clearResult();
         fit();
         changed();
+    }
+
+    /** A win on the last tile is a single fact, but the name of its scoring pattern depends on the winning method. */
+    private Component toggleLabel(CalculatorField field) {
+        boolean discard = field.id().equals("last_tile") && !"self_draw".equals(situation.getOrDefault("method", "self_draw"));
+        return text("calculator.mchjong.field." + field.id() + (discard ? ".discard" : ""));
     }
 
     private Component option(CalculatorField field, String option) {
@@ -1468,8 +1474,10 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         if (width <= 0) return;
         var groupTarget = group.target();
         int captionColor = groupTarget != null && groupTarget == target ? MahjongUi.ACCENT : MahjongUi.MUTED;
-        MahjongUi.text(graphics, font, group.caption(), x, textY, width, captionColor, false);
         Component captionTip = font.width(group.caption()) > width ? group.caption() : null;
+        var caption = captionTip == null ? group.caption() : groupTarget == Target.DORA ? Component.translatable("ui.mchjong.dora.short")
+            : groupTarget == Target.URA ? Component.translatable("ui.mchjong.ura.short") : group.caption();
+        MahjongUi.text(graphics, font, caption, x, textY, width, captionColor, false);
         boolean canTarget = groupTarget != null && (target == groupTarget || !bonusFull(groupTarget));
         if (canTarget || captionTip != null) {
             hits.add(new Hit(x, hitY, width, hitHeight, !canTarget ? null : () -> {
@@ -2164,8 +2172,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
             seatList.add(new TableResultState.Seat(0, own ? hand : List.of(), own ? input.melds() : List.of(), own, names.get(seat),
                 false, false, false, Component.empty(), input.variant()));
         }
-        Component source = method.equals("self_draw") ? source(input.variant(), true, null)
-            : source(input.variant(), false, supplier >= 0 ? names.get(supplier) : Component.empty());
+        Component source = source(input.variant(), method, supplier >= 0 ? names.get(supplier) : Component.empty());
         List<TableResultState.Row> rows;
         Component grade = Component.empty();
         List<Integer> indicators = List.of(), uraIndicators = List.of();
@@ -2237,9 +2244,9 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
     }
 
     /** How the hand was won, in the words the variant's settlement uses. */
-    private static Component source(MahjongVariant variant, boolean selfDraw, Component supplier) {
+    private static Component source(MahjongVariant variant, String method, Component supplier) {
         String key = variant.key();
-        if (selfDraw) return Component.translatable(switch (key) {
+        if (method.equals("self_draw")) return Component.translatable(switch (key) {
             case "riichi" -> "result.mchjong.tsumo";
             case "mcr" -> "mcr.mchjong.action.self_drawn";
             case "taiwan" -> "taiwan.mchjong.action.self_drawn";
@@ -2247,10 +2254,14 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
             case "zung_jung" -> "zung_jung.mchjong.action.self_drawn";
             default -> "sichuan.mchjong.self_draw";
         });
+        boolean discard = method.equals("discard");
         return switch (key) {
-            case "hong_kong" -> Component.translatable("hong_kong.mchjong.win_from_discard", supplier);
-            case "zung_jung" -> Component.translatable("zung_jung.mchjong.win_from_discard", supplier);
-            case "sichuan" -> Component.translatable("calculator.mchjong.sichuan.discard_win", supplier);
+            case "hong_kong" -> Component.translatable(discard ? "hong_kong.mchjong.win_from_discard" : "hong_kong.mchjong.win_from_kong", supplier);
+            case "zung_jung" -> Component.translatable(discard ? "zung_jung.mchjong.win_from_discard" : "zung_jung.mchjong.win_from_kong", supplier);
+            case "sichuan" -> discard ? Component.translatable("calculator.mchjong.sichuan.discard_win", supplier)
+                : Component.translatable("sichuan.mchjong.robbing_kong").append("  ").append(supplier);
+            case "mcr" -> Component.translatable("mcr.mchjong.win_from", supplier);
+            case "taiwan" -> Component.translatable("taiwan.mchjong.win_from", supplier);
             default -> Component.translatable("ui.mchjong.ron_from", supplier);
         };
     }

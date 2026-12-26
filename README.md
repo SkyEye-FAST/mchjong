@@ -58,7 +58,7 @@ Craft a match monitor to turn a table's public state into redstone signals. Plac
 
 Sit on a stool to join the room. The first human player becomes the host and can choose the variant and rule preset before preparing seats. Riichi mahjong offers Mahjong Soul, Tenhou, M.League, JPML A, WRC and Washizu mahjong presets; only Mahjong Soul and Tenhou provide three-player presets. Washizu mahjong, based on the game in the manga Akagi, is played on an automatic mahjong table with glass tiles that every player can see. Two teams play a series of hanchan for stakes, and the handbook explains its rules. Its matches do not count toward statistics, leaderboards, advancements or experience, and they do not use external computer opponents or Bot Advice. Sichuan mahjong offers MIL SBR 2025 and T/TFMJ 01-2024 presets, while Taiwanese mahjong offers Pocket and Southern presets.
 
-Edit match settings in the rule editor and select Apply Rules to save them. Riichi, Sichuan, Taiwanese and Hong Kong room rule editors also support saving and loading local room rule templates. Wait for confirmation before continuing; Cancel discards edits that have not been submitted. Invite other players or fill empty seats with computer opponents. Once the roster is complete, start seat assignment. Each human player must occupy the assigned stool and select Ready.
+Edit match settings in the rule editor and select Apply Rules to save them. The rule editors for Riichi mahjong, Sichuan mahjong, Taiwanese mahjong and Hong Kong mahjong also support saving and loading local room rule templates. Wait for confirmation before continuing; Cancel discards edits that have not been submitted. Invite other players or fill empty seats with computer opponents. Once the roster is complete, start seat assignment. Each human player must occupy the assigned stool and select Ready.
 
 ![The match setup screen with variant selection, the host and three ready maid companions](docs/screenshots/match-setup.png)
 
@@ -117,7 +117,7 @@ Permission level 2 grants access to `/mchjong debug`. These settings apply to th
 | `rig <pos> <scenario>` | Arrange the next wall using the four-player Mahjong Soul preset. The room host gets the prepared hand. When the match has no host, the dealer gets it. |
 | `status [pos]` | Show the debug settings and who occupies each physical stool at the selected table or at loaded tables within 24 blocks. |
 
-Use the table center in the current dimension. The stools are south (0), east (1), north (2) and west (3). Use `riichi`, `mcr`, `sichuan` or `taiwan` for the variant. Command completion lists the available presets. The default variant and preset for `start` are `riichi` and `mahjong_soul_4`.
+Use the table center in the current dimension. The stools are south (0), east (1), north (2) and west (3). Use `riichi`, `mcr`, `sichuan`, `taiwan`, `hong_kong` or `zung_jung` for the variant (`start` also accepts `free_play`). Command completion lists the available presets. The default variant and preset for `start` are `riichi` and `mahjong_soul_4`.
 
 Enable autoplay and unattended play to run a match with fake players without opening a screen. Debug maids stay mounted independently of their work schedule and the owner's presence. Close the match with `/mchjong table close <pos>` before removing the staged maids with `/kill @e[tag=mchjong_debug_maid]`.
 
@@ -139,7 +139,7 @@ Set `"advice": true` in the same file to enable the Bot Advice control for seate
 
 ## Replays
 
-Open Replays at the table or run `/mchjong replays` to browse matches in which you participated, filter by variant or completion status, or switch to local mode to open native JSON exports saved under `<game directory>/replays/mchjong/`. Select a match, then use the hand selector, timeline, keyboard shortcuts (`Space`, arrow keys, `[` and `]`), tile-face preset selector and viewpoint control to review its completed hands. Spectators cannot retrieve another player's replay, and opening a replay does not pause a live match.
+Open Replays at the table or run `/mchjong replays` to browse matches in which you participated, filter by variant or completion status, or switch to Local Exports to open MChjong JSON exports saved under `<game directory>/replays/mchjong/`. Select a match, then use the hand selector, timeline, keyboard shortcuts (`Space`, arrow keys, `[` and `]`), tile-face preset selector and viewpoint control to review its completed hands. Spectators cannot retrieve another player's replay, and opening a replay does not pause a live match.
 
 The export button saves a file under `<game directory>/replays/mchjong/`. Washizu mahjong uses native replay JSON to preserve glass tiles and stake changes. Other Riichi mahjong presets use Tenhou JSON with the default scoring awards. All other matches use the native format. Native records include the original wall and concealed hands, so sharing an export can reveal information that was hidden during play.
 
@@ -170,7 +170,7 @@ JEI, EMI and REI display recipes for mahjong supplies. Create adds machine-based
 
 Touhou Little Maid adds maid participants to all six built-in variants when the server allows companion players. Fabric installations use Touhou Little Maid: Orihime. To recruit a maid, select her Mahjong task and sit at an equipped table with an empty stool inside her work area during working hours.
 
-Patchouli adds the Mahjong Manual, which is given once when a player first joins with Patchouli installed. Craft another copy with a book, green dye and a mahjong tile. Rule explanations link to the matching handbook entry. Without Patchouli, standalone explanations remain available and Personal Settings controls the installation recommendation.
+Patchouli adds the Mahjong Handbook, which is given once when a player first joins with Patchouli installed. Craft another copy with a book, green dye and a mahjong tile. Rule explanations link to the matching handbook entry. Without Patchouli, standalone explanations remain available and Personal Settings controls the installation recommendation.
 
 Mod Menu adds a personal-settings entry to the Fabric mod list. Forge and NeoForge provide that entry through their native Mods screens. These entries include Personal Settings and Personal Presets and remain available without opening a table screen. Replays are also available through `/mchjong replays`.
 
