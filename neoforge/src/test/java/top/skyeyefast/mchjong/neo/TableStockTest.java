@@ -202,7 +202,10 @@ class TableStockTest {
         MahjongSupplies.setContents(glassBox, glassContents);
         equipment.boxes().setItem(1, glassBox);
         assertTrue(equipment.preparationProblems(washizu, true).isEmpty());
-        assertTrue(equipment.preparationProblems(washizu, false).contains(PreparationProblem.AUTOMATIC_TABLE));
+        assertFalse(equipment.preparationProblems(washizu, true).contains(PreparationProblem.TILE_BAG));
+        assertTrue(equipment.preparationProblems(washizu, false).contains(PreparationProblem.TILE_BAG));
+        equipment.tileBag().setItem(0, new ItemStack(MahjongContent.TILE_BAG));
+        assertFalse(equipment.preparationProblems(washizu, false).contains(PreparationProblem.TILE_BAG));
         assertTrue(equipment.requiresGlassSet());
         assertEquals(0, equipment.activeBox());
         assertEquals(1, equipment.glassBox());
@@ -238,6 +241,10 @@ class TableStockTest {
         restored.selectSession(washizu);
         assertEquals(0, restored.activeBox());
         assertEquals(1, restored.glassBox());
+        assertTrue(restored.tileBag().getItem(0).is(MahjongContent.TILE_BAG));
+        saved.remove("tile_bag");
+        restored.load(saved, server.registryAccess());
+        assertTrue(restored.tileBag().isEmpty(), "A save from before the tile bag has an empty slot");
     }
 
     @Test void ordinaryPresetStillSelectsSingleBoxWithoutGlassPart(MinecraftServer server) {

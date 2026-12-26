@@ -23,12 +23,12 @@ import top.skyeyefast.mchjong.world.MahjongTableBlockEntity;
 /** Settlement stays on the same table canvas, with shared receipt, points and standings tabs. */
 public abstract class TableResultsScreen extends Screen {
     record Presentation(long revision, long decision, int hand, TableBoardState board, TableResultState result, TableRoomView room,
-                        TileFacePreset preset, TileAppearance appearance, boolean holeWall,
+                        TileFacePreset preset, TileAppearance appearance, boolean holeWall, boolean tileBag,
                         DyeColor cloth, java.util.function.IntUnaryOperator artwork, boolean finished) {
         Presentation(long revision, long decision, int hand, TableBoardState board, TableResultState result, TableRoomView room,
                      TileFacePreset preset, TileMaterial material, DyeColor back, ResourceLocation backPreset,
                      DyeColor cloth, java.util.function.IntUnaryOperator artwork, boolean finished) {
-            this(revision, decision, hand, board, result, room, preset, TileAppearance.uniform(material, back, backPreset), false,
+            this(revision, decision, hand, board, result, room, preset, TileAppearance.uniform(material, back, backPreset), false, false,
                 cloth, artwork, finished);
         }
         TileMaterial material() { return appearance.opaque().material(); }
@@ -243,7 +243,8 @@ public abstract class TableResultsScreen extends Screen {
             informationBounds.clear();
             if (immersive()) {
                 g.fill(0, 0, c.width(), c.height(), MahjongUi.INPUT);
-                board = new TableBoard(p.board(), 20, c.width() - 20, 68, c.height() - 112, c.height(), true).table(pos).holeWall(p.holeWall());
+                board = new TableBoard(p.board(), 20, c.width() - 20, 68, c.height() - 112, c.height(), true).table(pos).holeWall(p.holeWall())
+                    .tileBag(p.tileBag());
                 board.render(g, p.board(), p.preset(), -2, p.appearance(), p.cloth(), null, 0, p.artwork(), false);
             }
             if (results == null) renderCollapsedHud(g, p, board, mx, my, c.width(), c.height(), s, informationBounds);

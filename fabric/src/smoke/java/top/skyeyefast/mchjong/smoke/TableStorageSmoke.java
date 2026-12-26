@@ -225,6 +225,7 @@ final class TableStorageSmoke {
             count.accept(table.equipment().drawer(side).getItem(slot));
         count.accept(table.equipment().scorer().getItem(0));
         count.accept(table.equipment().magazine().getItem(0));
+        count.accept(table.equipment().tileBag().getItem(0));
         count.accept(menu.getCarried());
         for (var drop : player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, bounds)) count.accept(drop.getItem());
         return result;

@@ -148,7 +148,6 @@ public final class RiichiSession extends TableSession {
         return true;
     }
 
-    @Override public boolean requiresAutomaticTable() { return rules.preset() == RiichiPreset.WASHIZU; }
     @Override public boolean requiresGlassSet() { return rules.preset() == RiichiPreset.WASHIZU; }
     @Override protected boolean fixedSeats() { return rules.preset() == RiichiPreset.WASHIZU; }
     @Override boolean continuingMatch() { return washizuSeries != null; }

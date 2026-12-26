@@ -50,7 +50,7 @@ public final class MchjongPonder implements PonderPlugin {
         for (Item item : new Item[] {MahjongContent.TABLE_ITEM, MahjongContent.AUTO_TABLE_ITEM, MahjongContent.STOOL_ITEM,
                 MahjongContent.BOX_ITEM, MahjongContent.CLOTH_ITEM, MahjongContent.TILE_ITEM, MahjongContent.POINT_STICK,
                 MahjongContent.SHUFFLING_MECHANISM, MahjongContent.TILE_ELEVATOR, MahjongContent.ELECTRONIC_SCORER,
-                MahjongContent.BOX_MAGAZINE, MahjongContent.MATCH_MONITOR_ITEM})
+                MahjongContent.TILE_BAG, MahjongContent.BOX_MAGAZINE, MahjongContent.MATCH_MONITOR_ITEM})
             helper.addTagToComponent(BuiltInRegistries.ITEM.getKey(item), TABLES);
         if (extension != null) extension.registerTags(helper);
     }

@@ -935,6 +935,8 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         equipment.boxes().setChanged();
         var scorer = equipment.scorer().removeItemNoUpdate(0);
         equipment.scorer().setChanged();
+        var tileBag = equipment.tileBag().removeItemNoUpdate(0);
+        equipment.tileBag().setChanged();
         var magazine = equipment.magazine().removeItemNoUpdate(0);
         equipment.magazine().setChanged();
         var cloth = equipment.removeCloth();
@@ -943,6 +945,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             sticks.add(equipment.drawer(side).removeItemNoUpdate(slot));
         boxes.forEach(stack -> net.minecraft.world.level.block.Block.popResource(level, worldPosition, stack));
         net.minecraft.world.level.block.Block.popResource(level, worldPosition, scorer);
+        net.minecraft.world.level.block.Block.popResource(level, worldPosition, tileBag);
         net.minecraft.world.level.block.Block.popResource(level, worldPosition, magazine);
         net.minecraft.world.level.block.Block.popResource(level, worldPosition, cloth);
         sticks.forEach(stack -> net.minecraft.world.level.block.Block.popResource(level, worldPosition, stack));

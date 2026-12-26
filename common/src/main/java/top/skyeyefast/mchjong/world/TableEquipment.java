@@ -35,6 +35,7 @@ public final class TableEquipment {
     private final net.minecraft.world.SimpleContainer boxes = new net.minecraft.world.SimpleContainer(BOX_SLOTS);
     private final SimpleContainer scorer = new SimpleContainer(1);
     private final SimpleContainer magazine = new SimpleContainer(1);
+    private final SimpleContainer tileBag = new SimpleContainer(1);
     private final SimpleContainer[] drawers = new SimpleContainer[4];
     private final SimpleContainer centrePot = new SimpleContainer(CENTRE_SLOTS);
     private ItemStack cloth = ItemStack.EMPTY;
@@ -123,6 +124,10 @@ public final class TableEquipment {
             refreshSelection();
             if (!loading) changed.run();
         });
+        tileBag.addListener(container -> {
+            version++;
+            if (!loading) changed.run();
+        });
         for (int side = 0; side < drawers.length; side++) {
             drawers[side] = new SimpleContainer(STICK_SLOTS);
             drawers[side].addListener(container -> {
@@ -141,6 +146,7 @@ public final class TableEquipment {
     public net.minecraft.world.Container boxes() { return boxes; }
     public net.minecraft.world.Container scorer() { return scorer; }
     public net.minecraft.world.Container magazine() { return magazine; }
+    public net.minecraft.world.Container tileBag() { return tileBag; }
     public boolean hasScorer() { return hasScorer; }
     public boolean hasMagazine() { return hasMagazine; }
     public int usableSlots() { return automatic.getAsBoolean() && hasMagazine ? BOX_SLOTS : BASE_BOX_SLOTS; }
@@ -454,8 +460,9 @@ public final class TableEquipment {
         selectSupplies(session);
         var tiles = session.requiredTiles();
         var problems = new java.util.ArrayList<PreparationProblem>();
-        if (session.requiresAutomaticTable() && !automatic) problems.add(PreparationProblem.AUTOMATIC_TABLE);
         if (!hasCloth()) problems.add(PreparationProblem.CLOTH);
+        // A wall would show the faces of its glass tiles, so an ordinary table draws them from a bag.
+        if (session.requiresGlassSet() && !automatic && tileBag.isEmpty()) problems.add(PreparationProblem.TILE_BAG);
         Stock stock;
         if (session.requiresGlassSet()) {
             var selected = inspectGlassCases(tiles, requiresGlassSet && tiles.equals(requiredTiles));
@@ -811,6 +818,7 @@ public final class TableEquipment {
         tag.put("boxes", storedBoxes);
         tag.put("electronic_scorer", scorer.getItem(0).saveOptional(registries));
         tag.put("box_magazine", magazine.getItem(0).saveOptional(registries));
+        tag.put("tile_bag", tileBag.getItem(0).saveOptional(registries));
         tag.putBoolean("manual_payments", manualPayments);
         tag.putBoolean("alternate_boxes", alternateBoxes);
         tag.putInt("active_box", activeBox);
@@ -886,6 +894,7 @@ public final class TableEquipment {
                 scorer.setItem(0, ItemStack.parseOptional(registries, tag.getCompound("electronic_scorer")));
                 magazine.setItem(0, tag.contains("box_magazine")
                     ? ItemStack.parseOptional(registries, tag.getCompound("box_magazine")) : ItemStack.EMPTY);
+                tileBag.setItem(0, ItemStack.parseOptional(registries, tag.getCompound("tile_bag")));
                 hasScorer = !scorer.getItem(0).isEmpty();
                 hasMagazine = !magazine.getItem(0).isEmpty();
                 alternateBoxes = tag.getBoolean("alternate_boxes");

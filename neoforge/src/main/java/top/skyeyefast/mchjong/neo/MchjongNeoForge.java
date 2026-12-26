@@ -126,6 +126,7 @@ public final class MchjongNeoForge {
         items.register("shuffling_mechanism", () -> MahjongContent.SHUFFLING_MECHANISM);
         items.register("tile_elevator", () -> MahjongContent.TILE_ELEVATOR);
         items.register("electronic_scorer", () -> MahjongContent.ELECTRONIC_SCORER);
+        items.register("tile_bag", () -> MahjongContent.TILE_BAG);
         items.register("box_magazine", () -> MahjongContent.BOX_MAGAZINE);
         items.register("mahjong_stool", () -> MahjongContent.STOOL_ITEM);
         items.register(bus);

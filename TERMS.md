@@ -158,6 +158,7 @@ Washizu mahjong is a Riichi mahjong rule preset, not a variant. It is named `鹫
 | Hanchan played in a row | 连战/連戰 | 連戦 | series |
 | Transparent tile | 玻璃牌 | ガラス牌 | glass tile |
 | Fourth tile of each kind | 普通牌 | 普通の牌 | opaque tile |
+| Bag that replaces the wall at an ordinary mahjong table | 摸牌袋 | 牌袋 | tile bag |
 
 A role label that stands alone names the team as well, as in `挑战方主将` or Defender Partner.
 

@@ -92,6 +92,25 @@ public final class FurnitureShape {
         if (topCap) cap(pose, out, top, y1, true, color, light);
     }
 
+    /**
+     * An octagonal surface along a profile of radius and height pairs. The profile runs up the outside, and can continue
+     * inwards and down for an open top. Neighboring sides alternate between two colors like the pleats of a cloth.
+     */
+    static void turned(PoseStack pose, VertexConsumer out, int color, int pleat, int light, float... profile) {
+        for (int step = 0; step + 3 < profile.length; step += 2) {
+            float[] lower = octagon(profile[step]), upper = octagon(profile[step + 2]);
+            float y0 = profile[step + 1], y1 = profile[step + 3];
+            for (int i = 0; i < 8; i++) {
+                int j = (i + 1) % 8;
+                quad(pose, out, i % 2 == 0 ? color : pleat, light, y0 == y1 ? Plane.XZ : wallPlane(i),
+                    lower[2*i],y0,lower[2*i+1], upper[2*i],y1,upper[2*i+1],
+                    upper[2*j],y1,upper[2*j+1], lower[2*j],y0,lower[2*j+1]);
+            }
+        }
+    }
+
+    private static float[] octagon(float radius) { return ring(-radius, -radius, radius, radius, .5857864f * radius); }
+
     static void topQuad(PoseStack pose, VertexConsumer out, float x0, float z0,
             float x1, float z1, float y, int color, int light) {
         quad(pose, out, color, light, Plane.XZ, x0, y, z1, x1, y, z1, x1, y, z0, x0, y, z0);
