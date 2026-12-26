@@ -21,6 +21,8 @@ public final class ManualHandling {
         void draw();
         void next(int seat);
         void revised();
+        /** Whether the seats build walls and roll dice before the deal; otherwise dealing follows the shuffle. */
+        default boolean buildsWall() { return true; }
         /** Tiles in a dealing packet; the default deals three rounds of four, then one tile each. */
         default int packetSize(int packet) { return packet < 3 * seats() ? 4 : 1; }
         default int packets() { return 4 * seats(); }
@@ -78,7 +80,7 @@ public final class ManualHandling {
 
     public void act(Host game, int seat, Action action) {
         switch (action) {
-            case SHUFFLE -> { game.shuffled(); game.phase(Stage.BUILD_WALL); }
+            case SHUFFLE -> { game.shuffled(); game.phase(game.buildsWall() ? Stage.BUILD_WALL : Stage.DEAL); }
             case BUILD_WALL -> {
                 builtWalls |= 1 << seat;
                 // Independent wall builders retain their current drag tokens.
@@ -113,14 +115,20 @@ public final class ManualHandling {
     }
 
     ManualHandlingView view(RiichiGame game) {
-        int count = game.phase == RiichiGame.Phase.DEAL ? packetSize(game) : game.phase == RiichiGame.Phase.DRAW ? 1 : 0;
+        int count = game.phase == RiichiGame.Phase.DEAL ? packetSize(game.rules, packets) : game.phase == RiichiGame.Phase.DRAW ? 1 : 0;
         int source = count == 0 ? -1 : game.phase == RiichiGame.Phase.DRAW && replacement
             ? game.wall.nextReplacementSlot() : game.wall.cursor;
         return new ManualHandlingView(builtWalls, source, count,
             game.wall == null ? 0 : game.wall.diceOne, game.wall == null ? 0 : game.wall.diceTwo, 0, diceHeld);
     }
 
-    private int packetSize(RiichiGame game) { return packets < 3 * game.rules.players() ? 4 : 1; }
+    // Without a wall, six rounds of two tiles precede the dealer's pair and the other seats' single tiles.
+    private static int packetSize(RiichiRules rules, int packet) {
+        if (rules.holeWall()) return packet <= 6 * rules.players() ? 2 : 1;
+        return packet < 3 * rules.players() ? 4 : 1;
+    }
+
+    private static int packetCount(RiichiRules rules) { return (rules.holeWall() ? 7 : 4) * rules.players(); }
 
     void act(RiichiGame game, int seat, RiichiAction action) {
         act(host(game), seat, Action.valueOf(action.type().name()));
@@ -139,12 +147,19 @@ public final class ManualHandling {
                 for (int i = 0; i < count; i++) game.players[seat].hand.add(game.wall.draw());
             }
             public void dealt() {
+                // Without a wall, the dealer's last packet already holds the first draw; the recorder starts from 13 tiles.
+                var hand = game.players[game.dealer].hand;
+                int drawn = game.rules.holeWall() ? hand.remove(hand.size() - 1) : Tile.ABSENT;
                 game.recorder = game.replay == null ? null : new ReplayRecorder(game);
-                game.draw(game.dealer, false, false);
+                if (drawn == Tile.ABSENT) game.draw(game.dealer, false, false);
+                else game.receive(game.dealer, drawn, false, false);
             }
             public void draw() { game.drawNow(game.turn, replacement, kan); }
             public void next(int seat) { game.turn = game.next(seat); }
             public void revised() { game.session.revision++; }
+            public boolean buildsWall() { return !game.rules.holeWall(); }
+            public int packetSize(int packet) { return ManualHandling.packetSize(game.rules, packet); }
+            public int packets() { return packetCount(game.rules); }
         };
     }
 
@@ -161,7 +176,7 @@ public final class ManualHandling {
     }
 
     void validate(RiichiGame game) {
-        if (builtWalls < 0 || builtWalls >= 1 << game.rules.players() || packets < 0 || packets > 4 * game.rules.players())
+        if (builtWalls < 0 || builtWalls >= 1 << game.rules.players() || packets < 0 || packets > packetCount(game.rules))
             throw new IllegalStateException("Invalid manual handling state");
         if (active(game.phase) && !game.manual) throw new IllegalStateException("Automatic table in manual phase");
         if (game.manual && game.wall != null && (game.wall.diceOne < 0 || game.wall.diceOne > 6

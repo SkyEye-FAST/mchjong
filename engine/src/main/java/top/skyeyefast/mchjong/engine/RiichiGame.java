@@ -304,7 +304,8 @@ public final class RiichiGame {
 
     void createWall() {
         if (!equipped()) throw new IllegalStateException("Cannot deal without a physical set");
-        wall = new Wall(rules, session.debug.wallSeed(TableSession.randomSeed(), handNumber - 1), dealer, suppliedTiles, !manual);
+        wall = new Wall(rules, session.debug.wallSeed(TableSession.randomSeed(), handNumber - 1), dealer, suppliedTiles,
+            !manual || rules.holeWall());
         wall.attach(this);
         session.rigWall(wall, dealer);
         wall.captureInitial();
@@ -351,10 +352,15 @@ public final class RiichiGame {
     }
 
     void drawNow(int seat, boolean replacement, boolean kan) {
+        receive(seat, replacement ? wall.replace() : wall.draw(), replacement, kan);
+    }
+
+    /** Gives a tile already taken from the wall to a seat as its draw and starts that seat's turn. */
+    void receive(int seat, int tile, boolean replacement, boolean kan) {
         turn = seat;
         RiichiPlayerState player = players[seat];
         if (rules.drawsClearFuriten()) player.temporaryFuriten = false;
-        player.drawn = replacement ? wall.replace() : wall.draw();
+        player.drawn = tile;
         player.hand.add(player.drawn);
         if (recorder != null) recorder.draw(seat, player.drawn);
         player.lastDraw = !replacement && wall.remaining() == 0;

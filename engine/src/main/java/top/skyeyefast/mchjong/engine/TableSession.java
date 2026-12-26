@@ -145,7 +145,7 @@ public abstract class TableSession {
         taintDebug();
         for (int seat = 0; seat < capacity; seat++) setBot(seat, BotDifficulty.EASY);
         beginSeating();
-        if (manual) {
+        if (seating.stage == RoomSeating.Stage.DRAWING) {
             for (int seat = 0; seat < capacity; seat++) seating.draw(seat, Integer.numberOfTrailingZeros(seating.available));
             assignSeats();
         }

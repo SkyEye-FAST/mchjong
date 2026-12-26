@@ -243,6 +243,51 @@ class ManualHandlingTest {
         }
     }
 
+    @Test void washizuDealsPairsWithoutAWallAndTheDealerStartsFromTheLastPacket() {
+        RiichiGame game = game(RiichiPreset.WASHIZU, true);
+        assertEquals(0, game.session.diceCount());
+        int dealer = game.dealer;
+        act(game, dealer, RiichiAction.Type.SHUFFLE);
+        for (int packet = 0; packet < 28; packet++) {
+            assertEquals(RiichiGame.Phase.DEAL, game.phase());
+            assertEquals((dealer + packet) % 4, game.turn);
+            RiichiView view = game.view(null);
+            assertEquals(game.wall.cursor, view.handling().sourceSlot());
+            assertEquals(packet <= 24 ? 2 : 1, view.handling().packetSize());
+            assertTrue(view.wall().stream().allMatch(tile -> tile < 0), "The indicator stays hidden during the deal");
+            act(game, game.turn, RiichiAction.Type.TAKE_PACKET);
+            game = reload(game);
+        }
+        assertEquals(RiichiGame.Phase.TURN, game.phase());
+        assertEquals(dealer, game.turn);
+        for (int seat = 0; seat < 4; seat++) assertEquals(seat == dealer ? 14 : 13, game.players[seat].hand.size());
+        int firstDraw = game.players[dealer].drawn;
+        assertEquals(game.wall.initialTiles.get(49), firstDraw);
+        assertEquals(69, game.wall.remaining());
+        RiichiView spectator = game.view(null);
+        assertEquals(1, spectator.wall().stream().filter(tile -> tile >= 0).count());
+        assertTrue(spectator.seats().stream().flatMap(seat -> seat.hand().stream())
+            .allMatch(tile -> tile == Tile.HIDDEN || spectator.rules().glassTile(tile)));
+
+        for (int seat = 1; seat < 4; seat++) game.players[seat].member.bot = true;
+        for (int tick = 0; tick < 50_000 && game.session.pendingReplays().isEmpty(); tick++) {
+            if (!game.actions(0).isEmpty()) assertTrue(game.act(id(0), game.decision(), 0));
+            game.tick();
+            game.validate();
+        }
+        var replay = game.session.pendingReplays().getFirst();
+        ReplayCodec.validate(replay);
+        var hand = replay.payload(RiichiReplay.class).hands().getFirst();
+        assertTrue(hand.initialHands().stream().allMatch(tiles -> tiles.size() == 13));
+        assertEquals(ReplayHand.Kind.DRAW, hand.events().getFirst().kind());
+        assertEquals(firstDraw, hand.events().getFirst().tile());
+
+        var bots = new RiichiSession(UUID.randomUUID(), RiichiPreset.WASHIZU, 1);
+        assertTrue(bots.configureEquipment(true, Tile.set(false, RedFives.NONE)));
+        assertTrue(bots.startBotMatch(), "Fixed seats need no wind lottery on an ordinary table");
+        assertEquals(RiichiGame.Phase.SHUFFLE, bots.game().phase());
+    }
+
     private static void openWall(RiichiGame game) {
         assertEquals(0, game.wall.diceOne);
         assertEquals(0, game.wall.cursor);
