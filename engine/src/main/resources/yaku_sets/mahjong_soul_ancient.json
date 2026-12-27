@@ -16,10 +16,10 @@
         "zh_tw": "燕返"
       },
       "description": {
-        "en_us": "Win on another player's first riichi declaration discard.",
-        "ja_jp": "他家の最初の立直宣言牌でロン。",
-        "zh_cn": "荣和他家的第一张立直宣言牌。",
-        "zh_tw": "榮和他家的第一張立直宣言牌。"
+        "en_us": "Win by ron on another player's riichi declaration tile.",
+        "ja_jp": "他家の立直宣言牌でロン和了。",
+        "zh_cn": "荣和他家的立直宣言牌。",
+        "zh_tw": "榮和他家的立直宣言牌。"
       },
       "when": {
         "type": "flags",
@@ -43,10 +43,10 @@
         "zh_tw": "槓振"
       },
       "description": {
-        "en_us": "Win on the discard immediately following another player's kan.",
-        "ja_jp": "他家の槓直後の打牌でロン。",
-        "zh_cn": "荣和他家开杠后的舍牌。",
-        "zh_tw": "榮和他家開槓後的捨牌。"
+        "en_us": "Win by ron on the discard immediately following another player's kan.",
+        "ja_jp": "他家の槓直後の捨て牌でロン和了。",
+        "zh_cn": "荣和他家开杠后立即打出的舍牌。",
+        "zh_tw": "榮和他家開槓後立即打出的捨牌。"
       },
       "when": {
         "type": "flags",
@@ -71,9 +71,9 @@
       },
       "description": {
         "en_us": "Win with four open melds; concealed kans do not count.",
-        "ja_jp": "暗槓を除く四副露で和了。",
-        "zh_cn": "四副露后和牌，暗杠不计入副露数。",
-        "zh_tw": "四副露後和牌，暗槓不計入副露數。"
+        "ja_jp": "4組すべてを副露して和了。暗槓は含まない。",
+        "zh_cn": "完成四组副露后和牌，暗杠不计。",
+        "zh_tw": "完成四組副露後和牌，暗槓不計。"
       },
       "when": {
         "type": "open_melds",
@@ -95,10 +95,10 @@
         "zh_tw": "五門齊"
       },
       "description": {
-        "en_us": "Use all three suits, a wind and a dragon.",
+        "en_us": "Include all three numbered suits, wind tiles and dragon tiles in the winning hand.",
         "ja_jp": "萬子・筒子・索子・風牌・三元牌をすべて含む。",
-        "zh_cn": "和牌中同时含有万、筒、索、风牌和三元牌。",
-        "zh_tw": "和牌中同時含有萬、筒、索、風牌和三元牌。"
+        "zh_cn": "和牌中包含万子、筒子、索子、风牌和三元牌。",
+        "zh_tw": "和牌中包含萬子、筒子、索子、風牌和三元牌。"
       },
       "when": {
         "type": "categories",
@@ -125,8 +125,8 @@
         "zh_tw": "三連刻"
       },
       "description": {
-        "en_us": "Use three consecutive triplets or kans in one suit.",
-        "ja_jp": "同じ種類の連続する三つの刻子または槓子を含む。",
+        "en_us": "Include triplets or kans of three consecutive numbers in one suit.",
+        "ja_jp": "同じ数牌で数字が連続する刻子または槓子を3組含む。",
         "zh_cn": "同一花色中有三组数字连续的刻子或杠子。",
         "zh_tw": "同一花色中有三組數字連續的刻子或槓子。"
       },
@@ -148,10 +148,10 @@
         "zh_tw": "一色三同順"
       },
       "description": {
-        "en_us": "Use three identical sequences. Open hands lose 1 han.",
-        "ja_jp": "同じ順子を3組含む。食い下がり1飜。",
-        "zh_cn": "有三组完全相同的顺子，副露减1番。",
-        "zh_tw": "有三組完全相同的順子，副露減 1 番。"
+        "en_us": "Include three identical sequences in one suit. Loses 1 han when open.",
+        "ja_jp": "同じ順子を3組含む。副露すると1飜下がる。",
+        "zh_cn": "包含三组相同的顺子，副露减1番。",
+        "zh_tw": "包含三組相同的順子，副露減 1 番。"
       },
       "when": {
         "type": "same_sequences",
@@ -176,10 +176,10 @@
         "zh_tw": "一筒摸月"
       },
       "description": {
-        "en_us": "Draw the final live-wall tile and win on One of Circles.",
+        "en_us": "Win by tsumo on the final draw from the wall when it is One of Circles.",
         "ja_jp": "海底の一筒でツモ和了。",
-        "zh_cn": "摸到海底牌一筒自摸和牌。",
-        "zh_tw": "摸到海底牌一筒自摸和牌。"
+        "zh_cn": "海底牌为一筒时自摸和牌。",
+        "zh_tw": "海底牌為一筒時自摸和牌。"
       },
       "when": {
         "all": [
@@ -256,10 +256,10 @@
         "zh_tw": "人和"
       },
       "description": {
-        "en_us": "As a non-dealer, win by ron before your first draw and before any call.",
-        "ja_jp": "子が鳴きのない第一巡、自分の最初のツモ前にロン。",
-        "zh_cn": "闲家在无人鸣牌的第一巡、自己首次摸牌前荣和。",
-        "zh_tw": "閒家在無人鳴牌的第一巡、自己首次摸牌前榮和。"
+        "en_us": "Win by ron as a nondealer before the first draw, with no prior calls or kans.",
+        "ja_jp": "子が副露・暗槓のない第一巡に、自家の最初のツモ前にロン和了。",
+        "zh_cn": "闲家在无人鸣牌或暗杠的第一巡、自家首次摸牌前荣和。",
+        "zh_tw": "閒家在無人鳴牌或暗槓的第一巡、自家首次摸牌前榮和。"
       },
       "when": {
         "all": [
@@ -293,7 +293,7 @@
         "zh_tw": "大數鄰"
       },
       "description": {
-        "en_us": "Seven pairs from 2 through 8 of Characters.",
+        "en_us": "Complete seven pairs using 2 through 8 of Characters.",
         "ja_jp": "萬子の二から八を各二枚使う七対子。",
         "zh_cn": "万子二至八各两张组成七对子。",
         "zh_tw": "萬子二至八各兩張組成七對子。"
@@ -343,7 +343,7 @@
         "zh_tw": "大車輪"
       },
       "description": {
-        "en_us": "Seven pairs from 2 through 8 of Circles.",
+        "en_us": "Complete seven pairs using 2 through 8 of Circles.",
         "ja_jp": "筒子の二から八を各二枚使う七対子。",
         "zh_cn": "筒子二至八各两张组成七对子。",
         "zh_tw": "筒子二至八各兩張組成七對子。"
@@ -393,7 +393,7 @@
         "zh_tw": "大竹林"
       },
       "description": {
-        "en_us": "Seven pairs from 2 through 8 of Bamboo.",
+        "en_us": "Complete seven pairs using 2 through 8 of Bamboo.",
         "ja_jp": "索子の二から八を各二枚使う七対子。",
         "zh_cn": "索子二至八各两张组成七对子。",
         "zh_tw": "索子二至八各兩張組成七對子。"
@@ -444,7 +444,7 @@
       },
       "description": {
         "en_us": "Win on the final draw or discard after Double Riichi.",
-        "ja_jp": "ダブル立直で海底または河底和了。",
+        "ja_jp": "ダブル立直後に海底でツモ和了、または河底でロン和了。",
         "zh_cn": "两立直后海底自摸或河底荣和。",
         "zh_tw": "兩立直後海底自摸或河底榮和。"
       },
@@ -495,7 +495,7 @@
         "zh_tw": "大七星"
       },
       "description": {
-        "en_us": "Seven pairs using every honor kind.",
+        "en_us": "Complete seven pairs using all seven honor tiles.",
         "ja_jp": "七種類の字牌を各二枚使う七対子。",
         "zh_cn": "七种字牌各两张组成七对子。",
         "zh_tw": "七種字牌各兩張組成七對子。"

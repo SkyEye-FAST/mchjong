@@ -1,0 +1,16 @@
+{
+  "name": "manual.mchjong.entry.scoring_chart.name",
+  "category": "mchjong:equipment",
+  "icon": "mchjong:scoring_chart",
+  "sortnum": 6,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "manual.mchjong.entry.scoring_chart.intro"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "mchjong:scoring_chart"
+    }
+  ]
+}

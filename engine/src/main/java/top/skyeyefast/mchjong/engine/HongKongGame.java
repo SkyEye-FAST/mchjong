@@ -261,6 +261,14 @@ public final class HongKongGame {
     }
 
     void applyRecorded(HongKongGameState.Move move) {
+        // Older recordings could end on the nondealer's original seven flowers during the deal.
+        if (dealingFlowers && phase == Phase.DRAW && move.seat() == turn && flowerOffer == Tile.ABSENT
+            && move.action().type() == FLOWER_WIN && move.action().tiles().get(0) == players[turn].dealtSeven) {
+            moves.add(move);
+            finishFlower(players[turn].dealtSeven);
+            revision++;
+            return;
+        }
         int index = actions(move.seat()).indexOf(move.action());
         if (!act(move.seat(), decision, index)) throw new IllegalArgumentException("Hong Kong move was not issued");
     }
@@ -622,7 +630,7 @@ public final class HongKongGame {
 
     private List<HongKongAction> legalActions(int seat) {
         if (phase == Phase.DRAW && seat == turn) {
-            int flower = flowerOffer >= 0 ? flowerOffer : players[seat].dealtSeven;
+            int flower = dealingFlowers || flowerOffer >= 0 ? flowerOffer : players[seat].dealtSeven;
             var advance = remaining() == 0 || dealingFlowers && flowersToReplace == 0 ? PASS : DRAW;
             if (flower >= 0) return List.of(new HongKongAction(FLOWER_WIN, flower), new HongKongAction(advance));
             return List.of(new HongKongAction(advance));

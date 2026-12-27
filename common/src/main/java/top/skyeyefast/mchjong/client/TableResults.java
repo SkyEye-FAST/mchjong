@@ -1,6 +1,5 @@
 package top.skyeyefast.mchjong.client;
 
-import top.skyeyefast.mchjong.text.CountedText;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -356,17 +355,17 @@ public final class TableResults extends AbstractWidget {
             Component value = row.badge();
             boolean current = readout != null && !readout.complete() && i == visible - 1;
             float reveal = readout == null ? 1 : UiMotion.progress(readout.rowShownAt(winner, i), 180);
-            boolean help = RuleHelp.award(row.label()) != null;
-            boolean mark = help && showMarks;
-            int valueWidth = font.width(value), labelSpan = receiptWidth - 24 - valueWidth - (mark ? 16 : 0);
-            if (help && graphics != null) {
-                int rowIndex = awardHits.size();
-                awardHits.add(new Hit(Math.round(receiptX), Math.round(receiptY + (rowY - 2) * receiptScale),
-                    Math.max(1, Math.round(receiptWidth * receiptScale)), Math.max(1, Math.round(rowHeight * receiptScale)), row.label()));
-                if (isFocused() && helpRow == rowIndex)
-                    graphics.outline(3, rowY - 3, receiptWidth - 6, rowHeight, MahjongUi.BRASS);
-            }
             if (graphics != null && i < visible && reveal > 0.03f) {
+                boolean help = RuleHelp.award(row.label()) != null;
+                boolean mark = help && showMarks;
+                int valueWidth = font.width(value), labelSpan = receiptWidth - 24 - valueWidth - (mark ? 16 : 0);
+                if (help) {
+                    int rowIndex = awardHits.size();
+                    awardHits.add(new Hit(Math.round(receiptX), Math.round(receiptY + (rowY - 2) * receiptScale),
+                        Math.max(1, Math.round(receiptWidth * receiptScale)), Math.max(1, Math.round(rowHeight * receiptScale)), row.label()));
+                    if (isFocused() && helpRow == rowIndex)
+                        graphics.outline(3, rowY - 3, receiptWidth - 6, rowHeight, MahjongUi.BRASS);
+                }
                 int ink = MahjongUi.fade(current ? MahjongUi.RED_INK : MahjongUi.INK, UiMotion.alpha(reveal));
                 int labelWidth = Math.min(labelSpan, font.width(row.label()));
                 MahjongUi.text(graphics, font, row.label(), 9, rowY, labelSpan, ink, false);
@@ -646,7 +645,7 @@ public final class TableResults extends AbstractWidget {
             line(graphics, view.name(seat), nameX, by + (height - 8) / 2, right - pointsWidth - 10 - nameX, MahjongUi.fade(TEXT, alpha));
             graphics.pose().popMatrix();
             int hitX = bx + Math.round(offset);
-            hits.add(new Hit(hitX, by, Math.max(0, x + span - hitX), height, view.name(seat).copy().append("  ").append(CountedText.of("ui.mchjong.points", 0, player.points()))));
+            hits.add(new Hit(hitX, by, Math.max(0, x + span - hitX), height, view.name(seat).copy().append("  ").append(TableResultState.points(player.variant(), player.points()))));
         }
         graphics.disableScissor();
     }
@@ -883,7 +882,7 @@ public final class TableResults extends AbstractWidget {
      * order.
      */
     private int points(GuiGraphicsExtractor graphics, long gain, int x, int y, int scale) {
-        String full = CountedText.of("ui.mchjong.points", 0, gain).getString(), number = Long.toString(gain);
+        String full = TableResultState.points(view.seats().getFirst().variant(), gain).getString(), number = Long.toString(gain);
         int at = full.indexOf(number);
         String prefix = at < 0 ? "" : full.substring(0, at), suffix = at < 0 ? "" : full.substring(at + number.length());
         if (at < 0) number = full;
@@ -902,7 +901,7 @@ public final class TableResults extends AbstractWidget {
     private Component winnerSummary(TableResultState.Win win) {
         var summary = view.name(win.seat()).copy();
         long gain = win.points() == null ? view.delta(win.seat()) : win.points();
-        summary.append("  ").append(CountedText.of("ui.mchjong.points", 0, gain));
+        summary.append("  ").append(TableResultState.points(view.seats().getFirst().variant(), gain));
         if (!win.grade().getString().isEmpty()) summary.append("  ").append(win.grade());
         for (var row : receipts.get(view.wins().indexOf(win))) {
             summary.append("  ").append(row.label());
@@ -913,6 +912,7 @@ public final class TableResults extends AbstractWidget {
 
     @Override public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
         double x = event.x(), y = event.y(); int button = event.button();
+        if (!isMouseOver(x, y)) return false;
         double localX = (x - getX()) / (double) contentScale, localY = (y - getY()) / (double) contentScale;
         if (button == 0) for (int i = 0; i < awardHits.size(); i++) if (awardHits.get(i).contains(localX, localY)) {
             helpRow = i; RuleHelp.openAward(Minecraft.getInstance().screen, awardHits.get(i).text()); return true;
@@ -930,7 +930,7 @@ public final class TableResults extends AbstractWidget {
         return super.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(x, y, event.buttonInfo()), doubleClick);
     }
     @Override public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
-        if (page != Page.PAYMENTS) return false;
+        if (page != Page.PAYMENTS || !isMouseOver(x, y)) return false;
         paymentPage = Math.max(0, paymentPage + (vertical < 0 ? 1 : -1));
         return true;
     }
@@ -948,7 +948,7 @@ public final class TableResults extends AbstractWidget {
         }
         for (int seat = 0; seat < view.seats().size(); seat++)
             summary.append(". ").append(view.name(seat)).append(" ")
-                .append(CountedText.of("ui.mchjong.points", 0, view.seats().get(seat).points()));
+                .append(TableResultState.points(view.seats().get(seat).variant(), view.seats().get(seat).points()));
         for (var win : view.wins()) summary.append(". ").append(winnerSummary(win));
         output.add(NarratedElementType.TITLE, summary);
         if (!awardHits.isEmpty()) output.add(NarratedElementType.USAGE, Component.translatable("ui.mchjong.result_explanation"));

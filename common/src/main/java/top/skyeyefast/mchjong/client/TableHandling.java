@@ -24,7 +24,7 @@ public final class TableHandling {
     }
 
     record Context(String phase, int viewerSeat, List<String> actions, top.skyeyefast.mchjong.engine.ManualHandlingView handling,
-                   List<Integer> sources, double wallZ, double handZ) {
+                   List<Integer> sources, double wallZ, double handZ, boolean bag) {
         int action() {
             if (handling == null || viewerSeat < 0) return -1;
             for (int i = 0; i < actions.size(); i++) if (physical(actions.get(i))) return i;
@@ -48,6 +48,7 @@ public final class TableHandling {
         boolean completes(Vec3 start, Vec3 end) {
             if (action() < 0 || start == null || end == null || !Double.isFinite(start.x) || !Double.isFinite(start.z)
                 || !Double.isFinite(end.x) || !Double.isFinite(end.z) || start.distanceToSqr(end) < .0144) return false;
+            if (type().equals("SHUFFLE") && bag) return Math.abs(end.x) <= .3 && Math.abs(end.z) <= .3;
             if (type().equals("SHUFFLE")) return Math.abs(end.x) < .8 && Math.abs(end.z) < .8 && start.distanceToSqr(end) >= .09;
             if (type().equals("NEXT")) return Math.abs(end.x) < .65 && Math.abs(end.z) < .65;
             Vec3 local = TableGeometry.orient(end.x, end.y, end.z, (4 - viewerSeat) % 4);
@@ -55,9 +56,9 @@ public final class TableHandling {
         }
         String help() {
             return switch (phase) {
-                case "SHUFFLE" -> "handling.mchjong.shuffle";
+                case "SHUFFLE" -> bag ? "handling.mchjong.bag" : "handling.mchjong.shuffle";
                 case "BUILD_WALL" -> "handling.mchjong.wall";
-                case "DEAL", "DRAW", "INITIAL_FLOWERS", "REPLACE_FLOWER" -> "handling.mchjong.take";
+                case "DEAL", "DRAW", "INITIAL_FLOWERS", "REPLACE_FLOWER" -> bag ? "handling.mchjong.take_bag" : "handling.mchjong.take";
                 case "HAND_END", "MATCH_END" -> "handling.mchjong.collect";
                 default -> "handling.mchjong.wait";
             };
@@ -73,14 +74,15 @@ public final class TableHandling {
         var handling = view.handling();
         var sources = handling == null ? List.<Integer>of() : java.util.stream.IntStream.range(handling.sourceSlot(), handling.sourceSlot() + handling.packetSize()).boxed().toList();
         return new Context(view.phase().name(), view.exitVote() != null ? -1 : view.viewerSeat(),
-            view.actions().stream().map(action -> action.type().name()).toList(), handling, sources, RiichiTableScene.WALL_Z, RiichiTableScene.HAND_Z);
+            view.actions().stream().map(action -> action.type().name()).toList(), handling, sources, RiichiTableScene.WALL_Z, RiichiTableScene.HAND_Z,
+            RiichiTableScene.bagTable(view));
     }
 
     static Context context(ChineseTableModel model) {
         if (model == null) return null;
         var handling = model.handling();
         return new Context(handling.phase(), model.board().viewerSeat(), handling.actions(), handling.state(),
-            handling.packetSlots(), handling.wallBuildZ(), ChineseTableLayout.handZ(model.dimensions()));
+            handling.packetSlots(), handling.wallBuildZ(), ChineseTableLayout.handZ(model.dimensions()), false);
     }
 
     public static boolean physical(RiichiView view, RiichiAction action) { return view.handling() != null && physical(action.type().name()); }

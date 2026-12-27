@@ -265,7 +265,7 @@ final class TableHud {
             if (member.presence() == PlayerPresence.AWAY) g.outline(x + w - 12, y + 20, 6, 6, MahjongUi.MUTED);
             if (disconnected) g.fill(x + w - 12, y + 20, x + w - 6, y + 26, MahjongUi.NEGATIVE);
             if (mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h) {
-                Component hover = RoomMembers.name(member.participant().name()).copy().append("\n").append(CountedText.of("ui.mchjong.points", 0, p.points()))
+                Component hover = RoomMembers.name(member.participant().name()).copy().append("\n").append(TableResultState.points(p.variant(), p.points()))
                     .append("\n").append(statuses.get(seat));
                 if (settings.show(TableSettings.Information.RANKS)) hover = hover.copy().append("\n").append(Component.translatable("ui.mchjong.rank", 1 + state.seats().stream().filter(other -> other.points() > p.points()).count()));
                 if (member.presence() != PlayerPresence.SEATED) hover = hover.copy().append("\n").append(RoomMembers.presence(member.presence()));

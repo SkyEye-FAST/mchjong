@@ -34,6 +34,7 @@ public final class MchjongNeoForgeClient {
     @SubscribeEvent public static void setup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
         if (net.neoforged.fml.ModList.get().isLoaded("touhou_little_maid"))
             event.enqueueWork(top.skyeyefast.mchjong.compat.maid.client.MaidSeatMounts::register);
+        event.enqueueWork(() -> top.skyeyefast.mchjong.world.ScoringChartEntity.setClientOpener(top.skyeyefast.mchjong.client.ScoringChartScreen::open));
     }
     @SubscribeEvent public static void screens(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent event) {
         event.register(MahjongContent.BOX_MENU, top.skyeyefast.mchjong.client.MahjongBoxScreen::new);
@@ -57,5 +58,6 @@ public final class MchjongNeoForgeClient {
         event.registerBlockEntityRenderer(MahjongContent.STOOL_ENTITY, top.skyeyefast.mchjong.client.FurnitureRenderer::new);
         event.registerEntityRenderer(MahjongContent.SEAT_ENTITY, SeatRenderer::new);
         event.registerEntityRenderer(MahjongContent.THROWN_TILE, ThrownItemRenderer::new);
+        event.registerEntityRenderer(MahjongContent.SCORING_CHART_ENTITY, top.skyeyefast.mchjong.client.ScoringChartRenderer::new);
     }
 }

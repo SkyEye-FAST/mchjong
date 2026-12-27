@@ -33,7 +33,7 @@ final class TableDice extends MahjongButton {
     }
 
     static boolean onTable(RiichiView view) {
-        return view != null && onTable(view.handling(), view.phase().name(), view.rules().players());
+        return view != null && !view.rules().holeWall() && onTable(view.handling(), view.phase().name(), view.rules().players());
     }
 
     private static boolean onTable(top.skyeyefast.mchjong.engine.ManualHandlingView handling, String phase, int players) {

@@ -238,6 +238,25 @@ class SichuanGameTest {
         assertTrue(tfmj.actions(0).stream().allMatch(action -> action.tiles().isEmpty()));
     }
 
+    @Test void firstVoidSuitDrawRemainsDiscardableAfterAConcealedKongAndReload() {
+        var game = position(new int[]{2, 2, 2, 2}, false, "", "4p 4p 4p 4p 2m 3m 5m 6m 7m 1p 2p 3p 6p", "", "");
+        game = withRules(game, SichuanPreset.SBR_2025.config());
+        choose(game, 0, DISCARD, -1);
+        passAll(game);
+        game = nextDraw(game, Tile.parseKind("5s"));
+        choose(game, 1, DRAW, -1);
+        int firstDraw = game.save().players().get(1).drawn();
+        choose(game, 1, CONCEALED_KONG, Tile.parseKind("4p"));
+        game = SichuanCodec.restore(SichuanCodec.save(game));
+        assertEquals(List.of(new SichuanAction(DRAW)), game.view(1).actions());
+        game = nextDraw(game, Tile.parseKind("7s"));
+        choose(game, 1, DRAW, -1);
+        game = SichuanCodec.restore(SichuanCodec.save(game));
+        int replacement = game.save().players().get(1).drawn();
+        assertEquals(List.of(firstDraw, replacement), game.actions(1).stream().filter(action -> action.type() == DISCARD)
+            .map(action -> action.tiles().get(0)).toList());
+    }
+
     @Test void milShootingRefundsOnlyTheLastKongAndNeverTransfersOrRefundsTwice() {
         var game = position(new int[]{2, 2, 2, 2}, false,
             "9m 9m 9m 9m 7m 7m 7m 7m 9p", WAIT, WAIT, "");

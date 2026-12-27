@@ -1,5 +1,6 @@
 package top.skyeyefast.mchjong.engine;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -54,5 +55,19 @@ public record McrReplayHand(int number, List<Integer> initialPoints, List<Intege
         if (events.stream().anyMatch(event -> event.actionCursor() > decisionCount)
             || penalties.stream().anyMatch(penalty -> penalty.handNumber() != number))
             throw new IllegalArgumentException("Invalid MCR replay timeline");
+
+        // Older hands recorded a final empty replacement after the last flower exhausted the wall.
+        int seat = decisions.get(decisionCount - 1).seat();
+        if (draw && decisionCount > 1 && events.size() >= 3
+            && events.get(events.size() - 2).equals(new Event(Kind.FLOWER_REPLACEMENT, decisionCount, seat, Tile.ABSENT))
+            && events.get(events.size() - 1).equals(new Event(Kind.SETTLEMENT, decisionCount, seat, Tile.ABSENT))
+            && decisions.get(decisionCount - 1).options().equals(List.of(new McrAction(manual ? McrAction.Type.DRAW : McrAction.Type.REPLACE_FLOWER)))
+            && events.stream().anyMatch(event -> event.actionCursor() == decisionCount - 1 && event.seat() == seat
+                && (event.kind() == Kind.DRAW || event.kind() == Kind.FLOWER_REPLACEMENT) && Tile.isFlower(event.tile()))) {
+            decisions = List.copyOf(decisions.subList(0, decisionCount - 1));
+            var normalized = new ArrayList<>(events.subList(0, events.size() - 2));
+            normalized.add(new Event(Kind.SETTLEMENT, decisionCount - 1, decisions.get(decisionCount - 2).seat(), Tile.ABSENT));
+            events = List.copyOf(normalized);
+        }
     }
 }

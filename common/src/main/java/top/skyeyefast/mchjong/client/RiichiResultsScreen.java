@@ -47,6 +47,7 @@ final class RiichiResultsScreen extends TableResultsScreen {
         var equipment = table.equipment();
         return new Presentation(view.revision(), view.decision(), view.handNumber(), TableBoardState.live(view), result,
             table.clientRoom(), equipment.preset(), TileAppearance.of(equipment, view.rules()), view.rules().holeWall(),
+            RiichiTableScene.bagTable(view),
             equipment.hasCloth() ? equipment.clothColor() : null, TileMesh::face,
             view.phase() == RiichiView.Phase.MATCH_END);
     }

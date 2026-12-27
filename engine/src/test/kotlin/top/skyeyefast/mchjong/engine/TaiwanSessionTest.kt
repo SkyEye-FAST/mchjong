@@ -31,6 +31,19 @@ class TaiwanSessionTest {
         assertTrue(index>=0,"Missing $type/$kind")
         assertTrue(session.act(roster[seat].id(),session.tableId(),session.incarnation(),v.decision(),index))
     }
+    @Test fun lockingCustomRulesPreservesTheTileSetOfEachLobby() {
+        for (preset in TaiwanPreset.entries) {
+            val rules = preset.rules()
+            val custom = TaiwanRules(rules.name, rules.values, rules.exclusions, rules.sources, rules.flowers,
+                rules.flowerSets, rules.pinfu, rules.replacements, 17, rules.reserve, rules.payment)
+            val room = TaiwanSession(UUID.randomUUID(), 24, custom)
+            room.configureEquipment(false, TaiwanWall.expected(rules))
+            room.configureWorld(WorldPolicy(true, false, true, 5000, true, true, true, false, null))
+            assertEquals(TaiwanGameState.Rules.of(rules), room.roomSettings().rules())
+            assertTrue(room.equipped())
+        }
+    }
+
     @Test fun humanRoomUsesBothStocksAndRegisteredVariantDispatch() {
         for (preset in TaiwanPreset.entries) {
             val rules=preset.rules(); val room=TaiwanSession(UUID.randomUUID(),24,rules)
