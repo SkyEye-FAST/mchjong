@@ -849,7 +849,8 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         return side >= 0 && side < 4 && manualPayments() && unreadableSave == null && player.level() == level
             && !isRemoved() && player.isAlive() && !player.isRemoved() && !player.isSpectator()
             && player.distanceToSqr(worldPosition.getCenter()) <= 64 && level.getBlockEntity(worldPosition) == this
-            && (equipmentEditable() || player instanceof ServerPlayer server && participantRoom(server) != null);
+            && (equipmentEditable() ? equipmentMember(player.getUUID())
+                : player instanceof ServerPlayer server && participantRoom(server) != null);
     }
 
     public boolean canWithdrawSticks(net.minecraft.world.entity.player.Player player, int side) {

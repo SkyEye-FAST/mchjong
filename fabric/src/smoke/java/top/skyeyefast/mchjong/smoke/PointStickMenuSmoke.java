@@ -14,6 +14,8 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import top.skyeyefast.mchjong.engine.PaymentMedium;
+import top.skyeyefast.mchjong.engine.PreparationProblem;
+import top.skyeyefast.mchjong.engine.RiichiSession;
 import top.skyeyefast.mchjong.item.MahjongComponents;
 import top.skyeyefast.mchjong.item.PointStickMenu;
 import top.skyeyefast.mchjong.world.MahjongContent;
@@ -133,15 +135,24 @@ final class PointStickMenuSmoke {
         table.equipment().boxes().setItem(0, stockedBox(
             top.skyeyefast.mchjong.item.TileMaterial.BONE, net.minecraft.world.item.DyeColor.BLUE));
         table.useEquipment(player, new ItemStack(MahjongContent.CLOTH_ITEM));
+        for (int seat = 0; seat < 4; seat++) table.equipment().drawer(seat).clearContent();
         stockDrawers(table);
-        verifySupplies(table);
         player.serverLevel().setBlock(TableGeometry.stool(table.getBlockPos(), 0), MahjongContent.STOOL.defaultBlockState(), 3);
         table.sit(player, 0);
         var game = table.participantSession(player);
         check(game != null, "Payment fixture did not obtain an authenticated seat");
+        verifySupplies(table, game);
+        var drawer = table.equipment().drawer(0);
+        var plain = drawer.removeItem(4, 3);
+        plain.remove(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
+        drawer.setItem(8, plain);
+        var lobby = open(player, table, 0);
+        var original = snapshot(player, table, lobby, bounds);
+        for (int slot : new int[]{8, 4, 4, 8}) lobby.clicked(slot, 0, ClickType.PICKUP, player);
+        check(original.equals(snapshot(player, table, lobby, bounds)), "Lobby transfer changed point stick components");
+        player.closeContainer();
         var recipient = new java.util.UUID(8418, 91);
         check(game.join(recipient, "Recipient", 1), "Recipient could not join the payment fixture");
-        table.equipment().drawer(0).setItem(8, stick(1000, 3));
         SeatingFixtures.startPositioned(game, player.getUUID(), recipient);
         check(game.view(null).phase() == top.skyeyefast.mchjong.engine.RiichiView.Phase.SHUFFLE, "Payment fixture did not start");
         var menu = open(player, table, 0);
@@ -197,9 +208,13 @@ final class PointStickMenuSmoke {
         table.equipment().save(restored, player.registryAccess());
         check(initial.getList("stick_drawers", 10).equals(restored.getList("stick_drawers", 10)), "Ending the match did not restore original drawers");
         check(restored.getList("match_sticks", 10).isEmpty(), "Finished match retained a currency snapshot");
+        var unowned = open(player, table, 0);
+        check(game.join(recipient, "Recipient", 1), "Could not assign a new lobby host");
+        check(!unowned.stillValid(player) && !table.canUseSticks(player, 0) && !table.canWithdrawSticks(player, 0),
+            "Nonmember retained drawer access after a host joined");
     }
 
-    private static void verifySupplies(MahjongTableBlockEntity table) {
+    private static void verifySupplies(MahjongTableBlockEntity table, RiichiSession game) {
         var supplies = table.equipment();
         var box = supplies.boxes().getItem(0).copy();
         var items = top.skyeyefast.mchjong.item.MahjongSupplies.contents(box);
@@ -207,9 +222,9 @@ final class PointStickMenuSmoke {
             items.set(top.skyeyefast.mchjong.item.MahjongSupplies.DICE_SLOT, new ItemStack(MahjongContent.DICE, count));
             box.set(net.minecraft.core.component.DataComponents.CONTAINER, net.minecraft.world.item.component.ItemContainerContents.fromItems(items));
             supplies.boxes().setItem(0, box.copy());
-            check(supplies.manualSuppliesReady() == (count == 2), "Incorrect dice minimum: " + count);
+            check(supplies.prepareSummary(game, false).problems().contains(PreparationProblem.DICE) == (count < 2),
+                "Incorrect dice minimum: " + count);
         }
-        stockDrawers(table);
     }
 
     static ItemStack stockedBox(top.skyeyefast.mchjong.item.TileMaterial material, net.minecraft.world.item.DyeColor color) {
@@ -234,7 +249,7 @@ final class PointStickMenuSmoke {
         if (table.automatic()) return;
         for (int seat = 0; seat < 4; seat++) {
             int slot = 3;
-            for (var entry : PaymentMedium.POINT_STICKS.startingKit(35000, false).entrySet()) {
+            for (var entry : PaymentMedium.POINT_STICKS.startingKit(RiichiSession.initialRules().startingPoints(), false).entrySet()) {
                 var stack = stick(entry.getKey(), entry.getValue());
                 stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Starting stock"));
                 table.equipment().drawer(seat).setItem(slot++, stack);

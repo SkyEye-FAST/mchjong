@@ -253,7 +253,7 @@ public final class TableEquipment {
     }
     public boolean matchActive() { return !matchSticks.isEmpty(); }
 
-    public void beginMatch() {
+    private void beginMatch() {
         version++;
         matchSticks = java.util.stream.IntStream.range(0, 4 * STICK_SLOTS)
             .mapToObj(index -> drawers[index / STICK_SLOTS].getItem(index % STICK_SLOTS).copy()).toList();
@@ -446,14 +446,6 @@ public final class TableEquipment {
             }
         }
         if (!carried.isEmpty()) returnSticks(carried, fallbackSide, false);
-    }
-
-    public boolean manualSuppliesReady() {
-        return preparedSupplies(false).problems().isEmpty();
-    }
-
-    public List<PreparationProblem> preparationProblems(TableSession session, boolean automatic) {
-        return prepareSummary(session, automatic).problems();
     }
 
     public Preparation prepareSummary(TableSession session, boolean automatic) {
@@ -659,6 +651,10 @@ public final class TableEquipment {
                 }
                 if (missing > 0) return Supplies.rejected(java.util.List.of(PreparationProblem.DRAWER_SPACE));
             }
+            // Free Play uses the actual holdings. Other games settle against a fixed starting balance.
+            if (!forceManualPayments && row.subList(0, BUST_SLOT).stream()
+                .mapToLong(stack -> (long) denomination(stack) * stack.getCount()).sum() != startingBalance)
+                return Supplies.rejected(List.of(PreparationProblem.DRAWER_SPACE));
         }
         for (int slot = 0; slot < usable; slot++) if (!contents.get(slot).isEmpty())
             MahjongSupplies.setContents(boxCopies.get(slot), contents.get(slot));

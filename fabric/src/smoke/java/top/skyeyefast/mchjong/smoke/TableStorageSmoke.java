@@ -120,7 +120,7 @@ final class TableStorageSmoke {
         table.equipment().boxes().setItem(0, dicelessBox);
         var session = new top.skyeyefast.mchjong.engine.RiichiSession(java.util.UUID.randomUUID(),
             top.skyeyefast.mchjong.engine.RiichiPreset.MAHJONG_SOUL_4.config().with(top.skyeyefast.mchjong.engine.RiichiRuleOption.RED_FIVES, 0), 1);
-        check(!table.manualPayments() && table.equipment().preparationProblems(session, true).isEmpty(),
+        check(!table.manualPayments() && table.equipment().prepareSummary(session, true).problems().isEmpty(),
             "Automatic table required dice or payment supplies before Physical Payments was enabled");
         var drawerHit = new net.minecraft.world.phys.BlockHitResult(
             top.skyeyefast.mchjong.world.TableGeometry.world(pos, top.skyeyefast.mchjong.world.TableGeometry.drawerBounds(0).getCenter()),
@@ -133,7 +133,7 @@ final class TableStorageSmoke {
         player.closeContainer();
         check(table.drawerAt(drawerHit) == 0 && table.canUseSticks(player, 0),
             "Automatic table with Physical Payments did not enable side drawers");
-        var problems = table.equipment().preparationProblems(session, true);
+        var problems = table.equipment().prepareSummary(session, true).problems();
         check(problems.contains(top.skyeyefast.mchjong.engine.PreparationProblem.POINT_STICKS)
                 && !problems.contains(top.skyeyefast.mchjong.engine.PreparationProblem.DICE),
             "Automatic table with Physical Payments misreported preparation problems: " + problems);
@@ -143,7 +143,7 @@ final class TableStorageSmoke {
         stockedContents.set(top.skyeyefast.mchjong.item.MahjongSupplies.DICE_SLOT, ItemStack.EMPTY);
         top.skyeyefast.mchjong.item.MahjongSupplies.setContents(stockedDiceless, stockedContents);
         table.equipment().boxes().setItem(0, stockedDiceless);
-        check(table.equipment().preparationProblems(session, true).isEmpty(),
+        check(table.equipment().prepareSummary(session, true).problems().isEmpty(),
             "Automatic table with Physical Payments still required dice");
 
         var stick = new ItemStack(top.skyeyefast.mchjong.world.MahjongContent.POINT_STICK, 4);
