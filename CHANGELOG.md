@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- End an MCR hand when the last tile is a flower, preserve legal Sichuan mahjong saves after a concealed kong before the first discard, and defer a Hong Kong mahjong nondealer's opening seven-flower win until their first draw. Clear the previous drawn tile while waiting for a Riichi mahjong replacement.
 - When a world disallows custom rules, Sichuan mahjong and Taiwanese mahjong lobbies now return to a built-in preset and clear players' ready status. Matches already in progress keep their rules until the players return to the lobby.
 - Name the last-tile option of the hand calculator after the scoring pattern of the selected variant and winning method, such as Last Tile Claim for an MCR win on the final discard, instead of Last Tile of the Wall for every win.
 - Describe wins on another player's tile in the words of the variant in MCR and Taiwanese mahjong, name robbed kongs in the calculator's scoring details, and count points as `分` outside Riichi mahjong in Chinese.

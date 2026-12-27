@@ -343,6 +343,7 @@ public final class RiichiGame {
         }
         turn = seat;
         if (manual) {
+            players[seat].drawn = Tile.ABSENT;
             handling.replacement = replacement;
             handling.kan = kan;
             newDecision(Phase.DRAW);

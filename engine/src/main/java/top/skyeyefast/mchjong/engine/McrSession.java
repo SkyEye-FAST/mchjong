@@ -47,7 +47,12 @@ public final class McrSession extends ChineseSession {
         session.replay = state.replay();
         session.recorder = state.recorder() == null ? null : new McrReplayRecorder(state.recorder());
         session.archiveQueue.addAll(state.archiveQueue());
-        if (session.game != null) roster(session.participants());
+        if (session.game != null) {
+            roster(session.participants());
+            // Older tables could wait for a flower replacement after the wall ran out.
+            if (session.game.phase() == McrGame.Phase.REPLACE_FLOWER && session.game.remaining() == 0)
+                session.apply(session.game.turn(), session.game.decision(), 0);
+        }
         return session;
     }
 

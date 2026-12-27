@@ -16,9 +16,13 @@ class ManualHandlingTest {
     }
 
     private static RiichiGame game(RiichiPreset rules, boolean manual, boolean manualTimeout) {
-        RiichiSession session = new RiichiSession(UUID.randomUUID(), rules, 8192);
+        return game(rules, manual, manualTimeout, 8192L);
+    }
+
+    private static RiichiGame game(RiichiPreset rules, boolean manual, boolean manualTimeout, long seed) {
+        RiichiSession session = new RiichiSession(UUID.randomUUID(), rules, seed);
         var debug = new TableDebugSettings();
-        debug.seed = 8192L;
+        debug.seed = seed;
         session.configureDebug(debug);
         assertTrue(session.configureEquipment(manual, Tile.set(rules.sanma(), rules.defaultRedFives())));
         for (int seat = 0; seat < rules.players(); seat++) {
@@ -196,6 +200,28 @@ class ManualHandlingTest {
         assertTrue(game.configureEquipment(true, Tile.set(false)));
         assertTrue(game.equipped());
         game.validate();
+    }
+
+    @Test void extractingNorthClearsTheDrawBeforeTakingItsReplacement() {
+        var game = game(RiichiPreset.MAHJONG_SOUL_3, true, false, 22L);
+        act(game, 0, RiichiAction.Type.SHUFFLE);
+        for (int seat = 0; seat < 3; seat++) act(game, seat, RiichiAction.Type.BUILD_WALL);
+        openWall(game);
+        for (int packet = 0; packet < 12; packet++) act(game, game.turn, RiichiAction.Type.TAKE_PACKET);
+        act(game, 0, RiichiAction.Type.DRAW);
+        int north = game.players[0].drawn;
+        act(game, 0, RiichiAction.Type.NUKI);
+        for (int seat = 1; seat < 3 && game.phase() == RiichiGame.Phase.REACTION; seat++)
+            if (!game.actions(seat).isEmpty()) act(game, seat, RiichiAction.Type.PASS);
+        assertEquals(RiichiGame.Phase.DRAW, game.phase());
+        assertEquals(List.of(north), game.players[0].norths);
+        assertEquals(Tile.ABSENT, game.view(id(0)).seats().get(0).drawn());
+        assertEquals(Tile.ABSENT, game.view(null).seats().get(0).drawn());
+        game.players[0].drawn = north; // Simulate the stale draw in an older save.
+        game = GameLifecycleTest.reloadMounted(game);
+        assertEquals(Tile.ABSENT, game.players[0].drawn);
+        act(game, 0, RiichiAction.Type.DRAW);
+        assertNotEquals(Tile.ABSENT, game.players[0].drawn);
     }
 
     @Test void replacementDrawWaitsForPlayerAndSurvivesReload() {
