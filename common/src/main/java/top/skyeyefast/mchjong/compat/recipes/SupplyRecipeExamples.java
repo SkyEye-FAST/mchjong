@@ -107,16 +107,18 @@ public final class SupplyRecipeExamples {
         // A datapack may restrict a vanilla ingredient. Only publish actual matches.
         if (output.isEmpty()) return;
         var alternatives = new ArrayList<ItemStack>();
+        alternatives.add(input.getFirst());
         if (source.value() instanceof SupplyCraftingRecipe recipe && recipe.operation() == SupplyCraftingRecipe.Operation.DYE) {
             for (var color : DyeColor.values()) {
                 var variantInput = new ArrayList<>(input);
                 var variantStack = MahjongSupplies.dye(input.getFirst(), color);
+                if (ItemStack.isSameItemSameComponents(input.getFirst(), variantStack)) continue;
                 variantInput.set(0, variantStack);
                 var variantExample = new SupplyRecipeExample(id, source, variantInput, output, List.of(variantStack));
                 var result = variantExample.assemble(level);
                 if (ItemStack.matches(output, result)) alternatives.add(variantStack);
             }
-        } else alternatives.add(input.getFirst());
+        }
         examples.add(new SupplyRecipeExample(id, source, candidate.input(), output, List.copyOf(alternatives)));
     }
 }

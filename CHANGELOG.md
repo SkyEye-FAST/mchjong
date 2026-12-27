@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Restrict payment drawers to members once a lobby has a host. Preserve item components during lobby transfers and refuse to start a fixed-balance match with surplus payment supplies.
 - Load and validate replay files in the background and build Riichi mahjong timelines in one pass. Keep the selected winner when switching result pages and ignore clicks on hidden results and unrevealed scoring patterns.
+- Include undyed blank tiles among the inputs shown for dye recipes in recipe browsers.
 - End an MCR hand when the last tile is a flower, preserve legal Sichuan mahjong saves after a concealed kong before the first discard, and defer a Hong Kong mahjong nondealer's opening seven-flower win until their first draw. Clear the previous drawn tile while waiting for a Riichi mahjong replacement.
 - When a world disallows custom rules, Sichuan mahjong and Taiwanese mahjong lobbies now return to a built-in preset and clear players' ready status. Matches already in progress keep their rules until the players return to the lobby.
 - Name the last-tile option of the hand calculator after the scoring pattern of the selected variant and winning method, such as Last Tile Claim for an MCR win on the final discard, instead of Last Tile of the Wall for every win.
