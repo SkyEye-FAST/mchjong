@@ -17,7 +17,7 @@ The interface takes its materials from the table itself. Depth comes from these 
 - **Portraits.** A portrait fills its square and has no frame: players show their skin's face, companions the head of their current model and computer players a drawn face.
 - **Motion.** Entrances slide and fade for at most 250 ms per element, and lists stagger by about 70 ms (`UiMotion`). Store start times on the screen, because widgets are rebuilt. Content must reach its final state immediately when animations are turned off in the personal settings.
 
-Surfaces are textures tiled at one texel per interface pixel: the felt, paper, and the bone, jade, brass, lacquer and stone of tiles and plaques. Frames, grooves, plaque rims and the seal are nine-slice sprites drawn over them. Change these textures with the texture script described in the [development guide](DEVELOPMENT.md#source-organization) instead of drawing patterns in code. Selected, focused and disabled controls must be distinguishable without relying on color alone.
+Surfaces are textures tiled at one texel per interface pixel: the felt, paper, and the bone, jade, brass, lacquer and stone of tiles and plaques. Frames, grooves, plaque rims and the seal are nine-slice sprites drawn over them. Update these sprite textures directly instead of drawing patterns in code. Selected, focused and disabled controls must be distinguishable without relying on color alone.
 
 The shared widgets retain Minecraft's keyboard navigation, narration, text editing, drag handling and sounds. Preserve these behaviors when changing a control's appearance, including when a screen rebuilds after a state update.
 

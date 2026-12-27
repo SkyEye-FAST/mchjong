@@ -9,7 +9,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.item.DyeColor;
 import top.skyeyefast.mchjong.world.MahjongContent;
 
-/** Resource-pack pattern and dyed weave baked into one opaque surface on every reload. */
+/** Resource-pack pattern and dyed weave baked into one opaque surface on first use after each reload. */
 final class ClothTexture extends TextureProvider2d {
     private final DyeColor dye;
     private final boolean folded;

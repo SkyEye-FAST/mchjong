@@ -13,6 +13,7 @@ Other replacement paths under `assets/mchjong/` include:
 | Default tile-back pattern | `textures/tile/back.png` |
 | Tile materials | `textures/tile_material/` |
 | Cloth pattern | `textures/furniture/cloth_pattern.png` |
+| Table console texture | `textures/furniture/console.png` |
 | Mahjong box model texture | `textures/furniture/mahjong_box.png` |
 | Physical point sticks | `textures/point_stick/<points>.png` |
 | Physical scoring cards | `textures/scoring_card/<points>.png` |

@@ -7,7 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Server data has its own entry point and output, independent of SVG artwork. */
+/** Generates server data files (recipes, loot tables, block tags and advancements). */
 public final class GenerateData {
     private static final Gson JSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private final Path root;

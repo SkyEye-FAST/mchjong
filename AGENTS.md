@@ -28,7 +28,7 @@ Update all four language files together, with identical keys and compatible form
 
 Follow the existing Java and Kotlin style. Javadoc and KDoc explain responsibilities and caller contracts; other comments explain reasons or non-obvious constraints. Check actual callers before documenting mutation, errors, state, threads or units. Do not narrate code or add empty documentation templates.
 
-Use the shared widgets, palette and render/picking geometry described in [UI_STYLE.md](docs/UI_STYLE.md). Edit asset generators and their source inputs, then refresh affected generated assets. Resource locations and pack formats are in [ASSETS.md](docs/ASSETS.md). Dependency versions belong in `gradle.properties`; do not duplicate them in guides unless they identify a user-facing requirement.
+Use the shared widgets, palette and render/picking geometry described in [UI_STYLE.md](docs/UI_STYLE.md). Edit client textures and models directly under `common/src/main/resources`; edit server data generators in `datagen`. Resource locations and pack formats are in [ASSETS.md](docs/ASSETS.md). Dependency versions belong in `gradle.properties`; do not duplicate them in guides unless they identify a user-facing requirement.
 
 ## Validation
 
