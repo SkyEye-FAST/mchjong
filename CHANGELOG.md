@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-27
+
 ### Changed
 
 - Redraw the scoring chart icon and built-in riichi-stick textures, add dedicated textures for the table console and result explanation mark, and load built-in tile-face atlases and dyed cloth surfaces on demand.
@@ -836,7 +838,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Deterministic high-resolution tile artwork generation and resource-pack tile-back customization.
 - GitHub Release automation for tagged versions, publishing both Fabric and NeoForge artifacts.
 
-[Unreleased]: https://github.com/SkyEye-FAST/mchjong/compare/0.15.0...HEAD
+[Unreleased]: https://github.com/SkyEye-FAST/mchjong/compare/0.15.1...HEAD
+[0.15.1]: https://github.com/SkyEye-FAST/mchjong/compare/0.15.0...0.15.1
 [0.15.0]: https://github.com/SkyEye-FAST/mchjong/compare/0.14.1...0.15.0
 [0.14.1]: https://github.com/SkyEye-FAST/mchjong/compare/0.14.0...0.14.1
 [0.14.0]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.14.0
