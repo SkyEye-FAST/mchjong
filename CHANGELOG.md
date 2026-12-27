@@ -6,9 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-27
+
 ### Added
 
-- Add the Washizu mahjong preset to Riichi mahjong, based on the game in the manga Akagi. Three of the four tiles of each kind are glass and visible to every player and spectator, and the faces of the glass tiles in other players' hands are also projected onto the table in front of those hands. An automatic mahjong table deals and draws all tiles from a hole in its center. At an ordinary mahjong table the players put the tiles into a tile bag, a new item for the table storage, and deal and draw from it by hand. A hand without a win ends in an exhaustive draw after 70 discards. A challenger team and a defender team, each a captain and a partner in fixed seats, play a series of 1 to 6 hanchan for stakes. Direct payments between the captains and the captains' score gap at the end of each hanchan reduce the paying team's stake, and a team whose stake runs out loses the series. The table needs a box of glass tiles and a matching non-glass fourth tile of each kind. Built-in computer players act as teams, and Washizu mahjong matches do not count toward statistics, leaderboards, advancements or experience.
+- Add the Washizu mahjong preset to Riichi mahjong, based on the game in the manga Akagi. Three of the four tiles of each kind are glass and visible to every player and spectator, and the faces of the glass tiles in other players' hands are also projected onto the table in front of those hands. An automatic mahjong table deals and draws all tiles from a hole in its center. At an ordinary mahjong table the players put the tiles into a tile bag, a new item for the table storage, and deal and draw from it by hand. A hand without a win ends in an exhaustive draw after 70 discards. A challenger team and a defender team, each a captain and a partner in fixed seats, play a series of 1 to 6 hanchan for stakes. Direct payments between the captains and the captains' score gap at the end of each hanchan reduce the paying team's stake, and a team whose stake runs out loses the series. A series continues after short disconnects and world reloads, and replays record its stake changes. The table needs a box of glass tiles and a matching non-glass fourth tile of each kind. Built-in computer players act as teams, and Washizu mahjong matches do not count toward statistics, leaderboards, advancements or experience.
 - Add `TableSession.requiresGlassSet()` and `TableSession.fixedSeats()` to the Variant API, through which a session can require a set of glass and opaque tiles, and keep every participant on their current stool instead of shuffling winds. Add `ManualHandling.Host.buildsWall()`, which lets a variant deal by hand without building a wall. Add `ClientVariantDefinition.seatRole()`, which shows a seat's role in the lobby in place of the drawn wind, and the Washizu mahjong stakes of a hand as `TableResultState.washizu()`.
 - Let Personal Settings hide the seat cards, the round status panel and the Washizu mahjong team roles, each with its own switch on the Information page.
 - Let players throw mahjong tiles like snowballs. A thrown tile deals 1 damage with knockback and then drops as an item where it lands, keeping its face and material. Tiles thrown in Creative mode do not drop.
@@ -17,7 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - Refine the text of all four languages. Remove redundant and ornate phrasing, correct misused terms, follow the punctuation of the vanilla language files, with colons only between a label and its value and no final period in advancement descriptions and single-sentence messages, and shorten English labels that did not fit their controls. Fit Nagashi Mangan on one handbook page, remove duplicate MCR pattern-list introductions and state how Last Tile Claim differs from Last Tile Draw in MCR.
-- Move the experimental beta downloads from Minecraft 26.4 to 26.4.1.
+- Move the experimental beta downloads from Minecraft 26.4 to 26.4.1. They now show mahjong supply recipes in REI as well as in JEI, which must be version 32.5.0.17 or later.
 
 ### Fixed
 
@@ -29,9 +31,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Name the last-tile option of the hand calculator after the scoring pattern of the selected variant and winning method, such as Last Tile Claim for an MCR win on the final discard, instead of Last Tile of the Wall for every win.
 - Describe wins on another player's tile in the words of the variant in MCR and Taiwanese mahjong, name robbed kongs in the calculator's scoring details, and count points as `分` outside Riichi mahjong in Chinese.
 - Widen the add-bot buttons in the lobby to fit their label, and use the short dora labels in the calculator when the full ones do not fit.
-- Base thrown mahjong tile drops on the mode at the time of the throw, even if the thrower later changes modes or disconnects. A rejected throw no longer removes a tile from the client inventory.
-- Keep reaction choices and clocks on screen when seat cards are hidden. Keep Washizu mahjong stakes and required remaining-tile counts accessible, and prevent drawn-hand labels from overlapping scores.
-- Keep Washizu mahjong series through short disconnects and world reloads, record stake changes in replays, and correct bot decisions, stake rounding, and the table and results layouts.
 - Check a saved Riichi mahjong rule template against its own Red Fives setting before loading it, not against the rules being edited.
 - Let Restore Defaults on the Riichi mahjong rules screen pick a Red Fives setting the table's box can supply, and let the player-count buttons open any preset the table can supply.
 - Play the tile draw sound for the replacement tile after a concealed kan, an added kan or a North on an automatic mahjong table.
@@ -833,7 +832,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Deterministic high-resolution tile artwork generation and resource-pack tile-back customization.
 - GitHub Release automation for tagged versions, publishing both Fabric and NeoForge artifacts.
 
-[Unreleased]: https://github.com/SkyEye-FAST/mchjong/compare/0.14.1...HEAD
+[Unreleased]: https://github.com/SkyEye-FAST/mchjong/compare/0.15.0...HEAD
+[0.15.0]: https://github.com/SkyEye-FAST/mchjong/compare/0.14.1...0.15.0
 [0.14.1]: https://github.com/SkyEye-FAST/mchjong/compare/0.14.0...0.14.1
 [0.14.0]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.14.0
 [0.13.1]: https://github.com/SkyEye-FAST/mchjong/releases/tag/0.13.1
