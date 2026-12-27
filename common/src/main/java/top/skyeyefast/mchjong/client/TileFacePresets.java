@@ -29,13 +29,16 @@ import top.skyeyefast.mchjong.network.PresetRequestPayload;
 /** Client resource definitions use Kansai artwork for unavailable IDs. */
 public final class TileFacePresets {
     public record Definition(Identifier atlas, Identifier glyphs) {}
-    private static Map<TileFacePreset, Definition> definitions = Map.of();
-    private static Map<TileFacePreset, Definition> builtin = Map.of();
+    private record BuiltinSource(Identifier tiles, boolean blankWhiteDragon) {}
+    private static Map<TileFacePreset, BuiltinSource> builtinSources = Map.of();
+    private static ResourceManager activeResources;
+    private static final Map<TileFacePreset, Definition> builtin = new HashMap<>();
+    private static final Set<TileFacePreset> failedBuiltins = new HashSet<>();
     private static Map<TileFacePreset, Definition> local = Map.of();
     private static Map<TileFacePreset, String> localNames = Map.of();
     private static Map<TileFacePreset, Definition> server = Map.of();
     private static Map<TileFacePreset, String> serverNames = Map.of();
-    private static Set<Identifier> builtinTextures = Set.of();
+    private static final Set<Identifier> builtinTextures = new HashSet<>();
     private static Set<Identifier> serverTextures = Set.of();
     private static Set<Identifier> localTextures = Set.of();
     private static List<TileFacePreset> choices = List.of();
@@ -64,28 +67,65 @@ public final class TileFacePresets {
         return builtinTextures.contains(texture) || serverTextures.contains(texture) || localTextures.contains(texture);
     }
     public static Definition definition(TileFacePreset preset) {
-        return definitions.getOrDefault(preset, definitions.getOrDefault(TileFacePreset.KANSAI, MISSING));
+        Definition resolved = resolve(preset);
+        if (resolved != null) return resolved;
+        if (!TileFacePreset.KANSAI.equals(preset)) {
+            Definition fallback = resolve(TileFacePreset.KANSAI);
+            if (fallback != null) return fallback;
+        }
+        return MISSING;
+    }
+
+    private static Definition resolve(TileFacePreset preset) {
+        Definition custom = server.get(preset);
+        if (custom != null) return custom;
+        custom = local.get(preset);
+        if (custom != null) return custom;
+        Definition loaded = builtin.get(preset);
+        if (loaded != null) return loaded;
+        return loadBuiltin(preset);
+    }
+
+    private static Definition loadBuiltin(TileFacePreset preset) {
+        BuiltinSource source = builtinSources.get(preset);
+        if (source == null || activeResources == null || failedBuiltins.contains(preset)) return null;
+        if (Minecraft.getInstance() == null) return null;
+        try {
+            var images = TileFaceImages.load(activeResources, source.tiles(), source.blankWhiteDragon());
+            Definition registered = register(preset, images, "builtin_faces", builtinTextures);
+            builtin.put(preset, registered);
+            return registered;
+        } catch (IOException | RuntimeException error) {
+            failedBuiltins.add(preset);
+            com.mojang.logging.LogUtils.getLogger().error("Cannot load tile face preset {}", preset.id(), error);
+            return null;
+        }
     }
 
     public static void reload(ResourceManager resources) {
-        var loaded = new HashMap<TileFacePreset, Definition>();
-        var dynamic = new HashSet<Identifier>();
+        var sources = new HashMap<TileFacePreset, BuiltinSource>();
         resources.listResources("tile_face_presets", path -> path.getPath().endsWith(".json")).forEach((path, resource) -> {
             try (var reader = resource.openAsReader()) {
                 String name = path.getPath().substring("tile_face_presets/".length(), path.getPath().length() - 5);
                 var id = new TileFacePreset(Identifier.fromNamespaceAndPath(path.getNamespace(), name));
                 if (!TileFacePreset.BUILTINS.contains(id)) return;
                 var json = JsonParser.parseReader(reader).getAsJsonObject();
-                var images = TileFaceImages.load(resources, Identifier.parse(json.get("tiles").getAsString()),
-                    json.get("blank_white_dragon").getAsBoolean());
-                loaded.put(id, register(id, images, "builtin_faces", dynamic));
+                sources.put(id, new BuiltinSource(Identifier.parse(json.get("tiles").getAsString()),
+                    json.get("blank_white_dragon").getAsBoolean()));
             } catch (java.io.IOException | RuntimeException error) {
                 com.mojang.logging.LogUtils.getLogger().error("Cannot load tile face preset {}", path, error);
             }
         });
-        for (var old : builtinTextures) if (!dynamic.contains(old)) Minecraft.getInstance().getTextureManager().release(old);
-        builtinTextures = Set.copyOf(dynamic);
-        builtin = Map.copyOf(loaded);
+        var client = Minecraft.getInstance();
+        if (client != null) {
+            var textures = client.getTextureManager();
+            for (var old : builtinTextures) textures.release(old);
+        }
+        builtinTextures.clear();
+        builtin.clear();
+        failedBuiltins.clear();
+        builtinSources = Map.copyOf(sources);
+        activeResources = resources;
 
         Path root = presetsRoot();
         for (Kind kind : Kind.values()) {
@@ -351,11 +391,10 @@ public final class TileFacePresets {
 
     private static void update() {
         PresetSource.changed();
-        var merged = new HashMap<>(builtin);
-        merged.putAll(local);
-        merged.putAll(server);
-        definitions = Map.copyOf(merged);
-        choices = merged.keySet().stream().sorted(java.util.Comparator
+        var ids = new HashSet<>(builtinSources.keySet());
+        ids.addAll(local.keySet());
+        ids.addAll(server.keySet());
+        choices = ids.stream().sorted(java.util.Comparator
             .comparingInt((TileFacePreset id) -> {
                 int index = TileFacePreset.BUILTINS.indexOf(id);
                 return index < 0 ? TileFacePreset.BUILTINS.size() : index;

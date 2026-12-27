@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import top.skyeyefast.mchjong.engine.RiichiView;
 import top.skyeyefast.mchjong.world.TableGeometry;
 
@@ -16,6 +17,7 @@ import top.skyeyefast.mchjong.world.TableGeometry;
 public final class TableIndicator {
     public static final double HALF_WIDTH = .265;
     public static final float CONSOLE_HEIGHT = .039f;
+    static final Identifier CONSOLE_TEXTURE = Identifier.fromNamespaceAndPath("mchjong", "textures/furniture/console.png");
     private static final float SURFACE = (float) TableGeometry.FELT_Y + CONSOLE_HEIGHT;
     private static final int LAMP = 0xffffd58a;
     private static final int DIGIT = 0xffb9efcf;
@@ -46,21 +48,59 @@ public final class TableIndicator {
     /** The machine housing remains visible even before a match snapshot exists. */
     public static void renderStandby(PoseStack pose, MultiBufferSource buffers, int light) {
         housing(pose, buffers, light);
+        var console = buffers.getBuffer(FurnitureMesh.texture("console"));
+        for (int seat = 0; seat < 4; seat++) {
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(seat * 90));
+            scoreBay(pose, console, light);
+            pose.popPose();
+        }
         var vertices = buffers.getBuffer(TileRenderTypes.BACKS);
         for (int seat = 0; seat < 4; seat++) {
             pose.pushPose();
             pose.mulPose(Axis.YP.rotationDegrees(seat * 90));
-            TileMesh.box(pose, vertices, -.15f, SURFACE, .166f, .15f, SURFACE + .001f, .244f, 0xff22383d, light);
             panel(pose, vertices, -.14f, .237f, .14f, .242f, 0xff405052, light);
             pose.popPose();
         }
     }
 
     private static void housing(PoseStack pose, MultiBufferSource buffers, int light) {
-        var vertices = buffers.getBuffer(TileRenderTypes.BACKS);
-        TileMesh.box(pose, vertices, (float) -HALF_WIDTH, (float) TableGeometry.FELT_Y, (float) -HALF_WIDTH,
-            (float) HALF_WIDTH, SURFACE - .004f, (float) HALF_WIDTH, 0xff243c40, light);
-        TileMesh.box(pose, vertices, -.25f, SURFACE - .004f, -.25f, .25f, SURFACE, .25f, 0xff101e23, light);
+        var console = buffers.getBuffer(FurnitureMesh.texture("console"));
+        texturedBox(pose, console, (float) -HALF_WIDTH, (float) TableGeometry.FELT_Y, (float) -HALF_WIDTH,
+            (float) HALF_WIDTH, SURFACE - .004f, (float) HALF_WIDTH, light,
+            0, 0, 48, 48, 0, 48, 48, 54);
+        texturedBox(pose, console, -.25f, SURFACE - .004f, -.25f, .25f, SURFACE, .25f, light,
+            2, 2, 46, 46, 0, 54, 48, 56);
+    }
+
+    private static void scoreBay(PoseStack pose, VertexConsumer out, int light) {
+        texturedBox(pose, out, -.15f, SURFACE, .166f, .15f, SURFACE + .001f, .244f, light,
+            0, 56, 30, 64, 1, 56, 29, 57);
+    }
+
+    private static void texturedBox(PoseStack pose, VertexConsumer out,
+                                    float x0, float y0, float z0, float x1, float y1, float z1, int light,
+                                    int tu0, int tv0, int tu1, int tv1, int su0, int sv0, int su1, int sv1) {
+        float u0 = tu0 / 64f, v0 = tv0 / 64f, u1 = tu1 / 64f, v1 = tv1 / 64f;
+        float e0 = su0 / 64f, f0 = sv0 / 64f, e1 = su1 / 64f, f1 = sv1 / 64f;
+        // Top and bottom use the faceplate region; all four side walls use the side strip.
+        quad(pose, out, light, e0, f0, e1, f1, 0, 0, 1, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1);
+        quad(pose, out, light, e0, f0, e1, f1, 0, 0, -1, x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0);
+        quad(pose, out, light, u0, v0, u1, v1, 0, 1, 0, x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0);
+        quad(pose, out, light, e0, f0, e1, f1, 0, -1, 0, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1);
+        quad(pose, out, light, e0, f0, e1, f1, 1, 0, 0, x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1);
+        quad(pose, out, light, e0, f0, e1, f1, -1, 0, 0, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0);
+    }
+
+    private static void quad(PoseStack pose, VertexConsumer out, int light, float u0, float v0, float u1, float v1,
+                             float nx, float ny, float nz, float... p) {
+        float[] us = {u0, u1, u1, u0};
+        float[] vs = {v1, v1, v0, v0};
+        for (int i = 0; i < 4; i++) {
+            out.addVertex(pose.last(), p[i * 3], p[i * 3 + 1], p[i * 3 + 2])
+                .setColor(0xffffffff).setUv(us[i], vs[i]).setOverlay(OverlayTexture.NO_OVERLAY)
+                .setLight(light).setNormal(pose.last(), nx, ny, nz);
+        }
     }
 
     public static void render(RiichiView view, PoseStack pose, MultiBufferSource buffers, int light) {
@@ -81,11 +121,17 @@ public final class TableIndicator {
     private static void render(TableBoardState view, boolean playing, boolean winds, boolean differences, int deposited,
                                PoseStack pose, MultiBufferSource buffers, int light) {
         housing(pose, buffers, light);
+        var console = buffers.getBuffer(FurnitureMesh.texture("console"));
+        for (int seat = 0; seat < view.seats().size(); seat++) {
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(seat * 90));
+            scoreBay(pose, console, light);
+            pose.popPose();
+        }
         var vertices = buffers.getBuffer(TileRenderTypes.BACKS);
         for (int seat = 0; seat < view.seats().size(); seat++) {
             pose.pushPose();
             pose.mulPose(Axis.YP.rotationDegrees(seat * 90));
-            TileMesh.box(pose, vertices, -.15f, SURFACE, .166f, .15f, SURFACE + .001f, .244f, 0xff22383d, light);
             panel(pose, vertices, -.14f, .237f, .14f, .242f,
                 playing && seat == view.turn() ? LAMP : 0xff405052, light);
             boolean diff = TablePointDisplay.showDifference(view, seat, differences);

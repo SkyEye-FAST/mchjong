@@ -151,9 +151,8 @@ final class TableImmersiveTable {
         mesh.flat(0, -508, 420, 508, 423, .1, shade(felt, .82));
         mesh.paint(graphics);
         int half = (int) Math.round(TableIndicator.HALF_WIDTH * WORLD_SCALE);
-        mesh.box(0, 0, 0, half * 2, half * 2, 0, 8, 0xff101d23, 0xff52666b);
-        mesh.flat(0, -half + 8, -half + 8, half - 8, half - 8, 8.1, 0xff30464c);
-        mesh.flat(0, -72, -69, 72, 69, 8.2, 0xff101f29);
+        mesh.box(0, 0, 0, half * 2, half * 2, 0, 8, 0xff101d23, 0xff2b4045);
+        mesh.texturedFlat(0, -half, -half, half, half, 8.1, TableIndicator.CONSOLE_TEXTURE, 0, 0, 48f / 64f, 48f / 64f);
         if (tileBag) {
             // Seen from above, the open mouth is inside the gathered cloth and its drawstring.
             octagon(51, 47, 8.3, 0xff7d5890);
