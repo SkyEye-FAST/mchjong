@@ -86,6 +86,7 @@ public final class TileRenderTypes extends RenderType {
     private static java.util.Map<ResourceLocation, RenderType> guiTypes(boolean depth) {
         var result = new java.util.HashMap<ResourceLocation, RenderType>();
         result.put(TileMesh.BACK, guiMaterial("mchjong_gui_backs", TileMesh.BACK, true, depth));
+        result.put(TableIndicator.CONSOLE_TEXTURE, guiMaterial("mchjong_gui_console", TableIndicator.CONSOLE_TEXTURE, false, depth));
         for (var material : top.skyeyefast.mchjong.item.TileMaterial.values()) {
             var texture = bodyTexture(material);
             result.put(texture, guiMaterial("mchjong_gui_" + material.getSerializedName(), texture, false, depth));

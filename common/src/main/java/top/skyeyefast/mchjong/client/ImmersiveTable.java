@@ -73,6 +73,11 @@ final class ImmersiveTable {
             FurnitureMesh.CLOTH_PATTERN, 0, 0, 1, 1, 0xffffffff, false));
     }
 
+    void texturedFlat(int side, double x0, double z0, double x1, double z1, double h,
+                      ResourceLocation texture, float u0, float v0, float u1, float v1) {
+        faces.add(new Face(rectangle(side, x0, z0, x1, z1, h), texture, u0, v0, u1, v1, 0xffffffff, false));
+    }
+
     void paint(GuiGraphics graphics) {
         paint(graphics, v -> TableProjection.project(v.x(), v.z(), v.h()), Face::nearness, depthTest);
     }

@@ -376,7 +376,7 @@ public final class TableResults extends AbstractWidget {
                 int leaderStart = 9 + labelWidth + 4;
                 if (mark) {
                     int markColor = MahjongUi.fade(0xff8a7a62, UiMotion.alpha(reveal));
-                    explanationMark(graphics, font, leaderStart + 4, rowY + 3, markColor);
+                    explanationMark(graphics, leaderStart + 4, rowY + 3, markColor);
                     leaderStart += 12;
                 }
                 MahjongUi.leader(graphics, leaderStart, rowY + 6, receiptWidth - 12 - valueWidth);
@@ -449,28 +449,14 @@ public final class TableResults extends AbstractWidget {
     }
 
     /**
-     * A one-pixel 11x11 ring around {@code ?} centered near {@code (x, y)}, drawn at three quarters so it stays smaller
-     * than the row's text. From a whole-unit origin, each of its pixels covers whole screen pixels at the default
-     * interface size.
+     * The 11x11 circled-question icon centered near {@code (x, y)}, drawn at three quarters so it stays smaller than
+     * the row's text.
      */
-    private static void explanationMark(GuiGraphics graphics, Font font, int x, int y, int color) {
+    private static void explanationMark(GuiGraphics graphics, int x, int y, int color) {
         graphics.pose().pushPose();
         graphics.pose().translate(x, y, 0);
         graphics.pose().scale(0.75f, 0.75f, 1);
-        int cx = 0, cy = 0;
-        graphics.fill(cx - 1, cy - 5, cx + 2, cy - 4, color);
-        graphics.fill(cx - 1, cy + 5, cx + 2, cy + 6, color);
-        graphics.fill(cx - 5, cy - 1, cx - 4, cy + 2, color);
-        graphics.fill(cx + 5, cy - 1, cx + 6, cy + 2, color);
-        graphics.fill(cx - 3, cy - 4, cx - 1, cy - 3, color);
-        graphics.fill(cx + 2, cy - 4, cx + 4, cy - 3, color);
-        graphics.fill(cx - 3, cy + 4, cx - 1, cy + 5, color);
-        graphics.fill(cx + 2, cy + 4, cx + 4, cy + 5, color);
-        graphics.fill(cx - 4, cy - 3, cx - 3, cy - 1, color);
-        graphics.fill(cx + 4, cy - 3, cx + 5, cy - 1, color);
-        graphics.fill(cx - 4, cy + 2, cx - 3, cy + 4, color);
-        graphics.fill(cx + 4, cy + 2, cx + 5, cy + 4, color);
-        graphics.drawString(font, "?", cx - (font.width("?") - 1) / 2, cy - 3, color, false);
+        MahjongUi.icon(graphics, "help", -5, -5, 11, 11, color);
         graphics.pose().popPose();
     }
 
