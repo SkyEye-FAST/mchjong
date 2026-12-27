@@ -1,6 +1,7 @@
 package top.skyeyefast.mchjong.client;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -12,6 +13,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Supplier;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -27,17 +29,18 @@ import top.skyeyefast.mchjong.replay.ReplayStore;
 
 public final class ClientReplays {
     private static final ChunkedTransfer TRANSFER = new ChunkedTransfer();
-    private static final ExecutorService LOCAL_SCANNER = Executors.newSingleThreadExecutor(task -> {
-        var thread = new Thread(task, "MChjong local replays");
+    private static final ExecutorService REPLAYS = Executors.newSingleThreadExecutor(task -> {
+        var thread = new Thread(task, "MChjong client replays");
         thread.setDaemon(true);
         return thread;
     });
     private static Object connection;
+    private static CompletableFuture<ReplayMatch> pendingOpen;
     private ClientReplays() {}
 
     public static void tick() {
         Object current = Minecraft.getInstance().getConnection();
-        if (connection != current) { TRANSFER.reset(); connection = current; }
+        if (connection != current) { cancelOpen(); TRANSFER.reset(); connection = current; }
         TRANSFER.expire(Util.getMillis());
     }
 
@@ -46,6 +49,7 @@ public final class ClientReplays {
         Minecraft client = Minecraft.getInstance();
         if (client.getConnection() == null) return;
         try {
+            if (payload.part() == 0) cancelOpen();
             var completed = TRANSFER.accept(payload, Util.getMillis());
             if (completed == null) return;
             if (completed.kind() == ChunkedPayload.Kind.REPLAY_INDEX) {
@@ -53,11 +57,7 @@ public final class ClientReplays {
                 Screen parent = client.screen instanceof ReplayBrowserScreen browser ? browser.parent() : client.screen;
                 client.setScreen(new ReplayBrowserScreen(parent, index));
             } else if (completed.kind() == ChunkedPayload.Kind.REPLAY_MATCH) {
-                var match = ReplayCodec.decode(completed.text(), ReplayMatch.class);
-                if (match == null || match.handCount() == 0) throw new IllegalArgumentException("Empty replay");
-                // Compile and validate every completed hand before user-controlled seeking can render it.
-                ReplayCodec.validate(match);
-                client.setScreen(new ReplayScreen(client.screen, match));
+                openAsync(completed::text, () -> client.gui.getChat().addMessage(Component.translatable("message.mchjong.replay_unavailable")));
             } else {
                 throw new IllegalArgumentException("Unexpected replay chunk kind: " + completed.kind());
             }
@@ -66,6 +66,40 @@ public final class ClientReplays {
             LoggerFactory.getLogger("mchjong").warn("Rejected invalid replay transfer", failure);
             client.gui.getChat().addMessage(Component.translatable("message.mchjong.replay_unavailable"));
         }
+    }
+
+    static void cancelOpen() {
+        var pending = pendingOpen;
+        pendingOpen = null;
+        if (pending != null) pending.cancel(false);
+    }
+
+    private static void openAsync(Supplier<String> source, Runnable invalid) {
+        cancelOpen();
+        var client = Minecraft.getInstance();
+        var listener = client.getConnection();
+        Screen parent = client.screen;
+        var request = CompletableFuture.supplyAsync(() -> {
+            var match = decodeMatch(source.get());
+            ReplayCodec.validate(match);
+            return match;
+        }, REPLAYS);
+        pendingOpen = request;
+        request.whenCompleteAsync((match, failure) -> {
+            if (pendingOpen != request) return;
+            pendingOpen = null;
+            if (client.getConnection() != listener || client.screen != parent) return;
+            if (failure == null) {
+                try {
+                    client.setScreen(new ReplayScreen(parent, match));
+                    return;
+                } catch (RuntimeException error) {
+                    failure = error;
+                }
+            }
+            LoggerFactory.getLogger("mchjong").warn("Cannot open replay", failure);
+            invalid.run();
+        }, client);
     }
 
     public record LocalMatch(Path file, ReplayMatch.Header header) {}
@@ -84,6 +118,7 @@ public final class ClientReplays {
     }
 
     public static void open(UUID id) {
+        cancelOpen();
         var client = Minecraft.getInstance();
         if (client.getConnection() != null) client.getConnection().sendCommand("mchjong replay " + id);
     }
@@ -114,7 +149,7 @@ public final class ClientReplays {
     }
 
     public static CompletableFuture<LocalCatalog> scanLocalAsync() {
-        return CompletableFuture.supplyAsync(ClientReplays::scanLocal, LOCAL_SCANNER);
+        return CompletableFuture.supplyAsync(ClientReplays::scanLocal, REPLAYS);
     }
 
     public static LocalCatalog scanLocal() {
@@ -130,8 +165,8 @@ public final class ClientReplays {
                     continue;
                 }
                 try {
-                    found.add(new LocalMatch(file, readLocalHeader(file)));
-                } catch (IOException | RuntimeException ignored) {
+                    found.add(new LocalMatch(file, decodeMatch(readLocal(file)).header()));
+                } catch (RuntimeException ignored) {
                     skipped++;
                 }
             }
@@ -162,36 +197,24 @@ public final class ClientReplays {
         return new LocalCatalog(List.copyOf(filtered), catalog.skipped());
     }
 
-    public static LocalCatalog listLocal(String search, boolean oldestFirst,
-                                         String variant, ReplayMatch.CompletionFilter completion) {
-        return filterLocal(scanLocal(), search, oldestFirst, variant, completion);
+    static void openLocal(Path file, Runnable invalid) {
+        openAsync(() -> readLocal(file), invalid);
     }
 
-    private static ReplayMatch.Header readLocalHeader(Path file) throws IOException {
-        if (!Files.isRegularFile(file) || Files.size(file) > ReplayStore.MAX_BYTES)
-            throw new IOException("Invalid replay file size");
-        String text = Files.readString(file, StandardCharsets.UTF_8);
+    private static String readLocal(Path file) {
         try {
-            ReplayMatch match = ReplayCodec.decode(text, ReplayMatch.class);
-            if (match == null || match.handCount() == 0) throw new IOException("Empty replay");
-            return match.header();
-        } catch (RuntimeException invalid) {
-            throw new IOException("Invalid native replay", invalid);
+            if (!Files.isRegularFile(file) || Files.size(file) > ReplayStore.MAX_BYTES)
+                throw new IOException("Invalid replay file size");
+            return Files.readString(file, StandardCharsets.UTF_8);
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
         }
     }
 
-    public static ReplayMatch loadLocal(Path file) throws IOException {
-        if (!Files.isRegularFile(file) || Files.size(file) > ReplayStore.MAX_BYTES)
-            throw new IOException("Invalid replay file size");
-        String text = Files.readString(file, StandardCharsets.UTF_8);
-        try {
-            ReplayMatch match = ReplayCodec.decode(text, ReplayMatch.class);
-            if (match == null || match.handCount() == 0) throw new IOException("Empty replay");
-            ReplayCodec.validate(match);
-            return match;
-        } catch (RuntimeException invalid) {
-            throw new IOException("Invalid native replay", invalid);
-        }
+    private static ReplayMatch decodeMatch(String text) {
+        var match = ReplayCodec.decode(text, ReplayMatch.class);
+        if (match == null || match.handCount() == 0) throw new IllegalArgumentException("Empty replay");
+        return match;
     }
 
     public static Path export(ReplayMatch match) throws IOException {

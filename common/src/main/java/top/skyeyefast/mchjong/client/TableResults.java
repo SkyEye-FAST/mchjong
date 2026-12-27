@@ -355,17 +355,17 @@ public final class TableResults extends AbstractWidget {
             Component value = row.badge();
             boolean current = readout != null && !readout.complete() && i == visible - 1;
             float reveal = readout == null ? 1 : UiMotion.progress(readout.rowShownAt(winner, i), 180);
-            boolean help = RuleHelp.award(row.label()) != null;
-            boolean mark = help && showMarks;
-            int valueWidth = font.width(value), labelSpan = receiptWidth - 24 - valueWidth - (mark ? 16 : 0);
-            if (help && graphics != null) {
-                int rowIndex = awardHits.size();
-                awardHits.add(new Hit(Math.round(receiptX), Math.round(receiptY + (rowY - 2) * receiptScale),
-                    Math.max(1, Math.round(receiptWidth * receiptScale)), Math.max(1, Math.round(rowHeight * receiptScale)), row.label()));
-                if (isFocused() && helpRow == rowIndex)
-                    graphics.renderOutline(3, rowY - 3, receiptWidth - 6, rowHeight, MahjongUi.BRASS);
-            }
             if (graphics != null && i < visible && reveal > 0.03f) {
+                boolean help = RuleHelp.award(row.label()) != null;
+                boolean mark = help && showMarks;
+                int valueWidth = font.width(value), labelSpan = receiptWidth - 24 - valueWidth - (mark ? 16 : 0);
+                if (help) {
+                    int rowIndex = awardHits.size();
+                    awardHits.add(new Hit(Math.round(receiptX), Math.round(receiptY + (rowY - 2) * receiptScale),
+                        Math.max(1, Math.round(receiptWidth * receiptScale)), Math.max(1, Math.round(rowHeight * receiptScale)), row.label()));
+                    if (isFocused() && helpRow == rowIndex)
+                        graphics.renderOutline(3, rowY - 3, receiptWidth - 6, rowHeight, MahjongUi.BRASS);
+                }
                 int ink = MahjongUi.fade(current ? MahjongUi.RED_INK : MahjongUi.INK, UiMotion.alpha(reveal));
                 int labelWidth = Math.min(labelSpan, font.width(row.label()));
                 MahjongUi.text(graphics, font, row.label(), 9, rowY, labelSpan, ink, false);
@@ -913,6 +913,7 @@ public final class TableResults extends AbstractWidget {
     }
 
     @Override public boolean mouseClicked(double x, double y, int button) {
+        if (!isMouseOver(x, y)) return false;
         double localX = (x - getX()) / (double) contentScale, localY = (y - getY()) / (double) contentScale;
         if (button == 0) for (int i = 0; i < awardHits.size(); i++) if (awardHits.get(i).contains(localX, localY)) {
             helpRow = i; RuleHelp.openAward(Minecraft.getInstance().screen, awardHits.get(i).text()); return true;
@@ -930,7 +931,7 @@ public final class TableResults extends AbstractWidget {
         return super.mouseClicked(x, y, button);
     }
     @Override public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
-        if (page != Page.PAYMENTS) return false;
+        if (page != Page.PAYMENTS || !isMouseOver(x, y)) return false;
         paymentPage = Math.max(0, paymentPage + (vertical < 0 ? 1 : -1));
         return true;
     }
