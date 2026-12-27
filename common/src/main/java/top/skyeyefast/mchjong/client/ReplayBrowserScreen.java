@@ -3,7 +3,6 @@ package top.skyeyefast.mchjong.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import top.skyeyefast.mchjong.text.CountedText;
 
-import java.io.IOException;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -191,7 +190,12 @@ public final class ReplayBrowserScreen extends Screen {
         minecraft.gui.setScreen(minecraft.level == null ? null : parent);
     }
 
+    @Override public void removed() {
+        ClientReplays.cancelOpen();
+    }
+
     private void toggleSource() {
+        ClientReplays.cancelOpen();
         statusNote = null;
         localMode = !localMode;
         if (localMode) {
@@ -208,6 +212,7 @@ public final class ReplayBrowserScreen extends Screen {
     }
 
     private void applyFilters(String variant, ReplayMatch.CompletionFilter completion) {
+        ClientReplays.cancelOpen();
         statusNote = null;
         if (localMode) {
             localVariant = variant;
@@ -220,6 +225,7 @@ public final class ReplayBrowserScreen extends Screen {
     }
 
     private void refresh(int page, boolean oldestFirst) {
+        ClientReplays.cancelOpen();
         statusNote = null;
         if (localMode) {
             localOldestFirst = oldestFirst;
@@ -245,14 +251,9 @@ public final class ReplayBrowserScreen extends Screen {
             ClientReplays.open(visible.get(selected).id());
             return;
         }
-        try {
-            var match = ClientReplays.loadLocal(localPageEntries.get(selected).file());
-            statusNote = null;
-            minecraft.gui.setScreen(new ReplayScreen(this, match));
-        } catch (IOException | RuntimeException failure) {
-            org.slf4j.LoggerFactory.getLogger("mchjong").warn("Cannot open local replay", failure);
-            statusNote = Component.translatable("replay.mchjong.local_invalid");
-        }
+        statusNote = null;
+        ClientReplays.openLocal(localPageEntries.get(selected).file(),
+            () -> statusNote = Component.translatable("replay.mchjong.local_invalid"));
     }
 
     @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
@@ -290,6 +291,7 @@ public final class ReplayBrowserScreen extends Screen {
         }
         private void move(int delta) {
             var visible = visibleHeaders();
+            if (delta != 0) ClientReplays.cancelOpen();
             selected = Math.clamp(selected + delta, 0, Math.max(0, visible.size() - 1));
             scroll = Math.clamp(scroll, Math.max(0, (selected + 1) * ROW - height), selected * ROW);
         }
@@ -338,6 +340,7 @@ public final class ReplayBrowserScreen extends Screen {
             if (entry >= 0 && entry < visible.size()) {
                 long now = net.minecraft.util.Util.getMillis();
                 boolean open = entry == selected && now - lastClick < 250;
+                if (entry != selected) ClientReplays.cancelOpen();
                 selected = entry;
                 lastClick = now;
                 if (open) activate();

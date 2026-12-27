@@ -153,6 +153,120 @@ class HandScoreTest {
             "discard", "none", List.of())));
     }
 
+    @Test void riichiScoringTableMatchesStandardAndKiriageValues() {
+        var c20_1 = RiichiScoringTable.cell(1, 20, false);
+        assertFalse(c20_1.ronAllowed());
+        assertFalse(c20_1.tsumoAllowed());
+
+        var c20_2 = RiichiScoringTable.cell(2, 20, false);
+        assertFalse(c20_2.ronAllowed());
+        assertTrue(c20_2.tsumoAllowed());
+        assertEquals(400, c20_2.childTsumoChild());
+        assertEquals(700, c20_2.childTsumoDealer());
+        assertEquals(700, c20_2.dealerTsumoEach());
+
+        var c25_1 = RiichiScoringTable.cell(1, 25, false);
+        assertFalse(c25_1.ronAllowed());
+        assertFalse(c25_1.tsumoAllowed());
+
+        var c25_2 = RiichiScoringTable.cell(2, 25, false);
+        assertTrue(c25_2.ronAllowed());
+        assertFalse(c25_2.tsumoAllowed());
+        assertEquals(1600, c25_2.childRon());
+        assertEquals(2400, c25_2.dealerRon());
+
+        var c110_1 = RiichiScoringTable.cell(1, 110, false);
+        assertTrue(c110_1.ronAllowed());
+        assertFalse(c110_1.tsumoAllowed());
+        assertEquals(3600, c110_1.childRon());
+        assertEquals(5300, c110_1.dealerRon());
+
+        var c30_1 = RiichiScoringTable.cell(1, 30, false);
+        assertEquals(1000, c30_1.childRon());
+        assertEquals(300, c30_1.childTsumoChild());
+        assertEquals(500, c30_1.childTsumoDealer());
+        assertEquals(1500, c30_1.dealerRon());
+        assertEquals(500, c30_1.dealerTsumoEach());
+
+        var c30_2 = RiichiScoringTable.cell(2, 30, false);
+        assertEquals(2000, c30_2.childRon());
+        assertEquals(500, c30_2.childTsumoChild());
+        assertEquals(1000, c30_2.childTsumoDealer());
+        assertEquals(2900, c30_2.dealerRon());
+        assertEquals(1000, c30_2.dealerTsumoEach());
+
+        var c30_3 = RiichiScoringTable.cell(3, 30, false);
+        assertEquals(3900, c30_3.childRon());
+        assertEquals(1000, c30_3.childTsumoChild());
+        assertEquals(2000, c30_3.childTsumoDealer());
+        assertEquals(5800, c30_3.dealerRon());
+        assertEquals(2000, c30_3.dealerTsumoEach());
+
+        var c40_3 = RiichiScoringTable.cell(3, 40, false);
+        assertEquals(5200, c40_3.childRon());
+        assertEquals(1300, c40_3.childTsumoChild());
+        assertEquals(2600, c40_3.childTsumoDealer());
+        assertEquals(7700, c40_3.dealerRon());
+        assertEquals(2600, c40_3.dealerTsumoEach());
+
+        var c70_1 = RiichiScoringTable.cell(1, 70, false);
+        assertEquals(2300, c70_1.childRon());
+        assertEquals(600, c70_1.childTsumoChild());
+        assertEquals(1200, c70_1.childTsumoDealer());
+        assertEquals(3400, c70_1.dealerRon());
+        assertEquals(1200, c70_1.dealerTsumoEach());
+
+        var c70_2 = RiichiScoringTable.cell(2, 70, false);
+        assertEquals(4500, c70_2.childRon());
+        assertEquals(1200, c70_2.childTsumoChild());
+        assertEquals(2300, c70_2.childTsumoDealer());
+        assertEquals(6800, c70_2.dealerRon());
+        assertEquals(2300, c70_2.dealerTsumoEach());
+
+        var c110_2 = RiichiScoringTable.cell(2, 110, false);
+        assertTrue(c110_2.tsumoAllowed());
+        assertEquals(7100, c110_2.childRon());
+        assertEquals(1800, c110_2.childTsumoChild());
+        assertEquals(3600, c110_2.childTsumoDealer());
+        assertEquals(10600, c110_2.dealerRon());
+        assertEquals(3600, c110_2.dealerTsumoEach());
+
+        var c30_4_std = RiichiScoringTable.cell(4, 30, false);
+        assertTrue(c30_4_std.kiriageCandidate());
+        assertFalse(c30_4_std.mangan());
+        assertEquals(7700, c30_4_std.childRon());
+        assertEquals(11600, c30_4_std.dealerRon());
+        assertEquals(3900, c30_4_std.dealerTsumoEach());
+
+        var c30_4_kir = RiichiScoringTable.cell(4, 30, true);
+        assertTrue(c30_4_kir.mangan());
+        assertEquals(8000, c30_4_kir.childRon());
+        assertEquals(2000, c30_4_kir.childTsumoChild());
+        assertEquals(4000, c30_4_kir.childTsumoDealer());
+        assertEquals(12000, c30_4_kir.dealerRon());
+        assertEquals(4000, c30_4_kir.dealerTsumoEach());
+
+        var c60_3_std = RiichiScoringTable.cell(3, 60, false);
+        assertTrue(c60_3_std.kiriageCandidate());
+        assertFalse(c60_3_std.mangan());
+        assertEquals(7700, c60_3_std.childRon());
+        assertEquals(11600, c60_3_std.dealerRon());
+
+        var c60_3_kir = RiichiScoringTable.cell(3, 60, true);
+        assertTrue(c60_3_kir.mangan());
+        assertEquals(8000, c60_3_kir.childRon());
+        assertEquals(12000, c60_3_kir.dealerRon());
+
+        var limits = RiichiScoringTable.limits();
+        assertEquals(List.of("mangan", "haneman", "baiman", "sanbaiman", "yakuman"),
+            limits.stream().map(RiichiScoringTable.Limit::id).toList());
+        assertEquals(new RiichiScoringTable.Limit("mangan", 2000, 8000, 2000, 4000, 12000, 4000), limits.get(0));
+        assertEquals(new RiichiScoringTable.Limit("haneman", 3000, 12000, 3000, 6000, 18000, 6000), limits.get(1));
+        assertEquals(new RiichiScoringTable.Limit("baiman", 4000, 16000, 4000, 8000, 24000, 8000), limits.get(2));
+        assertEquals(new RiichiScoringTable.Limit("sanbaiman", 6000, 24000, 6000, 12000, 36000, 12000), limits.get(3));
+        assertEquals(new RiichiScoringTable.Limit("yakuman", 8000, 32000, 8000, 16000, 48000, 16000), limits.get(4));
+    }
+
     @Test void calculatorNextHanStopsWhereThePaymentNoLongerRises() {
         assertEquals(new NextHan(5, 30, 12000, "score.mangan"), RiichiCalculatorDetails.nextHan(
             riichi(RiichiPreset.TENHOU_4, "123406m406p22s78s9s", List.of(), "discard", "riichi", List.of())));

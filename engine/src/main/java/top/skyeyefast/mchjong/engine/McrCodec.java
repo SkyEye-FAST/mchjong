@@ -54,7 +54,10 @@ public final class McrCodec {
     /** Restore atomically; malformed saves throw and never silently start a replacement match. */
     public static McrGame restore(String json) {
         try {
-            return McrGame.restore(decode(json, McrGameState.class));
+            var game = McrGame.restore(decode(json, McrGameState.class));
+            if (game.phase() == McrGame.Phase.REPLACE_FLOWER && game.remaining() == 0)
+                game.act(game.turn(), game.decision(), 0);
+            return game;
         } catch (RuntimeException invalid) {
             throw new IllegalArgumentException("Invalid MCR save", invalid);
         }

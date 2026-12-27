@@ -848,7 +848,8 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         return side >= 0 && side < 4 && manualPayments() && unreadableSave == null && player.level() == level
             && !isRemoved() && player.isAlive() && !player.isRemoved() && !player.isSpectator()
             && player.distanceToSqr(Vec3.atCenterOf(worldPosition)) <= 64 && level.getBlockEntity(worldPosition) == this
-            && (equipmentEditable() || player instanceof ServerPlayer server && participantRoom(server) != null);
+            && (equipmentEditable() ? equipmentMember(player.getUUID())
+                : player instanceof ServerPlayer server && participantRoom(server) != null);
     }
 
     public boolean canWithdrawSticks(net.minecraft.world.entity.player.Player player, int side) {
@@ -939,6 +940,8 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
         equipment.boxes().setChanged();
         var scorer = equipment.scorer().removeItemNoUpdate(0);
         equipment.scorer().setChanged();
+        var tileBag = equipment.tileBag().removeItemNoUpdate(0);
+        equipment.tileBag().setChanged();
         var magazine = equipment.magazine().removeItemNoUpdate(0);
         equipment.magazine().setChanged();
         var cloth = equipment.removeCloth();
@@ -947,6 +950,7 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
             sticks.add(equipment.drawer(side).removeItemNoUpdate(slot));
         boxes.forEach(stack -> net.minecraft.world.level.block.Block.popResource(level, worldPosition, stack));
         net.minecraft.world.level.block.Block.popResource(level, worldPosition, scorer);
+        net.minecraft.world.level.block.Block.popResource(level, worldPosition, tileBag);
         net.minecraft.world.level.block.Block.popResource(level, worldPosition, magazine);
         net.minecraft.world.level.block.Block.popResource(level, worldPosition, cloth);
         sticks.forEach(stack -> net.minecraft.world.level.block.Block.popResource(level, worldPosition, stack));

@@ -118,9 +118,11 @@ public final class MchjongNeoForge {
         items.register("undo_dye", () -> MahjongContent.UNDO_DYE);
         items.register("creative_mahjong_dye", () -> MahjongContent.CREATIVE_MAHJONG_DYE);
         items.register("mahjong_calculator", () -> MahjongContent.CALCULATOR);
+        items.register("scoring_chart", () -> MahjongContent.SCORING_CHART);
         items.register("shuffling_mechanism", () -> MahjongContent.SHUFFLING_MECHANISM);
         items.register("tile_elevator", () -> MahjongContent.TILE_ELEVATOR);
         items.register("electronic_scorer", () -> MahjongContent.ELECTRONIC_SCORER);
+        items.register("tile_bag", () -> MahjongContent.TILE_BAG);
         items.register("box_magazine", () -> MahjongContent.BOX_MAGAZINE);
         items.register("mahjong_stool", () -> MahjongContent.STOOL_ITEM);
         items.register(bus);
@@ -144,6 +146,11 @@ public final class MchjongNeoForge {
             .build(net.minecraft.resources.ResourceKey.create(Registries.ENTITY_TYPE, id)));
         entities.register("mahjong_tile", id -> MahjongContent.THROWN_TILE = EntityType.Builder.<ThrownMahjongTile>of(ThrownMahjongTile::new, MobCategory.MISC)
             .sized(0.25f, 0.25f).clientTrackingRange(4).updateInterval(10).build(net.minecraft.resources.ResourceKey.create(Registries.ENTITY_TYPE, id)));
+        entities.register("scoring_chart", id -> MahjongContent.SCORING_CHART_ENTITY =
+            EntityType.Builder.<top.skyeyefast.mchjong.world.ScoringChartEntity>of(
+                top.skyeyefast.mchjong.world.ScoringChartEntity::new, MobCategory.MISC)
+            .sized(0.5f, 0.5f).clientTrackingRange(10).updateInterval(Integer.MAX_VALUE)
+            .build(net.minecraft.resources.ResourceKey.create(Registries.ENTITY_TYPE, id)));
         entities.register(bus);
         DeferredRegister<CreativeModeTab> tabs = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MahjongContent.MOD_ID);
         tabs.register("mchjong", () -> CreativeModeTab.builder()

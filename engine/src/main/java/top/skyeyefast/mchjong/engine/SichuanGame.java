@@ -598,6 +598,17 @@ public final class SichuanGame {
         SichuanPlayerState save() { return new SichuanPlayerState(hand, melds, river, voidSuit, won, drawn, passedFan, firstDiscard); }
     }
 
+    private boolean missingFirstDiscard(Player player) {
+        if (!rules.selectFirstDiscard() || player.voidSuit < 0 || player.firstDiscard != Tile.ABSENT || !player.river.isEmpty())
+            return false;
+        // Before the first discard each concealed kong can leave one earlier draw in the hand.
+        long voidTiles = player.hand.stream().filter(tile -> Tile.kind(tile) / 9 == player.voidSuit).count();
+        if (voidTiles == 0) return false;
+        if (phase == Phase.VOIDING || wall.remaining() == 55) return true;
+        if (player.drawn != Tile.ABSENT && Tile.kind(player.drawn) / 9 == player.voidSuit) voidTiles--;
+        return voidTiles > player.melds.stream().filter(Meld::closed).count();
+    }
+
     public void validate() {
         if (wall.save().eastWestLongWall() != rules.eastWestLongWall()) throw new IllegalArgumentException("Sichuan wall differs from rules");
         if (!manual && (phase == Phase.SHUFFLE || phase == Phase.BUILD_WALL || phase == Phase.DEAL))
@@ -614,9 +625,7 @@ public final class SichuanGame {
             if (player.firstDiscard != Tile.ABSENT && (!rules.selectFirstDiscard() || player.voidSuit < 0
                 || Tile.kind(player.firstDiscard) / 9 != player.voidSuit
                 || (player.river.isEmpty() ? !player.hand.contains(player.firstDiscard) : player.river.get(0).tile() != player.firstDiscard))
-                || player.voidSuit >= 0 && rules.selectFirstDiscard() && player.firstDiscard == Tile.ABSENT && player.river.isEmpty()
-                    && player.hand.stream().anyMatch(tile -> Tile.kind(tile) / 9 == player.voidSuit
-                        && (phase == Phase.VOIDING || wall.remaining() == 55 || tile != player.drawn)))
+                || missingFirstDiscard(player))
                 throw new IllegalArgumentException("Invalid Sichuan first discard");
             for (int tile : player.hand) own(owned, tile);
             for (var meld : player.melds) {

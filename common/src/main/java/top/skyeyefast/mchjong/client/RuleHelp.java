@@ -29,6 +29,8 @@ public final class RuleHelp {
     private static Map<String, Topic> awards = Map.of();
     private RuleHelp() {}
 
+    static boolean hasHandbook() { return false; }
+    static void openPage(String key) {}
     public static void reload(ResourceManager resources) {
         var nextPages = new HashMap<String, Topic>();
         var nextAwards = new HashMap<String, Topic>();

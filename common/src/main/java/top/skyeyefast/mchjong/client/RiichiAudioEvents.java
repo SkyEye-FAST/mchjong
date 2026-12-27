@@ -31,7 +31,7 @@ public final class RiichiAudioEvents {
         }
         if (after.handling() != null && before.handling() != null
             && before.handling().diceHeld() && !after.handling().diceHeld()) cues.add(effect("dice", 0));
-        if (before.phase() != after.phase() && after.phase() == RiichiView.Phase.BUILD_WALL)
+        if (before.phase() != after.phase() && before.phase() == RiichiView.Phase.SHUFFLE)
             cues.add(effect("tile_call", 0));
         for (int seat = 0; seat < after.seats().size(); seat++) {
             var old = before.seats().get(seat);

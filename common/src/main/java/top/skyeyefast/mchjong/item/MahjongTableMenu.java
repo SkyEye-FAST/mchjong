@@ -20,7 +20,8 @@ public final class MahjongTableMenu extends AbstractContainerMenu {
     public static final int SCORER_SLOT = 2;
     public static final int AUTO_BOX_START = 3;
     public static final int MAGAZINE_SLOT = 7;
-    public static final int TABLE_SLOTS = 8;
+    public static final int BAG_SLOT = 8;
+    public static final int TABLE_SLOTS = 9;
     public static final int PHYSICAL_PAYMENTS_BUTTON = 0;
     public static final int ALTERNATE_BOXES_BUTTON = 1;
     private final Inventory inventory;
@@ -43,6 +44,7 @@ public final class MahjongTableMenu extends AbstractContainerMenu {
         Container contents = table == null ? new SimpleContainer(TableEquipment.BOX_SLOTS) : table.equipment().boxes();
         Container scorer = table == null ? new SimpleContainer(1) : table.equipment().scorer();
         Container magazine = table == null ? new SimpleContainer(1) : table.equipment().magazine();
+        Container tileBag = table == null ? new SimpleContainer(1) : table.equipment().tileBag();
         addDataSlot(cloth);
         selectedBox.set(-1);
         addDataSlot(selectedBox);
@@ -57,7 +59,7 @@ public final class MahjongTableMenu extends AbstractContainerMenu {
         glassSetRequired.set(table != null && table.equipment().requiresGlassSet() ? 1 : 0);
         addDataSlot(glassSetRequired);
         for (int slot = 0; slot < TableEquipment.BASE_BOX_SLOTS; slot++)
-            addSlot(new Slot(contents, slot, 71 + slot * 56, 36, Slot.Section.CONTAINER) {
+            addSlot(new Slot(contents, slot, 24 + slot * 48, 36, Slot.Section.CONTAINER) {
                 @Override public int getMaxStackSize() { return 1; }
                 @Override public boolean isActive() { return !isAutomatic(); }
                 @Override public boolean mayPlace(ItemStack stack) {
@@ -65,7 +67,7 @@ public final class MahjongTableMenu extends AbstractContainerMenu {
                 }
                 @Override public boolean mayPickup(Player player) { return isActive() && stillValid(player); }
             });
-        addSlot(new Slot(scorer, 0, 199, 36, Slot.Section.CONTAINER) {
+        addSlot(new Slot(scorer, 0, 146, 36, Slot.Section.CONTAINER) {
             @Override public int getMaxStackSize() { return 1; }
             @Override public boolean isActive() { return !isAutomatic(); }
             @Override public boolean mayPlace(ItemStack stack) {
@@ -95,6 +97,14 @@ public final class MahjongTableMenu extends AbstractContainerMenu {
             @Override public boolean mayPickup(Player player) {
                 return isActive() && stillValid(player) && !extraBoxesOccupied();
             }
+        });
+        addSlot(new Slot(tileBag, 0, 238, 36, Slot.Section.CONTAINER) {
+            @Override public int getMaxStackSize() { return 1; }
+            @Override public boolean isActive() { return !isAutomatic(); }
+            @Override public boolean mayPlace(ItemStack stack) {
+                return isActive() && stillValid(inventory.player) && stack.is(MahjongContent.TILE_BAG);
+            }
+            @Override public boolean mayPickup(Player player) { return isActive() && stillValid(player); }
         });
         for (int row = 0; row < 3; row++) for (int col = 0; col < 9; col++)
             addSlot(new Slot(inventory, col + row * 9 + 9, 69 + col * 18, 106 + row * 18, Slot.Section.INVENTORY));
@@ -167,6 +177,9 @@ public final class MahjongTableMenu extends AbstractContainerMenu {
         } else if (source.is(MahjongContent.ELECTRONIC_SCORER)) {
             if (!slots.get(SCORER_SLOT).isActive()
                 || !moveItemStackTo(source, SCORER_SLOT, SCORER_SLOT + 1, false)) return ItemStack.EMPTY;
+        } else if (source.is(MahjongContent.TILE_BAG)) {
+            if (!slots.get(BAG_SLOT).isActive()
+                || !moveItemStackTo(source, BAG_SLOT, BAG_SLOT + 1, false)) return ItemStack.EMPTY;
         } else if (source.is(MahjongContent.BOX_MAGAZINE)) {
             if (!slots.get(MAGAZINE_SLOT).isActive()
                 || !moveItemStackTo(source, MAGAZINE_SLOT, MAGAZINE_SLOT + 1, false)) return ItemStack.EMPTY;

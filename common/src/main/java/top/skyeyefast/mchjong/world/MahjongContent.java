@@ -42,6 +42,7 @@ public final class MahjongContent {
     public static final Item AUTO_TABLE_ITEM = new MahjongTableItem(AUTO_TABLE, furniture("automatic_mahjong_table"));
     public static final Item MATCH_MONITOR_ITEM = new MatchMonitorItem(MATCH_MONITOR, item("match_monitor").useBlockDescriptionPrefix());
     public static final Item CALCULATOR = new MahjongCalculatorItem(item("mahjong_calculator").stacksTo(1));
+    public static final Item SCORING_CHART = new ScoringChartItem(item("scoring_chart").component(MahjongComponents.CHART_SIZE, top.skyeyefast.mchjong.item.ScoringChartSize.STANDARD));
     public static final Item STOOL_ITEM = new MahjongStoolItem(STOOL, furniture("mahjong_stool").component(DataComponents.BASE_COLOR, DyeColor.WHITE));
     public static final Item CLOTH_ITEM = new MahjongSupplyItem(item("table_cloth").component(DataComponents.BASE_COLOR, DyeColor.CYAN));
     public static final Item TILE_ITEM = new MahjongTileItem(item("mahjong_tile").component(MahjongComponents.TILE, TileData.BLANK)
@@ -58,6 +59,7 @@ public final class MahjongContent {
     public static final Item TILE_ELEVATOR = componentItem("tile_elevator", "item.mchjong.tile_elevator.description");
     public static final Item ELECTRONIC_SCORER = componentItem("electronic_scorer", "item.mchjong.electronic_scorer.description");
     public static final Item BOX_MAGAZINE = componentItem("box_magazine", "item.mchjong.box_magazine.description");
+    public static final Item TILE_BAG = componentItem("tile_bag", "item.mchjong.tile_bag.description");
     public static final java.util.Map<String, Item> SUPPLIES = java.util.Map.ofEntries(
         java.util.Map.entry("table_cloth", CLOTH_ITEM),
         java.util.Map.entry("mahjong_tile", TILE_ITEM),
@@ -72,12 +74,14 @@ public final class MahjongContent {
         java.util.Map.entry("shuffling_mechanism", SHUFFLING_MECHANISM),
         java.util.Map.entry("tile_elevator", TILE_ELEVATOR),
         java.util.Map.entry("electronic_scorer", ELECTRONIC_SCORER),
-        java.util.Map.entry("box_magazine", BOX_MAGAZINE));
+        java.util.Map.entry("box_magazine", BOX_MAGAZINE),
+        java.util.Map.entry("tile_bag", TILE_BAG));
     public static BlockEntityType<MahjongTableBlockEntity> TABLE_ENTITY;
     public static BlockEntityType<FurnitureBlockEntity> STOOL_ENTITY;
     public static BlockEntityType<MatchMonitorBlockEntity> MONITOR_ENTITY;
     public static EntityType<SeatEntity> SEAT_ENTITY;
     public static EntityType<ThrownMahjongTile> THROWN_TILE;
+    public static EntityType<ScoringChartEntity> SCORING_CHART_ENTITY;
     public static final net.minecraft.world.inventory.MenuType<top.skyeyefast.mchjong.item.MahjongBoxMenu> BOX_MENU =
         new net.minecraft.world.inventory.MenuType<>(top.skyeyefast.mchjong.item.MahjongBoxMenu::new, net.minecraft.world.flag.FeatureFlags.VANILLA_SET);
     public static final net.minecraft.world.inventory.MenuType<top.skyeyefast.mchjong.item.MahjongTableMenu> TABLE_MENU =

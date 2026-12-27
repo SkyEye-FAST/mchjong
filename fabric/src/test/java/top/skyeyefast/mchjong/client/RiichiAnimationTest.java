@@ -373,7 +373,7 @@ class RiichiAnimationTest {
             var hiddenMeldEnd = settledFrames.stream().filter(frame -> frame.piece().seat() == 1
                 && frame.piece().area() == RiichiTableScene.Area.MELD && frame.piece().index() == 0).findFirst().orElseThrow();
 
-            assertEquals(RiichiTableScene.holePiece(1, 10).position(), drawStart.piece().position());
+            assertEquals(RiichiTableScene.holePiece(initial, 1, 10).position(), drawStart.piece().position());
             assertEquals(.5, animation.dealProgress(1, 10, 250), 1e-6);
             assertEquals(1, animation.dealProgress(1, 7, 250), 1e-6);
             assertNotEquals(hiddenMeldEnd.piece().position(), hiddenMeldStart.piece().position());

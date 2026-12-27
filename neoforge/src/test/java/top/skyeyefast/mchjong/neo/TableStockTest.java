@@ -33,31 +33,31 @@ class TableStockTest {
         var sichuan = new top.skyeyefast.mchjong.engine.SichuanSession(java.util.UUID.randomUUID(), 1);
         var box = MahjongSupplies.completeBox(TileMaterial.BONE, DyeColor.BLUE);
         table.boxes().setItem(0, box);
-        assertEquals(java.util.List.of(top.skyeyefast.mchjong.engine.PreparationProblem.CLOTH), table.preparationProblems(riichi, true));
+        assertEquals(java.util.List.of(PreparationProblem.CLOTH), table.prepareSummary(riichi, true).problems());
         table.installCloth(new ItemStack(MahjongContent.CLOTH_ITEM));
-        assertTrue(table.preparationProblems(riichi, true).isEmpty());
-        assertEquals(java.util.List.of(top.skyeyefast.mchjong.engine.PreparationProblem.FLOWERS), table.preparationProblems(mcr, true));
-        assertTrue(table.preparationProblems(sichuan, true).isEmpty());
+        assertTrue(table.prepareSummary(riichi, true).problems().isEmpty());
+        assertEquals(java.util.List.of(PreparationProblem.FLOWERS), table.prepareSummary(mcr, true).problems());
+        assertTrue(table.prepareSummary(sichuan, true).problems().isEmpty());
         assertNotNull(top.skyeyefast.mchjong.item.ChineseDeck.select(box, top.skyeyefast.mchjong.item.ChineseDeck.Composition.SUITED_ONLY));
         assertNull(top.skyeyefast.mchjong.item.ChineseDeck.select(box, top.skyeyefast.mchjong.item.ChineseDeck.Composition.WITH_FLOWERS));
         var contents = MahjongSupplies.contents(box);
         contents.getFirst().set(DataComponents.BASE_COLOR, DyeColor.RED);
         MahjongSupplies.setContents(box, contents);
         table.boxes().setItem(0, box);
-        assertEquals(java.util.List.of(top.skyeyefast.mchjong.engine.PreparationProblem.BACK), table.preparationProblems(riichi, true));
+        assertEquals(java.util.List.of(PreparationProblem.BACK), table.prepareSummary(riichi, true).problems());
         assertEquals(-1, table.activeBox());
         table.boxes().setItem(1, MahjongSupplies.completeBox(TileMaterial.GLASS));
-        assertTrue(table.preparationProblems(riichi, true).isEmpty(), "A spare mismatched case cannot block a valid case");
+        assertTrue(table.prepareSummary(riichi, true).problems().isEmpty(), "A spare mismatched case cannot block a valid case");
         table.boxes().setItem(1, ItemStack.EMPTY);
         contents.getFirst().set(DataComponents.BASE_COLOR, DyeColor.BLUE);
         contents.getFirst().set(MahjongComponents.TILE, new top.skyeyefast.mchjong.item.TileData(0, TileMaterial.GLASS, false));
         MahjongSupplies.setContents(box, contents); table.boxes().setItem(0, box);
-        assertEquals(java.util.List.of(top.skyeyefast.mchjong.engine.PreparationProblem.MATERIAL), table.preparationProblems(riichi, true));
+        assertEquals(java.util.List.of(PreparationProblem.MATERIAL), table.prepareSummary(riichi, true).problems());
         contents.getFirst().set(MahjongComponents.TILE, new top.skyeyefast.mchjong.item.TileData(0, TileMaterial.BONE, false));
         contents.getFirst().shrink(1);
         MahjongSupplies.setContents(box, contents); table.boxes().setItem(0, box);
-        assertEquals(java.util.List.of(top.skyeyefast.mchjong.engine.PreparationProblem.TILES), table.preparationProblems(riichi, true));
-        assertTrue(table.preparationProblems(riichi, false).contains(top.skyeyefast.mchjong.engine.PreparationProblem.POINT_STICKS));
+        assertEquals(java.util.List.of(PreparationProblem.TILES), table.prepareSummary(riichi, true).problems());
+        assertTrue(table.prepareSummary(riichi, false).problems().contains(PreparationProblem.POINT_STICKS));
     }
 
     @Test void fixedKitsTopUpAtomicallyAndRestoreToDrawers(MinecraftServer server) {
@@ -72,7 +72,6 @@ class TableStockTest {
         assertTrue(ItemStack.matches(box, table.boxes().getItem(0)));
         for (int seat = 0; seat < 4; seat++) assertTrue(table.drawer(seat).isEmpty());
         table.boxes().setItem(0, stock(16, 4));
-        assertTrue(table.manualSuppliesReady());
         assertTrue(table.prepareMatch(false));
         for (int seat = 0; seat < 4; seat++) {
             var row = table.drawer(seat);
@@ -92,25 +91,50 @@ class TableStockTest {
         assertEquals(3, MahjongSupplies.contents(table.boxes().getItem(0)).get(MahjongSupplies.DICE_SLOT).getCount());
     }
 
+    @Test void loweringStartingPointsPreservesSurplusSticksUntilRemoved(MinecraftServer server) {
+        var table = new TableEquipment(() -> {}, () -> false);
+        var session = riichi(false);
+        var higher = new RiichiSession(UUID.randomUUID(), session.rules().with(RiichiRuleOption.STARTING_POINTS, 35000), 1);
+        var box = stock(16, 4);
+        var items = MahjongSupplies.contents(box);
+        items.get(MahjongSupplies.TILE_SLOTS + 3).setCount(8);
+        MahjongSupplies.setContents(box, items);
+        table.boxes().setItem(0, box);
+        table.selectSession(higher);
+        assertTrue(table.prepareMatch(false));
+        table.endMatch();
+
+        var before = table.boxes().getItem(0).copy();
+        assertTrue(table.prepareSummary(session, false).problems().contains(PreparationProblem.DRAWER_SPACE));
+        assertFalse(table.prepareMatch(false));
+        assertFalse(table.matchActive());
+        assertTrue(ItemStack.matches(before, table.boxes().getItem(0)));
+        for (int seat = 0; seat < 4; seat++) {
+            assertEquals(35000, table.drawerPoints(seat));
+            assertEquals(10000, table.drawer(seat).removeItem(3, 1).get(MahjongComponents.POINTS));
+        }
+        assertTrue(table.prepareMatch(false));
+        for (int seat = 0; seat < 4; seat++) assertEquals(25000, table.drawerPoints(seat));
+    }
+
     @Test void onlyRulesWithoutBankruptcyRequireBustReserves(MinecraftServer server) {
         var table = new TableEquipment(() -> {}, () -> false);
         table.boxes().setItem(0, stock(16, 0));
+        assertTrue(table.prepareSummary(riichi(false), false).problems().contains(PreparationProblem.BUST_STICKS));
+        assertFalse(table.prepareMatch(false));
         table.selectSession(riichi(true));
-        assertTrue(table.manualSuppliesReady());
-        table.selectSession(riichi(false));
-        assertFalse(table.manualSuppliesReady());
+        assertTrue(table.prepareMatch(false));
     }
 
     @Test void drawerSticksCannotSubstituteForMissingBoxStock(MinecraftServer server) {
         var table = new TableEquipment(() -> {}, () -> false);
-        table.selectSession(riichi(false));
         var box = stock(11, 4);
         var drawerStick = new ItemStack(MahjongContent.POINT_STICK, 5);
         drawerStick.set(MahjongComponents.POINTS, 1000);
         table.boxes().setItem(0, box);
         table.drawer(0).setItem(0, drawerStick);
 
-        assertFalse(table.manualSuppliesReady());
+        assertTrue(table.prepareSummary(riichi(false), false).problems().contains(PreparationProblem.POINT_STICKS));
         assertFalse(table.prepareMatch(false));
         assertTrue(ItemStack.matches(box, table.boxes().getItem(0)));
         assertTrue(ItemStack.matches(drawerStick, table.drawer(0).getItem(0)));
@@ -183,14 +207,14 @@ class TableStockTest {
         assertEquals(-1, equipment.glassBox());
         assertNull(equipment.glassAppearance());
         assertNull(equipment.stock(washizu));
-        assertEquals(java.util.List.of(PreparationProblem.GLASS_TILES), equipment.preparationProblems(washizu, true));
+        assertEquals(java.util.List.of(PreparationProblem.GLASS_TILES), equipment.prepareSummary(washizu, true).problems());
 
         var kantoGlass = MahjongSupplies.completeBox(TileMaterial.GLASS, DyeColor.RED);
         var kantoContents = MahjongSupplies.contents(kantoGlass);
         for (var stack : kantoContents) if (stack.is(MahjongContent.TILE_ITEM)) stack.set(MahjongComponents.FACE_PRESET, TileFacePreset.KANTO);
         MahjongSupplies.setContents(kantoGlass, kantoContents);
         equipment.boxes().setItem(1, kantoGlass);
-        assertEquals(java.util.List.of(PreparationProblem.FACE), equipment.preparationProblems(washizu, true));
+        assertEquals(java.util.List.of(PreparationProblem.FACE), equipment.prepareSummary(washizu, true).problems());
 
         var glassBox = MahjongSupplies.completeBox(TileMaterial.GLASS, DyeColor.RED);
         var glassContents = MahjongSupplies.contents(glassBox);
@@ -199,13 +223,15 @@ class TableStockTest {
         firstGlassStack.shrink(1);
         MahjongSupplies.setContents(glassBox, glassContents);
         equipment.boxes().setItem(1, glassBox);
-        assertEquals(java.util.List.of(PreparationProblem.GLASS_TILES), equipment.preparationProblems(washizu, true));
+        assertEquals(java.util.List.of(PreparationProblem.GLASS_TILES), equipment.prepareSummary(washizu, true).problems());
 
         firstGlassStack.grow(1);
         MahjongSupplies.setContents(glassBox, glassContents);
         equipment.boxes().setItem(1, glassBox);
-        assertTrue(equipment.preparationProblems(washizu, true).isEmpty());
-        assertTrue(equipment.preparationProblems(washizu, false).contains(PreparationProblem.AUTOMATIC_TABLE));
+        assertTrue(equipment.prepareSummary(washizu, true).problems().isEmpty());
+        assertTrue(equipment.prepareSummary(washizu, false).problems().contains(PreparationProblem.TILE_BAG));
+        equipment.tileBag().setItem(0, new ItemStack(MahjongContent.TILE_BAG));
+        assertFalse(equipment.prepareSummary(washizu, false).problems().contains(PreparationProblem.TILE_BAG));
         assertTrue(equipment.requiresGlassSet());
         assertEquals(0, equipment.activeBox());
         assertEquals(1, equipment.glassBox());
@@ -245,6 +271,11 @@ class TableStockTest {
         restored.selectSession(washizu);
         assertEquals(0, restored.activeBox());
         assertEquals(1, restored.glassBox());
+        assertTrue(restored.tileBag().getItem(0).is(MahjongContent.TILE_BAG));
+        saved.remove("tile_bag");
+        restored.load(net.minecraft.world.level.storage.TagValueInput.create(
+            net.minecraft.util.ProblemReporter.DISCARDING, server.registryAccess(), saved));
+        assertTrue(restored.tileBag().isEmpty(), "A save from before the tile bag has an empty slot");
     }
 
     @Test void ordinaryPresetStillSelectsSingleBoxWithoutGlassPart(MinecraftServer server) {
@@ -271,7 +302,7 @@ class TableStockTest {
         assertEquals(-1, equipment.glassBox());
         assertNull(equipment.glassAppearance());
         assertFalse(equipment.requiresGlassSet());
-        assertTrue(equipment.preparationProblems(wrc, true).isEmpty());
+        assertTrue(equipment.prepareSummary(wrc, true).problems().isEmpty());
         var stock = equipment.stock(wrc);
         assertNotNull(stock);
         assertEquals(0, stock.boxSlot());

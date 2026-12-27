@@ -393,7 +393,13 @@ public final class McrGame {
         drawWallLast = wall.remaining() == 0;
         drawKong = McrWinContext.KongWin.NONE;
         if (initial) advanceInitialFlowers();
-        else changePhase(Tile.isFlower(tile) ? Phase.REPLACE_FLOWER : Phase.TURN);
+        else if (Tile.isFlower(tile)) awaitFlowerReplacement();
+        else changePhase(Phase.TURN);
+    }
+
+    private void awaitFlowerReplacement() {
+        if (wall.remaining() == 0) finish(new McrSettlement.Draw());
+        else changePhase(Phase.REPLACE_FLOWER);
     }
 
     private void draw(boolean afterKong) {
@@ -413,7 +419,7 @@ public final class McrGame {
         if (Tile.isFlower(tile)) {
             player.flowers.add(tile);
             drawKong = McrWinContext.KongWin.NONE;
-            changePhase(Phase.REPLACE_FLOWER);
+            awaitFlowerReplacement();
             return;
         }
         player.hand.add(tile);

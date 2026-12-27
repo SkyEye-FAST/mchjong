@@ -62,6 +62,9 @@ public final class MchjongClient implements ClientModInitializer {
             MahjongContent.STOOL_ENTITY, top.skyeyefast.mchjong.client.FurnitureRenderer::new);
         EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, MahjongContent.SEAT_ENTITY, SeatRenderer::new);
         EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, MahjongContent.THROWN_TILE, ThrownItemRenderer::new);
+        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, MahjongContent.SCORING_CHART_ENTITY,
+            top.skyeyefast.mchjong.client.ScoringChartRenderer::new);
+        top.skyeyefast.mchjong.world.ScoringChartEntity.setClientOpener(top.skyeyefast.mchjong.client.ScoringChartScreen::open);
         ClientBotAdvice.initialize(() -> ClientPlayNetworking.canSend(BotAdviceRequest.TYPE));
         ClientPlayNetworking.registerGlobalReceiver(BotAdviceReply.TYPE,
             (payload, context) -> context.client().execute(() -> ClientBotAdvice.receive(payload)));

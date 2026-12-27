@@ -6,7 +6,7 @@ Use this guide when writing or reviewing MChjong's localized text. Interface tra
 
 Read the caller and the relevant target-language rules before changing a term. Code establishes what is implemented, not whether the rule or translation is correct. Preserve conditions, actors, objects, recipients, units and timing. Report a discrepancy instead of silently changing mechanics during a wording edit.
 
-Write complete target-language sentences rather than translating an English sentence structure. Do not omit head nouns to shorten text in any language, including in prose, headings, lists, table cells, code comments, buttons and tooltips. An apparently clear context or limited space does not justify the omission. Retain action objects, quantity units and logical connections. Give headings concrete subjects; avoid stock "从……到……" headings. Remove unnecessary content rather than compressing complete sentences into fragments.
+Write complete target-language sentences rather than translating an English sentence structure. Avoid ornate modifiers, promotional phrasing and redundant signposting. Do not omit head nouns to shorten text in any language, including in prose, headings, lists, table cells, code comments, buttons and tooltips. An apparently clear context or limited space does not justify the omission. Retain complete subjects, action objects, quantity units and logical connections. Give headings concrete subjects; avoid stock "从……到……" headings. Remove unnecessary content rather than compressing complete sentences into fragments.
 
 Read a revised explanation with the surrounding paragraphs, not just as an isolated translation value. Keep the context needed to understand its subject, conditions and connection to the next sentence. If a detail no longer serves the section after editing, delete it instead of leaving an unexplained assertion.
 
@@ -20,12 +20,36 @@ Do not make examples compulsory for scoring entries. Many definitions need only 
 
 | Locale | Formatting and register |
 | --- | --- |
-| `zh_cn` | No spaces between CJK text and ASCII letters, numbers or format arguments. Use `：`, `（）`, `……` and `“”`, not corner or straight quotes. Follow vanilla Simplified Chinese for Minecraft objects and direct UI instructions. |
-| `zh_tw` | Separate CJK text from ASCII letters, numbers and format arguments with spaces; fullwidth punctuation directly precedes an argument without a space. Use `「」`, `『』` and `（）`. Do not insert spaces between translated Chinese words. |
-| `ja_jp` | No spaces between kana/kanji and ASCII letters, numbers or format arguments. Use `「」`, `：`, `（）` and `／`. Use Japanese mahjong phrasing, not Chinese expressions converted character by character. |
-| `en_us` | Title Case for titles, labels and names; sentence case for descriptions. Use complete imperatives for operations and established loanwords in Riichi mahjong. English repository prose uses ASCII punctuation; quoted localized strings retain native punctuation. |
+| `zh_cn` | No spaces between CJK text and ASCII letters, numbers or format arguments. Use `：`, `（）`, `……` and `“”`, not corner or straight quotes. Follow vanilla Simplified Chinese and integrated mods' official translations for blocks, items, subtitles and direct UI instructions. |
+| `zh_tw` | Separate CJK text from ASCII letters, numbers and format arguments with spaces; fullwidth punctuation directly precedes an argument without a space. Use `「」`, `『』` and `（）`. Do not insert spaces between translated Chinese words. Write idiomatic Taiwan Traditional Chinese rather than character-converted Simplified Chinese, following vanilla Traditional Chinese and integrated mods' official translations for blocks, items, subtitles and direct UI instructions. |
+| `ja_jp` | No spaces between kana/kanji and ASCII letters, numbers or format arguments. Use `「」`, `：`, `（）` and `／`. Use Japanese mahjong phrasing, not Chinese expressions converted character by character. Follow vanilla Japanese and integrated mods' official translations for blocks, items, subtitles and direct UI instructions. |
+| `en_us` | Title Case for titles, labels and names; sentence case for descriptions. Use complete imperatives for operations and established loanwords in Riichi mahjong. Follow vanilla English for Minecraft objects, subtitle phrasing and direct UI instructions. English repository prose uses ASCII punctuation; quoted localized strings retain native punctuation. |
 
 Do not use middle dots as generic interface separators. Use punctuation or separate lines appropriate to the language. Preserve argument types and their bindings when reordering a sentence. English `.one` and `.other` forms follow the displayed count. Quote variable player names where needed to make Traditional Chinese boundaries clear.
+
+## Vanilla style
+
+Interface text reads like the vanilla language file of its own locale. When an English sentence uses a colon, dash or period, the other locales keep their own punctuation. The conventions below were taken from the Minecraft 1.21.1 language files. Look up a comparable vanilla string before writing a kind of text that is not listed.
+
+| Text | Convention |
+| --- | --- |
+| Labels, buttons, titles and option values | No final period. |
+| Advancement descriptions | One sentence without a final period, such as `在床上睡觉以改变你的重生点` or `ベッドで眠り、リスポーン地点を設定する`. Japanese uses the plain form, English the imperative. |
+| Chat, command and action bar messages | One sentence without a final period, such as `这张床已被占用`. Completed actions use `已……` in Chinese, `……しました` in Japanese and the past tense in English. |
+| Tooltips that explain an option or a rule | Complete sentences with final periods, such as `提高UI控件的对比度。` |
+| Subtitles | No final period. `zh_cn` puts a fullwidth colon between the source and the sound (`木桶：关闭`). The other locales write a short clause (`木桶關閉`, `樽が閉じる`, `Barrel closes`). |
+
+A message or advancement description with several sentences keeps the period of every sentence.
+
+**Colons.** Use a colon between a short label and its value, as in `规则：%s`, and before a list, an error detail or a URL that ends the text. Do not use a colon inside a sentence to introduce an explanation, a condition or an example. Write a second sentence, use parentheses, or start the example with `例如`, `たとえば` or `For example`. This also applies to handbook prose, Ponder captions and tooltips.
+
+**Semicolons and dashes.** Chinese and Japanese vanilla text almost never uses them. Use a comma or start a new sentence.
+
+**Addressing the player.** `zh_cn` uses `你`, never `您`. `zh_tw` vanilla text mixes `你` and `您`; MChjong uses `你` throughout. Japanese omits the pronoun and asks with `……してください`. Chinese requests start with `请/請`.
+
+**Failures.** Say what cannot be done and, where it helps, what to do next: `无法……/無法……`, `……できません`, `cannot` or `could not`. English text does not use contractions.
+
+**Length.** Most interface text is drawn on one line and ends in an ellipsis when it does not fit. Check a new or longer label in the narrowest screen that shows it, in every locale. Reword a text that does not fit without removing its head noun.
 
 ## Compact labels
 
@@ -54,7 +78,7 @@ Ending a match keeps completed hands and does not score the unfinished hand. Clo
 
 ## Rule explanations
 
-These rules apply to the Mahjong Manual and to any text that explains a rule. The reference for tone and structure is the maintainer's article on [Japanese mahjong](https://mh.wdf.ink/wiki/%E6%97%A5%E6%9C%AC%E9%BA%BB%E5%B0%86). Each variant is still explained on its own terms; the article's comparisons with other variants are not a model for the manual.
+These rules apply to the Mahjong Handbook and to any text that explains a rule. The reference for tone and structure is the maintainer's article on [Japanese mahjong](https://mh.wdf.ink/wiki/%E6%97%A5%E6%9C%AC%E9%BA%BB%E5%B0%86). Each variant is still explained on its own terms; the article's comparisons with other variants are not a model for the handbook.
 
 1. One entry explains one concept and carries that concept's name. Do not bundle unrelated concepts under a joint title such as calls, riichi and furiten.
 2. Define a term before the text relies on it, in the same entry or an earlier one. A term that the rules use, such as ready hand, deposit, honba or the player who discarded the winning tile, needs a home entry that states what it is.
@@ -71,8 +95,8 @@ These rules apply to the Mahjong Manual and to any text that explains a rule. Th
 Separate static reference prose from animated captions and inventory hover hints so that each medium carries only what belongs there:
 
 - **Item tooltips.** Pure table components and unlinked blocks that have no self-evident container state carry a single grey description line stating what they build or where they attach. Keep complete head nouns, and leave recipes, option lists and edge cases to the recipe viewer and handbook.
-- **Ponder scenes.** Keep each Ponder caption to one visual beat (roughly 16-40 Chinese characters or 55-100 English characters) without a trailing period, and split two-step actions across consecutive keyframes with `...` (`……` in Chinese). Do not recite full crafting ingredient counts, enumerate every option in a screen or add worked examples when the scene already shows the items or controls. Use Title Case for `en_us` scene headers, and never replace tile names in English prose with replay shorthand such as `5m`, `5p` or `5s`.
-- **Equipment and playing chapters.** In the Mahjong Handbook's equipment and playing entries, mark the first mention of a physical item or block with `$(item)...$()`, reserving `$(bold)...$()` for interface options and rule terms. Reference registered key mappings through Patchouli's `$(k:...)` macro (`$(k:sneak)`, `$(k:mchjong.toggle_view)`, `$(k:mchjong.pass)`), while keeping literal names for screen-local keys that are not registered in Minecraft's key binds. In `zh_cn`, use `右击` for world interactions on blocks or entities and `点击“……”按钮` for screen controls.
+- **Ponder scenes.** Keep each Ponder caption to one visual beat (roughly 16-40 Chinese characters or 55-100 English characters) without a trailing period, and split two-step actions across consecutive keyframes with `...` (`……` in Chinese). Do not recite full crafting ingredient counts, enumerate every option in a screen or add worked examples when the scene already shows the items or controls. Use Title Case for `en_us` scene headers, and noun-phrase scene headers with polite `です・ます` captions in `ja_jp`. Keep fallback `en_us` strings in Ponder scene code synchronized with `en_us.json`, and never replace tile names in English prose with replay shorthand such as `5m`, `5p` or `5s`.
+- **Equipment and playing chapters.** In the Mahjong Handbook's equipment and playing entries, mark the first mention of a physical item or block with `$(item)...$()`, reserving `$(bold)...$()` for interface options and rule terms. Reference registered key mappings through Patchouli's `$(k:...)` macro (`$(k:sneak)`, `$(k:mchjong.toggle_view)`, `$(k:mchjong.pass)`), while keeping literal names for screen-local keys that are not registered in Minecraft's key binds. Quote actual UI labels verbatim, and check spread page positions before referring to a facing or next page. In `zh_cn`, use `右击` for world interactions on blocks or entities and `点击“……”按钮` for screen controls.
 
 ## Chinese register
 
@@ -108,7 +132,7 @@ Use these names when identifying a mahjong variant. The abbreviation rules below
 | Hong Kong mahjong | 香港麻将/香港麻將 | 香港麻雀 | Hong Kong mahjong |
 | Zung Jung mahjong | 中庸麻将/中庸麻將 | 中庸麻雀 | Zung Jung mahjong |
 
-The MCR scoring table follows the first edition of the World Mahjong Organization's Mahjong Competition Rules (December 2014), as implemented by the mcr-mahjong library. Some values differ from the 1998 trial rules; for example, Two Concealed Kongs is 8 points here and 6 in the 1998 rules. Say which edition the manual follows when a reader could compare it with older rules. The Sichuan preset T/TFMJ 01-2024 is the group standard 《四川麻将竞赛规则》 (Rules of Sichuan Mahjong Competition), published in July 2024 by the Tianfu New Area Mahjong Sports Association (四川天府新区麻将运动协会). Give that title when the text introduces the preset.
+The MCR scoring table follows the first edition of the World Mahjong Organization's Mahjong Competition Rules (December 2014), as implemented by the mcr-mahjong library. Some values differ from the 1998 trial rules; for example, Two Concealed Kongs is 8 points here and 6 in the 1998 rules. Say which edition the handbook follows when a reader could compare it with older rules. The Sichuan preset T/TFMJ 01-2024 is the group standard 《四川麻将竞赛规则》 (Rules of Sichuan Mahjong Competition), published in July 2024 by the Tianfu New Area Mahjong Sports Association (四川天府新区麻将运动协会). Give that title when the text introduces the preset.
 
 Hong Kong mahjong follows the Hong Kong Mahjong Association's 《香港麻雀總例》 (2025). English may shorten the game to Hong Kong in a list of variants; the place name alone never names the game in prose, and Chinese and Japanese always keep `香港麻将`/`香港麻將`/`香港麻雀`. Pattern names follow the association's Chinese names, such as `平糊`, `对对糊`/`對對糊`, `坎坎糊`, `十八罗汉`/`十八羅漢` and `九子连环`/`九子連環`, with `幺` for terminals as in the other variants. Japanese uses the established Japanese name where the pattern has the same conditions (`混老頭`, `字一色`, `四暗刻`, `国士無双`) and otherwise keeps the Chinese name; `地糊` stays distinct from `地和`, whose conditions differ. The two parts of the association's `風牌` are named `门风`/`門風` (`自風`) and `圈风`/`圈風` (`場風`) so that a hand scoring both shows them apart. Chinese descriptions use `食糊`, `自摸`, `出铳`/`出銃` and `包牌` in their locale-appropriate forms.
 
@@ -134,6 +158,7 @@ Washizu mahjong is a Riichi mahjong rule preset, not a variant. It is named `鹫
 | Hanchan played in a row | 连战/連戰 | 連戦 | series |
 | Transparent tile | 玻璃牌 | ガラス牌 | glass tile |
 | Fourth tile of each kind | 普通牌 | 普通の牌 | opaque tile |
+| Bag that replaces the wall at an ordinary mahjong table | 摸牌袋 | 牌袋 | tile bag |
 
 A role label that stands alone names the team as well, as in `挑战方主将` or Defender Partner.
 
@@ -150,7 +175,7 @@ The scoring category, its numerical value and the resulting score change are dif
 | Scoring in Hong Kong mahjong | 番种/番種, 番; 分 for points | 役, 飜, 点 | patterns, faan, points |
 | Scoring in Zung Jung mahjong | 和种/和種; 分 for points | 役, 点 | patterns, points |
 
-In Chinese descriptions of MCR, `8番起和` states the minimum qualification, while `合计8分` can describe a scoring total. A code identifier containing `fan` does not determine the displayed unit. Use Japanese `飜` for the applicable scoring units, while preserving the unrelated character `番` in `手番`, `番号` and `無番和`.
+In Chinese descriptions of MCR, `8番起和` states the minimum qualification, while `合计8分` can describe a scoring total. A code identifier containing `fan` does not determine the displayed unit. Chinese counts players' points as `点/點` in Riichi mahjong and as `分` in the other variants. Use Japanese `飜` for the applicable scoring units, while preserving the unrelated character `番` in `手番`, `番号` and `無番和`.
 
 ### Tiles, hands and rounds
 
@@ -167,7 +192,21 @@ The English words hand, ready and round have several meanings in this project. D
 
 Honors include both wind tiles and dragon tiles. Use Dragons only for the three dragon types, not for the whole honor-tile category.
 
-A hand of play is `局` in Japanese. Chinese descriptions use `一局` in Riichi mahjong, Taiwanese mahjong, Hong Kong mahjong and Zung Jung mahjong, and `一盘/一盤` in MCR. One rotation of dealer positions is a round: Chinese descriptions use `场/場` in Riichi mahjong and `圈` in MCR, Taiwanese mahjong and Hong Kong mahjong. A complete MCR match is formally `一局`. Competition rules for Sichuan mahjong use `副` for one hand. Resolve the counter before translating a field named `hand`, `round` or `game`. Honba in Riichi mahjong and dealer repeats in Taiwanese mahjong are not interchangeable. Neither refers to a riichi deposit.
+A hand of play is `局` in Japanese. Chinese descriptions use `一局` in Riichi mahjong, Taiwanese mahjong, Hong Kong mahjong and Zung Jung mahjong, and `一盘/一盤` in MCR. One rotation of dealer positions is a round: Chinese descriptions use `场/場` in Riichi mahjong and `圈` in MCR, Taiwanese mahjong and Hong Kong mahjong. A complete MCR match is formally `一局`. Elsewhere count matches as `一次对局/一次對局` or `一场对局/一場對局`, not `一局对局/一局對局`. Competition rules for Sichuan mahjong use `副` for one hand. Resolve the counter before translating a field named `hand`, `round` or `game`. Honba in Riichi mahjong and dealer repeats in Taiwanese mahjong are not interchangeable. Neither refers to a riichi deposit.
+
+### Wins on the last tile
+
+The same name covers different wins in different variants, so never copy the definition of `海底捞月/海底撈月` from one variant to another. State in each definition whether the win is by self-draw or on a discard.
+
+| Variant | Self-draw on the last tile of the wall | Win on the discard that follows |
+| --- | --- | --- |
+| Riichi mahjong | 海底摸月 | 河底捞鱼/河底撈魚 |
+| MCR | 妙手回春 | 海底捞月/海底撈月 |
+| Sichuan mahjong | 海底捞月/海底撈月 | 海底捞月/海底撈月 |
+| Taiwanese mahjong, Zung Jung mahjong | 海底捞月/海底撈月 | 河底捞鱼/河底撈魚 |
+| Hong Kong mahjong | 海底捞月/海底撈月 | No scoring pattern |
+
+Riichi mahjong counts neither replacement tiles nor the dead wall as the last tile, and Taiwanese mahjong does not count reserved tiles. In Hong Kong mahjong the last tile may be a replacement draw. A control that covers both wins, such as the calculator option, shows the name that matches the variant and the winning method. Text shared by all variants, such as an advancement, describes the last tile of the wall instead of using one of these names.
 
 ## Red tiles and dora
 

@@ -80,6 +80,15 @@ class SichuanRoomSettingsTest {
         assertEquals(custom, matchRestore.view(null).game().rules());
     }
 
+    @Test void lockingAnExistingCustomLobbyRestoresThePresetAndClearsReadiness() {
+        var session = lobby();
+        assertTrue(session.configureRules(id(0), session.decision(), SichuanRuleOption.FAN_CAP.with(session.rules(), 4)));
+        session.participants[1].ready = true;
+        session.configureWorld(new WorldPolicy(true, false, true, 5000, true, true, true, false, null));
+        assertEquals(SichuanPreset.SBR_2025, session.roomSettings().preset());
+        assertFalse(session.participants[1].ready);
+    }
+
     @Test void worldPolicyIsProjectedAndEnforcedWithoutMutatingRules() {
         var session = lobby();
         session.configureWorld(new WorldPolicy(true, false, true, 5000, true, true, true, false, null));

@@ -56,6 +56,8 @@ public final class MchjongNeoForgeClient {
         event.register(ClientRegistries.ENTITY_RENDERER, MahjongContent.id("seat"), () -> (EntityRendererProvider<SeatEntity>) SeatRenderer::new);
         event.register(ClientRegistries.ENTITY_RENDERER, MahjongContent.id("mahjong_tile"),
             () -> (EntityRendererProvider<ThrownMahjongTile>) ThrownItemRenderer::new);
+        event.register(ClientRegistries.ENTITY_RENDERER, MahjongContent.id("scoring_chart"),
+            () -> (EntityRendererProvider<top.skyeyefast.mchjong.world.ScoringChartEntity>) top.skyeyefast.mchjong.client.ScoringChartRenderer::new);
     }
     @SubscribeEvent public static void resources(net.neoforged.neoforge.client.event.AddClientReloadListenersEvent event) {
         event.addListener(MahjongContent.id("tile_face_presets"), (net.minecraft.server.packs.resources.ResourceManagerReloadListener)
@@ -66,6 +68,9 @@ public final class MchjongNeoForgeClient {
     @SubscribeEvent public static void keys(net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent event) {
         event.registerCategory(top.skyeyefast.mchjong.client.TableKeyMappings.CATEGORY);
         for (var mapping : top.skyeyefast.mchjong.client.TableKeyMappings.all()) event.register(mapping);
+    }
+    @SubscribeEvent public static void setup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
+        event.enqueueWork(() -> top.skyeyefast.mchjong.world.ScoringChartEntity.setClientOpener(top.skyeyefast.mchjong.client.ScoringChartScreen::open));
     }
     @SubscribeEvent public static void tick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
         top.skyeyefast.mchjong.client.RiichiAudio.tick();

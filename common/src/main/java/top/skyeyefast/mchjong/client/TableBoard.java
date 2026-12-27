@@ -89,6 +89,10 @@ final class TableBoard {
         if (immersive != null) immersive.holeWall(enabled);
         return this;
     }
+    TableBoard tileBag(boolean enabled) {
+        if (immersive != null) immersive.tileBag(enabled);
+        return this;
+    }
     int riverTileWidth(int seat) {
         return immersive == null ? riverWidth : immersive.riverWidth(seat, 0);
     }

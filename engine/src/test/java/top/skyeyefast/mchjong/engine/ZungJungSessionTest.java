@@ -56,7 +56,11 @@ class ZungJungSessionTest {
             new TableParticipant(new UUID(4, 3), "West"), new TableParticipant(new UUID(4, 4), "North"));
         var mounts = Map.of(roster.get(0).id(), 0, roster.get(1).id(), 1, roster.get(2).id(), 2, roster.get(3).id(), 3);
         var host = roster.get(0).id();
-        var session = ZungJungSession.start(TABLE, roster, 11, ZungJungWall.STOCK);
+        var session = new ZungJungSession(TABLE, 11);
+        for (int seat = 0; seat < 4; seat++) assertTrue(session.join(roster.get(seat).id(), roster.get(seat).name(), seat));
+        session.seating.positioned(4);
+        session.configureEquipment(false, ZungJungWall.STOCK);
+        session.startMatch();
         session.synchronizeSeats(mounts);
         var before = session.view(host);
         assertEquals(0, before.game().viewerSeat());

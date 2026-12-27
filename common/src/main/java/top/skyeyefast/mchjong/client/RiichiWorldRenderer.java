@@ -31,11 +31,12 @@ final class RiichiWorldRenderer {
         var equipment = table.equipment();
         var appearance = TileAppearance.of(equipment, view.rules());
         boolean hole = view.rules().holeWall();
-        boolean console = table.hasElectronicScorer();
-        boolean lift = table.automatic() && view.handling() == null && !view.wall().isEmpty();
+        boolean bagTable = RiichiTableScene.bagTable(view);
+        double bagHeight = animated ? animation.bagHeight(now) : RiichiTableScene.bagHeight(view);
+        boolean wallLift = table.automatic() && view.handling() == null && !view.wall().isEmpty();
         boolean openShaft = animated && animation.lifting(now);
-        return new State(table.getBlockPos(), view, console && !hole, hole, lift, openShaft, animation, animated, now, frames,
-            appearance, equipment.preset());
+        return new State(table.getBlockPos(), view, table.hasElectronicScorer() && !hole, hole, bagTable, bagHeight,
+            wallLift, openShaft, animation, animated, now, frames, appearance, equipment.preset());
     }
 
     private static void renderHole(PoseStack pose, DeferredBuffers buffers, int light) {
@@ -54,12 +55,14 @@ final class RiichiWorldRenderer {
         FurnitureShape.topQuad(pose, out, -well, -well, well, well, HOLE_Y, HOLE_COLOR, light);
     }
 
-    private record State(BlockPos pos, RiichiView view, boolean console, boolean hole, boolean wallLift, boolean openShaft,
-            RiichiAnimation animation, boolean animated, long now, List<RiichiAnimation.Frame> frames,
-            TileAppearance appearance, TileFacePreset preset) implements MahjongTableRenderer.WorldRender {
+    private record State(BlockPos pos, RiichiView view, boolean console, boolean hole, boolean bagTable, double bagHeight,
+            boolean wallLift, boolean openShaft, RiichiAnimation animation, boolean animated, long now,
+            List<RiichiAnimation.Frame> frames, TileAppearance appearance, TileFacePreset preset)
+            implements MahjongTableRenderer.WorldRender {
         @Override public void submit(PoseStack pose, DeferredBuffers buffers, SubmitNodeCollector collector, int light) {
             var screen = RiichiTableScreen.active(Minecraft.getInstance().gui.screen());
-            if (hole) renderHole(pose, buffers, light);
+            if (bagTable) TileBagRenderer.render(bagHeight, pose, buffers, light);
+            else if (hole) renderHole(pose, buffers, light);
             else if (wallLift) WallLift.renderRiichi(view, openShaft, pose, buffers, light);
             if (appearance.hasOpaque()) {
                 tiles(pose, buffers, light, screen, Layer.BACK, false);
