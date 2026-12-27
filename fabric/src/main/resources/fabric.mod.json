@@ -22,6 +22,12 @@
     ],
     "jei_mod_plugin": [
       "top.skyeyefast.mchjong.compat.jei.MahjongJeiPlugin"
+    ],
+    "rei_client": [
+      "top.skyeyefast.mchjong.compat.rei.MahjongReiPlugin"
+    ],
+    "rei_common": [
+      "top.skyeyefast.mchjong.compat.rei.MahjongReiCommonPlugin"
     ]
   },
   "mixins": [
@@ -29,7 +35,8 @@
   ],
   "suggests": {
     "modmenu": "*",
-    "jei": ">=${jei_min_version}"
+    "jei": ">=${jei_min_version}",
+    "roughlyenoughitems": ">=${rei_min_version}"
   },
   "depends": {
     "fabricloader": ">=${fabric_loader_min_version}",

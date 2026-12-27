@@ -28,6 +28,14 @@ allprojects {
             forRepository { maven { name = 'JEI'; url = 'https://maven.blamejared.com/' } }
             filter { includeGroup 'mezz.jei'; includeGroup 'net.mezzdev.config' }
         }
+        exclusiveContent {
+            forRepository { maven { name = 'Shedaniel'; url = 'https://maven.shedaniel.me/' } }
+            filter {
+                includeGroup 'me.shedaniel'
+                includeGroup 'me.shedaniel.cloth'
+                includeGroup 'dev.architectury'
+            }
+        }
         mavenCentral()
     }
 

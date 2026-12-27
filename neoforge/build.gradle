@@ -33,14 +33,21 @@ neoForge {
     }
 }
 
-def recipeBrowser = resolveRecipeBrowser(['none', 'jei'])
+def recipeBrowser = resolveRecipeBrowser(['none', 'jei', 'rei'])
 dependencies {
     compileOnly "com.electronwill.night-config:toml:${night_config_version}"
-    compileOnly "mezz.jei:jei-${jei_minecraft_version}-neoforge-api:${jei_version}"
+    compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
+    compileOnly "me.shedaniel:RoughlyEnoughItems-neoforge:${rei_version}"
+    compileOnly "dev.architectury:architectury-neoforge:${rei_architectury_version}"
+    compileOnly "me.shedaniel.cloth:basic-math:${rei_basic_math_version}"
     if (recipeBrowser == 'jei') {
         // The published mod already contains the JEI libraries listed in its POM.
-        runtimeOnly("mezz.jei:jei-${jei_minecraft_version}-neoforge:${jei_version}") { transitive = false }
-        runtimeOnly "net.mezzdev.config:mezz_config-${jei_minecraft_version}-neoforge:${mezz_config_version}"
+        runtimeOnly("mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}") { transitive = false }
+        runtimeOnly "net.mezzdev.config:mezz_config-${minecraft_version}-neoforge:${mezz_config_version}"
+    }
+    if (recipeBrowser == 'rei') {
+        runtimeOnly "me.shedaniel:RoughlyEnoughItems-neoforge:${rei_version}"
+        runtimeOnly "dev.architectury:architectury-neoforge:${rei_architectury_version}"
     }
     jarJar project(path: ':bundle', configuration: 'embeddedEngine')
     testImplementation "net.neoforged:testframework:${rootProject.neo_version}"
@@ -55,7 +62,8 @@ processResources {
         version: project.version,
         minecraft_version: rootProject.minecraft_version,
         neo_loader_min_version: rootProject.neo_loader_min_version,
-        jei_min_version: rootProject.jei_min_version
+        jei_min_version: rootProject.jei_min_version,
+        rei_min_version: rootProject.rei_min_version
     ]
     inputs.properties properties
     filesMatching('META-INF/neoforge.mods.toml') { expand properties }

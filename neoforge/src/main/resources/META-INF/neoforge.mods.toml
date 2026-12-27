@@ -33,3 +33,10 @@ type="optional"
 versionRange="[${jei_min_version},)"
 ordering="AFTER"
 side="CLIENT"
+
+[[dependencies.mchjong]]
+modId="roughlyenoughitems"
+type="optional"
+versionRange="[${rei_min_version},)"
+ordering="AFTER"
+side="CLIENT"
