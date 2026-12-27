@@ -79,7 +79,7 @@ final class McrTableAdapter {
         if (game.result() instanceof McrSettlement.Win w) {
             transfers.addAll(TableResultState.singleWinnerTransfers(w.winner(), w.deltas()));
             wins.add(new Win(w.winner(), w.tile(), w.fromSeat() < 0 ? Component.translatable("mcr.mchjong.action.self_drawn")
-                : Component.translatable("ui.mchjong.ron_from", seats.get(w.fromSeat()).name()),
+                : Component.translatable("mcr.mchjong.win_from", seats.get(w.fromSeat()).name()),
                 total(w.score()), rows(w.score()), Component.empty(), null, List.of(), List.of()));
         }
         var handPenalties = game.penalties().stream().filter(p -> p.handNumber() == game.handNumber()).toList();

@@ -35,6 +35,7 @@ public final class TableEquipment {
     private final net.minecraft.world.SimpleContainer boxes = new net.minecraft.world.SimpleContainer(BOX_SLOTS);
     private final SimpleContainer scorer = new SimpleContainer(1);
     private final SimpleContainer magazine = new SimpleContainer(1);
+    private final SimpleContainer tileBag = new SimpleContainer(1);
     private final SimpleContainer[] drawers = new SimpleContainer[4];
     private final SimpleContainer centrePot = new SimpleContainer(CENTRE_SLOTS);
     private ItemStack cloth = ItemStack.EMPTY;
@@ -123,6 +124,10 @@ public final class TableEquipment {
             refreshSelection();
             if (!loading) changed.run();
         });
+        tileBag.addListener(container -> {
+            version++;
+            if (!loading) changed.run();
+        });
         for (int side = 0; side < drawers.length; side++) {
             drawers[side] = new SimpleContainer(STICK_SLOTS);
             drawers[side].addListener(container -> {
@@ -141,6 +146,7 @@ public final class TableEquipment {
     public net.minecraft.world.Container boxes() { return boxes; }
     public net.minecraft.world.Container scorer() { return scorer; }
     public net.minecraft.world.Container magazine() { return magazine; }
+    public net.minecraft.world.Container tileBag() { return tileBag; }
     public boolean hasScorer() { return hasScorer; }
     public boolean hasMagazine() { return hasMagazine; }
     public int usableSlots() { return automatic.getAsBoolean() && hasMagazine ? BOX_SLOTS : BASE_BOX_SLOTS; }
@@ -247,7 +253,7 @@ public final class TableEquipment {
     }
     public boolean matchActive() { return !matchSticks.isEmpty(); }
 
-    public void beginMatch() {
+    private void beginMatch() {
         version++;
         matchSticks = java.util.stream.IntStream.range(0, 4 * STICK_SLOTS)
             .mapToObj(index -> drawers[index / STICK_SLOTS].getItem(index % STICK_SLOTS).copy()).toList();
@@ -442,20 +448,13 @@ public final class TableEquipment {
         if (!carried.isEmpty()) returnSticks(carried, fallbackSide, false);
     }
 
-    public boolean manualSuppliesReady() {
-        return preparedSupplies(false).problems().isEmpty();
-    }
-
-    public List<PreparationProblem> preparationProblems(TableSession session, boolean automatic) {
-        return prepareSummary(session, automatic).problems();
-    }
-
     public Preparation prepareSummary(TableSession session, boolean automatic) {
         selectSupplies(session);
         var tiles = session.requiredTiles();
         var problems = new java.util.ArrayList<PreparationProblem>();
-        if (session.requiresAutomaticTable() && !automatic) problems.add(PreparationProblem.AUTOMATIC_TABLE);
         if (!hasCloth()) problems.add(PreparationProblem.CLOTH);
+        // A wall would show the faces of its glass tiles, so an ordinary table draws them from a bag.
+        if (session.requiresGlassSet() && !automatic && tileBag.isEmpty()) problems.add(PreparationProblem.TILE_BAG);
         Stock stock;
         if (session.requiresGlassSet()) {
             var selected = inspectGlassCases(tiles, requiresGlassSet && tiles.equals(requiredTiles));
@@ -652,6 +651,10 @@ public final class TableEquipment {
                 }
                 if (missing > 0) return Supplies.rejected(java.util.List.of(PreparationProblem.DRAWER_SPACE));
             }
+            // Free Play uses the actual holdings. Other games settle against a fixed starting balance.
+            if (!forceManualPayments && row.subList(0, BUST_SLOT).stream()
+                .mapToLong(stack -> (long) denomination(stack) * stack.getCount()).sum() != startingBalance)
+                return Supplies.rejected(List.of(PreparationProblem.DRAWER_SPACE));
         }
         for (int slot = 0; slot < usable; slot++) if (!contents.get(slot).isEmpty())
             MahjongSupplies.setContents(boxCopies.get(slot), contents.get(slot));
@@ -811,6 +814,7 @@ public final class TableEquipment {
         tag.put("boxes", storedBoxes);
         tag.put("electronic_scorer", scorer.getItem(0).save(new CompoundTag()));
         tag.put("box_magazine", magazine.getItem(0).save(new CompoundTag()));
+        tag.put("tile_bag", tileBag.getItem(0).save(new CompoundTag()));
         tag.putBoolean("manual_payments", manualPayments);
         tag.putBoolean("alternate_boxes", alternateBoxes);
         tag.putInt("active_box", activeBox);
@@ -886,6 +890,8 @@ public final class TableEquipment {
                 scorer.setItem(0, ItemStack.of(tag.getCompound("electronic_scorer")));
                 magazine.setItem(0, tag.contains("box_magazine")
                     ? ItemStack.of(tag.getCompound("box_magazine")) : ItemStack.EMPTY);
+                tileBag.setItem(0, tag.contains("tile_bag")
+                    ? ItemStack.of(tag.getCompound("tile_bag")) : ItemStack.EMPTY);
                 hasScorer = !scorer.getItem(0).isEmpty();
                 hasMagazine = !magazine.getItem(0).isEmpty();
                 alternateBoxes = tag.getBoolean("alternate_boxes");

@@ -78,28 +78,28 @@ final class EquipmentLifecycleSmoke {
         var sichuan = new top.skyeyefast.mchjong.engine.SichuanSession(java.util.UUID.randomUUID(), 1);
         var box = MahjongSupplies.completeBox(TileMaterial.BONE, DyeColor.BLUE);
         table.boxes().setItem(0, box);
-        check(table.preparationProblems(riichi, true).equals(List.of(top.skyeyefast.mchjong.engine.PreparationProblem.CLOTH)), "Missing cloth diagnosis");
+        check(table.prepareSummary(riichi, true).problems().equals(List.of(top.skyeyefast.mchjong.engine.PreparationProblem.CLOTH)), "Missing cloth diagnosis");
         table.installCloth(new ItemStack(MahjongContent.CLOTH_ITEM));
-        check(table.preparationProblems(riichi, true).isEmpty(), "Complete Riichi set rejected");
-        check(table.preparationProblems(mcr, true).equals(List.of(top.skyeyefast.mchjong.engine.PreparationProblem.FLOWERS)), "Missing flowers diagnosis");
-        check(table.preparationProblems(sichuan, true).isEmpty() && ChineseDeck.select(box, ChineseDeck.Composition.SUITED_ONLY) != null
+        check(table.prepareSummary(riichi, true).problems().isEmpty(), "Complete Riichi set rejected");
+        check(table.prepareSummary(mcr, true).problems().equals(List.of(top.skyeyefast.mchjong.engine.PreparationProblem.FLOWERS)), "Missing flowers diagnosis");
+        check(table.prepareSummary(sichuan, true).problems().isEmpty() && ChineseDeck.select(box, ChineseDeck.Composition.SUITED_ONLY) != null
             && ChineseDeck.select(box, ChineseDeck.Composition.WITH_FLOWERS) == null, "Variant stock admission disagrees with diagnosis");
         var contents = MahjongSupplies.contents(box);
         MahjongComponents.color(contents.get(0), DyeColor.RED);
         MahjongSupplies.setContents(box, contents); table.boxes().setItem(0, box);
-        check(table.preparationProblems(riichi, true).equals(List.of(top.skyeyefast.mchjong.engine.PreparationProblem.BACK))
+        check(table.prepareSummary(riichi, true).problems().equals(List.of(top.skyeyefast.mchjong.engine.PreparationProblem.BACK))
             && table.activeBox() < 0, "Mixed backs admitted");
         table.boxes().setItem(1, MahjongSupplies.completeBox(TileMaterial.GLASS));
-        check(table.preparationProblems(riichi, true).isEmpty(), "Spare mismatched case blocked valid stock");
+        check(table.prepareSummary(riichi, true).problems().isEmpty(), "Spare mismatched case blocked valid stock");
         table.boxes().setItem(1, ItemStack.EMPTY);
         MahjongComponents.color(contents.get(0), DyeColor.BLUE);
         MahjongComponents.tile(contents.get(0), new TileData(0, TileMaterial.GLASS, false));
         MahjongSupplies.setContents(box, contents); table.boxes().setItem(0, box);
-        check(table.preparationProblems(riichi, true).equals(List.of(top.skyeyefast.mchjong.engine.PreparationProblem.MATERIAL)), "Mixed material diagnosis");
+        check(table.prepareSummary(riichi, true).problems().equals(List.of(top.skyeyefast.mchjong.engine.PreparationProblem.MATERIAL)), "Mixed material diagnosis");
         MahjongComponents.tile(contents.get(0), new TileData(0, TileMaterial.BONE, false)); contents.get(0).shrink(1);
         MahjongSupplies.setContents(box, contents); table.boxes().setItem(0, box);
-        check(table.preparationProblems(riichi, true).equals(List.of(top.skyeyefast.mchjong.engine.PreparationProblem.TILES)), "Missing tile diagnosis");
-        check(table.preparationProblems(riichi, false).contains(top.skyeyefast.mchjong.engine.PreparationProblem.POINT_STICKS), "Manual supplies diagnosis");
+        check(table.prepareSummary(riichi, true).problems().equals(List.of(top.skyeyefast.mchjong.engine.PreparationProblem.TILES)), "Missing tile diagnosis");
+        check(table.prepareSummary(riichi, false).problems().contains(top.skyeyefast.mchjong.engine.PreparationProblem.POINT_STICKS), "Manual supplies diagnosis");
     }
 
     private static void verifyTable(ServerPlayer player, MahjongTableBlock block, int destruction) {

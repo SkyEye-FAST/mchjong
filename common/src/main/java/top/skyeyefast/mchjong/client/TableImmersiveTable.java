@@ -54,6 +54,7 @@ final class TableImmersiveTable {
     private final int viewer, players;
     private final int[] rows = new int[4];
     private boolean holeWall;
+    private boolean tileBag;
 
     TableImmersiveTable(TableBoardState view) {
         dimensions = dimensions(view.seats().get(0).variant());
@@ -73,6 +74,7 @@ final class TableImmersiveTable {
     }
 
     void holeWall(boolean enabled) { holeWall = enabled; }
+    void tileBag(boolean enabled) { tileBag = enabled; }
     private int side(int seat) { return TableBoard.side(seat, viewer, players); }
     TableBoard.Point point(int tile) { return points.get(tile); }
     ScreenRectangle exposedHand(int seat) { return exposedHands[seat]; }
@@ -152,7 +154,12 @@ final class TableImmersiveTable {
         mesh.box(0, 0, 0, half * 2, half * 2, 0, 8, 0xff101d23, 0xff52666b);
         mesh.flat(0, -half + 8, -half + 8, half - 8, half - 8, 8.1, 0xff30464c);
         mesh.flat(0, -72, -69, 72, 69, 8.2, 0xff101f29);
-        if (holeWall) {
+        if (tileBag) {
+            // Seen from above, the open mouth is inside the gathered cloth and its drawstring.
+            octagon(51, 47, 8.3, 0xff7d5890);
+            octagon(45, 41, 8.33, 0xffd8b365);
+            octagon(43, 39, 8.35, 0xff241a2b);
+        } else if (holeWall) {
             mesh.flat(0, -44, -40, 44, 40, 8.3, 0xff283b40);
             mesh.flat(0, -38, -34, 38, 34, 8.35, 0xff06090b);
         }
@@ -170,6 +177,12 @@ final class TableImmersiveTable {
             if (TableSettings.get().showRiver) river(view, seat, suppressed);
         }
         mesh.paint(graphics);
+    }
+
+    private void octagon(double x, double z, double h, int color) {
+        mesh.flat(0, -x, -z + 9, x, z - 9, h, color);
+        mesh.flat(0, -x + 9, -z, x - 9, -z + 9, h, color);
+        mesh.flat(0, -x + 9, z - 9, x - 9, z, h, color);
     }
 
     private void outer(TableBoardState.Seat player, int seat, boolean layHandsOpen, TileAppearance appearance,

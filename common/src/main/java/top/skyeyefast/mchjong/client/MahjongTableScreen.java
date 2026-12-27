@@ -118,25 +118,31 @@ public final class MahjongTableScreen extends AbstractContainerScreen<MahjongTab
         } else {
             for (int box = 0; box < TableEquipment.BASE_BOX_SLOTS; box++) {
                 var target = menu.slots.get(MahjongTableMenu.ORDINARY_BOX_START + box);
-                int width = 52, labelX = target.x + 8 - width / 2;
+                int width = 48, labelX = target.x + 8 - width / 2;
                 MahjongUi.text(graphics, font, Component.translatable("storage.mchjong.box", box + 1),
                     labelX, 23, width, MahjongUi.MUTED, true);
                 renderBoxStatus(graphics, active == box || glass == box, target.hasItem(), labelX, width);
             }
-            var scorer = menu.slots.get(MahjongTableMenu.SCORER_SLOT);
-            int width = 92, labelX = scorer.x + 8 - width / 2;
-            MahjongUi.text(graphics, font, Component.translatable("item.mchjong.electronic_scorer"),
-                labelX, 23, width, MahjongUi.MUTED, true);
-            boolean working = scorer.hasItem();
-            MahjongUi.text(graphics, font, Component.translatable(working ? "storage.mchjong.active" : "storage.mchjong.empty"),
-                labelX, 57, width, working ? MahjongUi.POSITIVE : MahjongUi.MUTED, true);
+            // The tile bag of a glass set takes the place of the center display.
+            renderDevice(graphics, MahjongTableMenu.SCORER_SLOT, "item.mchjong.electronic_scorer", !menu.requiresGlassSet());
+            renderDevice(graphics, MahjongTableMenu.BAG_SLOT, "item.mchjong.tile_bag", menu.requiresGlassSet());
         }
-        boolean incompatible = !menu.isAutomatic() && menu.requiresGlassSet();
-        String status = incompatible ? "room.mchjong.equipment.automatic_table"
-            : !menu.hasCloth() ? "storage.mchjong.no_cloth" : active < 0 ? "storage.mchjong.no_set" : "storage.mchjong.ready";
+        boolean bagMissing = !menu.isAutomatic() && menu.requiresGlassSet()
+            && !menu.slots.get(MahjongTableMenu.BAG_SLOT).hasItem();
+        String status = !menu.hasCloth() ? "storage.mchjong.no_cloth" : active < 0 ? "storage.mchjong.no_set"
+            : bagMissing ? "storage.mchjong.no_tile_bag" : "storage.mchjong.ready";
         MahjongUi.text(graphics, font, Component.translatable(status), 12, 79, CONTENT_WIDTH,
-            !incompatible && menu.hasCloth() && active >= 0 ? MahjongUi.POSITIVE : MahjongUi.ACCENT, true);
+            menu.hasCloth() && active >= 0 && !bagMissing ? MahjongUi.POSITIVE : MahjongUi.ACCENT, true);
         MahjongUi.text(graphics, font, playerInventoryTitle, 69, 94, 162, MahjongUi.MUTED, false);
+    }
+
+    private void renderDevice(GuiGraphics graphics, int slotIndex, String nameKey, boolean used) {
+        var slot = menu.slots.get(slotIndex);
+        int width = 92, labelX = slot.x + 8 - width / 2;
+        MahjongUi.text(graphics, font, Component.translatable(nameKey), labelX, 23, width, MahjongUi.MUTED, true);
+        String key = !slot.hasItem() ? "storage.mchjong.empty" : used ? "storage.mchjong.active" : "storage.mchjong.installed";
+        MahjongUi.text(graphics, font, Component.translatable(key), labelX, 57, width,
+            slot.hasItem() ? MahjongUi.POSITIVE : MahjongUi.MUTED, true);
     }
 
     private void renderBoxStatus(GuiGraphics graphics, boolean working, boolean hasItem, int labelX, int width) {

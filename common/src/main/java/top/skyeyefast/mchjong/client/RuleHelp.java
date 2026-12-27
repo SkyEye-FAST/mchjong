@@ -36,6 +36,11 @@ public final class RuleHelp {
     public static void handbook(java.util.function.BiConsumer<String, Integer> open, java.util.function.Predicate<Screen> screen) {
         handbook = open; handbookScreen = screen;
     }
+    static boolean hasHandbook() { return handbook != null; }
+    static void openPage(String key) {
+        var topic = pages.get(key);
+        if (topic != null && handbook != null) openManual(topic);
+    }
     public static void tickHandbook() {
         var client = Minecraft.getInstance();
         if (returnTo != null && !handbookScreen.test(client.screen)) {

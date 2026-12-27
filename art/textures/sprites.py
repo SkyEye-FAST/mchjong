@@ -212,6 +212,47 @@ def riichi_sticks():
         Image.fromarray(strip, 'RGB').convert('RGBA').save(output / f'{name}.png')
 
 
+def scoring_chart_icon():
+    """A 16x16 inventory icon showing a dark-oak framed scoring chart with header bar and grid rules."""
+    output = TEXTURES / 'item/scoring_chart.png'
+    output.parent.mkdir(parents=True, exist_ok=True)
+    frame_dark = colour('28140a')
+    frame_mid = colour('5a301c')
+    frame_hi = colour('7a482e')
+    brass = colour('dab25c')
+    paper = colour('f0e9d6')
+    paper_shade = colour('e2d7be')
+    header = colour('9e2a22')
+    header_alt = colour('1f4d42')
+    ink = colour('5a4a3a')
+    a = np.zeros((16, 16, 4))
+    # Outer dark-oak frame (y: 2..13, x: 0..15) in parlor chart aspect ratio.
+    for y in range(2, 14):
+        for x in range(16):
+            if y in (2, 13) or x in (0, 15):
+                a[y, x] = frame_dark
+            elif y == 3 or x == 1:
+                a[y, x] = frame_hi
+            elif y == 12 or x == 14:
+                a[y, x] = frame_mid
+            else:
+                a[y, x] = paper
+    # Brass corner inlays.
+    for cx, cy in ((0, 2), (15, 2), (0, 13), (15, 13)):
+        a[cy, cx] = brass
+    # Top header bars: left parlor green (non-dealer), right cinnabar red (dealer).
+    a[4, 2:8] = header_alt
+    a[4, 8:14] = header
+    # Table rows and column dividers.
+    for y in (6, 8, 10):
+        a[y, 2:14] = paper_shade
+        a[y, 3:7] = ink
+        a[y, 9:13] = ink
+    a[4:12, 7] = ink
+    a[4:12, 8] = ink
+    Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGBA').save(output)
+
+
 def main():
     for name, spec in MATERIALS.items():
         image = material(*spec)
@@ -221,6 +262,7 @@ def main():
     plaque()
     seal()
     riichi_sticks()
+    scoring_chart_icon()
 
 
 if __name__ == '__main__':

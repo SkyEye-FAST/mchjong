@@ -78,6 +78,12 @@ public final class MahjongComponents {
             write(stack, "linked_table", net.minecraft.core.GlobalPos.CODEC, pos);
         }
     }
+    public static ScoringChartSize chartSize(ItemStack stack) {
+        return read(stack, "chart_size", ScoringChartSize.CODEC, ScoringChartSize.STANDARD);
+    }
+    public static void chartSize(ItemStack stack, ScoringChartSize size) {
+        write(stack, "chart_size", ScoringChartSize.CODEC, size);
+    }
     public static boolean valid(ItemStack stack) {
         var root = stack.getTag();
         if (root == null || !root.contains("mchjong")) return true;
@@ -91,6 +97,7 @@ public final class MahjongComponents {
             || (!DENOMINATIONS.contains(data.getInt("points")) && !CARD_DENOMINATIONS.contains(data.getInt("points"))))) return false;
         if (data.contains("color") && (!data.contains("color", 3) || data.getInt("color") < 0 || data.getInt("color") > 15)) return false;
         if (data.contains("linked_table") && net.minecraft.core.GlobalPos.CODEC.parse(NbtOps.INSTANCE, data.get("linked_table")).result().isEmpty()) return false;
+        if (data.contains("chart_size") && ScoringChartSize.CODEC.parse(NbtOps.INSTANCE, data.get("chart_size")).result().isEmpty()) return false;
         return !data.contains("box_preset") || boxPreset(stack) != null;
     }
     private static <T> T read(ItemStack stack, String key, Codec<T> codec, T absent) {
@@ -105,6 +112,7 @@ public final class MahjongComponents {
         if (data.contains("points", 3) && data.getInt("points") == 0) data.remove("points");
         if (data.getString("face_preset").equals("mchjong:kansai")) data.remove("face_preset");
         if (data.getString("back_preset").equals("mchjong:default")) data.remove("back_preset");
+        if (data.getString("chart_size").equals("standard")) data.remove("chart_size");
         if (data.contains("tile") && TileData.CODEC.parse(NbtOps.INSTANCE, data.get("tile")).result().filter(TileData.BLANK::equals).isPresent())
             data.remove("tile");
         int defaultColor = item == MahjongContent.CLOTH_ITEM ? DyeColor.CYAN.getId()

@@ -102,7 +102,7 @@ final class TaiwanTableAdapter {
             var awards = new ArrayList<>(result.awards());
             if (result.flowerAward() != null) awards.add(result.flowerAward());
             wins.add(new Win(result.winner(), Tile.ABSENT, result.supplier() == null ? Component.translatable("taiwan.mchjong.action.self_drawn")
-                : Component.translatable("ui.mchjong.ron_from", seats.get(result.supplier()).name()),
+                : Component.translatable("taiwan.mchjong.win_from", seats.get(result.supplier()).name()),
                 Component.translatable("taiwan.mchjong.tai", result.tai()), rows(awards, yakuSelection), Component.empty(), null, List.of(), List.of()));
         }
         var payments = result.transfers().stream().<Component>map(t -> Component.translatable("taiwan.mchjong.payment",

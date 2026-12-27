@@ -81,14 +81,18 @@ class ReplayPresentationTest {
     }
     @Test void taiwanUsesNativeWallSlotsAndKeepsEveryOtherHandAndCoveredKongHidden() {
         for (var preset : TaiwanPreset.values()) {
-            var game = TaiwanGame.shuffled(4,preset.rules(),0,Tile.EAST,0);
+            // The dealer can declare a concealed kong on the first turn in both wall sizes.
+            long seed = preset == TaiwanPreset.POCKET_COMMON ? 250 : 112;
+            var game = TaiwanGame.shuffled(seed,preset.rules(),0,Tile.EAST,0);
             var recorder = new TaiwanReplayRecorder(1,List.of(0L,0L,0L,0L),game);
             for (int step = 0; step < 1000 && game.getPhase() != TaiwanGame.Phase.FINISHED; step++) {
                 var d = game.decisions().getFirst(); int selected = -1;
                 for (int i = 0; i < d.getActions().size(); i++) {
                     var type = d.getActions().get(i).getType();
-                    if (type == TaiwanAction.Type.DISCARD || type == TaiwanAction.Type.PASS) { selected = i; break; }
+                    if (step == 0 ? type == TaiwanAction.Type.CONCEALED_KONG
+                        : type == TaiwanAction.Type.DISCARD || type == TaiwanAction.Type.PASS) { selected = i; break; }
                 }
+                assertTrue(selected >= 0);
                 var before = game.save(); game.submit(d.getSeat(),d.getToken(),selected);
                 recorder.accepted(before,d.getSeat(),d.getActions(),selected,game);
             }
@@ -96,6 +100,9 @@ class ReplayPresentationTest {
             var match = new ReplayMatch(UUID.randomUUID(),TABLE,1,2,PLAYERS.stream()
                 .map(p -> new ReplayMatch.Participant(p.id(),p.name(),false)).toList(),MahjongVariant.TAIWAN,false,
                 new TaiwanReplay(TaiwanGameState.Rules.of(preset.rules()),List.of(hand)));
+            var kong = hand.finalState().players().getFirst().melds().getFirst();
+            assertEquals(Meld.Type.CONCEALED_QUAD, kong.type());
+            var covered = new Meld(kong.type(), List.of(Tile.HIDDEN, Tile.HIDDEN, Tile.HIDDEN, Tile.HIDDEN), 0, Tile.ABSENT);
             var presentation = ReplayPresentation.of(match,0); var nativeFrames = TaiwanReplayPlayback.timeline(match,0).frames();
             assertEquals(java.util.stream.IntStream.range(0,hand.recording().wall().size()).mapToObj(i ->
                 TaiwanWallLayout.drawSlot(hand.recording().wall().size(),hand.recording().opening().restore(),i)).toList(),presentation.wallDrawOrder());
@@ -112,26 +119,23 @@ class ReplayPresentationTest {
                     var board = frame.board().replay(viewer);
                     assertFalse(board.layHandsOpen());
                     assertEquals(nativeFrame.state().players().get(viewer).hand(),board.seats().get(viewer).hand());
-                    for (int seat = 0; seat < 4; seat++) if (seat != viewer) {
+                    var expected = nativeFrame.state().players().getFirst().melds().isEmpty() ? List.<Meld>of() : List.of(viewer == 0 ? kong : covered);
+                    assertEquals(expected, board.seats().getFirst().melds());
+                    for (int seat = 0; seat < 4; seat++) if (seat != viewer)
                         assertTrue(board.seats().get(seat).hand().stream().allMatch(t -> t == Tile.HIDDEN));
-                        assertTrue(board.seats().get(seat).melds().stream().filter(Meld::closed)
-                            .allMatch(m -> m.tiles().stream().allMatch(t -> t == Tile.HIDDEN)));
-                    }
                 }
             }
             assertTrue(presentation.frames().getLast().settled());
             assertEquals(hand.settlement().deltas(),presentation.result().deltas());
             for (int viewer = 0; viewer < 4; viewer++) {
                 var result = presentation.result().withViewer(viewer);
+                assertEquals(List.of(viewer == 0 ? kong : covered), result.seats().getFirst().melds());
                 for (int seat = 0; seat < 4; seat++) if (seat != viewer) {
                     assertFalse(result.seats().get(seat).exposed());
                     assertTrue(result.seats().get(seat).hand().stream().allMatch(t -> t == Tile.HIDDEN));
                 }
             }
         }
-        var kong = new Meld(Meld.Type.CONCEALED_QUAD,List.of(0,1,2,3),0,Tile.ABSENT);
-        assertEquals(List.of(Tile.HIDDEN,Tile.HIDDEN,Tile.HIDDEN,Tile.HIDDEN),TableBoardState.hiddenClosedMelds(List.of(kong),0,1).getFirst().tiles());
-        assertEquals(List.of(kong),TableBoardState.hiddenClosedMelds(List.of(kong),0,0));
     }
 
     @Test void riichiReplayDepositCountFollowsCommittedRiichiEvents() {

@@ -242,7 +242,10 @@ class HongKongGameTest {
     @Test void dealtSevenMustWaitForFirstDrawAndCanBeForfeited() {
         var game = new Fixture(true).hand(0, EAST_DISCARD).hand(1, "123456p1234567f")
             .tail(7, "8f").game(false);
-        finishDeal(game);
+        while (game.dealingFlowers()) {
+            assertFalse(offered(game, 1, FLOWER_WIN));
+            play(game, game.turn(), DRAW);
+        }
         assertEquals(7, game.flowers(1).size());
         assertFalse(offered(game, 1, FLOWER_WIN));
         discard(game, 0, "5m");

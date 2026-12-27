@@ -93,6 +93,7 @@ public class Mchjong implements ModInitializer {
         Registry.register(BuiltInRegistries.ITEM, MahjongContent.id("automatic_mahjong_table"), MahjongContent.AUTO_TABLE_ITEM);
         Registry.register(BuiltInRegistries.ITEM, MahjongContent.id("match_monitor"), MahjongContent.MATCH_MONITOR_ITEM);
         Registry.register(BuiltInRegistries.ITEM, MahjongContent.id("mahjong_calculator"), MahjongContent.CALCULATOR);
+        Registry.register(BuiltInRegistries.ITEM, MahjongContent.id("scoring_chart"), MahjongContent.SCORING_CHART);
         MahjongContent.SUPPLIES.forEach((name, item) -> Registry.register(BuiltInRegistries.ITEM, MahjongContent.id(name), item));
         Registry.register(BuiltInRegistries.ITEM, MahjongContent.id("mahjong_stool"), MahjongContent.STOOL_ITEM);
         Registry.register(BuiltInRegistries.MENU, MahjongContent.id("mahjong_box"), MahjongContent.BOX_MENU);
@@ -111,6 +112,10 @@ public class Mchjong implements ModInitializer {
         MahjongContent.THROWN_TILE = Registry.register(BuiltInRegistries.ENTITY_TYPE, MahjongContent.id("mahjong_tile"),
             EntityType.Builder.<ThrownMahjongTile>of(ThrownMahjongTile::new, MobCategory.MISC).sized(0.25f, 0.25f)
                 .clientTrackingRange(4).updateInterval(10).build("mchjong:mahjong_tile"));
+        MahjongContent.SCORING_CHART_ENTITY = Registry.register(BuiltInRegistries.ENTITY_TYPE, MahjongContent.id("scoring_chart"),
+            EntityType.Builder.<top.skyeyefast.mchjong.world.ScoringChartEntity>of(
+                top.skyeyefast.mchjong.world.ScoringChartEntity::new, MobCategory.MISC).sized(0.5f, 0.5f)
+                .clientTrackingRange(10).updateInterval(Integer.MAX_VALUE).build("mchjong:scoring_chart"));
         Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, MahjongContent.TAB_KEY, TAB);
         ServerPlayNetworking.registerGlobalReceiver(top.skyeyefast.mchjong.network.VoiceChoicePayload.TYPE, (server, player, handler, buffer, sender) -> {
             var payload = top.skyeyefast.mchjong.network.VoiceChoicePayload.decode(buffer);

@@ -4,6 +4,7 @@ package top.skyeyefast.mchjong.client;
 import java.util.List;
 import net.minecraft.network.chat.Component;
 import top.skyeyefast.mchjong.engine.*;
+import top.skyeyefast.mchjong.text.CountedText;
 
 /** Rule adapters supply receipts and per-seat draw waits. Draws without a ready check supply an empty outer list. */
 @VariantApi
@@ -26,6 +27,10 @@ public record TableResultState(Component heading, int viewerSeat, List<Seat> sea
             throw new IllegalArgumentException("Draw waits must cover every seat");
         drawWaits = drawWaits.stream().map(List::copyOf).toList();
         transfers = List.copyOf(transfers);
+    }
+    /** Counts points in the unit of the variant, since Chinese uses a different unit for Riichi mahjong than for the others. */
+    static Component points(MahjongVariant variant, long points) {
+        return CountedText.of(variant == MahjongVariant.RIICHI ? "ui.mchjong.points" : "ui.mchjong.score_points", 0, points);
     }
     public record Seat(long points, List<Integer> hand, List<Meld> melds, boolean exposed, Component name,
                 boolean occupied, boolean bot, boolean entityBot, Component status, MahjongVariant variant) {

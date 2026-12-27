@@ -66,6 +66,8 @@ public record RiichiGameState(int handNumber, int age, List<RiichiPlayerState.Sa
         game.honba = state.honba();
         game.riichiSticks = state.riichiSticks();
         game.turn = state.turn();
+        // Older manual tables kept the previous draw while waiting for a replacement.
+        if (game.phase == RiichiGame.Phase.DRAW) game.players[game.turn].drawn = Tile.ABSENT;
         game.wall = state.wall() == null ? null : Wall.restore(state.wall());
         if (game.wall != null) game.wall.attach(game);
         game.lastTile = state.lastTile();

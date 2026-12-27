@@ -159,10 +159,6 @@
       "type": "patchouli:text",
       "text": "manual.mchjong.entry.riichi_yaku.nagashi_mangan",
       "anchor": "nagashi_mangan"
-    },
-    {
-      "type": "patchouli:text",
-      "text": "manual.mchjong.entry.riichi_yaku.nagashi_mangan.continued_1"
     }
   ]
 }

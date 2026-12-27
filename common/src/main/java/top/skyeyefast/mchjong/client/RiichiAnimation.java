@@ -44,12 +44,18 @@ public final class RiichiAnimation implements TableDeal {
     private java.util.UUID lobbyTable;
     private int lobbyViewer = -1;
     private Map<Key, Motion> motions = Map.of();
+    /** Loose tiles on their way into the bag; they are gone from the scene when they arrive. */
+    private List<Motion> bagged = List.of();
+    private long bagFilling;
     private List<Frame> settled = List.of();
     private long ending;
     private long openingUntil;
     private long liftUntil;
     private final long[] riichiStarted = new long[4];
     private List<Cue> cues = List.of();
+    private static final int BAG_STAGGER = 3;
+    private static final int BAG_FLIGHT = 320;
+    private static final int BAG_DURATION = 136 * BAG_STAGGER + BAG_FLIGHT;
 
     private net.minecraft.core.BlockPos table;
     private boolean console;
@@ -122,7 +128,15 @@ public final class RiichiAnimation implements TableDeal {
     // Motions start from the table pose; the camera-facing lean is applied only on output.
     private List<Frame> table(long now) {
         if (now >= ending) return settled;
-        return settled.stream().map(target -> motions.get(key(target.piece())).at(now)).toList();
+        var frames = new ArrayList<>(settled.stream().map(target -> motions.get(key(target.piece())).at(now)).toList());
+        for (var motion : bagged) if (now < motion.start() + motion.duration()) frames.add(motion.at(now));
+        return frames;
+    }
+
+    double bagHeight(long now) {
+        double height = RiichiTableScene.bagHeight(view);
+        double filled = net.minecraft.util.Mth.clamp((now - bagFilling) / (double) BAG_DURATION, 0, 1);
+        return RiichiTableScene.BAG_EMPTY_HEIGHT + (height - RiichiTableScene.BAG_EMPTY_HEIGHT) * filled;
     }
 
     public void accept(RiichiView next, int dealTicks, long now) {
@@ -130,6 +144,7 @@ public final class RiichiAnimation implements TableDeal {
             view = null;
             settled = List.of();
             motions = Map.of();
+            bagged = List.of();
             cues = List.of();
             ending = openingUntil = liftUntil = now;
             return;
@@ -155,6 +170,7 @@ public final class RiichiAnimation implements TableDeal {
             // Rejoining or changing viewing permission must not replay or expose the old private hand.
             settled = targets;
             motions = Map.of();
+            bagged = List.of();
             ending = openingUntil = liftUntil = now;
             cues = List.of();
             java.util.Arrays.fill(riichiStarted, now - 1000);
@@ -187,7 +203,7 @@ public final class RiichiAnimation implements TableDeal {
                 Frame source;
                 long staged;
                 if (hole) {
-                    source = frame(RiichiTableScene.holePiece(piece.seat(), -1));
+                    source = frame(RiichiTableScene.holePiece(next, piece.seat(), -1));
                     staged = -1;
                 } else {
                     int slot = index < 12 ? index / 4 * players * 4 + offset * 4 + index % 4
@@ -198,7 +214,7 @@ public final class RiichiAnimation implements TableDeal {
                 motion = new Motion(source, target, WallLift.dealFlightStart(schedule, now, 3, players, offset, index),
                     WallLift.FLIGHT_DURATION, 0.16, staged);
             } else if (hole) {
-                Frame source = frame(RiichiTableScene.holePiece(piece.seat(), piece.index()));
+                Frame source = frame(RiichiTableScene.holePiece(next, piece.seat(), piece.index()));
                 long duration = Math.min(WallLift.FLIGHT_DURATION, schedule.durationMillis());
                 long start = now + Math.max(0, schedule.durationMillis() - duration);
                 motion = new Motion(source, target, start, duration, 0.12, -1);
@@ -210,6 +226,7 @@ public final class RiichiAnimation implements TableDeal {
         }
         settled = targets;
         motions = updates;
+        bagged = List.of();
         ending = openingUntil = now + schedule.durationMillis();
         liftUntil = hole ? now : WallLift.finish(now);
         cues = List.of();
@@ -217,10 +234,22 @@ public final class RiichiAnimation implements TableDeal {
     }
 
     private void transition(RiichiView next, List<Frame> before, List<Frame> targets, long now) {
+        boolean bag = RiichiTableScene.bagTable(next);
+        boolean filling = bag && view.phase() == RiichiView.Phase.SHUFFLE && next.phase() != RiichiView.Phase.SHUFFLE;
+        var toBag = new ArrayList<>(bagged.stream().filter(motion -> now < motion.start() + motion.duration()).toList());
+        if (filling) bagFilling = now;
         Map<Key, Frame> sources = new HashMap<>();
         Map<Vec3, Frame> wallSlots = new HashMap<>();
         // The key must describe the authoritative tile, not the hidden face mid-flip.
         for (int i = 0; i < settled.size(); i++) {
+            if (filling) {
+                // The faces of the loose tiles do not tell which of them is drawn first.
+                Frame loose = before.get(i);
+                var piece = loose.piece();
+                toBag.add(new Motion(loose, moved(loose, new Vec3(0, top.skyeyefast.mchjong.world.TableGeometry.FELT_Y + .04, 0),
+                    piece.yaw(), loose.pitch(), piece.tile(), piece.back()), now + piece.index() * 53 % 136 * BAG_STAGGER, BAG_FLIGHT, .22, -1));
+                continue;
+            }
             sources.put(key(settled.get(i).piece()), before.get(i));
             if (view.wallBreak() != next.wallBreak() && settled.get(i).piece().area() == RiichiTableScene.Area.WALL)
                 wallSlots.put(settled.get(i).piece().position(), before.get(i));
@@ -267,7 +296,7 @@ public final class RiichiAnimation implements TableDeal {
                 continue;
             }
             var piece = target.piece();
-            Frame source = replacement.test(piece) ? frame(RiichiTableScene.holePiece(piece.seat(), piece.index())) : sources.get(key);
+            Frame source = replacement.test(piece) ? frame(RiichiTableScene.holePiece(next, piece.seat(), piece.index())) : sources.get(key);
             if (target.piece().area() == RiichiTableScene.Area.WALL && !wallSlots.isEmpty()) {
                 Frame physical = wallSlots.get(target.piece().position());
                 if (physical != null) source = moved(target, physical.piece().position(), physical.piece().yaw(), physical.pitch(),
@@ -302,21 +331,27 @@ public final class RiichiAnimation implements TableDeal {
                     break;
                 }
             }
+            // Tiles offered at the bag mouth rise out of the bag, once it is full.
+            boolean rising = source == null && bag && piece.area() == RiichiTableScene.Area.WALL && piece.tile() < 0;
+            if (rising) source = moved(target, piece.position().add(0, -.1, 0), piece.yaw(), target.pitch(), piece.tile(), piece.back());
             if (source == null && next.rules().holeWall()
                 && (target.piece().area() == RiichiTableScene.Area.HAND || target.piece().area() == RiichiTableScene.Area.WALL)) {
-                source = frame(RiichiTableScene.holePiece(target.piece().seat(), target.piece().index()));
+                source = frame(RiichiTableScene.holePiece(next, target.piece().seat(), target.piece().index()));
             }
             if (source == null) source = target;
             boolean moving = source.piece().position().distanceToSqr(target.piece().position()) > 0.0025;
             long duration = source.equals(target) ? 0 : discard != null ? discard.tsumogiri() ? 300 : 480
                 : target.piece().area() == RiichiTableScene.Area.MELD ? 440 : 300;
             double arc = discard != null ? discard.tsumogiri() ? 0.045 : 0.16 : 0.10;
-            Motion motion = new Motion(source, target, now, duration, moving ? arc : 0, -1);
+            long start = rising && filling ? now + BAG_DURATION - duration : now;
+            Motion motion = new Motion(source, target, start, duration, moving && !rising ? arc : 0, -1);
             updates.put(key, motion);
-            finish = Math.max(finish, now + duration);
+            finish = Math.max(finish, start + duration);
         }
+        for (var motion : toBag) finish = Math.max(finish, motion.start() + motion.duration());
         settled = targets;
         motions = updates;
+        bagged = List.copyOf(toBag);
         ending = Math.max(finish, openingUntil);
         if (next.phase() == RiichiView.Phase.HAND_END || next.phase() == RiichiView.Phase.MATCH_END) openingUntil = liftUntil = now;
     }

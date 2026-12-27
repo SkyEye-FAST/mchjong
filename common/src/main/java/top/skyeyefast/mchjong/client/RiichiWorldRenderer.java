@@ -27,7 +27,9 @@ final class RiichiWorldRenderer {
         boolean hole = view.rules().holeWall();
         pose.pushPose();
         pose.translate(0.5, 0, 0.5);
-        if (hole) {
+        if (RiichiTableScene.bagTable(view)) {
+            TileBagRenderer.render(animated ? animation.bagHeight(now) : RiichiTableScene.bagHeight(view), pose, buffers, light);
+        } else if (hole) {
             renderHole(pose, buffers, light);
         } else if (table.automatic() && view.handling() == null && !view.wall().isEmpty()) {
             WallLift.renderRiichi(view, animated && animation.lifting(now), pose, buffers, light);

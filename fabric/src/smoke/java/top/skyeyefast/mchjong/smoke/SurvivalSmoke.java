@@ -51,6 +51,12 @@ final class SurvivalSmoke {
         var drops = Block.getDrops(MahjongContent.STOOL.defaultBlockState(), level, BlockPos.ZERO, stool);
         check(drops.size() == 1 && top.skyeyefast.mchjong.item.MahjongComponents.wood(drops.get(0)) == FurnitureWood.CHERRY
             && top.skyeyefast.mchjong.item.MahjongComponents.color(drops.get(0)) == DyeColor.MAGENTA, "Stool loot lost appearance");
+        var blank = new ItemStack(MahjongContent.TILE_ITEM);
+        var examples = top.skyeyefast.mchjong.compat.recipes.SupplyRecipeExamples.create(player.serverLevel());
+        check(examples.stream().anyMatch(example -> example.output().is(MahjongContent.TILE_ITEM)
+            && top.skyeyefast.mchjong.item.MahjongComponents.color(example.output()) != null
+            && example.ingredients(0).stream().anyMatch(input -> ItemStack.isSameItemSameTags(input, blank))),
+            "Dye recipes omit the undyed blank tile");
         BoxMenuSmoke.verify(player);
         TableStorageSmoke.verify(player);
         PointStickMenuSmoke.verify(player);

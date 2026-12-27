@@ -17,6 +17,11 @@
       "text": "manual.mchjong.entry.riichi_washizu.table"
     },
     {
+      "type": "patchouli:crafting",
+      "recipe": "mchjong:tile_bag",
+      "text": "manual.mchjong.entry.riichi_washizu.bag"
+    },
+    {
       "type": "patchouli:text",
       "text": "manual.mchjong.entry.riichi_washizu.table.continued_1"
     },

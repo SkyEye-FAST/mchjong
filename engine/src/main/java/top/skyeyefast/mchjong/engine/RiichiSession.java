@@ -139,7 +139,7 @@ public final class RiichiSession extends TableSession {
     }
 
     @Override protected boolean canStartMatch() {
-        if (manual && requiresAutomaticTable() || !worldPolicy.permitsRules(rules)) return false;
+        if (!worldPolicy.permitsRules(rules)) return false;
         for (int seat = 0; seat < capacity; seat++) {
             String botId = externalBotId(seat);
             if (botId != null && (manual || externalBots().stream()
@@ -148,7 +148,6 @@ public final class RiichiSession extends TableSession {
         return true;
     }
 
-    @Override public boolean requiresAutomaticTable() { return rules.preset() == RiichiPreset.WASHIZU; }
     @Override public boolean requiresGlassSet() { return rules.preset() == RiichiPreset.WASHIZU; }
     @Override protected boolean fixedSeats() { return rules.preset() == RiichiPreset.WASHIZU; }
     @Override boolean continuingMatch() { return washizuSeries != null; }
@@ -158,6 +157,7 @@ public final class RiichiSession extends TableSession {
     }
 
     @Override public List<Integer> requiredTiles() { return Tile.set(rules.sanma(), rules.redFives()); }
+    @Override public int diceCount() { return rules.holeWall() ? 0 : super.diceCount(); }
     @Override public int startingPaymentBalance() { return rules.startingPoints(); }
     @Override public boolean requiresPaymentReserve() { return !rules.bankruptcy(); }
     @Override public int paymentBalance(int seat) { return game == null || seat >= capacity ? 0 : game.points(seat); }
@@ -352,7 +352,7 @@ public final class RiichiSession extends TableSession {
                 || game != null && (room.lifecycle() == Lifecycle.FINISHED)
                     != (game.phase() == RiichiGame.Phase.MATCH_END))
                 throw new IllegalArgumentException("Invalid Riichi session state");
-            if (game != null && rules.preset() == RiichiPreset.WASHIZU && (washizuSeries == null || room.manual()
+            if (game != null && rules.preset() == RiichiPreset.WASHIZU && (washizuSeries == null
                 || room.participants().stream().anyMatch(member -> member.externalBotId() != null)))
                 throw new IllegalArgumentException("Invalid Washizu match setup");
             if (washizuSeries != null) {

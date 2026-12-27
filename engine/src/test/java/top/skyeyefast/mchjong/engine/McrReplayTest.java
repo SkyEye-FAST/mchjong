@@ -44,6 +44,37 @@ class McrReplayTest {
         assertTrue(live.seats().get(1).hand().contains(Tile.HIDDEN), "Live views retain recipient filtering");
     }
 
+    @Test void lastFlowerSettlesWithoutAnEmptyReplacementOnManualTables() {
+        for (int initialFlowers : new int[]{6, 7}) {
+            var fixture = new McrGameTest.Fixture();
+            for (int i = 0; i < initialFlowers; i++) fixture.at(i, 136 + i);
+            for (int i = initialFlowers; i < 8; i++) fixture.tail(i, 136 + i);
+            var game = McrGame.replayHand(1, fixture.build(), McrGameTest.OPENING, List.of(0, 0, 0, 0), true);
+            var recorder = new McrReplayRecorder(game);
+            driveToEnd(game, recorder);
+            var hand = recorder.finish(game);
+            var last = hand.events().get(hand.events().size() - 2);
+            assertEquals(initialFlowers == 6 ? McrReplayHand.Kind.FLOWER_REPLACEMENT : McrReplayHand.Kind.DRAW, last.kind());
+            assertEquals(143, last.tile());
+            assertTrue(game.flowers(last.seat()).contains(last.tile()));
+            assertInstanceOf(McrSettlement.Draw.class, game.view(-1).result());
+            ReplayCodec.validate(match(hand));
+
+            var legacy = com.google.gson.JsonParser.parseString(McrCodec.save(game)).getAsJsonObject();
+            legacy.addProperty("phase", "REPLACE_FLOWER");
+            legacy.add("result", com.google.gson.JsonNull.INSTANCE);
+            assertInstanceOf(McrSettlement.Draw.class, McrCodec.restore(legacy.toString()).view(0).result());
+            var decisions = new ArrayList<>(hand.decisions());
+            decisions.add(new McrReplayHand.Decision(last.seat(), List.of(new McrAction(DRAW)), 0));
+            var events = new ArrayList<>(hand.events());
+            events.remove(events.size() - 1);
+            events.add(new McrReplayHand.Event(McrReplayHand.Kind.FLOWER_REPLACEMENT, decisions.size(), last.seat(), Tile.ABSENT));
+            events.add(new McrReplayHand.Event(McrReplayHand.Kind.SETTLEMENT, decisions.size(), last.seat(), Tile.ABSENT));
+            assertEquals(hand, new McrReplayHand(hand.number(), hand.initialPoints(), hand.wall(), hand.opening(),
+                hand.initialHands(), events, decisions, null, true, hand.penalties(), hand.finalPoints(), true));
+        }
+    }
+
     @Test @Timeout(20) void sessionSaveRetainsUnwrittenHandOnceAndRestoreContinuesCurrentRecorder() {
         var session = new McrSession(TABLE, 711);
         for (int seat = 0; seat < 4; seat++) assertTrue(session.join(id(seat), "Seat " + seat, seat));

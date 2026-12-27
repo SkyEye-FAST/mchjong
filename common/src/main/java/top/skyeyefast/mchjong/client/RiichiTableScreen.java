@@ -449,7 +449,8 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             if (pagerFocus) setFocused(callPager);
         }
         if (immersive()) board = new TableBoard(TableBoardState.live(view), 20, layoutWidth - 20, 68,
-            hand == null ? layoutHeight - 112 : hand.top() - 24, layoutHeight, true).table(pos).holeWall(view.rules().holeWall());
+            hand == null ? layoutHeight - 112 : hand.top() - 24, layoutHeight, true).table(pos).holeWall(view.rules().holeWall())
+            .tileBag(RiichiTableScene.bagTable(view));
         int slot = 0;
         if (offerAdvice) {
             adviceButton = MahjongButton.create(adviceLabel, ignored -> toggleAdvice())
@@ -772,6 +773,14 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             if (!TableHandling.source(view, frame.piece())) continue;
             double candidate = TilePicking.distanceSquared(frame, pointer.origin(), pointer.ray(), false, .018);
             if (candidate < distance) { distance = candidate; nearest = frame.piece(); }
+        }
+        if (nearest == null && RiichiTableScene.bagTable(view)) {
+            // The tiles on the mouth are small, so pointing anywhere at the bag takes them.
+            var source = TableHandling.source(view, scene);
+            var bag = new net.minecraft.world.phys.AABB(-RiichiTableScene.BAG_HALF, TableGeometry.FELT_Y, -RiichiTableScene.BAG_HALF,
+                RiichiTableScene.BAG_HALF, TableGeometry.FELT_Y + RiichiTableScene.bagHeight(view), RiichiTableScene.BAG_HALF);
+            if (source != null && source.area() == RiichiTableScene.Area.WALL
+                && bag.clip(pointer.origin(), pointer.origin().add(pointer.ray().normalize().scale(6))).isPresent()) return source;
         }
         return nearest;
     }

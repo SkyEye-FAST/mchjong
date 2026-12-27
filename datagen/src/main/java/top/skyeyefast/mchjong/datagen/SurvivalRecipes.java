@@ -41,6 +41,9 @@ final class SurvivalRecipes {
             Map.of("C", item("copper_ingot"), "H", item("hopper"), "I", item("iron_ingot"),
                 "P", item("piston"), "W", Map.of("tag", "minecraft:planks")),
             stack("box_magazine", 1, Map.of()));
+        shaped(output, "tile_bag", List.of(" S ", "W W", "WWW"),
+            Map.of("S", item("string"), "W", Map.of("tag", "minecraft:wool")),
+            stack("tile_bag", 1, Map.of()));
         shaped(output, "match_monitor", List.of("CQC", "RSR", "CCC"),
             Map.of("C", item("copper_ingot"), "Q", item("comparator"), "R", item("redstone"),
                 "S", Map.of("item", "mchjong:electronic_scorer")),
@@ -48,6 +51,9 @@ final class SurvivalRecipes {
         output.write("data/mchjong/recipes/mahjong_calculator.json", Map.of("type", "minecraft:crafting_shapeless",
             "category", "misc", "ingredients", List.of(Map.of("item", "mchjong:electronic_scorer"),
                 Map.of("item", "mchjong:mahjong_tile")), "result", stack("mahjong_calculator", 1, Map.of())));
+        shaped(output, "scoring_chart", List.of("SSS", "PBP", "SSS"),
+            Map.of("S", Map.of("tag", "minecraft:wooden_slabs"), "P", item("paper"), "B", item("black_dye")),
+            stack("scoring_chart", 1, Map.of()));
         for (String wood : WOODS) {
             var key = Map.of("S", item(wood + "_slab"), "F", item(wood + "_fence"));
             String suffix = wood.equals("oak") ? "" : "_" + wood;

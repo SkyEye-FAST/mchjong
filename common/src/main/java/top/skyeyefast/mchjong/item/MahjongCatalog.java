@@ -26,6 +26,7 @@ public final class MahjongCatalog {
         entries.add(new ItemStack(MahjongContent.SHUFFLING_MECHANISM));
         entries.add(new ItemStack(MahjongContent.TILE_ELEVATOR));
         entries.add(new ItemStack(MahjongContent.ELECTRONIC_SCORER));
+        entries.add(new ItemStack(MahjongContent.TILE_BAG));
         entries.add(new ItemStack(MahjongContent.BOX_MAGAZINE));
         entries.add(new ItemStack(MahjongContent.MATCH_MONITOR_ITEM));
         for (var color : DyeColor.values()) {
@@ -45,6 +46,11 @@ public final class MahjongCatalog {
         }
         entries.add(new ItemStack(MahjongContent.DICE));
         entries.add(new ItemStack(MahjongContent.CALCULATOR));
+        for (var size : ScoringChartSize.values()) {
+            var chart = new ItemStack(MahjongContent.SCORING_CHART);
+            MahjongComponents.chartSize(chart, size);
+            entries.add(chart);
+        }
         entries.add(new ItemStack(MahjongContent.MAHJONG_DYE));
         entries.add(new ItemStack(MahjongContent.CREATIVE_MAHJONG_DYE));
         entries.add(new ItemStack(MahjongContent.RED_DORA_DYE));

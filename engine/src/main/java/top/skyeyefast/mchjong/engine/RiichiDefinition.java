@@ -66,7 +66,7 @@ final class RiichiDefinition implements VariantDefinition {
         if (!header.exactScores().isEmpty() || header.names().size() != header.rules(RiichiRules.class).players())
             throw new IllegalArgumentException("Invalid Riichi replay header");
     }
-    @Override public void validateReplayHand(ReplayMatch match, int hand) { ReplayPlayback.timeline(match, hand); }
+    @Override public void validateReplayHand(ReplayMatch match, int hand) { ReplayPlayback.validate(match, hand); }
     @Override public MatchSummary summarize(ReplayMatch match, int seat) { return RiichiStatistics.summarize(match, seat); }
 
     @Override public Optional<AwardVocabulary> awards() { return Optional.of(Awards.VOCABULARY); }

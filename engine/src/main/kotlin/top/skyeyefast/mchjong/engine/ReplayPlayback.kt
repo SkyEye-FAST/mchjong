@@ -37,21 +37,15 @@ object ReplayPlayback {
         }
     }
 
-    @JvmStatic
-    fun at(match: ReplayMatch, handIndex: Int, requested: Int): Frame {
-        val hand = match.hands[handIndex]
-        val steps = hand.events.size + 1
-        val cursor = requested.coerceIn(0, steps)
-        if (cursor == steps) {
-            return Frame(java.util.List.copyOf(hand.finalSeats), java.util.List.copyOf(hand.dora), cursor, steps, hand.events.size, true, null)
-        }
-        val seats = MutableList(match.rules.players()) { Seat(hand.initialHands[it], hand.initialPoints[it]) }
-        val dora = hand.initialDora.toMutableList()
-        for (i in 0 until cursor) {
-            val event = hand.events[i]
+    private class Playback(private val match: ReplayMatch, val hand: ReplayHand) {
+        private val seats = List(match.rules.players()) { Seat(hand.initialHands[it], hand.initialPoints[it]) }
+        private val dora = hand.initialDora.toMutableList()
+        private val order = match.rules.handOrder()
+
+        fun apply(event: ReplayHand.Event) {
             if (event.kind == ReplayHand.Kind.DORA) {
                 dora += event.tile
-                continue
+                return
             }
             val seat = seats[event.seat]
             when (event.kind) {
@@ -76,7 +70,7 @@ object ReplayPlayback {
                     seat.drawn = Tile.ABSENT
                 }
                 ReplayHand.Kind.MELD -> {
-                    if (!event.committed) continue
+                    if (!event.committed) return
                     val meld = event.meld!!
                     if (meld.type() == Meld.Type.ADDED_QUAD) {
                         seat.remove(event.tile)
@@ -101,36 +95,59 @@ object ReplayPlayback {
                 ReplayHand.Kind.DORA -> error("Unexpected replay event")
             }
         }
-        val view = seats.mapIndexed { i, seat ->
-            seat.hand.sortWith(match.rules.handOrder())
-            if (seat.drawn >= 0 && seat.hand.remove(seat.drawn)) seat.hand += seat.drawn
-            val player = match.participants[i]
-            RiichiView.Seat(
-                hand.finalSeats[i].entityBot(),
-                player.name,
-                true,
-                player.bot,
+
+        fun frame(cursor: Int): Frame {
+            val steps = hand.events.size + 1
+            if (cursor == steps) {
+                return Frame(java.util.List.copyOf(hand.finalSeats), java.util.List.copyOf(hand.dora), cursor, steps, hand.events.size, true, null)
+            }
+            val view = seats.mapIndexed { i, seat ->
+                seat.hand.sortWith(order)
+                if (seat.drawn >= 0 && seat.hand.remove(seat.drawn)) seat.hand += seat.drawn
+                val player = match.participants[i]
+                RiichiView.Seat(
+                    hand.finalSeats[i].entityBot(),
+                    player.name,
+                    true,
+                    player.bot,
+                    false,
+                    seat.points,
+                    seat.hand,
+                    seat.drawn,
+                    seat.melds,
+                    seat.river,
+                    seat.norths,
+                    seat.riichi,
+                    true,
+                    seat.riichi && hand.finalSeats[i].doubleRiichi(),
+                )
+            }
+            return Frame(
+                java.util.List.copyOf(view),
+                java.util.List.copyOf(dora),
+                cursor,
+                steps,
+                cursor,
                 false,
-                seat.points,
-                seat.hand,
-                seat.drawn,
-                seat.melds,
-                seat.river,
-                seat.norths,
-                seat.riichi,
-                true,
-                seat.riichi && hand.finalSeats[i].doubleRiichi(),
+                if (cursor == 0) null else hand.events[cursor - 1],
             )
         }
-        return Frame(
-            java.util.List.copyOf(view),
-            java.util.List.copyOf(dora),
-            cursor,
-            steps,
-            cursor,
-            false,
-            if (cursor == 0) null else hand.events[cursor - 1],
-        )
+    }
+
+    @JvmStatic
+    fun at(match: ReplayMatch, handIndex: Int, requested: Int): Frame {
+        val hand = match.hands[handIndex]
+        val cursor = requested.coerceIn(0, hand.events.size + 1)
+        val playback = Playback(match, hand)
+        if (cursor <= hand.events.size) for (i in 0 until cursor) playback.apply(hand.events[i])
+        return playback.frame(cursor)
+    }
+
+    @JvmStatic
+    fun validate(match: ReplayMatch, handIndex: Int) {
+        val hand = match.hands[handIndex]
+        val playback = Playback(match, hand)
+        hand.events.forEach(playback::apply)
     }
 
     /**
@@ -140,22 +157,18 @@ object ReplayPlayback {
     @JvmStatic
     fun timeline(match: ReplayMatch, handIndex: Int): Timeline {
         val hand = match.hands[handIndex]
-        val frames = mutableListOf(at(match, handIndex, 0))
-        var eventIndex = 0
-        while (eventIndex < hand.events.size) {
-            val event = hand.events[eventIndex]
-            if (event.kind == ReplayHand.Kind.RIICHI || event.kind == ReplayHand.Kind.DORA) {
-                eventIndex++
-                continue
+        val playback = Playback(match, hand)
+        val frames = mutableListOf(playback.frame(0))
+        var action: ReplayHand.Event? = null
+        for ((index, event) in hand.events.withIndex()) {
+            if (event.kind != ReplayHand.Kind.RIICHI && event.kind != ReplayHand.Kind.DORA) {
+                if (action != null) frames += playback.frame(index).copy(event = action)
+                action = event
             }
-            var rawCursor = eventIndex + 1
-            while (rawCursor < hand.events.size &&
-                (hand.events[rawCursor].kind == ReplayHand.Kind.RIICHI || hand.events[rawCursor].kind == ReplayHand.Kind.DORA)
-            ) rawCursor++
-            frames += at(match, handIndex, rawCursor).copy(event = event)
-            eventIndex = rawCursor
+            playback.apply(event)
         }
-        frames += at(match, handIndex, Int.MAX_VALUE)
+        if (action != null) frames += playback.frame(hand.events.size).copy(event = action)
+        frames += playback.frame(hand.events.size + 1)
         val last = frames.lastIndex
         return Timeline(java.util.List.copyOf(frames.mapIndexed { index, frame -> frame.copy(cursor = index, steps = last) }))
     }

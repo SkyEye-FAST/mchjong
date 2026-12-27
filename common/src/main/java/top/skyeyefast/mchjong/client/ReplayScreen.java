@@ -224,8 +224,9 @@ public final class ReplayScreen extends Screen {
 
         // The settlement takes the same frame as at the table, with the next hand as its primary action.
         var body = frame.body();
+        int winner = result == null ? 0 : result.selectedWinner();
         result = addRenderableWidget(new TableResults(font, playback.result(), facePreset, appearance,
-            body.left(), body.top(), body.width(), body.height(), 0, resultPage, 0, 1)
+            body.left(), body.top(), body.width(), body.height(), winner, resultPage, 0, 1)
             .artwork(this::artwork).participantIds(seat -> match.participants().get(seat).id()));
         int tabWidth = frame.tabWidth(font, pages, 1);
         for (int i = 0; i < pages.size(); i++) { var page = pages.get(i);
@@ -371,7 +372,7 @@ public final class ReplayScreen extends Screen {
     private void changeHandTo(int index) {
         int next = net.minecraft.util.Mth.clamp(index, 0, match.handCount() - 1);
         if (next == handIndex && playback != null) { roundsOpen = false; refresh(); return; }
-        resultPage = null; resultExpanded = true;
+        result = null; resultPage = null; resultExpanded = true;
         handIndex = next; playback = null;
         cursor = 0;
         playing = false;

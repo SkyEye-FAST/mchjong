@@ -53,7 +53,7 @@ class PhysicalHandlingTest {
 
     @Test void everyPresetUsesRealSourcesAndTheCorrectSeatDestination() {
         for (var rules : RiichiPreset.values()) {
-            if (rules.holeWall()) continue; // Washizu mahjong has no manual wall handling.
+            if (rules.holeWall()) continue; // Washizu mahjong deals from a bag instead of a wall.
             var game = manual(rules);
             int dealer = game.view(null).dealer();
             var view = game.view(id(dealer));
@@ -113,6 +113,56 @@ class PhysicalHandlingTest {
             conserved(game.view(id(dealer)));
             assertEquals(-1, TableHandling.action(game.view(id(dealer))));
         }
+    }
+
+    @Test void washizuFillsTheBagAndTakesOnlyHiddenTilesFromItsMouth() {
+        var game = manual(RiichiPreset.WASHIZU);
+        int dealer = game.view(null).dealer();
+        var view = game.view(id(dealer));
+        var loose = RiichiTableScene.build(view);
+        assertEquals(Tile.set(false, view.rules().redFives()).stream().sorted().toList(),
+            loose.stream().map(RiichiTableScene.Piece::tile).sorted().toList());
+        var source = TableHandling.source(view, loose);
+        assertFalse(TableHandling.completes(view, source.position(), new Vec3(.6, TableGeometry.FELT_Y, 0)), "Shuffling needs the bag");
+        assertTrue(TableHandling.completes(view, source.position(), TableHandling.destination(view)));
+        var animation = new RiichiAnimation();
+        animation.accept(view, TableSession.DEAL_TICKS, 0);
+        act(game, dealer, RiichiAction.Type.SHUFFLE);
+        view = game.view(id(dealer));
+        assertEquals(RiichiView.Phase.DEAL, view.phase());
+        animation.accept(view, TableSession.DEAL_TICKS, 100);
+        assertEquals(136, animation.sample(100).stream().filter(frame -> frame.piece().area() == RiichiTableScene.Area.LOOSE).count());
+        assertEquals(RiichiTableScene.build(view), animation.sample(5000).stream().map(RiichiAnimation.Frame::piece).toList());
+        for (int packet = 0; packet < 28; packet++) {
+            int turn = game.view(null).turn();
+            view = game.view(id(turn));
+            assertBagSource(view, packet <= 24 ? 2 : 1);
+            assertEquals(-1, TableHandling.action(game.view(id((turn + 1) % 4))));
+            act(game, turn, RiichiAction.Type.TAKE_PACKET);
+        }
+        view = game.view(id(dealer));
+        assertEquals(RiichiView.Phase.TURN, view.phase());
+        assertEquals(-1, TableHandling.action(view));
+        act(game, dealer, RiichiAction.Type.DISCARD);
+        for (int seat = 0; seat < 4 && game.view(null).phase() != RiichiView.Phase.DRAW; seat++) {
+            if (game.view(id(seat)).actions().stream().anyMatch(action -> action.type() == RiichiAction.Type.PASS))
+                act(game, seat, RiichiAction.Type.PASS);
+        }
+        view = game.view(id(game.view(null).turn()));
+        assertEquals(RiichiView.Phase.DRAW, view.phase());
+        assertBagSource(view, 1);
+    }
+
+    private static void assertBagSource(RiichiView view, int packetSize) {
+        var pieces = RiichiTableScene.build(view);
+        var sources = pieces.stream().filter(piece -> TableHandling.source(view, piece)).toList();
+        assertEquals(packetSize, sources.size());
+        assertTrue(sources.stream().allMatch(piece -> piece.area() == RiichiTableScene.Area.WALL && piece.tile() == Tile.HIDDEN && piece.back()));
+        assertTrue(pieces.stream().filter(piece -> piece.area() == RiichiTableScene.Area.WALL && !sources.contains(piece))
+            .allMatch(piece -> piece.tile() >= 0), "Only the indicators lie beside the bag");
+        assertTrue(TableHandling.completes(view, sources.getFirst().position(), TableHandling.destination(view)));
+        assertPickable(view);
+        assertFalse(TableDice.onTable(view));
     }
 
     @Test void automaticTablesKeepTheirOwnControlsAndHaveNoLoosePile() {

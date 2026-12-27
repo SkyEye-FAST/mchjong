@@ -145,7 +145,7 @@ public abstract class TableSession {
         taintDebug();
         for (int seat = 0; seat < capacity; seat++) setBot(seat, BotDifficulty.EASY);
         beginSeating();
-        if (manual) {
+        if (seating.stage == RoomSeating.Stage.DRAWING) {
             for (int seat = 0; seat < capacity; seat++) seating.draw(seat, Integer.numberOfTrailingZeros(seating.available));
             assignSeats();
         }
@@ -490,8 +490,6 @@ public abstract class TableSession {
     public int diceCount() { return VariantDefinitions.get(variant).diceCount(); }
     public int startingPaymentBalance() { return 500; }
     public boolean requiresPaymentReserve() { return true; }
-    /** Whether this session cannot be played on a manual table. */
-    public boolean requiresAutomaticTable() { return false; }
     /** Whether this session pairs a glass set with an opaque set. */
     public boolean requiresGlassSet() { return false; }
     /** Returns the seat's current payment balance, saturated at the {@code int} bounds. */
