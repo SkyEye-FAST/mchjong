@@ -125,18 +125,31 @@ public final class TileRenderTypes extends RenderType {
                 .createCompositeState(false));
     }
 
+    private static final java.util.Set<ResourceLocation> LOADED_CLOTHS = new java.util.HashSet<>();
+
     private static ResourceLocation clothId(net.minecraft.world.item.DyeColor dye, boolean folded) {
         return ResourceLocation.fromNamespaceAndPath("mchjong", "cloth/" + dye.getName() + (folded ? "/folded" : "/table"));
     }
 
     public static RenderType cloth(net.minecraft.world.item.DyeColor dye, boolean folded) {
-        return RenderType.entityCutout(clothId(dye, folded));
+        var id = clothId(dye, folded);
+        if (!LOADED_CLOTHS.contains(id)) {
+            var client = net.minecraft.client.Minecraft.getInstance();
+            if (client != null) {
+                client.getTextureManager().register(id, new ClothTexture(dye, folded));
+                LOADED_CLOTHS.add(id);
+            }
+        }
+        return RenderType.entityCutout(id);
     }
 
     public static void reloadCloth() {
-        var textures = net.minecraft.client.Minecraft.getInstance().getTextureManager();
-        for (var dye : net.minecraft.world.item.DyeColor.values()) for (boolean folded : new boolean[]{false, true})
-            textures.register(clothId(dye, folded), new ClothTexture(dye, folded));
+        var client = net.minecraft.client.Minecraft.getInstance();
+        if (client != null) {
+            var textures = client.getTextureManager();
+            for (var id : LOADED_CLOTHS) textures.release(id);
+        }
+        LOADED_CLOTHS.clear();
     }
 
 }

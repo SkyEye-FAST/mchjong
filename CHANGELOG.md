@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Redraw the scoring chart icon and built-in riichi-stick textures, add dedicated textures for the table console and result explanation mark, and load built-in tile-face atlases and dyed cloth surfaces on demand.
+
 ## [0.15.0] - 2026-12-27
 
 ### Added
