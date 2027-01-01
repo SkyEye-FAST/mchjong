@@ -61,10 +61,12 @@ class SichuanPresentationTest {
                 break;
             }
         }
-        var controls = new SichuanTableControls(new SichuanSession.View(new UUID(41, 1), new UUID(41, 2), 1, false,
-            Collections.nCopies(4, new TimeControl.Clock(0, 0, false)), game.view(game.turn())));
+        var view = new SichuanSession.View(new UUID(41, 1), new UUID(41, 2), 1, false,
+            Collections.nCopies(4, new TimeControl.Clock(0, 0, false)), game.view(game.turn()));
+        var controls = new SichuanTableControls(view);
         assertEquals(List.of(0), controls.buttons(true, -1).stream().map(ChineseTableControls.Button::index).toList());
         assertTrue(controls.buttons(false, -1).isEmpty(), "The seated player takes the tile from the wall");
+        assertEquals("handling.mchjong.take", TableHandling.context(SichuanTableAdapter.model(view.game())).help());
     }
 
     @Test void resultsPresentEveryLedgerTypeAndLinkWithoutRecomputingPayments() {
