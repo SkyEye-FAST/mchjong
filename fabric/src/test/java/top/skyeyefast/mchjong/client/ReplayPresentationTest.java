@@ -42,6 +42,8 @@ class ReplayPresentationTest {
         assertEquals(0, playback.frames().getLast().board().remaining());
         for (int i = 0; i < nativeFrames.size(); i++)
             assertEquals(nativeFrames.get(i).view().remaining(), playback.frames().get(i).board().remaining());
+        var opening = match.payload(McrReplay.class).hands().getFirst().opening();
+        assertEquals(IntStream.range(0, 144).mapToObj(i -> McrWallLayout.drawSlot(opening, i)).toList(), playback.wallDrawOrder());
     }
 
     @Test void bothSichuanPresetsKeepStaticHandLabelsAndCurrentWallCounts() {
@@ -75,6 +77,9 @@ class ReplayPresentationTest {
             assertEquals(55, playback.frames().getFirst().board().remaining());
             assertEquals(0, playback.frames().getLast().board().remaining());
             assertEquals(Component.translatable("sichuan.mchjong.results", 1), playback.frames().getLast().caption());
+            assertEquals(Tile.ABSENT, nativeFrames.getLast().state().wall().slots().get(playback.wallDrawOrder().getLast()));
+            for (int i = 53; i < 108; i++) assertNotEquals(Tile.ABSENT,
+                nativeFrames.getFirst().state().wall().slots().get(playback.wallDrawOrder().get(i)));
             for (int i = 0; i < nativeFrames.size(); i++) assertEquals(nativeFrames.get(i).state().wall().slots().stream()
                 .filter(tile -> tile != Tile.ABSENT).count(), playback.frames().get(i).board().remaining());
         }
