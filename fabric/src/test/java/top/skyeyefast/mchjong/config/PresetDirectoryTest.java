@@ -22,6 +22,11 @@ class PresetDirectoryTest {
         assertFalse(monitor.changed());
         assertTrue(monitor.changed());
         assertTrue(monitor.changed(), "Transient load failures retry until markApplied()");
+        assertTrue(monitor.markFailed(), "The first failure is logged");
+        assertTrue(monitor.changed());
+        assertFalse(monitor.markFailed(), "A retry of the same archives is not logged again");
+        assertFalse(monitor.changed(), "Later retries wait longer");
+        assertTrue(monitor.changed());
         monitor.markApplied();
         assertFalse(monitor.changed());
         Files.writeString(voices.resolve("ignored.tmp"), "temporary");

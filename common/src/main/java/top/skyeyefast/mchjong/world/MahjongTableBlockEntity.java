@@ -391,9 +391,9 @@ public final class MahjongTableBlockEntity extends FurnitureBlockEntity {
     }
 
     private void synchronizeEquipment() {
+        // The last hand is still paid from the drawers, so a finished match keeps them until the lobby.
         boolean active = host != null && !host.session().lobby() && manualPayments()
-            && (host.session().lifecycle() != TableSession.Lifecycle.FINISHED
-                || equipment.matchActive() && automatedDrawerPayments());
+            && (host.session().lifecycle() != TableSession.Lifecycle.FINISHED || equipment.matchActive());
         if (syncingEquipment || equipment.matchActive() == active) return;
         syncingEquipment = true;
         boolean failed = false;

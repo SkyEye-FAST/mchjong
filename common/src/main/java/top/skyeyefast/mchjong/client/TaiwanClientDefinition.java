@@ -74,6 +74,7 @@ final class TaiwanClientDefinition implements ChineseClientDefinition {
     @Override public ReplayPresentation replay(ReplayMatch match, int index) { return TaiwanTableAdapter.replay(match, index); }
     @Override public boolean replayHasNextWallTile(int remaining) { return remaining != 0; }
     @Override public boolean hidesOtherReplayHands() { return true; }
+    @Override public boolean recordsDrawnDiscards() { return false; }
 
     @Override public Component discardWin() { return Component.translatable("profile.mchjong.discard_win.taiwan"); }
     @Override public Component pattern(String id) {

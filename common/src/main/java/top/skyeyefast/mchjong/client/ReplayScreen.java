@@ -519,7 +519,7 @@ public final class ReplayScreen extends Screen {
 
     private boolean hasDeposits(ReplayPresentation.Frame frame) {
         var state = frame.board();
-        return match.variant() == MahjongVariant.RIICHI || state.honba() != 0 || state.riichiSticks() != 0;
+        return match.variant() == MahjongVariant.RIICHI || state.honba() > 0 || state.riichiSticks() > 0;
     }
 
     /** Reserve the largest panel in the hand so scrubbing across a new deposit cannot move the controls. */

@@ -75,6 +75,7 @@ final class SichuanClientDefinition implements ChineseClientDefinition {
     @Override public Component pattern(String id) {
         return Component.translatable("sichuan.mchjong.fan." + id);
     }
+    @Override public boolean recordsDrawnDiscards() { return false; }
     @Override public Component bestWin(MatchSummary.BestWin best) { return Component.translatable("sichuan.mchjong.fan_value", best.fan(), best.fanValue()); }
     @Override public String ruleHelpAwardPrefix(String entry) { return entry.equals("sichuan_fan") ? "sichuan.mchjong.fan." : null; }
 }

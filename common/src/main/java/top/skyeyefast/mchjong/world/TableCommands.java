@@ -101,7 +101,8 @@ public final class TableCommands {
                         var pos = net.minecraft.commands.arguments.coordinates.BlockPosArgument.getBlockPos(context, "pos");
                         var level = source.getLevel();
                         if (!level.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
-                            || !(level.getBlockEntity(pos) instanceof MahjongTableBlockEntity table) || table.isRemoved())
+                            || !(level.getBlockEntity(TableSpaceBlock.center(level, pos)) instanceof MahjongTableBlockEntity table)
+                            || table.isRemoved())
                             throw error("message.mchjong.table_unavailable");
                         if (!table.closeRoomMatch()) throw error("message.mchjong.table_no_match");
                         LOGGER.info("{} closed mahjong table at {} in {}", source.getTextName(), pos, level.dimension().identifier());

@@ -141,6 +141,10 @@ final class TableHud {
         return shortened;
     }
 
+    private static boolean robbableKong(TableBoardState state) {
+        return state.seats().stream().flatMap(seat -> seat.river().stream()).noneMatch(discard -> discard.tile() == state.focus().tile());
+    }
+
     static void text(Font font, GuiGraphicsExtractor g, Component text, int x, int y, int width, int color, float scale) {
         g.pose().pushMatrix(); g.pose().translate(x, y); g.pose().scale(scale, scale);
         MahjongUi.text(g, font, text, 0, 0, (int) (width / scale), color, false);
@@ -277,8 +281,9 @@ final class TableHud {
             }
         }
         if (!immersive && visible) occupied.add(seatedCardsBand(width));
-        // Immersive, the river outlines the focused discard itself; the badge stands in only for a hidden river.
-        if (room.exitVote() == null && state.focus() != null && (!immersive && settings.show(TableSettings.Information.FOCUS) || !settings.showRiver)) {
+        // Immersive, the river outlines the focused discard itself. A robbable kong is not in the river.
+        if (room.exitVote() == null && state.focus() != null
+            && ((!immersive || robbableKong(state)) && settings.show(TableSettings.Information.FOCUS) || !settings.showRiver)) {
             float scale = TableCanvas.interfaceScale(immersive);
             var label = Component.translatable("ui.mchjong.focus");
             int preferred = immersive ? (visible ? TableCanvas.card(1).bottom() : 0) + Math.round(4 * scale)

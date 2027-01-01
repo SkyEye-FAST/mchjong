@@ -59,6 +59,7 @@ final class ImmersiveTable {
         @Override public ScreenRectangle scissorArea() { return null; }
     }
     final List<Face> faces = new ArrayList<>();
+    private final List<Face> outlines = new ArrayList<>();
 
     private TileFacePreset preset;
     private java.util.function.IntUnaryOperator artworkIndex;
@@ -76,7 +77,7 @@ final class ImmersiveTable {
         this.appearance = appearance;
         depthTest = !appearance.hasGlass();
         faces.clear();
-
+        outlines.clear();
     }
 
     int size() { return faces.size(); }
@@ -115,7 +116,17 @@ final class ImmersiveTable {
                        java.util.function.ToDoubleFunction<Face> depth, boolean useDepth, boolean perspectiveX) {
         // Minecraft 26.4 renders GUI passes into COLOR_ONLY targets without a depth attachment, so opaque solids must
         // cull back-facing quads and resolve visibility order on the CPU before submission.
-        var ordered = orderFaces(faces, projection, depth, useDepth, perspectiveX);
+        List<OrderedFace> ordered;
+        if (useDepth) {
+            faces.addAll(outlines);
+            outlines.clear();
+            ordered = orderFaces(faces, projection, depth, true, perspectiveX);
+        } else {
+            // Glass tiles are painted without a depth test, so an outline has to follow every tile.
+            ordered = new ArrayList<>(orderFaces(faces, projection, depth, false, perspectiveX));
+            ordered.addAll(orderFaces(outlines, projection, depth, false, perspectiveX));
+            outlines.clear();
+        }
         var textures = Minecraft.getInstance().getTextureManager();
         var renderState = ((GuiGraphicsExtractorAccessor) (Object) graphics).mchjong$guiRenderState();
         for (var entry : ordered) {
@@ -272,6 +283,20 @@ final class ImmersiveTable {
         Vertex[] face = rectangle(side, x - w / 2 + 1, z - d / 2 + 1, x + w / 2 - 1, z + d / 2 - 1, top + .2);
         if (sideways) face = new Vertex[]{face[1], face[2], face[3], face[0]};
         artwork(face, tile, back, dim, (float) ((width * ratio - 2) / (width - 2)), style);
+    }
+
+    /** Frames the top of a tile lying on the cloth, inside its edge so that adjacent tiles cannot cover the frame. */
+    void outline(int side, double x, double z, double width, boolean sideways, int color) {
+        double w = (sideways ? width * ratio : width) / 2, d = (sideways ? width : width * ratio) / 2;
+        double h = thickness(width) + .4, line = width * .1;
+        int first = faces.size();
+        flat(side, x - w, z - d, x + w, z - d + line, h, color);
+        flat(side, x - w, z + d - line, x + w, z + d, h, color);
+        flat(side, x - w, z - d + line, x - w + line, z + d - line, h, color);
+        flat(side, x + w - line, z - d + line, x + w, z + d - line, h, color);
+        var frame = faces.subList(first, faces.size());
+        outlines.addAll(frame);
+        frame.clear();
     }
 
     /** Only a tile's face, projected flat onto the cloth without a body. */

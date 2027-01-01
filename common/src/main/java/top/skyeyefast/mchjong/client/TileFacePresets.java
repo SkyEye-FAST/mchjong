@@ -171,8 +171,7 @@ public final class TileFacePresets {
                     yield true;
                 } catch (IOException | RuntimeException failure) {
                     for (var pair : composed.values()) { pair.atlas().close(); pair.glyphs().close(); }
-                    com.mojang.logging.LogUtils.getLogger().error("Cannot load local tile face presets", failure);
-                    yield false;
+                    yield loadFailed(kind, failure);
                 }
             }
             case BACK -> {
@@ -180,8 +179,7 @@ public final class TileFacePresets {
                     TileBackPresets.installLocal(PresetArchives.loadDirectory(directory, Kind.BACK).backs());
                     yield true;
                 } catch (IOException | RuntimeException failure) {
-                    com.mojang.logging.LogUtils.getLogger().error("Cannot load local tile back presets", failure);
-                    yield false;
+                    yield loadFailed(kind, failure);
                 }
             }
             case STICK -> {
@@ -189,8 +187,7 @@ public final class TileFacePresets {
                     RiichiStickPresets.installLocal(PresetArchives.loadDirectory(directory, Kind.STICK).sticks());
                     yield true;
                 } catch (IOException | RuntimeException failure) {
-                    com.mojang.logging.LogUtils.getLogger().error("Cannot load local riichi stick presets", failure);
-                    yield false;
+                    yield loadFailed(kind, failure);
                 }
             }
             case VOICE -> {
@@ -198,11 +195,17 @@ public final class TileFacePresets {
                     VoicePresets.installLocal(PresetArchives.loadDirectory(directory, Kind.VOICE).voices());
                     yield true;
                 } catch (IOException | RuntimeException failure) {
-                    com.mojang.logging.LogUtils.getLogger().error("Cannot load local voice presets", failure);
-                    yield false;
+                    yield loadFailed(kind, failure);
                 }
             }
         };
+    }
+
+    private static boolean loadFailed(Kind kind, Exception failure) {
+        var monitor = MONITORS.get(kind);
+        if (monitor == null || monitor.markFailed())
+            com.mojang.logging.LogUtils.getLogger().error("Cannot load local {} presets", kind, failure);
+        return false;
     }
 
     public static void tick() {

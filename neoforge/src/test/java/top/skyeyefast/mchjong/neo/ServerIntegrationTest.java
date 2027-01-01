@@ -405,6 +405,20 @@ class ServerIntegrationTest {
         var fromUnused = auto.equipment().drawer(3).removeItemNoUpdate(0);
         auto.equipment().returnSticks(fromUnused, 3, false);
         assertEquals(1000, auto.equipment().drawerPoints(3));
+        // Sticks split over every slot are joined again to take back a held stack.
+        var hundred = auto.equipment().drawer(2).getItem(0).copyWithCount(1);
+        var contents = new java.util.ArrayList<net.minecraft.world.item.ItemStack>();
+        for (int side = 0; side < 4; side++) for (int s = 0; s < top.skyeyefast.mchjong.world.TableEquipment.BUST_SLOT; s++) {
+            contents.add(auto.equipment().drawer(side).getItem(s).copy());
+            auto.equipment().drawer(side).setItem(s, hundred.copy());
+        }
+        var held = new net.minecraft.world.item.ItemStack(MahjongContent.POINT_STICK, 3);
+        held.set(top.skyeyefast.mchjong.item.MahjongComponents.POINTS, 1000);
+        auto.equipment().returnSticks(held, 0, false);
+        assertTrue(held.isEmpty());
+        assertEquals(3000 + top.skyeyefast.mchjong.world.TableEquipment.BUST_SLOT * 100, auto.equipment().drawerPoints(0));
+        for (int side = 0; side < 4; side++) for (int s = 0; s < top.skyeyefast.mchjong.world.TableEquipment.BUST_SLOT; s++)
+            auto.equipment().drawer(side).setItem(s, contents.removeFirst());
         var deposit = new net.minecraft.world.item.ItemStack(MahjongContent.POINT_STICK, 2);
         deposit.set(top.skyeyefast.mchjong.item.MahjongComponents.POINTS, 1000);
         auto.equipment().centre().setItem(0, deposit);

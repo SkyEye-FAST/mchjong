@@ -53,6 +53,6 @@ final class ZungJungClientDefinition implements ChineseClientDefinition {
     @Override public Component pattern(String id) {
         return Component.translatable("zung_jung.mchjong.pattern." + id);
     }
-    @Override public Component bestWin(MatchSummary.BestWin best) { return ZungJungTableAdapter.points(best.fan()); }
+    @Override public Component bestWin(MatchSummary.BestWin best) { return ZungJungTableAdapter.points(best.fanValue()); }
     @Override public String ruleHelpAwardPrefix(String entry) { return entry.startsWith("zung_jung_pattern_") ? "zung_jung.mchjong.pattern." : null; }
 }
