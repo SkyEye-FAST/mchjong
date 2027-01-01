@@ -414,7 +414,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         } else {
             float scale = TableCanvas.interfaceScale(immersive());
             int actionWidth = layoutWidth - Math.round(20 * scale) - (!immersive() && automation.available() ? automation.width(layoutWidth) + 8 : 0);
-            int columns = Math.min(Math.max(1, count), washizuCalls ? Math.max(4, (actionWidth + 4) / 45)
+            int columns = Math.min(Math.max(1, count), washizuCalls ? Math.max(offerAdvice ? 5 : 4, (actionWidth + 4) / 45)
                 : Math.max(1, Math.min(3, actionWidth / Math.round(88 * scale))));
             int boxWidth = Math.min(Math.round(132 * scale), (actionWidth - (columns - 1) * Math.round(4 * scale)) / columns);
             int rows = Math.max(1, (count + columns - 1) / columns);
@@ -429,8 +429,8 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         }
         int callSlots = (immersive() ? 2 : 1) * grid.columns();
         if (washizuCalls && count > callSlots) {
-            // Glass and opaque copies can generate many valid calls. Keep Ron and Pass on every page.
-            var page = ActionPreview.calls(view.actions(), choices, callSlots, callPage);
+            // Glass and opaque copies can generate many valid calls. Keep advice, Ron and Pass on every page.
+            var page = ActionPreview.calls(view.actions(), choices, callSlots - (offerAdvice ? 1 : 0), callPage);
             callPage = page.index();
             choices = page.choices();
             grid = grid.callRows(immersive());
