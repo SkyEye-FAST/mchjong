@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Show the chosen Taiwanese preset in the Mahjong Calculator's rules list instead of always the first one, and name the preset when a table uses it unchanged.
 - Hide the deposit box, which showed counts of -1, in replays of variants without repeat counters and riichi sticks.
+- Keep the point sticks and scoring cards in the drawers until the players return to the lobby, so the last hand of a match can also be paid by hand.
 
 ## [0.15.1] - 2026-12-27
 
