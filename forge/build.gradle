@@ -11,6 +11,12 @@ repositories {
     exclusiveContent {
         forRepository {
             maven {
+                name = 'CreeperHostForge'
+                url = 'https://maven.creeperhost.net/'
+            }
+        }
+        forRepository {
+            maven {
                 name = 'ForgeReleases'
                 url = 'https://maven.minecraftforge.net/'
             }
