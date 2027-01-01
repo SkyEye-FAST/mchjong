@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.15.2] - 2027-01-01
+
 ### Added
 
 - Outline the tiles of the same kind on the table while the pointer is over a tile in the player's own hand, in both table views of every variant and free play. The outline covers discards, melds, extracted tiles and face-up wall tiles, and red fives match the ordinary fives of their suit. Highlight Matching Tiles in Personal Settings turns it off separately from Highlight Action Tiles.
@@ -863,7 +865,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Deterministic high-resolution tile artwork generation and resource-pack tile-back customization.
 - GitHub Release automation for tagged versions, publishing both Fabric and NeoForge artifacts.
 
-[Unreleased]: https://github.com/SkyEye-FAST/mchjong/compare/0.15.1...HEAD
+[Unreleased]: https://github.com/SkyEye-FAST/mchjong/compare/0.15.2...HEAD
+[0.15.2]: https://github.com/SkyEye-FAST/mchjong/compare/0.15.1...0.15.2
 [0.15.1]: https://github.com/SkyEye-FAST/mchjong/compare/0.15.0...0.15.1
 [0.15.0]: https://github.com/SkyEye-FAST/mchjong/compare/0.14.1...0.15.0
 [0.14.1]: https://github.com/SkyEye-FAST/mchjong/compare/0.14.0...0.14.1
