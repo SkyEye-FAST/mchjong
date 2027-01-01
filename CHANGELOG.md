@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Hide the deposit box, which showed counts of -1, in replays of variants without repeat counters and riichi sticks.
 - Keep the point sticks and scoring cards in the drawers until the players return to the lobby, so the last hand of a match can also be paid by hand.
 - Keep the last call and the page button apart when a Washizu mahjong player who can ask a bot for advice has more than one page of calls.
+- Log a damaged preset archive once instead of every second, and retry it less often until the file changes.
 
 ## [0.15.1] - 2026-12-27
 

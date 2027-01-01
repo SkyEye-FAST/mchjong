@@ -113,6 +113,17 @@ public final class ServerPresets {
         private Snapshot poll() throws IOException, InterruptedException {
             if (monitor == null) monitor = new PresetDirectory(root);
             else if (!monitor.changed()) return null;
+            try {
+                var loaded = load();
+                monitor.markApplied();
+                return loaded;
+            } catch (IOException | RuntimeException failure) {
+                if (monitor.markFailed()) throw failure;
+                return null;
+            }
+        }
+
+        private Snapshot load() throws IOException, InterruptedException {
             var bundles = new ArrayList<byte[]>();
             var hashes = new ArrayList<String>();
             Map<ResourceLocation, PresetArchives.Stick> sticks = Map.of();
@@ -132,7 +143,6 @@ public final class ServerPresets {
                 bundles.add(bundle);
                 hashes.add(empty ? "" : PresetArchives.sha256(bundle));
             }
-            monitor.markApplied();
             return new Snapshot(List.copyOf(bundles), new PresetManifestPayload(UUID.randomUUID(), hashes), sticks, voices);
         }
     }
