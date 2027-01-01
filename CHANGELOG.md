@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Keep the last call and the page button apart when a Washizu mahjong player who can ask a bot for advice has more than one page of calls.
 - Show the Draw button to Sichuan mahjong players who use Immersive View at an ordinary table. Until now they had to switch to Seated View to take a tile.
 - Show the tile of a robbable kong in the Immersive View of the Chinese mahjong variants.
+- Lay hands that are not revealed face down at the end of a hand instead of showing blank tiles.
 - Log a damaged preset archive once instead of every second, and retry it less often until the file changes.
 - Describe in the Mahjong Manual how ready is declared in Taiwanese mahjong: each button names the tile that it discards at once.
 
