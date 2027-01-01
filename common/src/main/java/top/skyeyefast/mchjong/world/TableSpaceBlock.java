@@ -39,6 +39,13 @@ public final class TableSpaceBlock extends Block {
         registerDefaultState(stateDefinition.any().setValue(X, RADIUS).setValue(Z, RADIUS));
     }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(X, Z); }
+
+    /** The center of the table that the block at this position belongs to, or the position itself. */
+    static BlockPos center(BlockGetter level, BlockPos pos) {
+        var state = level.getBlockState(pos);
+        return state.is(MahjongContent.SPACE) ? center(pos, state) : pos;
+    }
+
     public static BlockPos center(BlockPos pos, BlockState state) { return pos.offset(RADIUS - state.getValue(X), 0, RADIUS - state.getValue(Z)); }
     // Vanilla/Fabric hook; NeoForge's player-aware hook delegates to this method.
     @SuppressWarnings("deprecation")

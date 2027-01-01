@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Stop highlighting every discard in replays of Sichuan mahjong and Taiwanese mahjong, which do not record whether a discard was just drawn.
 - Mark the tile that is drawn next in the wall of MCR and Sichuan mahjong replays instead of a tile elsewhere in the wall.
 - Count ura dora in the calculator's scoring details only for a closed hand, and name a Hong Kong mahjong win by flowers as such.
+- Accept the position of any block of a table in `/mchjong table close`.
 - Sort the hand in replays of Taiwanese mahjong instead of showing the tiles in the order they were drawn.
 - Keep a call on every page, and the upper rows of buttons clear of the glass hand, when a narrow window splits the Washizu mahjong calls into pages.
 
