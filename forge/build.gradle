@@ -9,12 +9,17 @@ apply from: rootProject.file('gradle/loader-common.gradle')
 def recipeBrowser = resolveRecipeBrowser(['none', 'jei'], 'forgeRecipeBrowser')
 repositories {
     minecraft.mavenizer(it)
+    maven {
+        name = 'CreeperHostForge'
+        url = 'https://maven.creeperhost.net/'
+    }
     maven fg.forgeMaven
     maven fg.minecraftLibsMaven
 }
 
 minecraft {
     mappings channel: 'official', version: minecraft_version
+    mavenizerArguments.addAll('--repository', 'creeperhost,https://maven.creeperhost.net/')
     runs {
         configureEach {
             args '--mixin.config=mchjong.client.mixins.json', '--mixin.config=mchjong.forge.mixins.json'
