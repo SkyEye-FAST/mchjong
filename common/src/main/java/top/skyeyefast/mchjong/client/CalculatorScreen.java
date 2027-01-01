@@ -2179,7 +2179,9 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
             seatList.add(new TableResultState.Seat(0, own ? hand : List.of(), own ? input.melds() : List.of(), own, names.get(seat),
                 false, false, false, Component.empty(), input.variant()));
         }
-        Component source = source(input.variant(), method, supplier >= 0 ? names.get(supplier) : Component.empty());
+        Component source = score.nativeScore() instanceof HongKongHandScore faan && faan.shape() == null
+            ? Component.translatable("hong_kong.mchjong.action.flower_win")
+            : source(input.variant(), method, supplier >= 0 ? names.get(supplier) : Component.empty());
         List<TableResultState.Row> rows;
         Component grade = Component.empty();
         List<Integer> indicators = List.of(), uraIndicators = List.of();
@@ -2188,7 +2190,8 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
             case HandScore riichi -> {
                 var riichiRules = (RiichiRules) input.rules();
                 indicators = input.doraIndicators();
-                if (!"none".equals(facts.get("riichi"))) uraIndicators = input.uraIndicators();
+                if (!"none".equals(facts.get("riichi")) && input.melds().stream().allMatch(Meld::closed))
+                    uraIndicators = input.uraIndicators();
                 // The bonus tiles are counted as the settlement counts them, so both receipts split the same dora rows.
                 int red = 0, north = 0, ura = 0;
                 if (riichi.yakuman() == 0 && riichi.dora() > 0) {
