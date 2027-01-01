@@ -394,6 +394,14 @@ public final class TableEquipment {
     public void returnSticks(ItemStack carried, int side, boolean fromReserve) {
         if (!carried.isEmpty() && (!carried.is(paymentItem()) || !MahjongSupplies.storable(carried)
             || denomination(carried) == 0)) throw new IllegalArgumentException("Not an active table payment supply");
+        returnToDrawers(carried, side, fromReserve);
+        if (carried.isEmpty()) return;
+        // Split stacks can take up every slot. What does not fit after joining them is left in the hand.
+        for (var drawer : drawers) joinStacks(drawer);
+        returnToDrawers(carried, side, fromReserve);
+    }
+
+    private void returnToDrawers(ItemStack carried, int side, boolean fromReserve) {
         int own = Math.floorMod(side, drawers.length);
         returnToDrawer(carried, drawers[own], fromReserve);
         int seats = Math.max(1, Math.min(drawers.length, paymentSeats));
@@ -402,7 +410,21 @@ public final class TableEquipment {
             int index = (start + offset) % seats;
             if (index != own) returnToDrawer(carried, drawers[index], fromReserve);
         }
-        if (!carried.isEmpty()) throw new IllegalStateException("Table payment no longer fits its drawers");
+    }
+
+    private static void joinStacks(SimpleContainer drawer) {
+        for (int slot = 1; slot < BUST_SLOT; slot++) {
+            var stack = drawer.getItem(slot);
+            for (int first = 0; first < slot && !stack.isEmpty(); first++) {
+                var target = drawer.getItem(first);
+                int count = ItemStack.isSameItemSameComponents(target, stack)
+                    ? Math.min(stack.getCount(), target.getMaxStackSize() - target.getCount()) : 0;
+                if (count <= 0) continue;
+                target.grow(count);
+                stack.shrink(count);
+            }
+            if (stack.isEmpty()) drawer.setItem(slot, ItemStack.EMPTY);
+        }
     }
 
     private void returnToDrawer(ItemStack carried, SimpleContainer drawer, boolean fromReserve) {

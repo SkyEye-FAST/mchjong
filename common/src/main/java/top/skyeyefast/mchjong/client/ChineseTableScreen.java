@@ -325,7 +325,10 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             if (handlingDrag.active()) return handlingOffset(piece).lengthSqr() > 0 ? MahjongUi.POSITIVE : 0;
             if (TableHandling.context(state().model()).source(piece)) return MahjongUi.ACCENT;
         }
-        if (immersive() || !TableSettings.get().highlightTiles || !ownHand(piece)) return 0;
+        if (immersive()) return 0;
+        if (piece.area() != ChineseTableScene.Area.HAND)
+            return !piece.back() && TableSettings.get().matches(piece.tile(), hovered) ? MahjongUi.POSITIVE : 0;
+        if (!TableSettings.get().highlightTiles || !ownHand(piece)) return 0;
         int focus = hovered;
         return piece.tile() == selected ? MahjongUi.ACCENT : piece.tile() == focus ? MahjongUi.POSITIVE : 0;
     }
@@ -418,7 +421,7 @@ public final class ChineseTableScreen extends Screen implements TableScreen {
             if (immersive()) {
                 g.fill(0, 0, TableCanvas.WIDTH, TableCanvas.HEIGHT, MahjongUi.INPUT);
                 var deck = state().deck(); var animation = TableAnimation.of(table()); long now = Util.getMillis();
-                board.render(g, state().model().board(), deck.preset(), animation.riverSuppressed(now), deck.material(), deck.back(), deck.backPreset(),
+                board.hovered(hovered).render(g, state().model().board(), deck.preset(), animation.riverSuppressed(now), deck.material(), deck.back(), deck.backPreset(),
                     state().cloth(), animation, now, tile -> TileMesh.artwork(deck.tile(tile)), hand != null);
             }
             hovered = handDragTile >= 0 && handDragMoved ? Tile.ABSENT

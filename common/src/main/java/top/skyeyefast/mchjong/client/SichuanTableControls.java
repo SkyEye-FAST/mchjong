@@ -41,10 +41,10 @@ record SichuanTableControls(SichuanSession.View view) implements ChineseTableCon
         for (int index = 0; index < actions.size(); index++) {
             var action = actions.get(index);
             var type = action.type();
-            if (type == SichuanAction.Type.DISCARD || type == SichuanAction.Type.DRAW
+            if (type == SichuanAction.Type.DISCARD
                 || type == SichuanAction.Type.VOID_SUIT && !action.tiles().isEmpty()) continue;
-            if (!immersive && game().handling() != null && switch (type) {
-                case SHUFFLE, BUILD_WALL, TAKE_PACKET, PICK_UP_DICE -> true;
+            if (game().handling() == null ? type == SichuanAction.Type.DRAW : !immersive && switch (type) {
+                case SHUFFLE, BUILD_WALL, TAKE_PACKET, DRAW, PICK_UP_DICE -> true;
                 default -> false;
             }) continue;
             buttons.add(button(index, action));

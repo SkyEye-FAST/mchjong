@@ -6,6 +6,7 @@ import static top.skyeyefast.mchjong.client.TableBoardState.wind;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.IntStream;
@@ -71,7 +72,10 @@ final class TaiwanTableAdapter {
         var state = frame.state();
         var seats = IntStream.range(0,4).mapToObj(i -> {
             var p = state.players().get(i);
-            return new TableBoardState.Seat(frame.scores().get(i),p.hand(),i == state.turn() && p.hand().contains(state.drawn()) ? state.drawn() : Tile.ABSENT,
+            int drawn = i == state.turn() && p.hand().contains(state.drawn()) ? state.drawn() : Tile.ABSENT;
+            // The recording keeps tiles in the order they came. Sort them and leave the drawn tile at the end.
+            var hand = p.hand().stream().sorted(Comparator.comparing((Integer tile) -> tile == drawn).thenComparing(tile -> tile)).toList();
+            return new TableBoardState.Seat(frame.scores().get(i),hand,drawn,
                 p.melds(),p.river().stream().map(t -> new Discard(t,false,false,false)).toList(),p.flowers().stream().map(FlowerTile::id).toList(),false,MahjongVariant.TAIWAN);
         }).toList();
         int dealer = state.opening().dealer();

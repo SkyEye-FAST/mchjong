@@ -62,6 +62,7 @@ final class ImmersiveTable {
         @Override public ScreenRectangle scissorArea() { return null; }
     }
     private final List<Face> faces = new ArrayList<>();
+    private final List<Face> outlines = new ArrayList<>();
 
     private TileFacePreset preset;
     private java.util.function.IntUnaryOperator artworkIndex;
@@ -79,7 +80,7 @@ final class ImmersiveTable {
         this.appearance = appearance;
         depthTest = !appearance.hasGlass();
         faces.clear();
-
+        outlines.clear();
     }
 
     int size() { return faces.size(); }
@@ -112,6 +113,9 @@ final class ImmersiveTable {
     void paint(GuiGraphicsExtractor graphics, java.util.function.Function<Vertex, TableProjection.Point> projection,
                        java.util.function.ToDoubleFunction<Face> depth, boolean useDepth) {
         faces.sort(Comparator.comparingInt((Face face) -> face.contact() ? 0 : 1).thenComparingDouble(depth));
+        // Glass tiles are painted without a depth test, so an outline has to follow every tile.
+        faces.addAll(outlines);
+        outlines.clear();
         for (var face : faces) {
             var points = new TableProjection.Point[4];
             var depths = new float[4];
@@ -174,6 +178,20 @@ final class ImmersiveTable {
         Vertex[] face = rectangle(side, x - w / 2 + 1, z - d / 2 + 1, x + w / 2 - 1, z + d / 2 - 1, top + .2);
         if (sideways) face = new Vertex[]{face[1], face[2], face[3], face[0]};
         artwork(face, tile, back, dim, (float) ((width * ratio - 2) / (width - 2)), style);
+    }
+
+    /** Frames the top of a tile lying on the cloth, inside its edge so that adjacent tiles cannot cover the frame. */
+    void outline(int side, double x, double z, double width, boolean sideways, int color) {
+        double w = (sideways ? width * ratio : width) / 2, d = (sideways ? width : width * ratio) / 2;
+        double h = thickness(width) + .4, line = width * .1;
+        int first = faces.size();
+        flat(side, x - w, z - d, x + w, z - d + line, h, color);
+        flat(side, x - w, z + d - line, x + w, z + d, h, color);
+        flat(side, x - w, z - d + line, x - w + line, z + d - line, h, color);
+        flat(side, x + w - line, z - d + line, x + w, z + d - line, h, color);
+        var frame = faces.subList(first, faces.size());
+        outlines.addAll(frame);
+        frame.clear();
     }
 
     /** Only a tile's face, projected flat onto the cloth without a body. */

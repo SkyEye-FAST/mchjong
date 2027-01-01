@@ -147,6 +147,7 @@ final class McrTableAdapter {
             for (var layer : McrWallLayout.Layer.values()) for (int stack = 0; stack < 18; stack++) side.add(McrWallLayout.slot(McrWallLayout.stack(seat, stack), layer));
             sides.add(List.copyOf(side)); }
         return new ReplayPresentation(frames, List.copyOf(decisions), result(timeline.frames().getLast().view(), participants(match), 0),
-            h.wall(), List.copyOf(sides), h.wall().size(), List.of(), List.of(),IntStream.range(0,h.wall().size()).boxed().toList());
+            h.wall(), List.copyOf(sides), h.wall().size(), List.of(), List.of(),
+            IntStream.range(0, h.wall().size()).mapToObj(i -> McrWallLayout.drawSlot(h.opening(), i)).toList());
     }
 }

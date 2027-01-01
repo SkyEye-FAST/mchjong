@@ -93,6 +93,11 @@ final class TableBoard {
         if (immersive != null) immersive.tileBag(enabled);
         return this;
     }
+    /** The hand tile the viewer points at, or a negative value; the immersive table outlines public tiles of its kind. */
+    TableBoard hovered(int tile) {
+        if (immersive != null) immersive.hovered(tile);
+        return this;
+    }
     int riverTileWidth(int seat) {
         return immersive == null ? riverWidth : immersive.riverWidth(seat, 0);
     }

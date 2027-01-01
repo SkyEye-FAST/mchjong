@@ -14,7 +14,8 @@ public final class PresetDirectory {
     private record Stamp(long size, FileTime modified, Object key) {}
     private final Path root;
     private final List<PresetArchives.Kind> kinds;
-    private Map<Path, Stamp> observed, candidate, applied;
+    private Map<Path, Stamp> observed, candidate, applied, failed;
+    private int retryDelay, retryWait;
 
     public PresetDirectory(Path root) throws IOException {
         this(root, List.of(PresetArchives.Kind.values()));
@@ -34,13 +35,26 @@ public final class PresetDirectory {
         var current = snapshot();
         boolean ready = current.equals(observed) && !current.equals(applied);
         observed = current;
-        if (ready) candidate = current;
-        return ready;
+        if (!ready || current.equals(failed) && --retryWait > 0) return false;
+        candidate = current;
+        return true;
     }
 
     /** Records the most recently observed ready snapshot as loaded. */
     public void markApplied() {
         applied = candidate;
+        failed = null;
+    }
+
+    /**
+     * Retries the most recently observed ready snapshot at growing intervals, up to one minute of polls. Returns
+     * whether this is its first failure, so that a damaged archive is logged once.
+     */
+    public boolean markFailed() {
+        boolean first = !candidate.equals(failed);
+        failed = candidate;
+        retryDelay = retryWait = first ? 1 : Math.min(2 * retryDelay, 60);
+        return first;
     }
 
     private Map<Path, Stamp> snapshot() throws IOException {
