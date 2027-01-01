@@ -1498,7 +1498,7 @@
   "manual.mchjong.entry.taiwan_ready.declared.continued_1": "早く宣言するほど台数が高くなります。まだ誰もチー・ポン・カンをしていないとき、親が最初の打牌で宣言して和了すると$(l:taiwan_tai#heavenly_ready)天聴$(/l)で16台、子が自分の最初の打牌で同じように宣言して和了すると$(l:taiwan_tai#earthly_ready)地聴$(/l)で8台です。どちらも聴牌の1台に代わります。",
   "manual.mchjong.entry.taiwan_ready.name": "聴牌宣言",
   "manual.mchjong.entry.taiwan_ready.ready": "$(bold)聴牌$()は、あと1枚加えれば和了できる状態で、和了できる牌が待ち牌です。$(bold)聴牌宣言$()は、自分の番に1枚捨てて手牌を聴牌にし、宣言することです。聴牌宣言は和了の条件ではなく、宣言しなくても和了できますが、宣言後に和了すると聴牌の1台が加わります。",
-  "manual.mchjong.entry.taiwan_ready.ready.continued_1": "「聴牌宣言」ボタンを押し、光っている牌を1枚クリックすると、その牌を捨てて宣言します。右クリックかEscキーで取り消せます。$(l:controls)打牌・鳴き・視点$(/l)を参照してください。宣言に門前は必要なく、宣言すると席の情報に「聴牌宣言済み」と表示されます。",
+  "manual.mchjong.entry.taiwan_ready.ready.continued_1": "「聴牌宣言」ボタンごとに牌が表示され、クリックするとその牌をすぐに捨てて聴牌宣言になります。$(l:controls)打牌・鳴き・視点$(/l)を参照してください。宣言に門前は必要なく、宣言すると席の情報に「聴牌宣言済み」と表示されます。",
   "manual.mchjong.entry.taiwan_ready.ready.continued_2": "例えば、123萬、456萬、789萬、234筒、55索、67索を持ち、9筒を引いて17枚になりました。9筒を捨てると5索と8索の待ちになるので、宣言できます。",
   "manual.mchjong.entry.taiwan_tai.all_from_others": "$(bold)全求人$()$(br)2台$(br2)5面子をすべてチー・ポン・大明槓で作り、最後に他家の捨て牌または搶槓の牌で雀頭を作って和了します。暗槓があると成立しません。",
   "manual.mchjong.entry.taiwan_tai.all_honors": "$(bold)字一色$()$(br)16台$(br2)字牌だけで和了します。対々和は数えません。",

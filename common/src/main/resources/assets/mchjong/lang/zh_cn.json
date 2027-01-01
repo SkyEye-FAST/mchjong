@@ -1498,7 +1498,7 @@
   "manual.mchjong.entry.taiwan_ready.declared.continued_1": "尽早报听，台数更高。此前无人吃、碰或杠时，庄家在第一次打牌时报听，之后胡牌计$(l:taiwan_tai#heavenly_ready)天听$(/l)16台。闲家在自己第一次打牌时报听且此前无人吃、碰或杠，之后胡牌计$(l:taiwan_tai#earthly_ready)地听$(/l)8台。两者都取代听牌1台。",
   "manual.mchjong.entry.taiwan_ready.name": "报听",
   "manual.mchjong.entry.taiwan_ready.ready": "$(bold)听牌$()是再得一张牌即可胡牌的状态，能使手牌胡牌的牌称为所听的牌。$(bold)报听$()是在自家的回合打出一张牌使手牌听牌，并宣告听牌。报听不是胡牌的必要条件，听牌后不报听也可以胡牌。报听后胡牌，多计听牌1台。",
-  "manual.mchjong.entry.taiwan_ready.ready.continued_1": "打出某张牌后手牌能听牌时，即可在打出这张牌时报听。点击“报听”按钮，再点击一张高亮的牌，即可打出这张牌并报听。点击右键或按Esc键可取消，见$(l:controls)出牌、鸣牌与视角$(/l)。报听不要求门前清，报听后座位信息会显示“已报听”。",
+  "manual.mchjong.entry.taiwan_ready.ready.continued_1": "打出某张牌后手牌能听牌时，即可在打出这张牌时报听。每个“报听”按钮上都标有一张牌，点击后会立即打出这张牌并报听，见$(l:controls)出牌、鸣牌与视角$(/l)。报听不要求门前清，报听后座位信息会显示“已报听”。",
   "manual.mchjong.entry.taiwan_ready.ready.continued_2": "例如，手牌为123万、456万、789万、234筒、55索、67索，摸到9筒后共17张。打出9筒后手牌听5索和8索，因此可以报听。",
   "manual.mchjong.entry.taiwan_tai.all_from_others": "$(bold)全求人$()$(br)2台$(br2)五组面子都由吃、碰或明杠组成，最后胡他家打出的牌或抢杠的牌作将。有暗杠时不成立。",
   "manual.mchjong.entry.taiwan_tai.all_honors": "$(bold)字一色$()$(br)16台$(br2)胡牌全部由字牌组成。不计碰碰胡。",
