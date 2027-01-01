@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Outline the tiles of the same kind on the table while the pointer is over a tile in the player's own hand, in both table views of every variant and free play. The outline covers discards, melds, extracted tiles and face-up wall tiles, and red fives match the ordinary fives of their suit. Highlight Matching Tiles in Personal Settings turns it off separately from Highlight Action Tiles.
+
 ## [0.15.1] - 2026-12-27
 
 ### Changed

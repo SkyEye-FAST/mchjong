@@ -10,6 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.LoggerFactory;
 import top.skyeyefast.mchjong.config.TomlFiles;
+import top.skyeyefast.mchjong.engine.Tile;
 import top.skyeyefast.mchjong.world.SeatEntity;
 import top.skyeyefast.mchjong.world.TableGeometry;
 
@@ -36,6 +37,7 @@ public final class TableSettings {
     public GuideLines guideLines = GuideLines.HOVER;
     public boolean actionTiles = true;
     public boolean highlightTiles = true;
+    public boolean highlightMatching = true;
     public boolean autoSeat = true;
     public boolean animations = true;
     public boolean showRiver = true;
@@ -121,6 +123,7 @@ public final class TableSettings {
         settings.voicePreset = resourceOrDefault(config, "voicePreset", settings.voicePreset);
         settings.actionTiles = boolOrDefault(config, "actionTiles", settings.actionTiles);
         settings.highlightTiles = boolOrDefault(config, "highlightTiles", settings.highlightTiles);
+        settings.highlightMatching = boolOrDefault(config, "highlightMatching", settings.highlightMatching);
         settings.autoSeat = boolOrDefault(config, "autoSeat", settings.autoSeat);
         settings.animations = boolOrDefault(config, "animations", settings.animations);
         settings.showRiver = boolOrDefault(config, "showRiver", settings.showRiver);
@@ -145,6 +148,7 @@ public final class TableSettings {
         config.set("voicePreset", voicePreset.toString());
         config.set("actionTiles", actionTiles);
         config.set("highlightTiles", highlightTiles);
+        config.set("highlightMatching", highlightMatching);
         config.set("autoSeat", autoSeat);
         config.set("animations", animations);
         config.set("showRiver", showRiver);
@@ -209,6 +213,15 @@ public final class TableSettings {
     public void toggle(Information information) {
         if (!hiddenInformation.remove(information)) hiddenInformation.add(information);
     }
+    /**
+     * Whether to outline a face-up public tile because the viewer points at a hand tile of the same kind. A red five
+     * matches the ordinary fives of its suit; flowers are unique and match nothing.
+     */
+    boolean matches(int tile, int hovered) {
+        return highlightMatching && tile >= 0 && hovered >= 0 && !Tile.isFlower(tile) && !Tile.isFlower(hovered)
+            && Tile.kind(tile) == Tile.kind(hovered);
+    }
+
     public enum Category { INFORMATION, INTERACTION, VIEW, AUDIO }
 
     public void reset(Category category) {
@@ -218,6 +231,7 @@ public final class TableSettings {
             case INTERACTION -> {
                 discardMode = defaults.discardMode; tileLabels = defaults.tileLabels; guideLines = defaults.guideLines;
                 actionTiles = defaults.actionTiles; highlightTiles = defaults.highlightTiles;
+                highlightMatching = defaults.highlightMatching;
                 autoSeat = defaults.autoSeat; animations = defaults.animations;
             }
             case VIEW -> {
@@ -239,6 +253,7 @@ public final class TableSettings {
         guideLines = defaults.guideLines;
         actionTiles = defaults.actionTiles;
         highlightTiles = defaults.highlightTiles;
+        highlightMatching = defaults.highlightMatching;
         autoSeat = defaults.autoSeat;
         animations = defaults.animations;
         showRiver = defaults.showRiver;

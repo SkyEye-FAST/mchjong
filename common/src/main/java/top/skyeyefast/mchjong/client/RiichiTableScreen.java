@@ -331,7 +331,8 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
                 && (view.phase() != RiichiView.Phase.SHUFFLE || piece.equals(TableHandling.source(view, scene))))
                 return MahjongUi.ACCENT;
         }
-        return 0;
+        return piece.area() != RiichiTableScene.Area.HAND && !piece.back()
+            && TableSettings.get().matches(piece.tile(), hoveredTile) ? MahjongUi.POSITIVE : 0;
     }
 
     @Override protected void init() { lastRevision = -1; rebuild(); }
@@ -846,12 +847,13 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
         if (immersive()) {
             graphics.fill(0, 0, layoutWidth, layoutHeight, MahjongUi.INPUT);
             int suppressed = immersiveDiscardActive(now) ? immersiveDiscard.tile() : Tile.ABSENT;
-            if (board != null) board.render(graphics, TableBoardState.live(view), facePreset(), suppressed,
+            if (board != null) board.hovered(hoveredTile).render(graphics, TableBoardState.live(view), facePreset(), suppressed,
                 appearance, clothColor(), flights, now,
                 TileMesh::face, hand != null && view.exitVote() == null);
         }
         if (view.exitVote() != null) {
             presentation.releasePointHold();
+            hoveredTile = Tile.ABSENT;
             renderExitVote(graphics, view);
             super.render(graphics, drawMouseX, drawMouseY, partialTick);
             return;

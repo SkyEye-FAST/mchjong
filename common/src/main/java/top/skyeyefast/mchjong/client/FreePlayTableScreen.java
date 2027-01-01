@@ -607,9 +607,21 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
     }
 
     int highlight(Piece piece) {
-        if (immersive() || !TableSettings.get().highlightTiles) return 0;
+        if (immersive()) return 0;
         var view = currentTableView();
         if (view == null || view.viewerSeat() < 0 || view.dealWaitTicks() > 0) return 0;
+        int color = TableSettings.get().highlightTiles ? actionHighlight(view, piece) : 0;
+        if (color != 0) return color;
+        return piece.area() != Area.HAND && !piece.back()
+            && TableSettings.get().matches(piece.tile(), hoveredHandTile()) ? MahjongUi.POSITIVE : 0;
+    }
+
+    private int hoveredHandTile() {
+        if (immersive()) return hoveredImmersiveTile;
+        return hoveredHit != null && hoveredHit.piece().area() == Area.HAND ? hoveredHit.piece().tile() : Tile.ABSENT;
+    }
+
+    private int actionHighlight(FreePlayView view, Piece piece) {
         boolean isHovered = hoveredHit != null && hoveredHit.piece().area() == piece.area()
             && hoveredHit.piece().seat() == piece.seat() && hoveredHit.piece().index() == piece.index();
         if (flipMode) {
@@ -782,7 +794,7 @@ public final class FreePlayTableScreen extends Screen implements TableScreen {
 
             if (immersive() && board != null) {
                 g.fill(0, 0, TableCanvas.WIDTH, TableCanvas.HEIGHT, MahjongUi.INPUT);
-                board.render(g, boardState, deck.face(), animation.riverSuppressed(now), deck.material(),
+                board.hovered(hoveredHandTile()).render(g, boardState, deck.face(), animation.riverSuppressed(now), deck.material(),
                     deck.back(), deck.backPreset(), snap.cloth(), animation, now, FreePlayTableScene::artwork, hand != null);
                 renderCorner(g, tableView, profile, deck);
             }

@@ -2371,6 +2371,7 @@
   "settings.mchjong.hand_visibility.riichi": "Visible to Riichi Players",
   "settings.mchjong.hand_visibility.self": "Visible Only to Self",
   "settings.mchjong.highlight": "Highlight Action Tiles",
+  "settings.mchjong.highlight_matching": "Highlight Matching Tiles",
   "settings.mchjong.info.deposits": "Riichi Deposits",
   "settings.mchjong.info.dora": "Dora Indicators",
   "settings.mchjong.info.explanation_marks": "Result Explanation Marks",

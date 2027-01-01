@@ -2371,6 +2371,7 @@
   "settings.mchjong.hand_visibility.riichi": "对立直玩家可见",
   "settings.mchjong.hand_visibility.self": "仅自己可见",
   "settings.mchjong.highlight": "高亮操作相关牌",
+  "settings.mchjong.highlight_matching": "高亮同种牌",
   "settings.mchjong.info.deposits": "供托",
   "settings.mchjong.info.dora": "宝牌指示牌",
   "settings.mchjong.info.explanation_marks": "结算说明标记",

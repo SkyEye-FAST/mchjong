@@ -278,7 +278,7 @@ final class TableHand {
             }
         }
         if (perspective) {
-            renderPublicTiles(graphics, preset, appearance, artwork);
+            renderPublicTiles(graphics, hovered, preset, appearance, artwork);
             return;
         }
         if (chinesePublicArea) return;
@@ -294,25 +294,30 @@ final class TableHand {
         }
     }
 
-    private void renderPublicTiles(GuiGraphics graphics, TileFacePreset preset, TileAppearance appearance,
+    private void renderPublicTiles(GuiGraphics graphics, int hovered, TileFacePreset preset, TileAppearance appearance,
                                    IntUnaryOperator artwork) {
         if (melds.isEmpty() && bonusTiles.isEmpty()) return;
         var mesh = new ImmersiveTable(dimensions());
         mesh.begin(graphics, preset, appearance, artwork);
+        var settings = TableSettings.get();
         int x = chinesePublicArea ? rowLeft : rowLeft + rowSpan;
         double z = -tileWidth * (double) dimensions().ratio() / 2;
         for (var meld : melds) {
             int width = TileGui.meldWidth(meld, tileWidth);
             if (!chinesePublicArea) x -= width;
             double scale = tileWidth / (double) meld.dimensions().width();
-            for (var part : meld.parts())
+            for (var part : meld.parts()) {
                 mesh.tile(part.tile(), 0, x + part.x() * scale, z + part.z() * scale, tileWidth,
                     part.back(), part.sideways(), false, 0);
+                if (!part.back() && settings.matches(part.tile(), hovered)) mesh.outline(0, x + part.x() * scale,
+                    z + part.z() * scale, tileWidth, part.sideways(), MahjongUi.POSITIVE);
+            }
             x += chinesePublicArea ? width + PUBLIC_GAP : -PUBLIC_GAP;
         }
         if (!chinesePublicArea) x -= bonusTiles.size() * tileWidth;
         for (int tile : bonusTiles) {
             mesh.tile(tile, 0, x + tileWidth / 2.0, z, tileWidth, false, false, false, 0);
+            if (settings.matches(tile, hovered)) mesh.outline(0, x + tileWidth / 2.0, z, tileWidth, false, MahjongUi.POSITIVE);
             x += tileWidth;
         }
         int baseline = baseline();

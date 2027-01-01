@@ -2371,6 +2371,7 @@
   "settings.mchjong.hand_visibility.riichi": "立直したプレイヤーに公開",
   "settings.mchjong.hand_visibility.self": "自分だけに表示",
   "settings.mchjong.highlight": "操作対象の牌を強調",
+  "settings.mchjong.highlight_matching": "同種の牌を強調",
   "settings.mchjong.info.deposits": "供託",
   "settings.mchjong.info.dora": "ドラ表示牌",
   "settings.mchjong.info.explanation_marks": "局結果の説明マーク",
