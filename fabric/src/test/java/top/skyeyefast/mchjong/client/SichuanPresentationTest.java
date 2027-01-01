@@ -50,6 +50,23 @@ class SichuanPresentationTest {
         assertTrue(ChineseTableScene.immersive(SichuanTableAdapter.model(live)).stream().noneMatch(piece -> piece.area() == ChineseTableScene.Area.WALL));
     }
 
+    @Test void immersiveViewOffersTheDrawOfAnOrdinaryTable() {
+        var game = new SichuanGame(41, SichuanPreset.SBR_2025.config(), Tile.sichuanSet(), true);
+        var draw = List.of(new SichuanAction(SichuanAction.Type.DRAW));
+        for (int steps = 0; !game.actions(game.turn()).equals(draw); steps++) {
+            assertTrue(steps < 200);
+            for (int seat = 0; seat < 4; seat++) if (!game.actions(seat).isEmpty()) {
+                int last = game.actions(seat).size() - 1;
+                assertTrue(game.act(seat, game.decision(), last));
+                break;
+            }
+        }
+        var controls = new SichuanTableControls(new SichuanSession.View(new UUID(41, 1), new UUID(41, 2), 1, false,
+            Collections.nCopies(4, new TimeControl.Clock(0, 0, false)), game.view(game.turn())));
+        assertEquals(List.of(0), controls.buttons(true, -1).stream().map(ChineseTableControls.Button::index).toList());
+        assertTrue(controls.buttons(false, -1).isEmpty(), "The seated player takes the tile from the wall");
+    }
+
     @Test void resultsPresentEveryLedgerTypeAndLinkWithoutRecomputingPayments() {
         var ledger = new ArrayList<SichuanSettlement.Entry>();
         for (var type : SichuanSettlement.Type.values()) {
