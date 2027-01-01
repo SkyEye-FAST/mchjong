@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Lay hands that are not revealed face down at the end of a hand instead of showing blank tiles.
 - Log a damaged preset archive once instead of every second, and retry it less often until the file changes.
 - Describe in the Mahjong Manual how ready is declared in Taiwanese mahjong: each button names the tile that it discards at once.
+- Take back held point sticks when split stacks fill every slot of the drawers. Closing the drawers then caused an error. Double-clicking a stick in a match now gathers only sticks of the same drawer, and in the lobby it no longer mixes the table's sticks with the player's own.
 
 ## [0.15.1] - 2026-12-27
 
