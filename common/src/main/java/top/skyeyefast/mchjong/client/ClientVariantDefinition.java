@@ -49,6 +49,8 @@ public interface ClientVariantDefinition {
     default int replayArtwork(int tile) { return Tile.isFlower(tile) ? 37 + tile - 136 : Tile.kind(tile); }
     default boolean replayHasNextWallTile(int remaining) { return true; }
     default boolean hidesOtherReplayHands() { return false; }
+    /** Whether the rivers record which discards were just drawn. */
+    default boolean recordsDrawnDiscards() { return true; }
 
     default Component statisticsName(int players) { return name(); }
     default Component selfDraw() { return Component.translatable("sichuan.mchjong.self_draw"); }

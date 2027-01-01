@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Take back held point sticks when split stacks fill every slot of the drawers. Closing the drawers then caused an error. Double-clicking a stick in a match now gathers only sticks of the same drawer, and in the lobby it no longer mixes the table's sticks with the player's own.
 - Show the points of the best Zung Jung mahjong win in player profiles instead of 0 points.
 - Tell Sichuan mahjong players at an ordinary table to take a tile from the wall instead of to wait.
+- Stop highlighting every discard in replays of Sichuan mahjong and Taiwanese mahjong, which do not record whether a discard was just drawn.
 
 ## [0.15.1] - 2026-12-27
 
