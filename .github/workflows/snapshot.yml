@@ -62,7 +62,31 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "${RUNNER_TEMP}/mchjong-snapshot"
-          bash gradlew clean buildAll :bundle:publishToMavenLocal --no-daemon --warning-mode fail --max-workers=2 2>&1 | tee "${RUNNER_TEMP}/mchjong-snapshot/build.log"
+          attempt=1
+          max_attempts=3
+          log="${RUNNER_TEMP}/mchjong-snapshot/build.log"
+          while true; do
+            tasks=(buildAll :bundle:publishToMavenLocal)
+            if (( attempt == 1 )); then
+              tasks=(clean "${tasks[@]}")
+            fi
+            set +e
+            bash gradlew "${tasks[@]}" --no-daemon --warning-mode fail --max-workers=2 2>&1 | tee "${log}"
+            status=${PIPESTATUS[0]}
+            set -e
+            if [[ ${status} -eq 0 ]]; then
+              break
+            fi
+            if (( attempt >= max_attempts )) || ! grep -Eiq \
+              'HttpTimeoutException|SocketTimeoutException|UnknownHostException|ConnectException|Connection reset|Could not (resolve|GET|HEAD|find)|Failed to download|FileNotFoundException: https?://|status code: (429|5[0-9]{2})' \
+              "${log}"; then
+              exit "${status}"
+            fi
+            delay=$((attempt * 15))
+            echo "Transient network failure on attempt ${attempt}/${max_attempts}; retrying in ${delay}s..." >&2
+            sleep "${delay}"
+            attempt=$((attempt + 1))
+          done
 
       - name: Upload test reports and build diagnostics
         if: always()
