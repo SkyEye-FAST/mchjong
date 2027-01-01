@@ -27,7 +27,10 @@ repositories {
                 url = 'https://maven.minecraftforge.net/'
             }
         }
-        filter { includeModule 'net.minecraftforge', 'forge' }
+        filter {
+            includeGroupByRegex 'net\\.minecraftforge(\\..+)?'
+            includeGroup 'de.oceanlabs.mcp'
+        }
     }
 }
 
