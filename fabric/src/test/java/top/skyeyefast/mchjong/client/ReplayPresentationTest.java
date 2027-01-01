@@ -118,7 +118,10 @@ class ReplayPresentationTest {
                 for (int viewer = 0; viewer < 4; viewer++) {
                     var board = frame.board().replay(viewer);
                     assertFalse(board.layHandsOpen());
-                    assertEquals(nativeFrame.state().players().get(viewer).hand(),board.seats().get(viewer).hand());
+                    int drawn = board.seats().get(viewer).drawn();
+                    var tiles = new java.util.ArrayList<>(nativeFrame.state().players().get(viewer).hand().stream().sorted().toList());
+                    if (tiles.remove((Integer) drawn)) tiles.add(drawn);
+                    assertEquals(tiles,board.seats().get(viewer).hand());
                     var expected = nativeFrame.state().players().getFirst().melds().isEmpty() ? List.<Meld>of() : List.of(viewer == 0 ? kong : covered);
                     assertEquals(expected, board.seats().getFirst().melds());
                     for (int seat = 0; seat < 4; seat++) if (seat != viewer)
