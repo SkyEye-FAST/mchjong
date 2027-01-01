@@ -12,8 +12,8 @@ pluginManagement {
 			content { includeGroupByRegex 'net\\.minecraftforge(\\..+)?' }
 		}
 		maven {
-			name = 'BmclapiForge'
-			url = 'https://bmclapi2.bangbang93.com/maven/'
+			name = 'SpongePoweredForge'
+			url = 'https://repo.spongepowered.org/repository/maven-public/'
 			content { includeGroupByRegex 'net\\.minecraftforge(\\..+)?' }
 		}
 		maven {

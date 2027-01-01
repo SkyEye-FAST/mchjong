@@ -14,8 +14,8 @@ repositories {
         url = 'https://maven.creeperhost.net/'
     }
     maven {
-        name = 'BmclapiForge'
-        url = 'https://bmclapi2.bangbang93.com/maven/'
+        name = 'SpongePoweredForge'
+        url = 'https://repo.spongepowered.org/repository/maven-public/'
     }
     maven fg.forgeMaven
     maven fg.minecraftLibsMaven
@@ -23,10 +23,6 @@ repositories {
 
 minecraft {
     mappings channel: 'official', version: minecraft_version
-    mavenizerArguments.addAll(
-        '--repository', 'creeperhost,https://maven.creeperhost.net/',
-        '--repository', 'bmclapi,https://bmclapi2.bangbang93.com/maven/'
-    )
     runs {
         configureEach {
             args '--mixin.config=mchjong.client.mixins.json', '--mixin.config=mchjong.forge.mixins.json'
