@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Outline the tiles of the same kind on the table while the pointer is over a tile in the player's own hand, in both table views of every variant and free play. The outline covers discards, melds, extracted tiles and face-up wall tiles, and red fives match the ordinary fives of their suit. Highlight Matching Tiles in Personal Settings turns it off separately from Highlight Action Tiles.
 
+### Fixed
+
+- Show the chosen Taiwanese preset in the Mahjong Calculator's rules list instead of always the first one, and name the preset when a table uses it unchanged.
+
 ## [0.15.1] - 2026-12-27
 
 ### Changed
