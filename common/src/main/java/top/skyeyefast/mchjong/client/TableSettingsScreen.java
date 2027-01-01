@@ -73,6 +73,8 @@ public final class TableSettingsScreen extends Screen implements TableChildScree
                 () -> settings.actionTiles = !settings.actionTiles);
             addCheck("settings.mchjong.highlight", settings.highlightTiles, true, null,
                 () -> settings.highlightTiles = !settings.highlightTiles);
+            addCheck("settings.mchjong.highlight_matching", settings.highlightMatching, true, null,
+                () -> settings.highlightMatching = !settings.highlightMatching);
             addCheck("settings.mchjong.animations", settings.animations, true, null,
                 () -> settings.animations = !settings.animations);
             addCheck("settings.mchjong.auto_seat", settings.autoSeat, true,

@@ -84,17 +84,19 @@ public record TableBoardState(int viewerSeat, int players, int dealer, int round
             round(view.round(), view.rules().players()), null, RiichiDeposits.live(view));
     }
     public TableBoardState replay(int viewer) {
-        if (ClientVariantDefinitions.get(seats.get(0).variant()).hidesOtherReplayHands()) {
+        var definition = ClientVariantDefinitions.get(seats.get(0).variant());
+        boolean marked = definition.recordsDrawnDiscards();
+        if (definition.hidesOtherReplayHands()) {
             var visible = java.util.stream.IntStream.range(0, players).mapToObj(i -> {
                 var p = seats.get(i);
                 return new Seat(p.points(), i == viewer ? p.hand() : java.util.Collections.nCopies(p.hand().size(), Tile.HIDDEN),
                     i == viewer ? p.drawn() : Tile.ABSENT, hiddenClosedMelds(p.melds(), i, viewer), p.river(), p.norths(), false, p.variant());
             }).toList();
             return new TableBoardState(viewer,players,dealer,round,honba,riichiSticks,turn,remaining,visible,focus,
-                true,true,false,roundLabel,indicator,riichiDeposits);
+                marked,true,false,roundLabel,indicator,riichiDeposits);
         }
         return new TableBoardState(viewer, players, dealer, round, honba, riichiSticks, turn, remaining, seats, focus,
-            true, true, true, roundLabel, indicator, riichiDeposits);
+            marked, true, true, roundLabel, indicator, riichiDeposits);
     }
     static List<Meld> hiddenClosedMelds(List<Meld> melds, int owner, int viewer) {
         return melds.stream().map(m -> m.closed() && owner != viewer

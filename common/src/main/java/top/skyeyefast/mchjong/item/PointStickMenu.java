@@ -223,6 +223,14 @@ public final class PointStickMenu extends AbstractContainerMenu {
         }
     }
 
+    /** A double click gathers sticks of one drawer in a match, and never mixes the table's sticks with the player's own. */
+    @Override public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
+        int index = slot.index;
+        if (!locked()) return internalCursor == isTableSlot(index);
+        return index < DRAWER_SLOTS && index / TableEquipment.STICK_SLOTS == cursorSourceSide
+            && (index % TableEquipment.STICK_SLOTS == TableEquipment.BUST_SLOT) == cursorFromReserve;
+    }
+
     private boolean mergeDelivery(Slot target, int button) {
         ItemStack carried = getCarried(), stored = target.getItem();
         if (carried.isEmpty() || stored.isEmpty() || !validStick(carried) || !validStick(stored)
@@ -419,7 +427,8 @@ public final class PointStickMenu extends AbstractContainerMenu {
             int returnSide = cursorSourceSide >= 0 ? cursorSourceSide : side;
             if (cursorFromCentre) table.equipment().returnCentreSticks(getCarried(), returnSide);
             else table.equipment().returnSticks(getCarried(), returnSide, cursorFromReserve);
-            setCarried(ItemStack.EMPTY);
+            // The drawers get their starting stock back after the match, so none of it may leave the table now.
+            if (getCarried().isEmpty() || table.equipment().matchActive()) setCarried(ItemStack.EMPTY);
             internalCursor = false;
             cursorFromCentre = false;
             cursorSourceSide = -1;

@@ -217,13 +217,22 @@ class TablePresentationTest {
         int railX = (int) TableProjection.project(insideRail, 0, 0).x();
         for (int toggleRight : new int[]{collapsedEdge, expandedEdge}) {
             // Twelve material-distinct chi choices and Pass fill more than one page.
-            var layout = TableActionLayout.immersiveCalls(13, 632, collapsedEdge, toggleRight, scale).callRows(true);
+            var layout = TableActionLayout.immersiveCalls(13, 632, collapsedEdge, toggleRight, scale).callRows(2);
             int columns = layout.columns();
             assertEquals(toggleRight == collapsedEdge ? 4 : 3, columns);
             assertTrue(layout.callX(0) >= Math.max(toggleRight, TableCanvas.WIDTH - railX) + layout.gap());
             assertTrue(layout.callX(columns - 1) + layout.width() + layout.gap() <= railX, "The upper row clears the glass rail");
             assertTrue(layout.callX(columns) >= toggleRight + layout.gap());
             assertEquals(TableCanvas.WIDTH - 8 * scale, layout.callX(2 * columns - 1) + layout.width());
+        }
+        // The narrowest grid still has places for Ron, one call, the page button and Pass.
+        var narrow = new TableActionLayout(1, 200, 90, 20, 1040, 400, 90, 1);
+        int rows = narrow.callRowCount(true, 2);
+        var paged = narrow.callRows(rows);
+        assertEquals(4, rows);
+        for (int slot = 0; slot < rows; slot++) {
+            assertEquals(490 - (rows - slot) * 110 + 20, paged.y(slot));
+            if (slot < rows - 1) assertTrue(paged.callX(slot) + paged.width() <= railX, "Every upper row clears the glass rail");
         }
     }
 

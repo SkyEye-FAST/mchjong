@@ -205,6 +205,7 @@ final class SichuanTableAdapter {
             sides.add(List.copyOf(side)); }
         var last = timeline.frames().get(timeline.frames().size() - 1);
         return new ReplayPresentation(frames, List.copyOf(decisions), result(match.payload(SichuanReplay.class).rules(), h.result(), last.seats(), h.finalPoints(), 0,
-            h.opening().dealer(), participants(match)), h.opening().slots(), List.copyOf(sides), 108, List.of(), List.of(),IntStream.range(0,108).boxed().toList());
+            h.opening().dealer(), participants(match)), h.opening().slots(), List.copyOf(sides), 108, List.of(), List.of(),
+            SichuanWallLayout.traversal(h.opening().dealer(), h.opening().die1(), h.opening().die2(), h.opening().eastWestLongWall()));
     }
 }

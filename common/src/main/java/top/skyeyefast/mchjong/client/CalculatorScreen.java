@@ -50,6 +50,7 @@ import top.skyeyefast.mchjong.engine.RiichiRules;
 import top.skyeyefast.mchjong.engine.ScoreAnnouncements;
 import top.skyeyefast.mchjong.engine.SichuanRules;
 import top.skyeyefast.mchjong.engine.SichuanSettlement;
+import top.skyeyefast.mchjong.engine.TaiwanGameState;
 import top.skyeyefast.mchjong.engine.TaiwanHandAnalyzer;
 import top.skyeyefast.mchjong.engine.TaiwanRules;
 import top.skyeyefast.mchjong.engine.Tile;
@@ -272,7 +273,7 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         // Points of one variant mean nothing in another; a different player count is caught when the standings open.
         if (calculator != null && calculator.variant() != variant) points = null;
         calculator = HandCalculators.get(variant).orElseThrow();
-        if (fromMatch) matchRules = calculator.presets().stream().anyMatch(p -> Objects.equals(p.rules(), rules)) ? null : rules;
+        if (fromMatch) matchRules = calculator.presets().stream().anyMatch(p -> sameRules(p.rules(), rules)) ? null : rules;
         this.rules = rules;
         setup = calculator.setup(rules);
         clearResult();
@@ -1153,8 +1154,14 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         if (matchRules != null && rules == matchRules) return 0;
         int offset = matchRules == null ? 0 : 1;
         var presets = calculator.presets();
-        for (int i = 0; i < presets.size(); i++) if (Objects.equals(presets.get(i).rules(), rules)) return i + offset;
+        for (int i = 0; i < presets.size(); i++) if (sameRules(presets.get(i).rules(), rules)) return i + offset;
         return 0;
+    }
+
+    /** Taiwanese rules only compare by value as their {@link TaiwanGameState.Rules} snapshot. */
+    private static boolean sameRules(Object first, Object second) {
+        return first instanceof TaiwanRules a && second instanceof TaiwanRules b
+            ? TaiwanGameState.Rules.of(a).equals(TaiwanGameState.Rules.of(b)) : Objects.equals(first, second);
     }
 
     private void chooseRules(int index) {
@@ -2178,7 +2185,9 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
             seatList.add(new TableResultState.Seat(0, own ? hand : List.of(), own ? input.melds() : List.of(), own, names.get(seat),
                 false, false, false, Component.empty(), input.variant()));
         }
-        Component source = source(input.variant(), method, supplier >= 0 ? names.get(supplier) : Component.empty());
+        Component source = score.nativeScore() instanceof HongKongHandScore faan && faan.shape() == null
+            ? Component.translatable("hong_kong.mchjong.action.flower_win")
+            : source(input.variant(), method, supplier >= 0 ? names.get(supplier) : Component.empty());
         List<TableResultState.Row> rows;
         Component grade = Component.empty();
         List<Integer> indicators = List.of(), uraIndicators = List.of();
@@ -2187,7 +2196,8 @@ public final class CalculatorScreen extends Screen implements TableChildScreen {
         if (nativeScore instanceof HandScore riichi) {
             var riichiRules = (RiichiRules) input.rules();
             indicators = input.doraIndicators();
-            if (!"none".equals(facts.get("riichi"))) uraIndicators = input.uraIndicators();
+            if (!"none".equals(facts.get("riichi")) && input.melds().stream().allMatch(Meld::closed))
+                uraIndicators = input.uraIndicators();
             // The bonus tiles are counted as the settlement counts them, so both receipts split the same dora rows.
             int red = 0, north = 0, ura = 0;
             if (riichi.yakuman() == 0 && riichi.dora() > 0) {

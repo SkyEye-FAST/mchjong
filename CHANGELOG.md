@@ -6,6 +6,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.15.2] - 2027-01-01
+
+### Added
+
+- Outline the tiles of the same kind on the table while the pointer is over a tile in the player's own hand, in both table views of every variant and free play. The outline covers discards, melds, extracted tiles and face-up wall tiles, and red fives match the ordinary fives of their suit. Highlight Matching Tiles in Personal Settings turns it off separately from Highlight Action Tiles.
+
+### Fixed
+
+- Show the chosen Taiwanese preset in the Mahjong Calculator's rules list instead of always the first one, and name the preset when a table uses it unchanged.
+- Hide the deposit box, which showed counts of -1, in replays of variants without repeat counters and riichi sticks.
+- Keep the point sticks and scoring cards in the drawers until the players return to the lobby, so the last hand of a match can also be paid by hand.
+- Keep the last call and the page button apart when a Washizu mahjong player who can ask a bot for advice has more than one page of calls.
+- Show the Draw button to Sichuan mahjong players who use Immersive View at an ordinary table. Until now they had to switch to Seated View to take a tile.
+- Show the tile of a robbable kong in the Immersive View of the Chinese mahjong variants.
+- Lay hands that are not revealed face down at the end of a hand instead of showing blank tiles.
+- Log a damaged preset archive once instead of every second, and retry it less often until the file changes.
+- Describe in the Mahjong Manual how ready is declared in Taiwanese mahjong: each button names the tile that it discards at once.
+- Take back held point sticks when split stacks fill every slot of the drawers. Closing the drawers then caused an error. Double-clicking a stick in a match now gathers only sticks of the same drawer, and in the lobby it no longer mixes the table's sticks with the player's own.
+- Show the points of the best Zung Jung mahjong win in player profiles instead of 0 points.
+- Tell Sichuan mahjong players at an ordinary table to take a tile from the wall instead of to wait.
+- Stop highlighting every discard in replays of Sichuan mahjong and Taiwanese mahjong, which do not record whether a discard was just drawn.
+- Mark the tile that is drawn next in the wall of MCR and Sichuan mahjong replays instead of a tile elsewhere in the wall.
+- Count ura dora in the calculator's scoring details only for a closed hand, and name a Hong Kong mahjong win by flowers as such.
+- Accept the position of any block of a table in `/mchjong table close`.
+- Sort the hand in replays of Taiwanese mahjong instead of showing the tiles in the order they were drawn.
+- Keep a call on every page, and the upper rows of buttons clear of the glass hand, when a narrow window splits the Washizu mahjong calls into pages.
+
 ## [0.15.1] - 2026-12-27
 
 ### Changed
@@ -838,7 +865,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Deterministic high-resolution tile artwork generation and resource-pack tile-back customization.
 - GitHub Release automation for tagged versions, publishing both Fabric and NeoForge artifacts.
 
-[Unreleased]: https://github.com/SkyEye-FAST/mchjong/compare/0.15.1...HEAD
+[Unreleased]: https://github.com/SkyEye-FAST/mchjong/compare/0.15.2...HEAD
+[0.15.2]: https://github.com/SkyEye-FAST/mchjong/compare/0.15.1...0.15.2
 [0.15.1]: https://github.com/SkyEye-FAST/mchjong/compare/0.15.0...0.15.1
 [0.15.0]: https://github.com/SkyEye-FAST/mchjong/compare/0.14.1...0.15.0
 [0.14.1]: https://github.com/SkyEye-FAST/mchjong/compare/0.14.0...0.14.1

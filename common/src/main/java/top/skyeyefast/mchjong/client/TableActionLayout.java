@@ -62,14 +62,19 @@ record TableActionLayout(int columns, int width, int height, int gap, int left, 
         return Math.max(1, (available + gap) / (minWidth + gap));
     }
 
-    TableActionLayout callRows(boolean immersive) {
-        int span = immersive ? 2 * height + gap : height;
+    /** Rows for paged calls: besides the {@code fixed} buttons of every page, the page button and one call must fit. */
+    int callRowCount(boolean immersive, int fixed) {
+        return Math.max(immersive ? 2 : 1, (fixed + 2 + columns - 1) / columns);
+    }
+
+    TableActionLayout callRows(int rows) {
+        int span = rows * (height + gap) - gap;
         return new TableActionLayout(columns, width, height, gap, left, top + spanHeight - span, span, columns);
     }
 
-    /** The upper row clears the right opponent's glass tiles; the lower one stays beside the viewer's card. */
+    /** The upper rows clear the right opponent's glass tiles; the lowest one stays beside the viewer's card. */
     int callX(int slot) {
-        if (spanHeight <= height || slot >= topCount) return x(slot);
+        if (y(slot) + height >= top + spanHeight) return x(slot);
         return x(slot) - Math.max(0, x(topCount - 1) + width - upperCallRight(gap));
     }
 

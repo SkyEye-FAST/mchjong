@@ -81,7 +81,8 @@ public final class ChineseTableScene {
                 int original = indices.get(index);
                 double gap = drawn && index == hand.size() - 1 ? RiichiTableScene.DRAW_GAP : 0;
                 result.add(piece(dimensions, hand.get(original), seat, Area.HAND, original,
-                    publicArea.handLeft() + (index * width + gap), (reveal ? depth : height) / 2, handZ, 0, reveal, false));
+                    publicArea.handLeft() + (index * width + gap), (reveal ? depth : height) / 2, handZ, 0, reveal,
+                    reveal && hand.get(original) < 0));
             }
             for (int group = 0; group < melds.size(); group++) {
                 var layout = melds.get(group);
