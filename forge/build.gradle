@@ -17,6 +17,12 @@ repositories {
         }
         forRepository {
             maven {
+                name = 'BmclapiForge'
+                url = 'https://bmclapi2.bangbang93.com/maven/'
+            }
+        }
+        forRepository {
+            maven {
                 name = 'ForgeReleases'
                 url = 'https://maven.minecraftforge.net/'
             }
