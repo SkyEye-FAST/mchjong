@@ -427,13 +427,15 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             actionHeight = spanHeight;
             grid = new TableActionLayout(columns, boxWidth, buttonHeight, buttonGap, startX, actionTop, spanHeight, columns);
         }
-        int callSlots = (immersive() ? 2 : 1) * grid.columns();
+        int fixed = (offerAdvice ? 1 : 0) + (int) choices.stream().map(index -> view.actions().get(index).type())
+            .filter(type -> type == RiichiAction.Type.RON || type == RiichiAction.Type.PASS).count();
+        int callRows = grid.callRowCount(immersive(), fixed), callSlots = callRows * grid.columns();
         if (washizuCalls && count > callSlots) {
             // Glass and opaque copies can generate many valid calls. Keep advice, Ron and Pass on every page.
             var page = ActionPreview.calls(view.actions(), choices, callSlots - (offerAdvice ? 1 : 0), callPage);
             callPage = page.index();
             choices = page.choices();
-            grid = grid.callRows(immersive());
+            grid = grid.callRows(callRows);
             actionTop = grid.top();
             actionHeight = grid.spanHeight();
             int pagerSlot = callSlots - 2;
@@ -442,7 +444,7 @@ public final class RiichiTableScreen extends Screen implements TableScreen {
             callPager = MahjongButton.create(Component.literal(counter + " >"), ignored -> {
                 callPage = (page.index() + 1) % page.pages();
                 lastRevision = -1;
-            }).bounds(grid.x(pagerSlot), grid.y(pagerSlot), grid.width(), grid.height()).build()
+            }).bounds(immersive() ? grid.callX(pagerSlot) : grid.x(pagerSlot), grid.y(pagerSlot), grid.width(), grid.height()).build()
                 .shortCaption(Component.literal(counter)).narration(next);
             callPager.setTooltip(Tooltip.create(next));
             addRenderableWidget(callPager);
