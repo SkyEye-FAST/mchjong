@@ -34,6 +34,32 @@ minecraft {
     }
 }
 
+// ForgeGradle's minecraft-mavenizer downloads MCPConfig tools from a hardcoded maven.minecraftforge.net
+// cache without consulting foreign repositories. Pre-seed that cache via Gradle's mirror chain first.
+def mcpToolsCache = new File(gradle.gradleUserHomeDir, 'caches/minecraftforge/forgegradle/mavenizer/caches/maven/mcp-tools')
+[
+    ['net.minecraftforge', 'mergetool', '1.2.3', 'fatjar'],
+    ['net.minecraftforge', 'installertools', '1.2.0', 'fatjar'],
+    ['net.minecraftforge', 'installertools', '1.3.2', 'fatjar'],
+    ['net.minecraftforge', 'ForgeAutoRenamingTool', '1.0.8', 'all'],
+    ['org.vineflower', 'vineflower', '1.10.1', null]
+].each { group, name, version, classifier ->
+    def fileName = classifier ? "${name}-${version}-${classifier}.jar" : "${name}-${version}.jar"
+    def target = new File(mcpToolsCache, "${group.replace('.', '/')}/${name}/${version}/${fileName}")
+    if (!target.isFile()) {
+        def notation = classifier ? "${group}:${name}:${version}:${classifier}@jar" : "${group}:${name}:${version}@jar"
+        def cfg = configurations.detachedConfiguration(dependencies.create(notation))
+        cfg.transitive = false
+        def resolved = cfg.singleFile
+        target.parentFile.mkdirs()
+        java.nio.file.Files.copy(resolved.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        def sha1 = java.util.HexFormat.of().formatHex(
+            java.security.MessageDigest.getInstance('SHA-1').digest(java.nio.file.Files.readAllBytes(resolved.toPath()))
+        )
+        java.nio.file.Files.writeString(new File(target.parentFile, "${fileName}.sha1").toPath(), sha1)
+    }
+}
+
 configurations { embeddedEngine }
 dependencies {
     implementation minecraft.dependency("net.minecraftforge:forge:${minecraft_version}-${forge_version}")
